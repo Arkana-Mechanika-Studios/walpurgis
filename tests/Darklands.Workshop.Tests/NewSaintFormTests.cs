@@ -54,7 +54,7 @@ public sealed class NewSaintFormTests
             RecordsTry.StartProcessForTests = start => { started.Add(start); return true; };
             await WorkshopWindowTests.Session.Value.Dispatch(() =>
             {
-                var window = new RecordsWindow(files.Root) { Width = 1500, Height = 1600 };
+                var window = new RecordsView(files.Root) { Width = 1500, Height = 1600 };
                 window.Show();
                 window.OpenMod(folder);
                 var project = window.Project!;
@@ -64,6 +64,9 @@ public sealed class NewSaintFormTests
                 var kind = RecordCatalogue.Kind("saint")!;
                 window.ShowKind(kind);
                 window.ShowRecord(Raphael);
+                // the mod's new saints are a list of their own (release 1.3), the add form at its top (its base: the saint shown)
+                window.ShowNew(NewThing.Saints);
+                window.ShowAdder();
                 // the picture: the sample's own saint (St. Wayfarer), before this test adds one
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
                 var heading = Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(window).OfType<Avalonia.Controls.TextBlock>()

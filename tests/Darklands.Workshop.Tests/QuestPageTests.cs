@@ -73,7 +73,7 @@ public sealed class QuestPageTests
             RecordsTry.StartProcessForTests = start => { started.Add(start); return true; };
             await WorkshopWindowTests.Session.Value.Dispatch(() =>
             {
-                var window = new RecordsWindow(files.Root) { Width = 1500, Height = 1100, SavesFolder = saves };
+                var window = new RecordsView(files.Root) { Width = 1500, Height = 1100, SavesFolder = saves };
                 window.Show();
                 window.OpenMod(folder);
                 window.ShowModState();
@@ -112,7 +112,7 @@ public sealed class QuestPageTests
                 }
 
                 // Try: card 366 at Thorn with the quest past its deadline and the visits set
-                var past = RecordsWindow.TryStatuses.ToList().FindIndex(s => s.Status == "expired");
+                var past = RecordsView.TryStatuses.ToList().FindIndex(s => s.Status == "expired");
                 Assert.StartsWith("The game starts", window.TryQuest(366, 3, "pilgrimage", past, null, "one", [("visits", 2)]), StringComparison.Ordinal);
                 var arguments = Assert.Single(started).ArgumentList;
                 Assert.Equal(folder, arguments[arguments.IndexOf("--mod") + 1]);

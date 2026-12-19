@@ -17,7 +17,7 @@ namespace Darklands.Workshop.RecordsPage;
 /// item, at a city's gate or one of the mod's cards; and opens the load screen on the Try's saved games with the mod or without it.
 /// </summary>
 // Not in the original: the Workshop's Records page.
-internal sealed partial class RecordsWindow
+internal sealed partial class RecordsView
 {
     // the fields of a new item typed in a box, with their labels (the stand-in has its own list, not traded its own choice)
     private static readonly IReadOnlyList<(string Field, string Label)> NewItemBoxes =
@@ -78,7 +78,7 @@ internal sealed partial class RecordsWindow
         var standInName = standIn >= 0 && standIn < project.Game.World.Items.Items.Count ? project.Game.World.Items.Items[standIn].Name : "";
         Say([refused is null ? ($"Added the new item {item!.Id}, standing in as item:{standIn.ToString(CultureInfo.InvariantCulture)} ({standInName}): it is and does what that item is and does.", WorkshopTheme.Ok)
             : ("Not added: " + refused, WorkshopTheme.Bad)]);
-        ModButtons();
+        ModHasChanged();
         if (refused is null)
         {
             ShowSelected();
@@ -94,7 +94,7 @@ internal sealed partial class RecordsWindow
             return "no mod is open";
         }
         var refused = project.SetNewItem(id, field, text);
-        ModButtons();
+        ModHasChanged();
         return refused;
     }
 
@@ -192,7 +192,7 @@ internal sealed partial class RecordsWindow
         {
             project.RemoveNewItem(item.Id);
             Say([($"Removed the new item {item.Id}.", WorkshopTheme.Muted)]);
-            ModButtons();
+            ModHasChanged();
             ShowSelected();
         };
 

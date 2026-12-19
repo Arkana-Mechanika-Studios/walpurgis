@@ -15,7 +15,7 @@ namespace Darklands.Workshop.RecordsPage;
 /// band of it in the real game; the mod's cards fight it by its id.
 /// </summary>
 // Not in the original: the Workshop's Records page.
-internal sealed partial class RecordsWindow
+internal sealed partial class RecordsView
 {
     // the sheet each new type's block shows and sets numbers on: null every sheet, else a variant (1 the first)
     private readonly Dictionary<string, int?> _newEnemyScope = [];
@@ -33,7 +33,7 @@ internal sealed partial class RecordsWindow
         var (enemy, refused) = project.AddNewEnemy(name, baseType);
         Say([refused is null ? ($"Added the new enemy type {enemy!.Id}, a copy of enemy:{baseType.ToString(CultureInfo.InvariantCulture)}.", WorkshopTheme.Ok)
             : ("Not added: " + refused, WorkshopTheme.Bad)]);
-        ModButtons();
+        ModHasChanged();
         if (refused is null)
         {
             ShowSelected();
@@ -65,7 +65,7 @@ internal sealed partial class RecordsWindow
             value = number;
         }
         var refused = project.SetNewEnemyField(id, known, variant, value);
-        ModButtons();
+        ModHasChanged();
         return refused;
     }
 
@@ -126,7 +126,7 @@ internal sealed partial class RecordsWindow
                 why.Text = $"Name: {refused}";
                 return;
             }
-            ModButtons();
+            ModHasChanged();
             ShowSelected();
         }
         name.AddHandler(KeyDownEvent, (_, e) =>
@@ -149,7 +149,7 @@ internal sealed partial class RecordsWindow
                     why.Text = refused;
                     return;
                 }
-                ModButtons();
+                ModHasChanged();
                 ShowSelected();
             }
         };
@@ -158,7 +158,7 @@ internal sealed partial class RecordsWindow
         {
             project.RemoveNewEnemy(enemy.Id);
             Say([($"Removed the new enemy type {enemy.Id}.", WorkshopTheme.Muted)]);
-            ModButtons();
+            ModHasChanged();
             ShowSelected();
         };
 

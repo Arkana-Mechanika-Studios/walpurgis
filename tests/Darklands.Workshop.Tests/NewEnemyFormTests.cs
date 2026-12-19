@@ -55,7 +55,7 @@ public sealed class NewEnemyFormTests
             RecordsTry.StartProcessForTests = start => { started.Add(start); return true; };
             await WorkshopWindowTests.Session.Value.Dispatch(() =>
             {
-                var window = new RecordsWindow(files.Root) { Width = 1500, Height = 2400 };
+                var window = new RecordsView(files.Root) { Width = 1500, Height = 2400 };
                 window.Show();
                 window.OpenMod(folder);
                 var project = window.Project!;
@@ -68,6 +68,9 @@ public sealed class NewEnemyFormTests
                 Assert.Equal(3, project.SheetsTaken);
                 window.ShowKind(kind);
                 window.ShowRecord(Bandit);
+                // the mod's new enemy types are a list of their own (release 1.3), the add form at its top (its base: the type shown)
+                window.ShowNew(NewThing.EnemyTypes);
+                window.ShowAdder();
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
                 // the panel is under the enemy's fields: listed, and scrolled to for the picture
                 var heading = Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(window).OfType<Avalonia.Controls.TextBlock>()

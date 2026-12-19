@@ -16,7 +16,7 @@ namespace Darklands.Workshop.RecordsPage;
 /// the enemy in the real game.
 /// </summary>
 // Not in the original: the Workshop's Records page.
-internal sealed partial class RecordsWindow
+internal sealed partial class RecordsView
 {
     private DarklandsExecutable? _exe;
 

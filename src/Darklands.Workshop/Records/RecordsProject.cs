@@ -56,7 +56,7 @@ internal sealed partial class RecordsProject
     }
 
     /// <summary>
-    /// What Check and Pack note about the mod's own words while they are a new mod's placeholders (they do not stop the mod): a
+    /// What the Overview lists to do before sharing about the mod's own words while they are a new mod's placeholders (they do not stop the mod): a
     /// description still the placeholder or empty, and no author. The packed README.txt begins with the description.
     /// </summary>
     public IReadOnlyList<string> AboutNotes()
@@ -65,17 +65,14 @@ internal sealed partial class RecordsProject
         var notes = new List<string>();
         if (about.Description.Trim().Length == 0 || about.Description.Trim() == ModManifestAbout.PlaceholderDescription)
         {
-            notes.Add("the mod's description is still to be written (About, on the toolbar): the packed README.txt begins with it");
+            notes.Add("the mod's description is still to be written (About this mod, on the Overview): the packed README.txt begins with it");
         }
         if (about.Authors.Count == 0)
         {
-            notes.Add("the mod names no author (About, on the toolbar)");
+            notes.Add("the mod names no author (About this mod, on the Overview)");
         }
         return notes;
     }
-
-    /// <summary>Changes not written to the mod's files yet.</summary>
-    public bool Dirty { get; private set; }
 
     /// <summary>What the mod's record files held when they were opened and could not be read (they are kept until saved over).</summary>
     public IReadOnlyList<RecordFinding> OpenFindings { get; private set; } = [];
@@ -98,6 +95,7 @@ internal sealed partial class RecordsProject
             }
         }
         project.OpenFindings = files.Findings;
+        project.StartHistory();
         return project;
     }
 
@@ -203,7 +201,7 @@ internal sealed partial class RecordsProject
                 _values.Remove(key);
             }
         }
-        Dirty = true;
+        Recorded(variant is { } one ? $"{kind.Title} {index}: changes variant {one}" : $"{kind.Title} {index}: changes every variant");
         return null;
     }
 
@@ -234,7 +232,11 @@ internal sealed partial class RecordsProject
             _values[key] = value.Value;
         }
         var after = _values.TryGetValue(key, out var now) ? now : (long?)null;
-        Dirty |= before != after;
+        if (before != after)
+        {
+            var game = GameValue(kind, index, field);
+            Recorded($"{field.Label} {spot.Show(before ?? game)} → {spot.Show(after ?? game)}");
+        }
         return null;
     }
 
@@ -254,18 +256,45 @@ internal sealed partial class RecordsProject
     /// </summary>
     public int ChangeBy(RecordKind kind, IEnumerable<int> records, RecordField field, double percent)
     {
+        var rows = PreviewChangeBy(kind, records, field, percent);
+        // one step of the undo history for the whole change (WSUI-6)
+        return InOneStep($"Change many: {field.Label} {Percent(percent)}% on {rows.Count} record(s)", () =>
+        {
+            var changed = 0;
+            foreach (var row in rows)
+            {
+                var before = Value(kind, row.Index, field);
+                Set(kind, row.Index, field, row.New);
+                changed += Value(kind, row.Index, field) != before ? 1 : 0;
+            }
+            return changed;
+        });
+    }
+
+    /// <summary>
+    /// What <see cref="ChangeBy"/> would do, record by record, without doing it (WSUI-5's preview): each record's value now (the
+    /// mod's, else the game's), its game value, and the value it would get: the game's changed by <paramref name="percent"/>,
+    /// rounded, kept within the field's range.
+    /// </summary>
+    public IReadOnlyList<(int Index, long Now, long Game, long New)> PreviewChangeBy(RecordKind kind, IEnumerable<int> records, RecordField field, double percent)
+    {
         var spot = field.Spot!;
-        var changed = 0;
-        foreach (var index in records)
+        return [.. records.Select(index =>
         {
             var game = GameValue(kind, index, field);
             var value = Math.Clamp((long)Math.Round(game * (1 + percent / 100), MidpointRounding.AwayFromZero), spot.Min, spot.Max);
-            var before = Value(kind, index, field);
-            Set(kind, index, field, value);
-            changed += Value(kind, index, field) != before ? 1 : 0;
-        }
-        return changed;
+            return (index, Value(kind, index, field) ?? game, game, value);
+        })];
     }
+
+    // "+10", "-25", "+2.5": a percentage as Change many says it
+    private static string Percent(double percent) => percent.ToString("+0.##;-0.##;0", CultureInfo.InvariantCulture);
+
+    /// <summary>How many records of <paramref name="kind"/> the mod changes (the sidebar's "8 changed").</summary>
+    public int ChangedRecords(RecordKind kind) => _values.Keys.Where(k => k.Kind == kind.Word).Select(k => k.Index).Distinct().Count();
+
+    /// <summary>How many fields of record <paramref name="index"/> the mod changes (the list's "● 8 fields").</summary>
+    public int ChangedFields(RecordKind kind, int index) => _values.Keys.Count(k => k.Kind == kind.Word && k.Index == index);
 
     /// <summary>The changes as patches, in kind, record and field order.</summary>
     public IReadOnlyList<RecordPatch> Patches => [.. _values.Select(v => new RecordPatch(v.Key.Kind, v.Key.Index, v.Key.Field, v.Value) { Variant = Variant(RecordCatalogue.Kind(v.Key.Kind)!, v.Key.Index) })
@@ -303,7 +332,7 @@ internal sealed partial class RecordsProject
             return (null, $"a mod adds {NewItems.MaxCount.ToString(CultureInfo.InvariantCulture)} new items at most");
         }
         _newItems.Add(item);
-        Dirty = true;
+        Recorded($"New item {item.Name}");
         return (item, null);
     }
 
@@ -353,7 +382,7 @@ internal sealed partial class RecordsProject
             return problems[0].Message;
         }
         _newItems[at] = changed;
-        Dirty = true;
+        Recorded($"{changed.Name}: {field}");
         return null;
     }
 
@@ -361,7 +390,7 @@ internal sealed partial class RecordsProject
     public bool RemoveNewItem(string id)
     {
         var removed = _newItems.RemoveAll(i => i.Id == id) > 0;
-        Dirty |= removed;
+        Recorded($"Removed the new item {id}");
         return removed;
     }
 
@@ -374,7 +403,7 @@ internal sealed partial class RecordsProject
         }
         // a spec-1 mod.json names the kinds the mod now holds (records, once it changes one)
         ModManifestKinds.Sync(Folder);
-        Dirty = false;
+        Saved();
         OpenFindings = [];
     }
 
@@ -387,6 +416,12 @@ internal sealed partial class RecordsProject
             .SequenceEqual(Patches) && newItems.SequenceEqual(_newItems) && SameEnemies(files.NewEnemies, _newEnemies)
             && SameSaints(files.NewSaints, _newSaints) && SamePotions(files.NewPotions, _newPotions);
     }
+
+    /// <summary>
+    /// The finding of a mod that holds nothing yet (no card, no record changed, nothing new): the game leaves it out. The Workshop
+    /// shows it on the Overview as the first thing to do, not as a mistake of a mod just made.
+    /// </summary>
+    internal const string HoldsNothing = "the mod has no cards and changes no record: the game would not play it";
 
     /// <summary>
     /// The game's own check of the mod as it is on disk (save first): its mod.json, its id (a kind word is reserved, as are the
@@ -424,7 +459,7 @@ internal sealed partial class RecordsProject
         }
         if (findings.Count == 0 && mod.Cards.Count == 0 && _values.Count == 0 && _newItems.Count == 0 && _newEnemies.Count == 0 && _newSaints.Count == 0 && _newPotions.Count == 0)
         {
-            findings.Add(new RecordFinding(ModFolders.ManifestName, "", "the mod has no cards and changes no record: the game would not play it"));
+            findings.Add(new RecordFinding(ModFolders.ManifestName, "", HoldsNothing));
         }
         return findings;
     }

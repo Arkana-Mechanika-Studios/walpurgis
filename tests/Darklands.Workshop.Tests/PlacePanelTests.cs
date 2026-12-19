@@ -30,7 +30,7 @@ public sealed class PlacePanelTests
             RecordsTry.StartProcessForTests = start => { started.Add(start); return true; };
             await WorkshopWindowTests.Session.Value.Dispatch(() =>
             {
-                var window = new RecordsWindow(files.Root) { Width = 1500, Height = 1400, SavesFolder = saves };
+                var window = new RecordsView(files.Root) { Width = 1500, Height = 1400, SavesFolder = saves };
                 window.Show();
                 window.OpenMod(folder);
                 window.ShowKind(RecordCatalogue.Kind("place")!);

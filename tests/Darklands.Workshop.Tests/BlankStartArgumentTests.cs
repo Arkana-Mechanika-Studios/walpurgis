@@ -80,6 +80,6 @@ public sealed class BlankStartArgumentTests
             return shown;
         }, CancellationToken.None);
         Assert.False(editorOpen);
-        Assert.Contains("Translation packs", words, StringComparison.Ordinal);
+        Assert.Contains("Translate the game", words, StringComparison.Ordinal);
     }
 }

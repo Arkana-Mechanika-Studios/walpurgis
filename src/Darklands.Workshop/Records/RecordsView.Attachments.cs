@@ -11,7 +11,7 @@ namespace Darklands.Workshop.RecordsPage;
 /// game on the way in's card in a city, where the line can be seen and chosen.
 /// </summary>
 // Not in the original: the Workshop's Records page.
-internal sealed partial class RecordsWindow
+internal sealed partial class RecordsView
 {
     // the attachments, one block each, or a line saying how to add one
     private Control AttachmentsPanel((IReadOnlyList<AttachmentEntry> Attachments, IReadOnlyList<string> Notes) read)

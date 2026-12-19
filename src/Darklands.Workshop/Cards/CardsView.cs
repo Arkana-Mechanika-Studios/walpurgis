@@ -76,12 +76,13 @@ internal sealed record CardsOptions
 }
 
 /// <summary>
-/// The Workshop's Cards page (stage 1, the explorer), a window of its own: the card database built from the player's game folder and
-/// the card scripts, as a graph, a card view and a world-state view, with a search across cards and state items. Opened from the
-/// "…" menu (Cards…) or with <c>--cards</c>. It only reads.
+/// The Workshop's Cards page (stage 1, the explorer), a page of the shell (WSUI-2): the card database built from the player's game
+/// folder and the card scripts, as a graph, a card view and a world-state view, with a search across cards and state items. The
+/// shell's sidebar opens it (Cards, a map of the game's cards), as does <c>--cards</c>. It only reads; its own bar (the views, the
+/// search, Rebuild) stays under the shell's header.
 /// </summary>
 // Not in the original: the Workshop's Cards page.
-internal sealed class CardsWindow : Window
+internal sealed class CardsView : UserControl
 {
     private readonly CardsOptions _options;
     private readonly ContentControl _centre = new();
@@ -100,21 +101,26 @@ internal sealed class CardsWindow : Window
     /// <summary>The what-if engine, once read (the sources and data kept for re-judging; the tests may give one).</summary>
     internal WhatIfEngine? Engine { get; set; }
 
-    public CardsWindow(CardsOptions options)
+    public CardsView(CardsOptions options)
     {
         _options = options;
         FontFamily = WorkshopTheme.UiFont;
         FontSize = 13;
-        Title = Darklands.Platform.ProgramNames.Workshop + " · Cards";
-        Icon = WorkshopTheme.Icon();
-        Width = 1440;
-        Height = 900;
         Background = B(WorkshopTheme.Bg);
         Foreground = B(WorkshopTheme.Text);
         Content = Build();
         if (options.LoadOnOpen)
         {
-            Opened += async (_, _) => await LoadAsync(rebuild: false);
+            // the database is read the first time the page is shown, not when the shell makes it
+            var loaded = false;
+            AttachedToVisualTree += async (_, _) =>
+            {
+                if (!loaded)
+                {
+                    loaded = true;
+                    await LoadAsync(rebuild: false);
+                }
+            };
         }
     }
 
@@ -136,24 +142,13 @@ internal sealed class CardsWindow : Window
 
     private Control Build()
     {
-        var brand = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = 10,
-            VerticalAlignment = VerticalAlignment.Center,
-            Children =
-            {
-                new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(11), ClipToBounds = true, Child = new Image { Source = WorkshopTheme.Emblem, Stretch = Stretch.UniformToFill } },
-                new TextBlock { Text = "Cards", FontSize = 15, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center },
-                new TextBlock { Text = "the card database", FontSize = 12.5, Foreground = B(WorkshopTheme.Faint), VerticalAlignment = VerticalAlignment.Center },
-            },
-        };
+        var brand = new TextBlock { Text = "The game's cards", FontSize = 15, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
         var rebuild = WorkshopTheme.Ghost(WorkshopTheme.IconText("check-circle", "Rebuild", 14), "Build the database again from your game folder and the card scripts");
         rebuild.Click += async (_, _) => await LoadAsync(rebuild: true);
         var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
         if (_options.Research)
         {
-            var pill = Badge("Research layer on", Color.Parse("#7aa7e0"), strong: true);
+            var pill = Badge("Research layer on", WorkshopTheme.Info, strong: true);
             ToolTip.SetTip(pill, "The developer layer: register rows, local notes, earlier-release markers" + (_options.CompareFolder is { } c ? $", texts of {c}" : "") + ". Never in a release build.");
             right.Children.Add(pill);
         }
@@ -359,8 +354,8 @@ internal sealed class CardsWindow : Window
             _graph.ShowMode(GraphPage.Around, n);
             _graph.Focus(n);
         };
-        _ctx.PlayScenario = scenario => _ = new ScenarioWindow(scenario, _options.GameFolder, _ctx.Research is not null ? _ctx.SourceRoot : null).ShowDialog(this);
-        _ctx.PlayBranch = card => _ = new ScenarioWindow(_ctx.Db, _ctx.SourceRoot, card, _options.GameFolder, research: _ctx.Research is not null).ShowDialog(this);
+        _ctx.PlayScenario = scenario => Dialog(new ScenarioWindow(scenario, _options.GameFolder, _ctx.Research is not null ? _ctx.SourceRoot : null));
+        _ctx.PlayBranch = card => Dialog(new ScenarioWindow(_ctx.Db, _ctx.SourceRoot, card, _options.GameFolder, research: _ctx.Research is not null));
         _ctx.OpenState = key =>
         {
             _state.Show(key);
@@ -376,6 +371,19 @@ internal sealed class CardsWindow : Window
     }
 
     /// <summary>Shows a view: graph, card or state.</summary>
+    // a dialog over the window the page is in (shown alone when the page is in none: the tests)
+    private void Dialog(Window dialog)
+    {
+        if (TopLevel.GetTopLevel(this) is Window owner)
+        {
+            _ = dialog.ShowDialog(owner);
+        }
+        else
+        {
+            dialog.Show();
+        }
+    }
+
     internal void ShowTab(string tab)
     {
         _tab(tab)?.Mark();

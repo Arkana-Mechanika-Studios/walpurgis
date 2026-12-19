@@ -32,7 +32,7 @@ public sealed class FormulaSaintFormTests
             RecordsTry.StartProcessForTests = start => { started.Add(start); return true; };
             await WorkshopWindowTests.Session.Value.Dispatch(() =>
             {
-                var window = new RecordsWindow(files.Root) { Width = 1500, Height = 1100 };
+                var window = new RecordsView(files.Root) { Width = 1500, Height = 1100 };
                 window.Show();
                 var game = Darklands.Content.GameData.For(files).Original.Formulas[Formula];
                 window.NewMod(folder);
@@ -111,7 +111,7 @@ public sealed class FormulaSaintFormTests
             RecordsTry.StartProcessForTests = start => { started.Add(start); return true; };
             await WorkshopWindowTests.Session.Value.Dispatch(() =>
             {
-                var window = new RecordsWindow(files.Root) { Width = 1500, Height = 1100 };
+                var window = new RecordsView(files.Root) { Width = 1500, Height = 1100 };
                 window.Show();
                 window.NewMod(folder);
                 window.ShowKind(RecordCatalogue.Kind("saint")!);

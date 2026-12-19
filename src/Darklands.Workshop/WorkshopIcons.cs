@@ -45,7 +45,26 @@ internal static class WorkshopIcons
         ["list"] = "M3 12h.01M3 18h.01M3 6h.01M8 12h13M8 18h13M8 6h13",
         ["code"] = "M16 18l6-6-6-6M8 6l-6 6 6 6",
         ["languages"] = "M5 8l6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6",
+        // the shell's sidebar (the mod's parts) and toolbar
+        ["home"] = "M3 10l9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 22V12h6v10",
+        ["cards"] = "M8 4h11a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM4 7v12a2 2 0 0 0 2 2",
+        ["road"] = "M8 3 4 21M16 3l4 18M12 4v2M12 10v3M12 17v3",
+        ["sword"] = "M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2",
+        ["person"] = Circle(12, 7, 4) + "M5 21v-2a7 7 0 0 1 14 0v2",
+        ["shield"] = "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z",
+        ["flask"] = "M10 2v7.5L4.3 19a2 2 0 0 0 1.7 3h12a2 2 0 0 0 1.7-3L14 9.5V2M8.5 2h7M7 16h10",
+        ["castle"] = "M4 21V8h3V5h3v3h4V5h3v3h3v13zM10 21v-5a2 2 0 0 1 4 0v5",
+        ["pin"] = "M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z" + Circle(12, 10, 3),
+        ["undo"] = "M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11",
+        ["redo"] = "M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13",
+        ["package"] = "M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8",
+        ["info"] = Circle(12, 12, 10) + "M12 16v-4M12 8h.01",
+        ["x-circle"] = Circle(12, 12, 10) + "M15 9l-6 6M9 9l6 6",
+        ["help"] = Circle(12, 12, 10) + "M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01",
     };
+
+    /// <summary>Is there an icon of that name (the tests: every part of the sidebar has one).</summary>
+    public static bool Has(string name) => Paths.ContainsKey(name);
 
     /// <summary>The icon <paramref name="name"/> at <paramref name="size"/> pixels, in the text's colour (or <paramref name="colour"/>).</summary>
     public static Control Make(string name, double size = 16, IBrush? colour = null)

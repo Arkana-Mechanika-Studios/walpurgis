@@ -24,6 +24,10 @@ internal sealed class WorkshopWindow : Window
     private readonly TextBlock _where = new() { VerticalAlignment = VerticalAlignment.Center, Foreground = WorkshopTheme.Brush(WorkshopTheme.ParchmentDim) };
     private readonly ContentControl _centre = new();
 
+    // the window's own bars (the start page's and the translation editor's); hidden while the mod shell shows, which has its own
+    private Border _top = new();
+    private Border _bottom = new();
+
     // over the editor, for a pack outside the game's packs (opened from elsewhere): the launcher will not list it; Add to the game
     private readonly Border _outside = new() { IsVisible = false };
     private readonly TextBlock _outsideText = new() { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
@@ -52,6 +56,8 @@ internal sealed class WorkshopWindow : Window
     public WorkshopWindow(WorkshopSettings settings, string[] args)
     {
         _settings = settings;
+        // the tips name files only with "Show file names" on (WSUI-4)
+        Shell.Tips.FileNames = settings.ShowFileNames;
         _checkPill = new Border
         {
             CornerRadius = new CornerRadius(9),
@@ -166,6 +172,7 @@ internal sealed class WorkshopWindow : Window
         topBar.Children.Add(right);
         topBar.Children.Add(brand);
         var top = new Border { Child = topBar, Background = WorkshopTheme.Brush(WorkshopTheme.Side), BorderBrush = WorkshopTheme.Brush(WorkshopTheme.Line), BorderThickness = new Thickness(0, 0, 0, 1) };
+        _top = top;
 
         _findings.Styles.Add(new Avalonia.Styling.Style(x => Avalonia.Styling.Selectors.OfType<ListBoxItem>(x))
         {
@@ -219,6 +226,7 @@ internal sealed class WorkshopWindow : Window
         };
         statusLine.Children.Add(_status);
         var bottom = new Border { Child = statusLine, Background = WorkshopTheme.Brush(WorkshopTheme.Side), BorderBrush = WorkshopTheme.Brush(WorkshopTheme.Line), BorderThickness = new Thickness(0, 1, 0, 0) };
+        _bottom = bottom;
 
         var add = WorkshopTheme.Outline(WorkshopTheme.IconText("folder", "Add to the game", 13));
         add.Click += (_, _) => _ = AddToTheGame();
@@ -269,6 +277,7 @@ internal sealed class WorkshopWindow : Window
             .Where(p => !WorkshopApp.IsSample(p.Folder)).ToList();
         var samples = PackCatalog.Find([WorkshopApp.SamplesFolder], [])
             .OrderBy(p => Array.IndexOf(SampleOrder, Path.GetFileName(p.Folder)) is var k and >= 0 ? k : SampleOrder.Length).ThenBy(p => p.Name, StringComparer.Ordinal).ToList();
+        var mods = Shell.ModCatalog.Find(_settings.RecentMods, RecordsPage.RecordsView.DefaultModsFolder);
         var page = new StartPage(packs, TemplateCount(), _game, _settings.RecentPacks.FirstOrDefault(p => !WorkshopApp.IsSample(p)))
         {
             Samples = samples,
@@ -281,20 +290,24 @@ internal sealed class WorkshopWindow : Window
             Link = address => _ = Launcher.LaunchUriAsync(new Uri(address)),
             OpenCards = OpenCards,
             OpenRecords = OpenRecords,
-            OpenPictures = OpenPictures,
-            OpenSounds = OpenSounds,
+            Mods = mods,
+            Examples = Shell.ModCatalog.Examples(WorkshopApp.ExamplesFolder),
+            NewMod = () => ShowShell(shell => _ = shell.AskNewMod()),
+            OpenModFolder = () => ShowShell(shell => _ = shell.AskOpenMod()),
+            OpenMod = folder => ShowShell(shell => OpenModIn(shell, () => shell.OpenMod(folder))),
+            OpenExample = example => ShowShell(shell => OpenModIn(shell, () => shell.OpenMod(Shell.ModCatalog.CopyOfExample(example, RecordsPage.RecordsView.DefaultModsFolder)))),
         };
         _startPacks = packs;
         _startPage = page;
-        _status.Text = packs.Count == 0 ? "No pack found yet."
-            : $"{packs.Count} pack{(packs.Count == 1 ? "" : "s")} · looking in the program's packs folder, the game's packs folder and the folders you opened";
+        _status.Text = $"{mods.Count} mod{(mods.Count == 1 ? "" : "s")} and {packs.Count} language pack{(packs.Count == 1 ? "" : "s")} found"
+            + " · looking in the game's mods and packs folders, the program's packs folder and the folders you opened";
         return page.Build();
     }
 
     private IReadOnlyList<PackSummary> _startPacks = [];
     private StartPage? _startPage;
 
-    /// <summary>The start page last built (the tests: its Tools buttons).</summary>
+    /// <summary>The start page last built (the tests: its buttons).</summary>
     internal StartPage? StartPageForTests => _startPage;
 
     /// <summary>The packs the start page lists (the tests).</summary>
@@ -349,10 +362,10 @@ internal sealed class WorkshopWindow : Window
         menu.Items.Add(Item("Paste result", "check", () => _ = PasteResult(), pack));
         menu.Items.Add(new Separator());
         menu.Items.Add(Item("Game folder…", "gamepad", () => _ = ChooseGame()));
-        menu.Items.Add(Item("Cards…", "list", OpenCards, _game is not null));
-        menu.Items.Add(Item("Records… (beta)", "list", OpenRecords, _game is not null));
-        menu.Items.Add(Item("Pictures… (beta)", "image", OpenPictures, _game is not null));
-        menu.Items.Add(Item("Sounds… (beta)", "music", OpenSounds, _game is not null));
+        menu.Items.Add(Item("New mod…", "plus", () => ShowShell(shell => _ = shell.AskNewMod()), _game is not null));
+        menu.Items.Add(Item("Open a mod…", "folder", () => ShowShell(shell => _ = shell.AskOpenMod()), _game is not null));
+        menu.Items.Add(Item("The game's cards as a map", "cards", OpenCards, _game is not null));
+        menu.Items.Add(Item("The game's records (read only)", "sword", OpenRecords, _game is not null));
         menu.Items.Add(new Separator());
         menu.Items.Add(Item("Translator's guide", "book", () => _ = Launcher.LaunchUriAsync(new Uri(ProjectLinks.TranslatorGuide))));
         menu.Items.Add(Item("Report a problem…", "alert", ReportProblem));
@@ -366,77 +379,96 @@ internal sealed class WorkshopWindow : Window
     private static readonly HashSet<string> ValueFlags = ["--game", CardsPage.CardsOptions.SourcesFlag, CardsPage.CardsOptions.StoreFlag, CardsPage.CardsOptions.CompareFlag, CardsPage.CardsOptions.LocalFlag];
 
     private readonly string[] _args = [];
-    private CardsPage.CardsWindow? _cards;
+    private Shell.ModShell? _shell;
 
-    // the Cards page (the card database: its graph, cards and world state), a window of its own beside the editor
-    private void OpenCards()
+    /// <summary>
+    /// Shows the mod shell (WSUI-2: one window for a mod, its parts in a sidebar) in place of the start page, made the first time;
+    /// then <paramref name="then"/> (a part to show, a mod to open). Without a game folder, nothing: the shell reads the player's game.
+    /// </summary>
+    private void ShowShell(Action<Shell.ModShell>? then = null)
     {
-        if (_cards is { IsVisible: true })
+        if (_game is null)
         {
-            _cards.Activate();
             return;
         }
-        _cards = new CardsPage.CardsWindow(CardsPage.CardsOptions.From(_args, _game, Environment.GetEnvironmentVariable));
-        _cards.Show();
+        if (_shell is null)
+        {
+            _shell = new Shell.ModShell(_game, _settings, () => CardsPage.CardsOptions.From(_args, _game, Environment.GetEnvironmentVariable));
+            _shell.Leave += LeaveShell;
+            _shell.ReportProblem += ReportProblem;
+            _shell.ModOpened += _ => _settings.Save();
+        }
+        _top.IsVisible = _bottom.IsVisible = false;
+        _outside.IsVisible = _otherGame.IsVisible = _checkPanel.IsVisible = false;
+        _centre.Content = _shell;
+        Title = WorkshopVersion.Label + (WorkshopVersion.IsBeta ? " (Beta)" : "") + " — Mods";
+        then?.Invoke(_shell);
     }
 
-    /// <summary>The Cards window (tests).</summary>
-    internal CardsPage.CardsWindow? CardsForTests => _cards;
+    // a mod opened from the start page; a folder that cannot be read said in the shell's status bar
+    private static void OpenModIn(Shell.ModShell shell, Action open)
+    {
+        try
+        {
+            open();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            shell.Say(e.Message, WorkshopTheme.Bad);
+        }
+    }
+
+    // back to the start page (the shell's "…" menu): the window's bars again, the start page built anew (its recent mods)
+    private void LeaveShell()
+    {
+        _top.IsVisible = _bottom.IsVisible = true;
+        _centre.Content = null;
+        UpdateState();
+    }
+
+    /// <summary>The mod shell, once shown (tests).</summary>
+    internal Shell.ModShell? ShellForTests => _shell;
+
+    /// <summary>The mod shell is the window's page (tests).</summary>
+    internal bool ShellShown => _shell is not null && _centre.Content == _shell;
+
+    // the game's cards as a map (the card database: its graph, cards and world state), a part of the shell
+    private void OpenCards() => ShowShell(shell => shell.Show(Shell.ShellPart.CardsKey));
+
+    /// <summary>The Cards page (tests).</summary>
+    internal CardsPage.CardsView? CardsForTests => _shell?.Cards;
 
     /// <summary>The Workshop's flag that opens the Records page at the start.</summary>
     internal const string RecordsFlag = "--records";
 
-    private RecordsPage.RecordsWindow? _records;
+    // the game's records (read only until a mod is opened), a part of the shell
+    private void OpenRecords() => ShowShell(shell => shell.Show(Shell.ShellPart.KindKey(shell.Records.Kind.Word)));
 
-    // the Records page (the game's records as the data layer serves them; read only, beta), a window of its own beside the editor
-    private void OpenRecords()
-    {
-        if (_game is null)
-        {
-            return;
-        }
-        if (_records is { IsVisible: true })
-        {
-            _records.Activate();
-            return;
-        }
-        _records = new RecordsPage.RecordsWindow(_game);
-        _records.Show();
-    }
-
-    /// <summary>The Records window (tests).</summary>
-    internal RecordsPage.RecordsWindow? RecordsForTests => _records;
+    /// <summary>The Records pages (tests).</summary>
+    internal RecordsPage.RecordsView? RecordsForTests => _shell?.Records;
 
     /// <summary>The Workshop's flags that open the Pictures and the Sounds page at the start.</summary>
     internal const string PicturesFlag = "--pictures", SoundsFlag = "--sounds";
 
-    private MediaPage.MediaWindow? _pictures;
-    private MediaPage.MediaWindow? _sounds;
+    // a mod's pictures or sounds, parts of the shell; without a mod open the shell says where they come from
+    private void OpenPictures() => OpenMedia(Shell.ShellPart.PicturesKey);
 
-    // the Pictures and Sounds pages (a mod's own pictures and sounds, beta), each a window of its own beside the editor
-    private void OpenPictures() => OpenMedia(ref _pictures, MediaPage.MediaKind.Pictures);
+    private void OpenSounds() => OpenMedia(Shell.ShellPart.SoundsKey);
 
-    private void OpenSounds() => OpenMedia(ref _sounds, MediaPage.MediaKind.Sounds);
-
-    private void OpenMedia(ref MediaPage.MediaWindow? window, MediaPage.MediaKind kind)
+    private void OpenMedia(string part) => ShowShell(shell =>
     {
-        if (_game is null)
+        if (shell.Project is null)
         {
+            shell.Say("Pictures and sounds belong to a mod: open one or make one (the … menu), then choose Pictures or Sounds in the sidebar.", WorkshopTheme.Muted);
             return;
         }
-        if (window is { IsVisible: true })
-        {
-            window.Activate();
-            return;
-        }
-        window = new MediaPage.MediaWindow(_game, kind);
-        window.Show();
-    }
+        shell.Show(part);
+    });
 
-    /// <summary>The Pictures and Sounds windows (tests).</summary>
-    internal MediaPage.MediaWindow? PicturesForTests => _pictures;
+    /// <summary>The Pictures and Sounds pages, once shown (tests).</summary>
+    internal MediaPage.MediaView? PicturesForTests => _shell?.Pictures;
 
-    internal MediaPage.MediaWindow? SoundsForTests => _sounds;
+    internal MediaPage.MediaView? SoundsForTests => _shell?.Sounds;
 
     // a problem report (WorkshopReport): the zip beside the program, its folder and the issue form opened; nothing is sent
     private void ReportProblem()
@@ -673,6 +705,11 @@ internal sealed class WorkshopWindow : Window
 
     private void OnKey(object? sender, Avalonia.Input.KeyEventArgs e)
     {
+        // the mod shell has its own keys (it handles them first); the editor's and the start page's are not for it
+        if (ShellShown || e.Handled)
+        {
+            return;
+        }
         var ctrl = e.KeyModifiers.HasFlag(Avalonia.Input.KeyModifiers.Control);
         if (_project is not null && _editor is not null && _editor.Key(e))
         {
@@ -746,7 +783,11 @@ internal sealed class WorkshopWindow : Window
             t.FontSize = 12;
             t.Foreground = WorkshopTheme.Brush(WorkshopTheme.Faint);
         }
-        if (_project is null)
+        if (ShellShown)
+        {
+            // the mod shell keeps the window until its "…" menu goes back to the start page
+        }
+        else if (_project is null)
         {
             _centre.Content = BuildStart();
         }

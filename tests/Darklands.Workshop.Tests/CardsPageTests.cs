@@ -398,7 +398,7 @@ public sealed class CardsPageShotsTests(CardDatabaseFixture fixture) : IClassFix
         var compare = Environment.GetEnvironmentVariable("DARKLANDS_WORKSHOP_COMPARE_DIR");
         await WorkshopWindowTests.Session.Value.Dispatch(() =>
         {
-            void Shot(CardsWindow window, string name)
+            void Shot(CardsView window, string name)
             {
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
                 if (shots is { Length: > 0 })
@@ -407,9 +407,9 @@ public sealed class CardsPageShotsTests(CardDatabaseFixture fixture) : IClassFix
                     window.CaptureRenderedFrame()?.Save(Path.Combine(shots, name + ".png"));
                 }
             }
-            CardsWindow Open(bool research)
+            CardsView Open(bool research)
             {
-                var window = new CardsWindow(new CardsOptions { SourceRoot = fixture.Sources, GameFolder = fixture.Game, Research = research, LocalFolder = research ? local : null, CompareFolder = research ? compare : null, LoadOnOpen = false })
+                var window = new CardsView(new CardsOptions { SourceRoot = fixture.Sources, GameFolder = fixture.Game, Research = research, LocalFolder = research ? local : null, CompareFolder = research ? compare : null, LoadOnOpen = false })
                 {
                     Width = 1600,
                     Height = 1000,
@@ -472,7 +472,7 @@ public sealed class CardsPageShotsTests(CardDatabaseFixture fixture) : IClassFix
 
             // stage 2: the what-if page and its diffs (in the shots folder's stage2 folder)
             var stage2 = shots is { Length: > 0 } ? Path.Combine(shots, "stage2") : null;
-            void Shot2(CardsWindow window, string name)
+            void Shot2(CardsView window, string name)
             {
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
                 if (stage2 is not null)

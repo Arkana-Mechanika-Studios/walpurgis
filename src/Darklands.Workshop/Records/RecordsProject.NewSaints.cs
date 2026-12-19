@@ -46,7 +46,7 @@ internal sealed partial class RecordsProject
             return (null, $"the played mods may add {NewSaints.MaxCount.ToString(CultureInfo.InvariantCulture)} saints in all");
         }
         _newSaints.Add(saint);
-        Dirty = true;
+        Recorded($"New saint {saint.Name}");
         return (saint, null);
     }
 
@@ -102,7 +102,7 @@ internal sealed partial class RecordsProject
     public bool RemoveNewSaint(string id)
     {
         var removed = _newSaints.RemoveAll(s => s.Id == id) > 0;
-        Dirty |= removed;
+        Recorded($"Removed the new saint {id}");
         return removed;
     }
 
@@ -128,7 +128,7 @@ internal sealed partial class RecordsProject
             return problems[0].Message;
         }
         _newSaints[at] = changed;
-        Dirty = true;
+        Recorded($"{changed.Name}: changed");
         return null;
     }
 

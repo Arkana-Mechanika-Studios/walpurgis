@@ -56,7 +56,7 @@ internal sealed partial class RecordsProject
             return (null, $"a new potion is also a new item, and the played mods may add {NewItems.MaxCount.ToString(CultureInfo.InvariantCulture)} items in all");
         }
         _newPotions.Add(potion);
-        Dirty = true;
+        Recorded($"New potion {potion.Name}");
         return (potion, null);
     }
 
@@ -143,7 +143,7 @@ internal sealed partial class RecordsProject
     public bool RemoveNewPotion(string id)
     {
         var removed = _newPotions.RemoveAll(p => p.Id == id) > 0;
-        Dirty |= removed;
+        Recorded($"Removed the new potion {id}");
         return removed;
     }
 
@@ -169,7 +169,7 @@ internal sealed partial class RecordsProject
             return problems[0].Message;
         }
         _newPotions[at] = changed;
-        Dirty = true;
+        Recorded($"{changed.Name}: changed");
         return null;
     }
 

@@ -2,12 +2,14 @@
 
 For modders. The game keeps what it knows about its world in **records**: one per item, city, place, formula, saint and
 enemy. This page lists every kind of record and every field in it, under the name a mod will use. It is the same list the
-Workshop shows on its **Records** page (the "…" menu, *Records… (beta)*, or start the Workshop with `--records`), where you can
-look at the game's own values, read from your game folder.
+Workshop shows under *Changes to the game* (with a mod open) or, read only, under the start page's *Look around the game ›
+The game's records* (or start the Workshop with `--records`), where you can look at the game's own values, read from your
+game folder.
 
 **A mod can change the items, the cities and the enemies** (release 1.3, beta): see [Changing records with a
 mod](#changing-records-with-a-mod) below. The other kinds can only be looked at so far. The format of a mod's record files is **provisional**: it may still
-change before the mod format is final, and the Records page is marked *Beta*.
+change before the mod format is final, and the Workshop is marked *Beta*. The Workshop shows each field under a plain label
+(the *?* beside it gives the name used here, its range and when a change counts; *All fields* lists the names below).
 
 ## How a record is named
 

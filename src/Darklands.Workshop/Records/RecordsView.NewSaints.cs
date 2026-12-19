@@ -15,7 +15,7 @@ namespace Darklands.Workshop.RecordsPage;
 /// at a city's church.
 /// </summary>
 // Not in the original: the Workshop's Records page.
-internal sealed partial class RecordsWindow
+internal sealed partial class RecordsView
 {
     // the texts of a new saint typed in a box, with their labels and the most letters each holds
     private static readonly IReadOnlyList<(string Field, string Label, int Length)> NewSaintTexts =
@@ -49,7 +49,7 @@ internal sealed partial class RecordsWindow
         var (saint, refused) = project.AddNewSaint(name, baseSaint);
         Say([refused is null ? ($"Added the new saint {saint!.Id}, praying as saint:{baseSaint.ToString(CultureInfo.InvariantCulture)}.", WorkshopTheme.Ok)
             : ("Not added: " + refused, WorkshopTheme.Bad)]);
-        ModButtons();
+        ModHasChanged();
         if (refused is null)
         {
             ShowSelected();
@@ -65,7 +65,7 @@ internal sealed partial class RecordsWindow
             return "no mod is open";
         }
         var refused = project.SetNewSaintText(id, field, text);
-        ModButtons();
+        ModHasChanged();
         return refused;
     }
 
@@ -86,7 +86,7 @@ internal sealed partial class RecordsWindow
             value = number;
         }
         var refused = project.SetNewSaintNumber(id, field, value);
-        ModButtons();
+        ModHasChanged();
         return refused;
     }
 
@@ -145,7 +145,7 @@ internal sealed partial class RecordsWindow
                     why.Text = refused;
                     return;
                 }
-                ModButtons();
+                ModHasChanged();
                 ShowSelected();
             }
         };
@@ -154,7 +154,7 @@ internal sealed partial class RecordsWindow
         {
             project.RemoveNewSaint(saint.Id);
             Say([($"Removed the new saint {saint.Id}.", WorkshopTheme.Muted)]);
-            ModButtons();
+            ModHasChanged();
             ShowSelected();
         };
 

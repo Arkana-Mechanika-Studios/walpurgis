@@ -14,15 +14,17 @@ using Darklands.Workshop.Text;
 namespace Darklands.Workshop;
 
 /// <summary>
-/// The Workshop's start page (W-0 polish, the approved design): the project's banner (its emblem, the launcher's painting and
-/// wordmark, the version, its links), then the translation packs found on this computer with their progress, the last one opened
-/// first, and the actions: filter, open another folder, new pack; under them the samples, and the Tools (the Cards and Records
-/// pages). With no game folder or no pack, it says what to do.
+/// The Workshop's start page (W-0 polish; release 1.3, the review's §4.4): the project's banner (its emblem, the launcher's painting
+/// and wordmark, the version, its links), then two doors side by side. "Make a mod": New mod…, Open a mod…, the mods opened lately
+/// and those in the game's mods folder, and the example mods to learn from (opened as a copy). "Translate the game": the translation
+/// packs found on this computer with their progress, the last one opened first, and the actions (filter, open another folder, new
+/// pack), then the samples. Under both, "Look around the game": the game's cards as a map and its records, read only. With no game
+/// folder, it says what to do.
 /// </summary>
 // Not in the original: the 1.1 Workshop.
 internal sealed class StartPage
 {
-    private const double Column = 920;
+    private const double Column = 1640;
     private static readonly FontFamily Gothic = new("avares://WalpurgisWorkshop/Assets/Fonts#Grenze Gotisch");
     private static readonly FontFamily Grenze = new("avares://WalpurgisWorkshop/Assets/Fonts#Grenze");
 
@@ -57,19 +59,34 @@ internal sealed class StartPage
     /// <summary>Starts a pack from a sample (its folder): a copy in the game's packs/languages, under a name asked, opened.</summary>
     public Action<string>? StartFromSample { get; init; }
 
-    /// <summary>Opens the Cards page (the Tools section; also in the menu).</summary>
+    /// <summary>Opens the game's cards as a map (Look around the game; also in the menu).</summary>
     public Action? OpenCards { get; init; }
 
-    /// <summary>Opens the Records page (the Tools section; also in the menu).</summary>
+    /// <summary>Opens the game's records, read only (Look around the game; also in the menu).</summary>
     public Action? OpenRecords { get; init; }
 
-    /// <summary>Opens the Pictures page (the Tools section; also in the menu).</summary>
-    public Action? OpenPictures { get; init; }
+    /// <summary>The mods listed under Make a mod: opened lately, then those in the game's mods folder.</summary>
+    public IReadOnlyList<Shell.ModSummary> Mods { get; init; } = [];
 
-    /// <summary>Opens the Sounds page (the Tools section; also in the menu).</summary>
-    public Action? OpenSounds { get; init; }
+    /// <summary>The example mods offered under Make a mod.</summary>
+    public IReadOnlyList<Shell.ExampleMod> Examples { get; init; } = [];
 
-    /// <summary>The Tools section's Open buttons, by tool ("Cards", "Records"), for the tests.</summary>
+    /// <summary>New mod…: the form, then the mod made and opened.</summary>
+    public Action? NewMod { get; init; }
+
+    /// <summary>Open a mod…: a folder with a mod.json, opened.</summary>
+    public Action? OpenModFolder { get; init; }
+
+    /// <summary>Opens a mod listed (its folder).</summary>
+    public Action<string>? OpenMod { get; init; }
+
+    /// <summary>Opens an example (its folder) as a copy in the game's mods folder.</summary>
+    public Action<string>? OpenExample { get; init; }
+
+    /// <summary>
+    /// The page's buttons by name, for the tests: "New mod", "Open a mod", "Cards", "Records", "mod:&lt;folder&gt;",
+    /// "example:&lt;folder&gt;".
+    /// </summary>
     internal Dictionary<string, Button> ToolButtons { get; } = [];
 
     public StartPage(IReadOnlyList<PackSummary> packs, int total, string? game, string? last)
@@ -85,59 +102,27 @@ internal sealed class StartPage
     /// <summary>The page.</summary>
     public Control Build()
     {
-        var body = new StackPanel { Width = Column, Margin = new Thickness(0, 24, 0, 24), HorizontalAlignment = HorizontalAlignment.Center };
+        var body = new StackPanel { MaxWidth = Column, Margin = new Thickness(40, 24, 40, 24), HorizontalAlignment = HorizontalAlignment.Stretch };
         if (_game is null)
         {
-            body.Children.Add(Callout("Find your game first", "The Workshop reads the texts from your own Darklands. Choose the folder that holds DARKLAND.EXE.",
-                "Choose the game folder…", ChooseGame));
+            body.Children.Add(Callout("Find your game first", "The Workshop reads your own Darklands: its texts for a translation, its records and cards for a mod. Choose the folder that holds DARKLAND.EXE.",
+                "Choose the game folder…", ChooseGame, Shell.Tips.ChooseGame));
         }
         // a game older than the Workshop needs (WorkshopVersion.NeedsGame): said in words, before Play in game is tried
         if (WorkshopApp.OlderGame() is { } older)
         {
-            body.Children.Add(Callout("Update the game to play your pack", older, "Open the releases page", () => Link(ProjectLinks.Releases)));
+            body.Children.Add(Callout("Update the game to play your pack", older, "Open the releases page", () => Link(ProjectLinks.Releases), Shell.Tips.Releases));
         }
-        var head = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto"), Margin = new Thickness(0, 0, 0, 16) };
-        head.Children.Add(new StackPanel
+        // the two doors side by side, as tall as the taller
+        var doors = new Grid { ColumnDefinitions = new ColumnDefinitions("*,24,*") };
+        var translate = Shell.Tips.Set(Door("globe", "Translate the game", "A language pack: every card, screen and name of the game in your language, with a preview as the game draws it.", TranslateContent()), Shell.Tips.TranslateDoor);
+        Grid.SetColumn(translate, 2);
+        doors.Children.Add(Shell.Tips.Set(Door("cards", "Make a mod", "New items, saints and enemies, cards with their own story, pictures and sounds; or change the game's prices and bands.", ModContent()), Shell.Tips.ModDoor));
+        doors.Children.Add(translate);
+        body.Children.Add(doors);
+        if (OpenCards is not null || OpenRecords is not null)
         {
-            Children =
-            {
-                new TextBlock { Text = "Translation packs", FontSize = 15, FontWeight = FontWeight.SemiBold },
-                new TextBlock { Text = "Pick up where you left off, or start a new language.", FontSize = 12, Foreground = WorkshopTheme.Brush(WorkshopTheme.Muted), Margin = new Thickness(0, 2, 0, 0) },
-                GuideLink(),
-            },
-        });
-        Grid.SetColumn(_filter, 1);
-        _filter.Margin = new Thickness(0, 0, 12, 0);
-        head.Children.Add(_filter);
-        var open = WorkshopTheme.Outline(WorkshopTheme.IconText("folder", "Open folder…", 14));
-        open.Click += (_, _) => OpenFolder();
-        open.Margin = new Thickness(0, 0, 8, 0);
-        open.IsEnabled = _game is not null;
-        Grid.SetColumn(open, 2);
-        head.Children.Add(open);
-        var create = WorkshopTheme.Primary(WorkshopTheme.IconText("plus", "New pack", 14));
-        create.Click += (_, _) => NewPack();
-        create.IsEnabled = _game is not null;
-        Grid.SetColumn(create, 3);
-        head.Children.Add(create);
-        body.Children.Add(head);
-        body.Children.Add(new Border
-        {
-            BorderBrush = WorkshopTheme.Brush(WorkshopTheme.Line),
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(10),
-            Background = WorkshopTheme.Brush(WorkshopTheme.Side),
-            ClipToBounds = true,
-            Child = _rows,
-        });
-        FillRows();
-        if (Samples.Count > 0)
-        {
-            body.Children.Add(SamplesSection());
-        }
-        if (OpenCards is not null || OpenRecords is not null || OpenPictures is not null || OpenSounds is not null)
-        {
-            body.Children.Add(ToolsSection());
+            body.Children.Add(LookAround());
         }
         var page = new DockPanel();
         var banner = Banner();
@@ -145,6 +130,152 @@ internal sealed class StartPage
         page.Children.Add(banner);
         page.Children.Add(new ScrollViewer { Content = body });
         return page;
+    }
+
+    // one door: its icon and title, a line on what it makes, its content
+    private static Border Door(string icon, string title, string words, Control content) => new()
+    {
+        BorderBrush = WorkshopTheme.Brush(WorkshopTheme.Line),
+        BorderThickness = new Thickness(1),
+        CornerRadius = new CornerRadius(12),
+        Background = WorkshopTheme.Brush(WorkshopTheme.Surface),
+        Padding = new Thickness(26, 22),
+        Child = new StackPanel
+        {
+            Children =
+            {
+                new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Spacing = 12,
+                    Children =
+                    {
+                        WorkshopIcons.Make(icon, 20, WorkshopTheme.Brush(WorkshopTheme.Accent)),
+                        new TextBlock { Text = title, FontSize = 22, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center },
+                    },
+                },
+                new TextBlock { Text = words, FontSize = 14, Foreground = WorkshopTheme.Brush(WorkshopTheme.Muted), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 16) },
+                content,
+            },
+        },
+    };
+
+    // Make a mod: New mod…, Open a mod…; the mods; the examples to learn from
+    private Control ModContent()
+    {
+        var create = WorkshopTheme.Primary(WorkshopTheme.IconText("plus", "New mod…", 15));
+        create.IsEnabled = _game is not null && NewMod is not null;
+        create.Click += (_, _) => NewMod?.Invoke();
+        Shell.Tips.Set(create, Shell.Tips.NeedsGame(Shell.Tips.MenuNewMod, _game is not null));
+        var open = WorkshopTheme.Outline(WorkshopTheme.IconText("folder", "Open a mod…", 15));
+        open.IsEnabled = _game is not null && OpenModFolder is not null;
+        open.Click += (_, _) => OpenModFolder?.Invoke();
+        Shell.Tips.Set(open, Shell.Tips.NeedsGame(Shell.Tips.StartOpenMod, _game is not null));
+        ToolButtons["New mod"] = create;
+        ToolButtons["Open a mod"] = open;
+        var content = new StackPanel { Children = { new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { create, open } } } };
+        var rows = new StackPanel { Margin = new Thickness(0, 16, 0, 0) };
+        for (var k = 0; k < Mods.Count; k++)
+        {
+            var row = ModRow(Mods[k]);
+            rows.Children.Add(k < Mods.Count - 1 ? Lined(row) : row);
+        }
+        if (Mods.Count == 0)
+        {
+            rows.Children.Add(new TextBlock { Text = "No mod yet: New mod… makes one, or learn from an example.", FontSize = 14, Foreground = WorkshopTheme.Brush(WorkshopTheme.Helper), Margin = new Thickness(0, 4) });
+        }
+        content.Children.Add(new Border { BorderBrush = WorkshopTheme.Brush(WorkshopTheme.Line), BorderThickness = new Thickness(0, 1, 0, 0), Margin = new Thickness(0, 16, 0, 0), Child = rows });
+        if (Examples.Count > 0)
+        {
+            content.Children.Add(new TextBlock { Text = "Learn from an example (opened as a copy, yours to change):", FontSize = 14, Foreground = WorkshopTheme.Brush(WorkshopTheme.Muted), Margin = new Thickness(0, 20, 0, 10) });
+            var chips = new WrapPanel { ItemSpacing = 8, LineSpacing = 8 };
+            foreach (var example in Examples)
+            {
+                var chip = WorkshopTheme.Outline(new TextBlock { Text = $"{example.Name} · {example.Shows}", FontSize = 13.5 });
+                chip.CornerRadius = new CornerRadius(16);
+                chip.Padding = new Thickness(12, 5);
+                chip.IsEnabled = _game is not null && OpenExample is not null;
+                chip.Click += (_, _) => OpenExample?.Invoke(example.Folder);
+                Shell.Tips.Set(chip, Shell.Tips.NeedsGame(Shell.Tips.Example, _game is not null));
+                ToolButtons["example:" + example.Folder] = chip;
+                chips.Children.Add(chip);
+            }
+            content.Children.Add(chips);
+        }
+        return content;
+    }
+
+    // one mod: its name, its folder and when it changed; a click opens it
+    private Control ModRow(Shell.ModSummary mod)
+    {
+        var row = new DockPanel { Margin = new Thickness(0, 8) };
+        var when = new TextBlock { Text = When(mod.Changed), FontSize = 13, Foreground = WorkshopTheme.Brush(WorkshopTheme.Helper), VerticalAlignment = VerticalAlignment.Center };
+        DockPanel.SetDock(when, Dock.Right);
+        row.Children.Add(when);
+        var icon = WorkshopIcons.Make("cards", 16, WorkshopTheme.Brush(WorkshopTheme.Muted));
+        icon.Margin = new Thickness(0, 0, 14, 0);
+        DockPanel.SetDock(icon, Dock.Left);
+        row.Children.Add(icon);
+        row.Children.Add(new StackPanel
+        {
+            Children =
+            {
+                new TextBlock { Text = mod.Name, FontSize = 15, FontWeight = FontWeight.SemiBold },
+                new TextBlock { Text = $"{Short(mod.Folder)} · {mod.Version}", FontSize = 13, Foreground = WorkshopTheme.Brush(WorkshopTheme.Helper), TextTrimming = TextTrimming.CharacterEllipsis },
+            },
+        });
+        var button = new Button
+        {
+            Content = row,
+            Background = Brushes.Transparent,
+            BorderThickness = new Thickness(0),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Padding = new Thickness(4, 0),
+            IsEnabled = _game is not null && OpenMod is not null,
+        };
+        Shell.Tips.Set(button, Shell.Tips.RecentMod(mod.Name, mod.Folder, button.IsEnabled));
+        button.Click += (_, _) => OpenMod?.Invoke(mod.Folder);
+        ToolButtons["mod:" + mod.Folder] = button;
+        return button;
+    }
+
+    // Translate the game: the packs (their filter, open, new), the samples
+    private Control TranslateContent()
+    {
+        var head = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*,Auto"), Margin = new Thickness(0, 0, 0, 16) };
+        var create = WorkshopTheme.Primary(WorkshopTheme.IconText("plus", "New language pack…", 15));
+        create.Click += (_, _) => NewPack();
+        create.IsEnabled = _game is not null;
+        Shell.Tips.Set(create, Shell.Tips.NeedsGame(Shell.Tips.NewPack, _game is not null));
+        create.Margin = new Thickness(0, 0, 10, 0);
+        head.Children.Add(create);
+        var open = WorkshopTheme.Outline(WorkshopTheme.IconText("folder", "Open a pack…", 15));
+        open.Click += (_, _) => OpenFolder();
+        open.IsEnabled = _game is not null;
+        Shell.Tips.Set(open, Shell.Tips.NeedsGame(Shell.Tips.OpenPack, _game is not null));
+        Grid.SetColumn(open, 1);
+        head.Children.Add(open);
+        _filter.Width = 200;
+        Grid.SetColumn(_filter, 3);
+        head.Children.Add(_filter);
+        var content = new StackPanel { Children = { head, GuideLink() } };
+        content.Children.Add(new Border
+        {
+            BorderBrush = WorkshopTheme.Brush(WorkshopTheme.Line),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(10),
+            Background = WorkshopTheme.Brush(WorkshopTheme.Side),
+            ClipToBounds = true,
+            Margin = new Thickness(0, 10, 0, 0),
+            Child = _rows,
+        });
+        FillRows();
+        if (Samples.Count > 0)
+        {
+            content.Children.Add(SamplesSection());
+        }
+        return content;
     }
 
     // ---------------------------------------------------------------- the banner
@@ -178,7 +309,7 @@ internal sealed class StartPage
                 GradientStops = { new GradientStop(A(.9), 0), new GradientStop(A(0), .55) },
             },
         });
-        var inner = new Grid { Width = Column, HorizontalAlignment = HorizontalAlignment.Center, ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
+        var inner = new Grid { MaxWidth = Column, Margin = new Thickness(40, 0), ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
         var emblem = new Border
         {
             Width = 88,
@@ -225,9 +356,8 @@ internal sealed class StartPage
             Margin = new Thickness(0, 6, 0, 0),
             Children =
             {
-                new TextBlock { Text = "Workshop · translations and packs", FontSize = 12.5, Foreground = WorkshopTheme.Brush(WorkshopTheme.Muted) },
-                WorkshopTheme.BetaBadge(),
-                new TextBlock { Text = Versions(), FontSize = 12.5, Foreground = WorkshopTheme.Brush(WorkshopTheme.Faint) },
+                new TextBlock { Text = "Workshop · mods and translations", FontSize = 12.5, Foreground = WorkshopTheme.Brush(WorkshopTheme.Muted) },
+                new TextBlock { Text = Versions(), FontSize = 12.5, Foreground = WorkshopTheme.Brush(WorkshopTheme.Helper) },
             },
         });
         Grid.SetColumn(words, 1);
@@ -235,9 +365,9 @@ internal sealed class StartPage
         var links = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
         foreach (var (icon, address, tip) in new[]
         {
-            ("globe", ProjectLinks.Website, "The project's website"),
-            ("github", ProjectLinks.Repository, "GitHub: the source, the releases and problem reports"),
-            ("chat", ProjectLinks.Discord, "Discord: questions and help"),
+            ("globe", ProjectLinks.Website, Shell.Tips.Website),
+            ("github", ProjectLinks.Repository, Shell.Tips.GitHub),
+            ("chat", ProjectLinks.Discord, Shell.Tips.Discord),
         })
         {
             var button = WorkshopTheme.Ghost(WorkshopIcons.Make(icon, 16), tip);
@@ -367,7 +497,10 @@ internal sealed class StartPage
                 new TextBlock { Text = (pack.Author is { Length: > 0 } a ? a + " · " : "") + Short(pack.Folder), FontSize = 12, Foreground = WorkshopTheme.Brush(WorkshopTheme.Faint), TextTrimming = TextTrimming.CharacterEllipsis },
             },
         };
-        ToolTip.SetTip(name, pack.Folder);
+        if (Shell.Tips.FileNames)
+        {
+            ToolTip.SetTip(name, pack.Folder);
+        }
         Grid.SetColumn(name, 1);
         row.Children.Add(name);
         var share = _total > 0 ? Math.Clamp((double)pack.Translated / _total, 0, 1) : 0;
@@ -417,7 +550,7 @@ internal sealed class StartPage
             BorderThickness = new Thickness(last ? 2 : 0, 0, 0, 0),
             Cursor = new Cursor(StandardCursorType.Hand),
         };
-        ToolTip.SetTip(cell, last ? "Continue with this pack (Enter)" : "Open this pack");
+        Shell.Tips.Set(cell, Shell.Tips.Pack(pack.Name, last));
         cell.PointerEntered += (_, _) => cell.Background = WorkshopTheme.Brush(last ? Color.FromArgb(0x38, 0xC9, 0xA2, 0x4A) : WorkshopTheme.Hover);
         cell.PointerExited += (_, _) => cell.Background = last ? WorkshopTheme.Brush(WorkshopTheme.AccentSoft) : Brushes.Transparent;
         cell.PointerPressed += (_, e) =>
@@ -443,7 +576,7 @@ internal sealed class StartPage
             Margin = new Thickness(0, 4, 0, 0),
             HorizontalAlignment = HorizontalAlignment.Left,
         };
-        ToolTip.SetTip(link, "Step by step, for translators who are not programmers (also in the Workshop's docs folder, TRANSLATING.md)");
+        Shell.Tips.Set(link, Shell.Tips.TranslatorGuide);
         link.PointerPressed += (_, e) =>
         {
             if (e.GetCurrentPoint(link).Properties.IsLeftButtonPressed)
@@ -519,112 +652,66 @@ internal sealed class StartPage
             },
         });
         var name = new TextBlock { Text = sample.Name, FontSize = 13, Foreground = WorkshopTheme.Brush(WorkshopTheme.Muted), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
-        ToolTip.SetTip(name, sample.Folder);
+        if (Shell.Tips.FileNames)
+        {
+            ToolTip.SetTip(name, sample.Folder);
+        }
         Grid.SetColumn(name, 1);
         row.Children.Add(name);
         var play = WorkshopTheme.Outline(WorkshopTheme.IconText("play", "Play", 13));
         play.IsEnabled = _game is not null && PlaySample is not null;
         play.VerticalAlignment = VerticalAlignment.Center;
         play.Click += (_, _) => PlaySample?.Invoke(sample.Folder);
-        ToolTip.SetTip(play, "Start the game with this sample, at the church (a Quick Start party; its test saves are kept apart from your games)");
+        Shell.Tips.Set(play, Shell.Tips.NeedsGame(Shell.Tips.PlaySample, _game is not null));
         Grid.SetColumn(play, 2);
         row.Children.Add(play);
         var start = WorkshopTheme.Primary(WorkshopTheme.IconText("plus", "Start from this sample", 13));
         start.IsEnabled = _game is not null && StartFromSample is not null;
         start.VerticalAlignment = VerticalAlignment.Center;
         start.Click += (_, _) => StartFromSample?.Invoke(sample.Folder);
-        ToolTip.SetTip(start, "Your own pack, starting as a copy of this sample in the game's packs\\languages folder (you name it); the sample stays as it is");
+        Shell.Tips.Set(start, Shell.Tips.NeedsGame(Shell.Tips.StartFromSample, _game is not null));
         Grid.SetColumn(start, 3);
         row.Children.Add(start);
         return row;
     }
 
-    // the Workshop's other tools, each a window of its own beside the editor (the same as the menu's Cards… and Records…); they read
-    //   the player's own game, so without one their buttons are off
-    private Control ToolsSection()
+    // Look around the game: the game's cards as a map and its records, read only (both open without a mod; they read the player's
+    //   own game, so without one their buttons are off)
+    private Control LookAround()
     {
-        var section = new StackPanel { Margin = new Thickness(0, 28, 0, 0) };
-        section.Children.Add(new TextBlock { Text = "Tools", FontSize = 15, FontWeight = FontWeight.SemiBold });
-        section.Children.Add(new TextBlock
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
+        row.Children.Add(new TextBlock { Text = "Look around the game", FontSize = 15, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
+        void Tool(string name, string icon, string words, Action? open, string tip)
         {
-            Text = "For mod makers: see how the game's cards lead to one another, change its items, cities and enemies, or give a mod's cards pictures and sounds of their own.",
-            FontSize = 12,
-            Foreground = WorkshopTheme.Brush(WorkshopTheme.Muted),
-            TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(0, 2, 0, 12),
-        });
-        var rows = new StackPanel();
-        var tools = new List<(string Name, string Icon, string Text, Action? Open, bool Beta)>
-        {
-            ("Cards", "list", "The game's cards as a map: which card leads to which, what each one asks and changes.", OpenCards, false),
-            ("Records", "braces", "Change the game's items, cities and enemies for a mod: prices, weights, shops, a tougher band. Check it as the game would, "
-                + "try it in the game at a city's shop, and pack it to share.", OpenRecords, true),
-            ("Pictures", "image", "A mod's own pictures for its cards: see each as the game will draw it, at 320x200 in the game's colours and "
-                + "as large as you made it. Check them and pack the mod.", OpenPictures, true),
-            ("Sounds", "music", "A mod's own music and sounds for its cards: where the cards play them, how long they are, the line a card "
-                + "needs. Check them and pack the mod.", OpenSounds, true),
-        };
-        tools.RemoveAll(t => t.Open is null);
-        for (var k = 0; k < tools.Count; k++)
-        {
-            var row = ToolRow(tools[k].Name, tools[k].Icon, tools[k].Text, tools[k].Open!, tools[k].Beta);
-            rows.Children.Add(k < tools.Count - 1 ? Lined(row) : row);
+            if (open is null)
+            {
+                return;
+            }
+            var button = WorkshopTheme.Outline(WorkshopTheme.IconText(icon, words, 14));
+            button.IsEnabled = _game is not null;
+            button.Click += (_, _) => open();
+            Shell.Tips.Set(button, Shell.Tips.NeedsGame(tip, _game is not null));
+            ToolButtons[name] = button;
+            row.Children.Add(button);
         }
-        section.Children.Add(new Border
+        Tool("Cards", "cards", "The game's cards as a map", OpenCards, Shell.Tips.MenuGameCards);
+        Tool("Records", "sword", "The game's records (read only)", OpenRecords, Shell.Tips.GameRecords);
+        row.Children.Add(new TextBlock { Text = "Both open without a mod; open a mod to change things.", FontSize = 14, Foreground = WorkshopTheme.Brush(WorkshopTheme.Helper), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) });
+        return new Border
         {
             BorderBrush = WorkshopTheme.Brush(WorkshopTheme.Line),
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(10),
-            Background = WorkshopTheme.Brush(WorkshopTheme.Side),
-            ClipToBounds = true,
-            Child = rows,
-        });
-        return section;
-    }
-
-    // one tool: its icon, its name (with a beta badge), a sentence on what it does, and its Open button
-    private Control ToolRow(string name, string icon, string text, Action open, bool beta)
-    {
-        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 12, Margin = new Thickness(16, 12) };
-        row.Children.Add(new Border
-        {
-            Width = 28,
-            Height = 28,
-            CornerRadius = new CornerRadius(7),
-            Background = WorkshopTheme.Brush(WorkshopTheme.Raised),
-            VerticalAlignment = VerticalAlignment.Center,
-            Child = WorkshopIcons.Make(icon, 15, WorkshopTheme.Brush(WorkshopTheme.Muted)),
-        });
-        var title = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { new TextBlock { Text = name, FontSize = 13, FontWeight = FontWeight.SemiBold } } };
-        if (beta)
-        {
-            title.Children.Add(WorkshopTheme.BetaBadge());
-        }
-        var words = new StackPanel
-        {
-            VerticalAlignment = VerticalAlignment.Center,
-            Children =
-            {
-                title,
-                new TextBlock { Text = text, FontSize = 12, Foreground = WorkshopTheme.Brush(WorkshopTheme.Muted), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) },
-            },
+            CornerRadius = new CornerRadius(12),
+            Background = WorkshopTheme.Brush(WorkshopTheme.Surface),
+            Padding = new Thickness(26, 14),
+            Margin = new Thickness(0, 24, 0, 0),
+            Child = row,
         };
-        Grid.SetColumn(words, 1);
-        row.Children.Add(words);
-        var button = WorkshopTheme.Outline(WorkshopTheme.IconText("arrow-right", "Open " + name, 13));
-        button.IsEnabled = _game is not null;
-        button.VerticalAlignment = VerticalAlignment.Center;
-        button.Click += (_, _) => open();
-        ToolTip.SetTip(button, _game is null ? "Choose the game folder first: this tool reads your own game" : $"The {name} page, in a window of its own");
-        Grid.SetColumn(button, 2);
-        row.Children.Add(button);
-        ToolButtons[name] = button;
-        return row;
     }
 
-    private Control Callout(string title, string text, string action, Action run)
+    private Control Callout(string title, string text, string action, Action run, string tip)
     {
-        var button = WorkshopTheme.Primary(new TextBlock { Text = action });
+        var button = Shell.Tips.Set(WorkshopTheme.Primary(new TextBlock { Text = action }), tip);
         button.Click += (_, _) => run();
         return new Border
         {

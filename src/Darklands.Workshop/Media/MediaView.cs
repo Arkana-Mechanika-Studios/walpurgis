@@ -15,7 +15,7 @@ using static Darklands.Workshop.CardsPage.CardsUi;
 
 namespace Darklands.Workshop.MediaPage;
 
-/// <summary>Which of the two media pages a <see cref="MediaWindow"/> is.</summary>
+/// <summary>Which of the two media pages a <see cref="MediaView"/> is.</summary>
 public enum MediaKind
 {
     /// <summary>The Pictures page: a mod's own card pictures.</summary>
@@ -26,44 +26,34 @@ public enum MediaKind
 }
 
 /// <summary>
-/// The Workshop's Pictures and Sounds pages (release 1.3, beta), each a window of its own, for a mod's own files
+/// The Workshop's Pictures and Sounds pages (release 1.3, beta), pages of the shell (WSUI-2), for a mod's own files
 /// (docs/MODS.md "Pictures", "sound"). With a mod open (Open mod…), the Pictures page lists its PNG files and shows each as the
 /// game will: the 320x200 picture the game makes from it (what the replay, plain screenshots and the "matched" setting show),
 /// the card window with the text of a card that uses it, and the large picture itself; the Sounds page lists its sound files with
 /// their length and where the cards play them, and plays one in the system's player. Both import a file into the mod's folder,
-/// copy the line a card needs in its mod.json, check the files as the game will use them, and pack the mod.
+/// copy the line a card needs in its mod.json, and check the files as the game will use them. What the page says goes to the
+/// shell (<see cref="Said"/>); the shell's toolbar saves, checks and packs the whole mod.
 /// </summary>
 /// <remarks>Not in the original: the Workshop's media pages. They write only into the mod's folder (an imported file, the zip beside it).</remarks>
-internal sealed class MediaWindow : Window
+internal sealed class MediaView : UserControl
 {
     private readonly MediaKind _kind;
     private readonly string _gameFolder;
     private readonly CardRenderer _renderer;
-    private readonly TextBlock _modLabel = new() { FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center, Foreground = B(WorkshopTheme.Muted), Text = "no mod open" };
-    private readonly StackPanel _status = new() { Spacing = 2 };
-    private readonly Border _statusBar;
     private readonly Button _import;
-    private readonly Button _check = WorkshopTheme.Outline(new TextBlock { Text = "Check" });
-    private readonly Button _pack = WorkshopTheme.Primary(new TextBlock { Text = "Pack…" });
+    private IReadOnlyList<string> _said = [];
     private readonly ListBox _files = new() { Background = Brushes.Transparent };
     private readonly ContentControl _detail = new();
     private RecordsPage.RecordsProject? _project;
 
-    public MediaWindow(string gameFolder, MediaKind kind)
+    public MediaView(string gameFolder, MediaKind kind)
     {
         _kind = kind;
         _gameFolder = gameFolder;
         _renderer = new CardRenderer(new GameFiles(gameFolder));
-        _statusBar = new Border { Background = B(WorkshopTheme.Surface), Padding = new Thickness(14, 8), IsVisible = false, Child = _status };
-        _import = WorkshopTheme.Ghost(new TextBlock { Text = "Import…" }, kind == MediaKind.Pictures
-            ? "Copy a PNG picture into the mod's pictures folder"
-            : "Copy a sound file (.ogg, .wav or .mid) into the mod's sound folder");
+        _import = WorkshopTheme.Outline(WorkshopTheme.IconText("plus", kind == MediaKind.Pictures ? "Import a picture…" : "Import a sound…", 14));
         FontFamily = WorkshopTheme.UiFont;
         FontSize = 13;
-        Title = $"{Darklands.Platform.ProgramNames.Workshop} · {PageName}";
-        Icon = WorkshopTheme.Icon();
-        Width = 1280;
-        Height = 860;
         Background = B(WorkshopTheme.Bg);
         Foreground = B(WorkshopTheme.Text);
         Content = Build();
@@ -79,8 +69,14 @@ internal sealed class MediaWindow : Window
     /// <summary>The mod's media as read when it was opened or last changed (null: no mod).</summary>
     internal ModMedia? Media { get; private set; }
 
-    /// <summary>The lines the status strip shows (the tests).</summary>
-    internal IReadOnlyList<string> Status => [.. _status.Children.OfType<TextBlock>().Select(t => t.Text ?? "")];
+    /// <summary>What the page said last, as plain lines (the tests).</summary>
+    internal IReadOnlyList<string> Status => _said;
+
+    /// <summary>Raised with each thing the page says (the shell shows it: status bar, problems panel).</summary>
+    internal event Action<Shell.ShellReport>? Said;
+
+    /// <summary>Raised when the mod's files change (an import): the shell's counts follow.</summary>
+    internal event Action? ModChanged;
 
     /// <summary>The names listed (the tests).</summary>
     internal IReadOnlyList<string> Listed => _kind == MediaKind.Pictures
@@ -90,13 +86,22 @@ internal sealed class MediaWindow : Window
     /// <summary>The previews shown for the picture chosen (the tests): the card window, the 320x200 picture, the large one.</summary>
     internal (ArgbImage? Card, ArgbImage? Small, string? Large) Previews { get; private set; }
 
-    /// <summary>Opens a mod folder (one with a mod.json) (the tests and Open mod…).</summary>
+    /// <summary>Opens a mod folder (one with a mod.json) on this page alone (the tests).</summary>
     internal void OpenMod(string folder)
     {
-        _project = RecordsPage.RecordsProject.Open(folder, GameData.For(new GameFiles(_gameFolder)));
-        Reload();
+        Use(RecordsPage.RecordsProject.Open(folder, GameData.For(new GameFiles(_gameFolder))));
         Say([($"Opened {folder}: {Listed.Count} {(_kind == MediaKind.Pictures ? "picture(s)" : "sound(s)")}.", WorkshopTheme.Muted)]);
     }
+
+    /// <summary>Shows the mod the shell has open (the same mod as its Records pages), or none.</summary>
+    internal void Use(RecordsPage.RecordsProject? project)
+    {
+        _project = project;
+        Reload();
+    }
+
+    /// <summary>The mod's files read again (the shell, after a save or a check).</summary>
+    internal void Refresh() => Reload();
 
     /// <summary>Chooses a listed file by its name (the tests).</summary>
     internal void Choose(string name)
@@ -143,6 +148,7 @@ internal sealed class MediaWindow : Window
         Reload();
         var name = ModFileNames.Prefix + project.Id + "/" + Path.GetRelativePath(project.Folder, target).Replace('\\', '/');
         Choose(name);
+        ModChanged?.Invoke();
         Say([($"Imported {name}. {(_kind == MediaKind.Pictures ? "A card shows it with " + ModMedia.PictureLine(name) : "A card plays it with " + ModMedia.SoundLines(name).Music + " or " + ModMedia.SoundLines(name).Effect)} in its mod.json.", WorkshopTheme.Ok)]);
         return name;
     }
@@ -185,11 +191,11 @@ internal sealed class MediaWindow : Window
         };
         lines.AddRange(problems.Select(f => (f.ToString(), WorkshopTheme.Bad)));
         lines.AddRange(notes.Select(f => ("Note: " + f, WorkshopTheme.Warn)));
-        Say(lines);
+        Say(lines, check: true);
         return problems;
     }
 
-    /// <summary>Packs the mod into a zip in <paramref name="into"/>, as the Records page does (the tests and Pack…).</summary>
+    /// <summary>Packs the mod into a zip in <paramref name="into"/>, as the Records page does (the tests; the shell's Pack to share…).</summary>
     internal string? PackTo(string into)
     {
         if (_project is not { } project)
@@ -202,52 +208,16 @@ internal sealed class MediaWindow : Window
         return zip;
     }
 
+    // the page: the mod's files on the left (Import… above them), the one chosen on the right
     private Control Build()
     {
-        var brand = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = 10,
-            VerticalAlignment = VerticalAlignment.Center,
-            Children =
-            {
-                new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(11), ClipToBounds = true, Child = new Image { Source = WorkshopTheme.Emblem, Stretch = Stretch.UniformToFill } },
-                new TextBlock { Text = PageName, FontSize = 15, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center },
-                new TextBlock
-                {
-                    Text = _kind == MediaKind.Pictures ? "a mod's own pictures for its cards" : "a mod's own music and sounds for its cards",
-                    FontSize = 12.5, Foreground = B(WorkshopTheme.Faint), VerticalAlignment = VerticalAlignment.Center,
-                },
-            },
-        };
-        var beta = Badge("Beta", WorkshopTheme.Accent, strong: true);
-        ToolTip.SetTip(beta, "A mod's own pictures and sounds are new in 1.3. The format of the mod's files is provisional: it may change before the mod format is final.");
-        beta.VerticalAlignment = VerticalAlignment.Center;
-        var openMod = WorkshopTheme.Ghost(new TextBlock { Text = "Open mod…" }, "Open a mod folder (one with a mod.json)");
-        openMod.Click += async (_, _) => await PickMod();
         _import.Click += async (_, _) => await PickImport();
-        _check.Click += (_, _) => RunCheck();
-        _pack.Click += (_, _) =>
-        {
-            if (_project is { } project)
-            {
-                PackTo(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(project.Folder))!);
-            }
-        };
-        ToolTip.SetTip(_check, $"Checks the mod's {PageName.ToLowerInvariant()} as the game will use them");
-        ToolTip.SetTip(_pack, "Saves, checks (its records, pictures and sounds), and packs the mod into <id>-<version>.zip beside its folder");
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center, Children = { openMod, _import, _check, _pack, beta } };
-        var bar = new DockPanel { Height = 52, Margin = new Thickness(14, 0) };
-        DockPanel.SetDock(brand, Dock.Left);
-        DockPanel.SetDock(actions, Dock.Right);
-        _modLabel.Margin = new Thickness(18, 0, 0, 0);
-        bar.Children.Add(brand);
-        bar.Children.Add(actions);
-        bar.Children.Add(_modLabel);
-        Buttons();
-
+        _import.HorizontalAlignment = HorizontalAlignment.Stretch;
+        _import.Margin = new Thickness(0, 0, 0, 10);
         _files.SelectionChanged += (_, _) => ShowSelected();
-        var listHead = Words(_kind == MediaKind.Pictures ? "The mod's pictures" : "The mod's sounds", 12, WorkshopTheme.Faint);
+        var listHead = Words(_kind == MediaKind.Pictures ? "The mod's pictures" : "The mod's sounds", 13, WorkshopTheme.Helper);
+        listHead.Margin = new Thickness(4, 0, 0, 6);
+        DockPanel.SetDock(_import, Dock.Top);
         DockPanel.SetDock(listHead, Dock.Top);
         var left = new Border
         {
@@ -255,28 +225,19 @@ internal sealed class MediaWindow : Window
             BorderBrush = B(WorkshopTheme.Line),
             BorderThickness = new Thickness(0, 0, 1, 0),
             Padding = new Thickness(10, 12),
-            Child = new DockPanel { Children = { listHead, _files } },
+            Child = new DockPanel { Children = { _import, listHead, _files } },
         };
         // the page's spacing is the content's margin, not the scroll viewer's padding: the scroll viewer measures its content at
         //   its whole width and only arranges it inside the padding, so a page measured with the padding ran 36 pixels past the
         //   right edge (a wrapped paragraph and the panels' right borders cut off)
-        _detail.Margin = new Thickness(18, 14);
+        _detail.Margin = new Thickness(24, 18);
         var right = new ScrollViewer { Content = _detail };
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("320,*") };
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("300,*") };
         Grid.SetColumn(right, 1);
         grid.Children.Add(left);
         grid.Children.Add(right);
-
-        var root = new DockPanel();
-        var line = new Border { Height = 1, Background = B(WorkshopTheme.Line) };
-        DockPanel.SetDock(bar, Dock.Top);
-        DockPanel.SetDock(line, Dock.Top);
-        DockPanel.SetDock(_statusBar, Dock.Top);
-        root.Children.Add(bar);
-        root.Children.Add(line);
-        root.Children.Add(_statusBar);
-        root.Children.Add(grid);
-        return root;
+        Buttons();
+        return grid;
     }
 
     // reads the mod's media again and lists them (the choice is kept by name)
@@ -309,16 +270,8 @@ internal sealed class MediaWindow : Window
         ShowSelected();
     }
 
-    private void Buttons()
-    {
-        _import.IsEnabled = _check.IsEnabled = _pack.IsEnabled = _project is not null;
-        if (_project is { } project)
-        {
-            var (name, version, _) = project.About;
-            _modLabel.Text = $"mod: {name} {version} ({project.Id})";
-            _modLabel.Foreground = B(WorkshopTheme.Text);
-        }
-    }
+    // Import… needs a mod
+    private void Buttons() => _import.IsEnabled = _project is not null;
 
     private void ShowSelected()
     {
@@ -416,8 +369,7 @@ internal sealed class MediaWindow : Window
             var bytes = new FileInfo(sound.Path).Length;
             page.Children.Add(Words($"{Path.GetExtension(sound.Path).TrimStart('.').ToUpperInvariant()}, {bytes / 1024.0:0.#} KB"
                 + (length is { } l ? $", {l:m\\:ss\\.f}" : ", length known only when played (MIDI)") + ".", 12, WorkshopTheme.Muted));
-            var play = WorkshopTheme.Outline(new TextBlock { Text = "Play" });
-            ToolTip.SetTip(play, "Plays the file in your system's player (the Workshop has no sound of its own)");
+            var play = Shell.Tips.Set(WorkshopTheme.Outline(new TextBlock { Text = "Play" }), Shell.Tips.PlayMedia);
             play.Click += (_, _) => Play(sound.Path);
             page.Children.Add(play);
         }
@@ -477,10 +429,10 @@ internal sealed class MediaWindow : Window
     // a line for mod.json with a button that copies it
     private Control CopyLine(string line, string? caption = null)
     {
-        var copy = WorkshopTheme.Ghost(new TextBlock { Text = "Copy" }, "Copies the line, to paste into the card in mod.json");
+        var copy = WorkshopTheme.Ghost(new TextBlock { Text = "Copy" });
         copy.Click += async (_, _) =>
         {
-            if (Clipboard is { } clipboard)
+            if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
             {
                 await clipboard.SetTextAsync(line);
                 Say([($"Copied: {line}", WorkshopTheme.Ok)]);
@@ -520,34 +472,23 @@ internal sealed class MediaWindow : Window
         }
     }
 
-    private void Say(IEnumerable<(string Text, Color Colour)> lines)
+    // tells the shell lines in the pages' colours (green done, red a problem, amber a "Note:", grey quiet); a problem's place is
+    //   this page (<paramref name="check"/>: the whole of a check, which replaces the problems panel's list)
+    private void Say(IEnumerable<(string Text, Color Colour)> lines, bool check = false)
     {
-        _status.Children.Clear();
-        foreach (var (text, colour) in lines)
-        {
-            _status.Children.Add(Words(text, 12, colour));
-        }
-        _statusBar.IsVisible = _status.Children.Count > 0;
-    }
-
-    private async Task PickMod()
-    {
-        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "A mod folder (one with a mod.json)", AllowMultiple = false });
-        if (folders.Count == 0 || folders[0].TryGetLocalPath() is not { } folder)
-        {
-            return;
-        }
-        if (!File.Exists(Path.Combine(folder, ModFolders.ManifestName)))
-        {
-            Say([($"{folder} has no mod.json: make the mod on the Records page (New mod…) or write its mod.json first.", WorkshopTheme.Bad)]);
-            return;
-        }
-        OpenMod(folder);
+        var part = _kind == MediaKind.Pictures ? Shell.ShellPart.PicturesKey : Shell.ShellPart.SoundsKey;
+        var messages = lines.Select(l => new Shell.ShellMessage(l.Text, Shell.ShellMessage.LevelOf(l.Text, l.Colour), new Shell.ProblemPlace(part))).ToList();
+        _said = [.. messages.Select(m => m.Text)];
+        Said?.Invoke(new Shell.ShellReport(messages, check));
     }
 
     private async Task PickImport()
     {
-        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        if (TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage)
+        {
+            return;
+        }
+        var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = _kind == MediaKind.Pictures ? "A PNG picture" : "A sound file (.ogg, .wav or .mid)",
             AllowMultiple = false,

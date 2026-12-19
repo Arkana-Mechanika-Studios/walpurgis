@@ -31,7 +31,7 @@ The Workshop is portable, as the game is. It keeps its own things in a `workshop
 * `settings.json`: the game folder, the packs opened lately and the author's name;
 * `cards`: the card database the Cards page builds from your game, and the Workshop's own copy of the card files;
 * `scenarios`: the scenarios you saved on the Cards page;
-* `try`: the test copies the Records page plays;
+* `try`: the test copies the Workshop's *Try in the game* plays;
 * `sample-saves`: the saves of the samples played from the start page.
 
 Your packs are never in it: each lives in the folder you made it in.

@@ -112,7 +112,7 @@ public sealed class ModManifestKindsTests
         {
             await WorkshopWindowTests.Session.Value.Dispatch(() =>
             {
-                var window = new RecordsWindow(files.Root) { Width = 1500, Height = 900 };
+                var window = new RecordsView(files.Root) { Width = 1500, Height = 900 };
                 window.Show();
                 window.OpenMod(folder);
                 Assert.Empty(window.RunCheck());

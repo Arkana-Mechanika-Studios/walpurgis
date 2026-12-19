@@ -15,7 +15,7 @@ namespace Darklands.Workshop.RecordsPage;
 /// the potion's id and a grade) and test them ("knowsFormula"); Try opens the bench with them known.
 /// </summary>
 // Not in the original: the Workshop's Records page.
-internal sealed partial class RecordsWindow
+internal sealed partial class RecordsView
 {
     // the texts of a new potion as an item, and of each of its formulae, with their labels and the most letters each holds
     private static readonly IReadOnlyList<(string Field, string Label, int Length)> NewPotionTexts =
@@ -44,7 +44,7 @@ internal sealed partial class RecordsWindow
         var (potion, refused) = project.AddNewPotion(name, basePotion);
         Say([refused is null ? ($"Added the new potion {potion!.Id}, on item:{basePotion.ToString(CultureInfo.InvariantCulture)}.", WorkshopTheme.Ok)
             : ("Not added: " + refused, WorkshopTheme.Bad)]);
-        ModButtons();
+        ModHasChanged();
         if (refused is null)
         {
             ShowSelected();
@@ -60,7 +60,7 @@ internal sealed partial class RecordsWindow
             return "no mod is open";
         }
         var refused = project.SetNewPotionField(id, field, text);
-        ModButtons();
+        ModHasChanged();
         return refused;
     }
 
@@ -72,7 +72,7 @@ internal sealed partial class RecordsWindow
             return "no mod is open";
         }
         var refused = project.SetNewPotionGrade(id, grade, field, text);
-        ModButtons();
+        ModHasChanged();
         return refused;
     }
 
@@ -140,7 +140,7 @@ internal sealed partial class RecordsWindow
                     why.Text = refused;
                     return;
                 }
-                ModButtons();
+                ModHasChanged();
                 ShowSelected();
             }
         };
@@ -149,7 +149,7 @@ internal sealed partial class RecordsWindow
         {
             project.RemoveNewPotion(potion.Id);
             Say([($"Removed the new potion {potion.Id}.", WorkshopTheme.Muted)]);
-            ModButtons();
+            ModHasChanged();
             ShowSelected();
         };
 

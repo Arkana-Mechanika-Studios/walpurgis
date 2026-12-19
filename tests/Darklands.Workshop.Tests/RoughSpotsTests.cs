@@ -120,7 +120,7 @@ public sealed class RoughSpotsTests
         try
         {
             WorkshopApp.GameProgramFolder = Path.Combine(Path.GetTempPath(), "Walpurgis");
-            Assert.Equal(Path.Combine(Path.GetTempPath(), "Walpurgis", "mods"), RecordsWindow.DefaultModsFolder);
+            Assert.Equal(Path.Combine(Path.GetTempPath(), "Walpurgis", "mods"), RecordsView.DefaultModsFolder);
         }
         finally
         {
@@ -193,13 +193,13 @@ public sealed class RoughSpotsTests
         {
             await WorkshopWindowTests.Session.Value.Dispatch(() =>
             {
-                var window = new RecordsWindow(files.Root) { Width = 1500, Height = 940 };
+                var window = new RecordsView(files.Root) { Width = 1500, Height = 940 };
                 window.Show();
                 window.NewMod(folder, "My first mod");
                 var text = File.ReadAllText(Path.Combine(folder, ModFolders.ManifestName));
                 Assert.Contains($"\"engine\": \">={ModOrder.FirstSpec1Release} <2.0.0\"", text, StringComparison.Ordinal);
                 Assert.Contains("\"name\": \"My first mod\"", text, StringComparison.Ordinal);
-                Assert.Contains(window.Status, l => l.Contains("About, on the toolbar", StringComparison.Ordinal));
+                Assert.Contains(window.Status, l => l.Contains("About, on the Overview", StringComparison.Ordinal));
                 // Check notes the placeholder description and the missing author
                 Assert.Equal(2, window.Project!.AboutNotes().Count);
                 window.ShowAbout();
@@ -237,7 +237,7 @@ public sealed class RoughSpotsTests
             RecordsTry.StartProcessForTests = start => { started.Add(start); return true; };
             await WorkshopWindowTests.Session.Value.Dispatch(() =>
             {
-                var window = new RecordsWindow(files.Root) { Width = 1500, Height = 940 };
+                var window = new RecordsView(files.Root) { Width = 1500, Height = 940 };
                 window.Show();
                 var items = RecordCatalogue.Kind("item")!;
                 var game = GameData.For(files);
@@ -255,15 +255,20 @@ public sealed class RoughSpotsTests
                 Assert.Equal(listed, window.Listed.Count);
 
                 // RS 4: on a hand weapon's page the new item's stand-in is the neutral one, said in words
-                Assert.Contains("a hand weapon", RecordsWindow.StandInWords(list[5]), StringComparison.Ordinal);
-                Assert.Contains("an ordinary item", RecordsWindow.StandInWords(list[RecordsWindow.DefaultStandIn]), StringComparison.Ordinal);
+                Assert.Contains("a hand weapon", RecordsView.StandInWords(list[5]), StringComparison.Ordinal);
+                Assert.Contains("an ordinary item", RecordsView.StandInWords(list[RecordsView.DefaultStandIn]), StringComparison.Ordinal);
+                // (the add form heads the list of the mod's new items since release 1.3)
+                window.ShowNew(NewThing.Items);
+                window.ShowAdder();
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
                 var words = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<TextBlock>().Select(t => t.Text ?? "").ToList();
-                Assert.Contains(RecordsWindow.StandInWords(list[RecordsWindow.DefaultStandIn]), words);
-                Assert.DoesNotContain(RecordsWindow.StandInWords(list[5]), words);
-                Assert.Null(window.AddNewItem("Charm", RecordsWindow.DefaultStandIn));
-                Assert.Equal(RecordsWindow.DefaultStandIn, Assert.Single(window.Project!.AddedItems).StandIn);
+                Assert.Contains(RecordsView.StandInWords(list[RecordsView.DefaultStandIn]), words);
+                Assert.DoesNotContain(RecordsView.StandInWords(list[5]), words);
+                Assert.Null(window.AddNewItem("Charm", RecordsView.DefaultStandIn));
+                Assert.Equal(RecordsView.DefaultStandIn, Assert.Single(window.Project!.AddedItems).StandIn);
                 Assert.Contains("it is and does what that item is and does", window.Status[0], StringComparison.Ordinal);
+                window.ShowKind(items);
+                window.ShowRecord(5);
 
                 // RS 5: Check over changes not saved never says the game plays the mod
                 Assert.Null(window.SetField("value", (items.Read(game, 5, items.Field("value")!) + 10).ToString(System.Globalization.CultureInfo.InvariantCulture)));
@@ -273,8 +278,9 @@ public sealed class RoughSpotsTests
                 window.Save();
                 Assert.Empty(window.RunCheck());
                 Assert.Contains(window.Status, l => l == "The check of the files as saved found nothing: the game plays the mod.");
-                // its About notes, which do not stop the mod
-                Assert.Contains(window.Status, l => l.StartsWith("Note: the mod's description is still to be written", StringComparison.Ordinal));
+                // its About notes, which do not stop the mod: on the Overview's to-do list, not among the check's problems (release 1.3)
+                Assert.Contains(window.Project.AboutNotes(), n => n.StartsWith("the mod's description is still to be written", StringComparison.Ordinal));
+                Assert.DoesNotContain(window.Status, l => l.Contains("description is still to be written", StringComparison.Ordinal));
 
                 // RS 6: the shops a city has; one it lacks is refused, with the city's name; the proposed city has the most shops
                 var layered = window.Project.Layered;
@@ -321,7 +327,7 @@ public sealed class RoughSpotsTests
         {
             await WorkshopWindowTests.Session.Value.Dispatch(() =>
             {
-                var window = new RecordsWindow(files.Root) { Width = 1500, Height = 1100 };
+                var window = new RecordsView(files.Root) { Width = 1500, Height = 1100 };
                 window.Show();
                 var enemies = RecordCatalogue.Kind("enemy")!;
                 var game = GameData.For(files);
@@ -339,10 +345,12 @@ public sealed class RoughSpotsTests
                 Assert.NotEmpty(also);
                 Assert.All(also, a => Assert.DoesNotContain(a.Type, listed));
                 Assert.All(EnemySheets.Sharing(enm, shared).Where(t => !listed.Contains(t)), t => Assert.Contains(also, a => a.Type == t));
-                // said in the panel before Apply, and in the strip after it
-                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-                var words = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<TextBlock>().Select(t => t.Text ?? "").ToList();
+                // said in Change many's preview before Apply, and in the status after it
+                var dialog = new Darklands.Workshop.Shell.ChangeManyDialog(window);
+                dialog.Choose("attributeStrength", 20);
+                var words = Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(dialog).OfType<TextBlock>().Where(t => t.IsVisible).Select(t => t.Text ?? "").ToList();
                 Assert.Contains(words, w => w.StartsWith($"Also changed: {also.Count} enemy type(s) not in the list", StringComparison.Ordinal));
+                dialog.Close();
                 window.ChangeMany("attributeStrength", 20);
                 Assert.Contains(window.Status, l => l.StartsWith("Also changed:", StringComparison.Ordinal));
                 // the items have no such types

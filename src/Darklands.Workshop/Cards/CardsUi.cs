@@ -253,10 +253,10 @@ internal static class CardsUi
             heading.Children.Add(extra);
         }
         var words = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        words.Children.Add(new TextBlock { Text = title, FontSize = 13, FontWeight = FontWeight.SemiBold, Foreground = B(WorkshopTheme.Text), VerticalAlignment = VerticalAlignment.Center });
+        words.Children.Add(new TextBlock { Text = title, FontSize = 14, FontWeight = FontWeight.SemiBold, Foreground = B(WorkshopTheme.Text), VerticalAlignment = VerticalAlignment.Center });
         if (count is not null)
         {
-            words.Children.Add(new TextBlock { Text = count, FontSize = 12, Foreground = B(WorkshopTheme.Faint), VerticalAlignment = VerticalAlignment.Center });
+            words.Children.Add(new TextBlock { Text = count, FontSize = 12.5, Foreground = B(WorkshopTheme.Helper), VerticalAlignment = VerticalAlignment.Center });
         }
         heading.Children.Add(words);
         return new Border
@@ -275,27 +275,36 @@ internal static class CardsUi
     public static Control Field(string label, Control value)
     {
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("130,*"), Margin = new Thickness(0, 2, 0, 4) };
-        var l = new TextBlock { Text = label, FontSize = 12, Foreground = B(WorkshopTheme.Faint), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 0, 0) };
+        var l = new TextBlock { Text = label, FontSize = WorkshopTheme.SmallestText, Foreground = B(WorkshopTheme.Helper), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 0, 0) };
         Grid.SetColumn(value, 1);
         grid.Children.Add(l);
         grid.Children.Add(value);
         return grid;
     }
 
+    /// <summary>
+    /// Words on a page. WSUI-3: never smaller than <see cref="WorkshopTheme.SmallestText"/> (the pages asked for 10.5 to 12 pixels
+    /// before the shell), and a hint asked in <see cref="WorkshopTheme.Faint"/> is drawn in <see cref="WorkshopTheme.Helper"/>, which
+    /// reads at 4.5:1 or more (Faint is for disabled things).
+    /// </summary>
     public static TextBlock Words(string text, double size = 12.5, Color? colour = null, bool wrap = true) => new()
     {
         Text = text,
-        FontSize = size,
-        Foreground = B(colour ?? WorkshopTheme.Text),
+        FontSize = Math.Max(size, WorkshopTheme.SmallestText),
+        Foreground = B(Readable(colour ?? WorkshopTheme.Text)),
         TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap,
         TextTrimming = wrap ? TextTrimming.None : TextTrimming.CharacterEllipsis,
     };
 
-    public static TextBlock Code(string text, double size = 11.5) => new()
+    /// <summary>The colour words are drawn in: Faint, asked for a hint, becomes the readable Helper (WSUI-3).</summary>
+    public static Color Readable(Color colour) => colour == WorkshopTheme.Faint ? WorkshopTheme.Helper : colour;
+
+    /// <summary>A file name or a number in the monospace font (at least 12 pixels, WSUI-3).</summary>
+    public static TextBlock Code(string text, double size = 12) => new()
     {
         Text = text,
         FontFamily = Mono,
-        FontSize = size,
+        FontSize = Math.Max(size, 12),
         Foreground = B(WorkshopTheme.Muted),
         TextWrapping = TextWrapping.Wrap,
     };
@@ -304,7 +313,7 @@ internal static class CardsUi
     public static Control Rule() => new Border { Height = 1, Background = B(WorkshopTheme.Line), Margin = new Thickness(0, 8) };
 
     /// <summary>Quiet words for an empty list.</summary>
-    public static TextBlock None(string text) => Words(text, 12, WorkshopTheme.Faint);
+    public static TextBlock None(string text) => Words(text, 12.5, WorkshopTheme.Helper);
 
     /// <summary>A segmented toggle: one of <paramref name="items"/> chosen.</summary>
     public static Border Segmented(IReadOnlyList<(string Key, string Words)> items, string chosen, Action<string> choose, out Func<string, SegmentButton?> find)
@@ -322,6 +331,7 @@ internal static class CardsUi
                 BorderThickness = new Thickness(0),
             };
             buttons.Add((key, b));
+            Shell.Tips.Give(b);
             b.Click += (_, _) =>
             {
                 foreach (var (k, other) in buttons)

@@ -17,7 +17,7 @@ namespace Darklands.Workshop.RecordsPage;
 /// at the place, on its arrival card: a place's changes reach new games only.
 /// </summary>
 // Not in the original: the Workshop's Records page.
-internal sealed partial class RecordsWindow
+internal sealed partial class RecordsView
 {
     /// <summary>How many map columns and rows the picker shows on each side of the place.</summary>
     internal const int PickerColumns = 15, PickerRows = 40;

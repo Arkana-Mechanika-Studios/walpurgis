@@ -6,7 +6,7 @@ namespace Darklands.Workshop;
 
 /// <summary>
 /// What the Workshop remembers between runs (<c>settings.json</c> in its data folder, <see cref="WorkshopDataFolder"/>): the game folder
-/// and the packs opened lately. Never the game's files or a pack's texts.
+/// and the packs and mods opened lately, and how the Records pages show the file names. Never the game's files or a pack's texts.
 /// </summary>
 internal sealed class WorkshopSettings
 {
@@ -16,6 +16,15 @@ internal sealed class WorkshopSettings
 
     /// <summary>The author a new pack takes (the last one given).</summary>
     public string? Author { get; set; }
+
+    /// <summary>The mods opened or made lately, newest first (ten kept): the start page's "Make a mod" lists them.</summary>
+    public List<string> RecentMods { get; set; } = [];
+
+    /// <summary>
+    /// The records' file names shown under every label (WSUI-4: otherwise only on hover and under a record's "All fields"); the
+    /// shell's "…" menu turns it on and off.
+    /// </summary>
+    public bool ShowFileNames { get; set; }
 
     /// <summary>
     /// The Workshop's own data folder: its settings, the card database and its unpacked engine (<c>cards</c>), the scenarios, the
@@ -64,6 +73,17 @@ internal sealed class WorkshopSettings
             return local;
         }
         return GameFolderSearch.Find(GameFolderSearch.Candidates(WorkshopApp.GameProgramFolder), GameFiles.IsGameFolder)?.Folder;
+    }
+
+    /// <summary>Puts <paramref name="mod"/> (its folder) first in the recent mods (ten kept).</summary>
+    public void OpenedMod(string mod)
+    {
+        RecentMods.RemoveAll(m => string.Equals(m, mod, StringComparison.OrdinalIgnoreCase));
+        RecentMods.Insert(0, mod);
+        if (RecentMods.Count > 10)
+        {
+            RecentMods.RemoveRange(10, RecentMods.Count - 10);
+        }
     }
 
     /// <summary>Puts <paramref name="pack"/> first in the recent packs (ten kept).</summary>

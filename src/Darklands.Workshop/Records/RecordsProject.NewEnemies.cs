@@ -54,7 +54,7 @@ internal sealed partial class RecordsProject
                 + "all the played mods may add (a type takes one per variant of its base's kind)");
         }
         _newEnemies.Add(enemy);
-        Dirty = true;
+        Recorded($"New enemy type {enemy.Name}");
         return (enemy, null);
     }
 
@@ -129,7 +129,7 @@ internal sealed partial class RecordsProject
     public bool RemoveNewEnemy(string id)
     {
         var removed = _newEnemies.RemoveAll(e => e.Id == id) > 0;
-        Dirty |= removed;
+        Recorded($"Removed the new enemy type {id}");
         return removed;
     }
 
@@ -155,7 +155,7 @@ internal sealed partial class RecordsProject
             return problems[0].Message;
         }
         _newEnemies[at] = changed;
-        Dirty = true;
+        Recorded($"{changed.Name}: changed");
         return null;
     }
 

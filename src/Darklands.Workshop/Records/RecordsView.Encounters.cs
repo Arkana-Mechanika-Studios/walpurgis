@@ -13,7 +13,7 @@ namespace Darklands.Workshop.RecordsPage;
 /// about it; and a Try that starts the game on its card as if just met on the map.
 /// </summary>
 // Not in the original: the Workshop's Records page.
-internal sealed partial class RecordsWindow
+internal sealed partial class RecordsView
 {
     // the encounters, one block each, or a line saying how to add one
     private Control EncountersPanel((IReadOnlyList<EncounterEntry> Encounters, IReadOnlyList<string> Notes) read)

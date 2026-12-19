@@ -28,7 +28,7 @@ public sealed class FiguresPanelTests
         {
             await WorkshopWindowTests.Session.Value.Dispatch(() =>
             {
-                var window = new RecordsWindow(files.Root) { Width = 1500, Height = 1400 };
+                var window = new RecordsView(files.Root) { Width = 1500, Height = 1400 };
                 window.Show();
                 window.OpenMod(folder);
                 window.ShowKind(RecordCatalogue.Kind("enemy")!);
@@ -49,7 +49,7 @@ public sealed class FiguresPanelTests
                 var (width, height, indices) = PngCodec.ReadSizeAndIndices(path);
                 Assert.Equal((grid.Width, grid.Height), (width, height));
                 Assert.Equal(grid.Indices(), indices);
-                Assert.StartsWith("the mod's, still the game's own frames", RecordsWindow.FigureState(project.FiguresFolder("enemy-7"), file, grid));
+                Assert.StartsWith("the mod's, still the game's own frames", RecordsView.FigureState(project.FiguresFolder("enemy-7"), file, grid));
 
                 // drawn over: one pixel of the first frame changed, and the template is not written again over it
                 var drawn = indices!.ToArray();
@@ -59,7 +59,7 @@ public sealed class FiguresPanelTests
                 {
                     PngCodec.WriteIndexed(width, height, drawn, new byte[768], png);
                 }
-                Assert.Equal("the mod's", RecordsWindow.FigureState(project.FiguresFolder("enemy-7"), file, grid));
+                Assert.Equal("the mod's", RecordsView.FigureState(project.FiguresFolder("enemy-7"), file, grid));
                 Assert.Empty(project.WriteFigureTemplates("enemy-7", sheets));
                 Assert.Equal(drawn, PngCodec.ReadSizeAndIndices(path).Indices);
 

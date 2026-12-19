@@ -81,7 +81,7 @@ does (`do`: money, `hours` that pass, or an item or saint action), and where it 
 ## Items and saints
 
 A card can give, take and test the game's own items and saints, by their numbers in the game's lists: `item:58` (0 to
-199) and `saint:22` (0 to 135). The Workshop's Records page lists them all with their numbers; its Check names each one
+199) and `saint:22` (0 to 135). The Workshop lists them all with their numbers (*Changes to the game*, or the game's records read only); its Check names each one
 your mod uses. The names never go into your mod: they are the game's words, in the player's language.
 
 ```json
@@ -236,8 +236,8 @@ shown. Keep texts short enough to fit the card window, as the game's own cards a
 without spaces, and not one of the game's.
 
 **Translating your mod.** Every page text and option line has a key made from your mod's id, the card and the page's
-`id` (`mod-my-mod-card-366-start`, `mod-my-mod-card-366-start-option-1`). The Workshop's **Copy keys** (Records page)
-copies them all with your English words, ready to paste into `text/<language>/cards.ftl` in your mod and translate; a
+`id` (`mod-my-mod-card-366-start`, `mod-my-mod-card-366-start-option-1`). The Workshop's **Copy the cards' text keys** (its *…*
+menu) copies them all with your English words, ready to paste into `text/<language>/cards.ftl` in your mod and translate; a
 language pack may translate them too, and wins where both do. Without a language pack your own words show.
 [MODS.md](../MODS.md#translating-a-mod) has the details.
 
@@ -275,14 +275,14 @@ A card may show a picture you made and play a sound you made. Put them in the mo
 
 Every detail: [MODS.md](../MODS.md#pictures-picture-of-the-mods-own).
 
-**In the Workshop.** The Pictures and Sounds pages (the "…" menu or the start page's Tools, *Pictures… (beta)* and
-*Sounds… (beta)*): *Open mod…*, then each picture is shown as the game will draw it, the card window with the text of a
+**In the Workshop.** With a mod open, the sidebar's *Pictures* and *Sounds* (under **Pictures and sounds**): each picture
+is shown as the game will draw it, the card window with the text of a
 card that shows it, the 320x200 picture the game makes and your large one; each sound with its length and where the cards
-play it, and *Play* opens it in your system's player. *Import…* copies a file into the mod's `pictures` or `sound` folder;
+play it, and *Play* opens it in your system's player. *Import a picture…* or *Import a sound…* copies a file into the mod's `pictures` or `sound` folder;
 *Copy* gives the line a card needs in `mod.json` (the page does not write `mod.json`, so your comments stay as they are).
 *Check* finds what the game could not use (a missing file, a picture too large or interlaced, a hand-made picture that is not
-320x200, a sound too long) and notes what is only advice (proportions far from 16:10, a file no card uses); *Pack…* refuses
-a mod with such a problem, as the Records page's does.
+320x200, a sound too long) and notes what is only advice (proportions far from 16:10, a file no card uses), each in the
+problems panel at the bottom; *Pack to share…* refuses a mod with such a problem.
 
 ## Changing the game's items and cities
 
@@ -323,18 +323,20 @@ leaves the whole mod out, and the console says which file, record and field. Two
 not played, unless it names the earlier in its `loadAfter` or `requires`; then its value wins, and the console says so
 ([MODS.md](../MODS.md#two-mods-on-one-card-or-one-field)).
 
-**In the Workshop.** The Records page (the "…" menu, *Records… (beta)*) edits these files for you. *New mod…* asks the
+**In the Workshop.** The Workshop's mod window edits these files for you ([MODS.md](../MODS.md#making-a-mod-in-the-workshop)
+has the whole of it). *New mod…* (the start page's *Make a mod*, or the *…* menu) asks the
 mod's name, proposes its id from it (`My first mod` → `my-first-mod`; you may type another) and makes the mod's own folder,
 `mods/<id>`, in the game's `mods` folder (*Browse…* chooses another place); it refuses a folder that is already a mod, holds
-mods (the `mods` folder itself) or holds other files. *Open mod…* opens a mod folder; either keeps the record you were on.
-*About* (on the toolbar) edits the mod's name, version, description, authors and licence in `mod.json` (the file's other lines and
-comments stay); until you write them, *Check* and *Pack…* note the placeholder description and the missing author. Pick an
-item or a city and type the new values (*↺ game's value* takes one back). *Change many* changes one field of every record
-listed (a search narrows the list) by a percentage and writes the resulting values. *Save* writes the record files; *Check*
-gives the game's own messages about the files as saved, and the check of the mod's own pictures and sounds (above): with
-changes not saved yet it says so first, and that they were not checked, never that the game plays the mod. *Try in the
-game* (which saves first) starts the game with the mod at one of a city's shops, or arriving in the city: the cities are
-listed by name, and only the shops the chosen city has (a quality above 0, with the mod's changes). *Pack…* saves, checks
+mods (the `mods` folder itself) or holds other files. *Open a mod…* opens a mod folder. The Overview's *About this mod*
+edits the mod's name, version, description, authors and licence in `mod.json` (the file's other lines and comments stay);
+until you write them, the Overview lists the placeholder description and the missing author under *To do before sharing*.
+Choose a kind under *Changes to the game*, pick an item or a city and type the new values: a changed field says *was 16 ·
+undo* beside it (*undo* puts the game's value back), and Ctrl+Z takes back the last change of all. *Change many…* (above
+the list) changes one field of every record listed (a search narrows the list) by a percentage, after a preview of each
+record's value now and after. *Save* writes the record files; *Check* gives the game's own messages about the files as
+saved, and the check of the mod's own pictures and sounds (above), in the problems panel: with changes not saved yet it says
+so first, and that they were not checked, never that the game plays the mod. *Try in the game ▾* (which saves first) starts the game with the mod at one of a city's shops, or arriving in the city: the cities are
+listed by name, and only the shops the chosen city has (a quality above 0, with the mod's changes). *Pack to share…* saves, checks
 the mod and makes `<id>-<version>.zip` beside its folder, ready to share: one folder inside, a `README.txt` and a
 `CONTENTS.sha256` with each file's checksum. The values the page shows are read from your game folder; a packed mod holds
 only the numbers it sets.
@@ -364,10 +366,10 @@ A record names an **enemy type** (`enemy:7`) and changes the sheets of the kind 
 * **Weapons and armour** are written as item numbers; the game puts the item's type beside each one, as it keeps them.
 * **From the next battle.** A battle saved in progress keeps its own enemies. How many foes a band has is a battle's, not
   an enemy's: a card's battle page gives it ([Battles](../MODS.md#battles)), and its foes of a changed type are the
-  mod's. The enemy's Records page lists the battles of the project's cards that fight it, each with *Play card*.
+  mod's. The enemy's page (its tab *In the mod's cards*) lists the battles of the project's cards that fight it, each with *Play card*.
 
-**In the Workshop.** On the Records page, *Enemy types*: the form shows the enemy's sheet as the battle's information
-screen (E) draws it, the game's beside the mod's, the types that share its kind, and a choice of *every variant* or one.
+**In the Workshop.** Under *Changes to the game*, *Enemy types*: the tabs *Fighting numbers* and *Weapons and armour* hold
+the fields; *The sheet in battle* shows the enemy's sheet as the battle's information screen (E) draws it, the game's beside the mod's, the types that share its kind, and a choice of *every variant* or one.
 Weapons and armour are picked by name from your game's items. *Try in the game* → *Fight a band* starts the game with the
 mod in a battle on the road against a band of that enemy, the same band each time; press E there to see their sheet.
 
@@ -399,10 +401,10 @@ A mod can change an alchemical formula's numbers, in `records/formulae.json`, an
   base chance + favor spent − least favor. The saint's picture, and what a prayer does, stay the game's.
 * **At once.** The bench and the prayer screen read the mod's numbers. A brew already started keeps its chance.
 
-**In the Workshop.** On the Records page, *Formulae* shows the formula's page as the alchemy screen draws it (mystic number,
+**In the Workshop.** Under *Changes to the game*, *Formulae* (its tab *On the alchemy screen*) shows the formula's page as the alchemy screen draws it (mystic number,
 risk, ingredients, the chance of an alchemist with Intelligence and Alchemy 30), the game's beside the mod's; the ingredients
 are picked by name. *Try in the game* → *Open the alchemy bench* starts the game with the mod at the bench, the first member
-knowing the formula and carrying its ingredients. *Saints* shows the feast day as the prayer screen does and the prayer's
+knowing the formula and carrying its ingredients. *Saints* (its tab *Feast day and chance*) shows the feast day as the prayer screen does and the prayer's
 "Success" for members of Virtue 20 to 80; *Pray at the church* starts the game at a city's church, the first member praying
 to the saint, on its feast day if asked.
 
@@ -433,7 +435,7 @@ own name and fields. It keeps the stand-in's type and kinds (a new item standing
   is an iron spike; with it, the badge is back.
 
 The example is the wayside shrine's pilgrim's badge, which the pilgrim gives when the pilgrimage is done.
-[MODS.md](../MODS.md#new-items) has every field and rule; on the Records page, *Items* ends with the mod's **New items**.
+[MODS.md](../MODS.md#new-items) has every field and rule; in the Workshop, the sidebar's **New in this mod › Items** lists the mod's new items.
 
 ## New enemy types
 
@@ -467,7 +469,7 @@ under the mod's name and with the numbers the mod sets:
   ambushes are not, so no saved battle holds a new type.
 
 The example is the wayside shrine's road robbers, who fall on the pilgrim on the road. [MODS.md](../MODS.md#new-enemy-types)
-has every field and rule; on the Records page, *Enemy types* ends with the mod's **New enemy types**.
+has every field and rule; in the Workshop, the sidebar's **New in this mod › Enemy types** lists the mod's new types.
 
 ## New saints
 
@@ -502,7 +504,7 @@ name, short name, description, one of the prayer screen's pictures and its numbe
   member does not know it; the game remembers it, and once the mod is back, the member knows it again.
 
 The example is the wayside shrine's St. Wayfarer, taught at the candle. [MODS.md](../MODS.md#new-saints) has every field and
-rule; on the Records page, *Saints* ends with the mod's **New saints**, with *Pray at the church* for each.
+rule; in the Workshop, the sidebar's **New in this mod › Saints** lists the mod's new saints, with *Pray at the church* for each.
 
 ## New potions
 
@@ -537,8 +539,8 @@ three formulae of its own, grades 1 to 3:
   formula (the game remembers it for when the mod is back), and the brew makes the base potion.
 
 The example is the wayside shrine's pilgrim's draught, taught to the best alchemist when the party saves the pilgrim from the
-robbers. [MODS.md](../MODS.md#new-potions) has every field and rule; on the Records page, *Formulae* ends with the mod's
-**New potions**, with *Open the alchemy bench* for each.
+robbers. [MODS.md](../MODS.md#new-potions) has every field and rule; in the Workshop, the sidebar's
+**New in this mod › Potions** lists the mod's new potions, with *Open the alchemy bench* for each.
 
 ## Moving a place
 
@@ -559,7 +561,7 @@ record. The check refuses what would break a place: a city cannot move (its squa
 dragon lairs stay the game's, and a moved place stands on land inside the map. It warns when a moved place stands next to
 another, as the party arriving there may enter either. A place's name is words, changed by a language pack.
 
-On the Records page, *Places* shows a piece of the map around each place: click a square to put the place there; the check
+In the Workshop, *Places* shows a piece of the map around each place: click a square to put the place there; the check
 of that square is shown below it, and *New game at this place* starts a game with the mod standing there. The example is
 [`docs/mods/moved-village`](../mods/moved-village/mod.json); [RECORDS.md](RECORDS.md#places) has every field and rule.
 

@@ -28,6 +28,12 @@ internal sealed class WorkshopApp : Application
     /// </summary>
     public static string SamplesFolder { get; internal set; } = Path.Combine(AppContext.BaseDirectory, "examples", "sample-languages");
 
+    /// <summary>
+    /// The folder of the example mods that come with the Workshop (its <c>examples</c> folder: <c>example-mod-&lt;name&gt;</c>, each a
+    /// folder of docs/mods), offered on the start page to learn from (a copy is opened, never the example itself).
+    /// </summary>
+    public static string ExamplesFolder { get; internal set; } = Path.Combine(AppContext.BaseDirectory, "examples");
+
     /// <summary>Is <paramref name="folder"/> one of the samples (inside <see cref="SamplesFolder"/>)? A blank folder is not.</summary>
     public static bool IsSample(string folder) =>
         !string.IsNullOrWhiteSpace(folder) && Path.GetFullPath(folder).StartsWith(Path.TrimEndingDirectorySeparator(Path.GetFullPath(SamplesFolder)) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);

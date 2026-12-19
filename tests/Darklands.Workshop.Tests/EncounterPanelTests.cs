@@ -30,7 +30,7 @@ public sealed class EncounterPanelTests
             RecordsTry.StartProcessForTests = start => { started.Add(start); return true; };
             await WorkshopWindowTests.Session.Value.Dispatch(() =>
             {
-                var window = new RecordsWindow(files.Root) { Width = 1500, Height = 1100, SavesFolder = saves };
+                var window = new RecordsView(files.Root) { Width = 1500, Height = 1100, SavesFolder = saves };
                 window.Show();
                 window.OpenMod(folder);
                 window.ShowModState();
@@ -93,8 +93,8 @@ public sealed class EncounterPanelTests
     public void AnEncounterIsDescribedWithItsShareOnEachTerrain()
     {
         var entry = new EncounterEntry("m", 366, new HashSet<int> { 12, 13, 14, 15, 16, 17, 24, 0, 5 }, EncounterTime.Night, 3, null, 1);
-        Assert.Equal("card 366 on plains, marsh, woods, road, by night, weight 3, not again for 1 day", RecordsWindow.EncounterLine(entry));
+        Assert.Equal("card 366 on plains, marsh, woods, road, by night, weight 3, not again for 1 day", RecordsView.EncounterLine(entry));
         Assert.Equal(["plains 3 in 23 (13%, where the game meets nothing)", "marsh 3 in 20 (15%)", "woods 3 in 19 (15.8%)", "road 3 in 32 (9.4%)"],
-            RecordsWindow.Shares(entry).ToList());
+            RecordsView.Shares(entry).ToList());
     }
 }

@@ -31,7 +31,7 @@ public sealed class EnemyFormTests
             RecordsTry.StartProcessForTests = start => { started.Add(start); return true; };
             await WorkshopWindowTests.Session.Value.Dispatch(() =>
             {
-                var window = new RecordsWindow(files.Root) { Width = 1500, Height = 1100 };
+                var window = new RecordsView(files.Root) { Width = 1500, Height = 1100 };
                 window.Show();
                 void Shot(string name)
                 {
@@ -120,7 +120,7 @@ public sealed class EnemyFormTests
             RecordsTry.StartProcessForTests = start => { started.Add(start); return true; };
             await WorkshopWindowTests.Session.Value.Dispatch(() =>
             {
-                var window = new RecordsWindow(files.Root) { Width = 1500, Height = 1100 };
+                var window = new RecordsView(files.Root) { Width = 1500, Height = 1100 };
                 window.Show();
                 window.OpenMod(folder);
                 window.ShowKind(RecordCatalogue.Kind("enemy")!);

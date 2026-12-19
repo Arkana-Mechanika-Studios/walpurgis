@@ -55,7 +55,7 @@ public sealed class NewItemFormTests
             RecordsTry.StartProcessForTests = start => { started.Add(start); return true; };
             await WorkshopWindowTests.Session.Value.Dispatch(() =>
             {
-                var window = new RecordsWindow(files.Root) { Width = 1500, Height = 1500 };
+                var window = new RecordsView(files.Root) { Width = 1500, Height = 1500 };
                 window.Show();
                 window.OpenMod(folder);
                 var project = window.Project!;
@@ -64,6 +64,9 @@ public sealed class NewItemFormTests
                 Assert.Equal(new NewItem(Badge, IronSpike, "Pilgrim's badge", "Badge", Value: 8, NotTraded: true), badge);
                 window.ShowKind(RecordCatalogue.Kind("item")!);
                 window.ShowRecord(IronSpike);
+                // the mod's new items are a list of their own (release 1.3), the add form at its top
+                window.ShowNew(NewThing.Items);
+                window.ShowAdder();
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
                 if (shots is { Length: > 0 })
                 {

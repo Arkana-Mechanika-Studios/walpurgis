@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Darklands.Workshop.Shell;
 using static Darklands.Workshop.CardsPage.CardsUi;
 
 namespace Darklands.Workshop.RecordsPage;
@@ -12,10 +13,8 @@ namespace Darklands.Workshop.RecordsPage;
 /// record changes keep their own Save.
 /// </summary>
 // Not in the original: the Workshop's Records page.
-internal sealed partial class RecordsWindow
+internal sealed partial class RecordsView
 {
-    private readonly Button _aboutButton = WorkshopTheme.Outline(new TextBlock { Text = "About" });
-
     /// <summary>Whether the page shows the About form rather than a record (the tests).</summary>
     internal bool AboutShown { get; private set; }
 
@@ -40,18 +39,32 @@ internal sealed partial class RecordsWindow
         }
         Say([refused is null ? ($"Saved the mod's name, version, description, authors and licence in {Path.Combine(project.Folder, Darklands.Content.ModFolders.ManifestName)}.", WorkshopTheme.Ok)
             : ("Not saved: " + refused, WorkshopTheme.Bad)]);
-        ModButtons();
+        ModHasChanged();
         return refused;
     }
 
-    /// <summary>Shows the About form in place of a record (the tests and the toolbar's button); a record chosen in the list shows it again.</summary>
+    /// <summary>Shows the About form on the page, alone (the tests; the shell shows it on the Overview, <see cref="AboutForm"/>).</summary>
     internal void ShowAbout()
     {
-        if (Project is not { } project)
+        if (Project is null)
         {
             return;
         }
         AboutShown = true;
+        _listColumn.IsVisible = false;
+        _detail.Content = AboutForm();
+    }
+
+    /// <summary>
+    /// The About form: the mod's name, version, description, authors and licence, and "Save these" (the Overview's "About this
+    /// mod" and <see cref="ShowAbout"/>). Null: no mod open.
+    /// </summary>
+    internal Control? AboutForm()
+    {
+        if (Project is not { } project)
+        {
+            return null;
+        }
         var about = ModManifestAbout.Read(project.Folder);
         TextBox Box(string text, string watermark) => new() { Text = text, Watermark = watermark, Padding = new Thickness(6, 3), MinWidth = 420, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left };
         var name = Box(about.Name, "My first mod");
@@ -91,16 +104,18 @@ internal sealed partial class RecordsWindow
         Row("Authors", authors, "Who made it, separated by commas.");
         Row("Licence", licence, "The terms others may share or change it under (a licence's name, such as CC-BY-4.0); empty: none given.");
 
-        _detail.Content = new StackPanel
+        var body = new StackPanel
         {
+            Spacing = 6,
             Children =
             {
-                new TextBlock { Text = "About this mod", FontSize = 18, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 0, 6) },
-                Words($"The mod's own words in its mod.json ({project.Id}). Its id is the folder's name and stays; Save these writes the five values at once, "
-                    + "and keeps the file's other lines and comments.", 12, WorkshopTheme.Muted),
-                Rule(),
-                Panel("About this mod", new StackPanel { Spacing = 6, Children = { form, new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 8, Children = { save } }, why } }),
+                ShellUi.Explained($"The mod's own words in its mod.json ({project.Id}), as players see them.",
+                    "Its id is the folder's name and stays. Save these writes the five values at once, and keeps the file's other lines and comments; the record changes keep their own Save."),
+                form,
+                new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 8, Children = { save } },
+                why,
             },
         };
+        return Panel("About this mod", body);
     }
 }

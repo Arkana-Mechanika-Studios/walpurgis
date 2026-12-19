@@ -57,7 +57,7 @@ game gives its direction, and a pixel past it is refused.
 
 ## The Workshop
 
-On the Records page, *Enemy types*, every type shows **Battle figures**: its animations, each with its size and whether
+Under *Changes to the game*, *Enemy types*, every type has a **Battle figures** tab: its animations, each with its size and whether
 the mod draws it (*the game's*, *the mod's*, or why the mod's is not drawn). **Write the templates** writes the game's own
 frames of the type into the mod's folder, one PNG per animation, in the battle's colours: the grid to draw over. A PNG
 already there is never overwritten. *Fight a band* starts a battle against the type, drawn with the mod's figures.

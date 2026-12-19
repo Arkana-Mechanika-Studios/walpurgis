@@ -30,7 +30,7 @@ public sealed class MediaPagesTests
         {
             await WorkshopWindowTests.Session.Value.Dispatch(() =>
             {
-                void Shot(MediaWindow window, string name)
+                void Shot(MediaView window, string name)
                 {
                     Avalonia.Threading.Dispatcher.UIThread.RunJobs();
                     if (shots is { Length: > 0 })
@@ -41,7 +41,7 @@ public sealed class MediaPagesTests
                 }
 
                 // the Pictures page: the shrine's picture, shown as the game draws it
-                var pictures = new MediaWindow(files.Root, MediaKind.Pictures) { Width = 1500, Height = 1000 };
+                var pictures = new MediaView(files.Root, MediaKind.Pictures) { Width = 1500, Height = 1000 };
                 pictures.Show();
                 pictures.OpenMod(mod);
                 Assert.Equal([Shrine], pictures.Listed);
@@ -81,7 +81,7 @@ public sealed class MediaPagesTests
                 pictures.Close();
 
                 // the Sounds page: the bell, with where the card plays it (both prayer lines: before and after a blessing)
-                var sounds = new MediaWindow(files.Root, MediaKind.Sounds) { Width = 1500, Height = 1000 };
+                var sounds = new MediaView(files.Root, MediaKind.Sounds) { Width = 1500, Height = 1000 };
                 sounds.Show();
                 sounds.OpenMod(mod);
                 Assert.Equal([Bell], sounds.Listed);

@@ -18,17 +18,15 @@ namespace Darklands.Workshop.RecordsPage;
 /// itself has no quest screen (the user's choice, V6 Q6).
 /// </summary>
 // Not in the original: the Workshop's Records page.
-internal sealed partial class RecordsWindow
+internal sealed partial class RecordsView
 {
-    private readonly Button _stateButton = WorkshopTheme.Outline(new TextBlock { Text = "State and quests" });
-
     /// <summary>Whether the page shows the mod's state and quests rather than a record (the tests).</summary>
     internal bool StateShown { get; private set; }
 
     /// <summary>The saves folder "State and quests" reads (the Try folder's; the tests set their own).</summary>
     internal string SavesFolder { get; set; } = Path.Combine(RecordsTry.Folder, "saves");
 
-    /// <summary>Shows the mod's state and quests in place of a record (the tests and the toolbar's button).</summary>
+    /// <summary>Shows the mod's state and quests in place of a record (the tests and the sidebar's Quests and state).</summary>
     internal void ShowModState()
     {
         if (Project is not { } project)
@@ -36,9 +34,10 @@ internal sealed partial class RecordsWindow
             return;
         }
         StateShown = true;
+        _listColumn.IsVisible = false;
         var (state, quests, cards) = project.Declared();
         var page = new StackPanel();
-        page.Children.Add(new TextBlock { Text = "State and quests", FontSize = 18, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 0, 6) });
+        page.Children.Add(new TextBlock { Text = "Quests and state", FontSize = 24, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 0, 6) });
         page.Children.Add(Words("What the mod remembers in a saved game, kept in the save's companion file (never in the .SAV): its declared values "
             + "and its quests. A quest shows in the Workshop only; in the game the player follows it through the cards' own pages.", 12, WorkshopTheme.Muted));
         page.Children.Add(Rule());
@@ -54,6 +53,31 @@ internal sealed partial class RecordsWindow
             page.Children.Add(QuestTryPanel(state, quests, cards));
         }
         _detail.Content = page;
+    }
+
+    /// <summary>
+    /// Shows what the mod's cards do on the road and at the gates (the sidebar's "On the road and at gates"): the encounters it
+    /// adds to the map and the cards it attaches to the game's places, as State and quests lists them too.
+    /// </summary>
+    internal void ShowRoad()
+    {
+        if (Project is not { } project)
+        {
+            return;
+        }
+        StateShown = true;
+        _listColumn.IsVisible = false;
+        _detail.Content = new StackPanel
+        {
+            Children =
+            {
+                new TextBlock { Text = "On the road and at gates", FontSize = 24, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 0, 4) },
+                Shell.ShellUi.Explained("Where the mod's cards come up: met on the road, and at the gates of the game's places.",
+                    "The encounters and attachments are declared in the mod's cards folder (docs/modding/CARDS.md); this page reads them as the game does."),
+                EncountersPanel(project.Encounters()),
+                AttachmentsPanel(project.Attachments()),
+            },
+        };
     }
 
     // each quest: its title and id, its journal entries in order, the card lines that start, move or end it, and the check's notes

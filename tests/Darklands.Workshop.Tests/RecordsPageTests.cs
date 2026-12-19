@@ -22,7 +22,7 @@ public sealed class RecordsPageTests
         var shots = Environment.GetEnvironmentVariable("DARKLANDS_WORKSHOP_RECORDS_SHOTS");
         await WorkshopWindowTests.Session.Value.Dispatch(() =>
         {
-            var window = new RecordsWindow(files.Root) { Width = 1500, Height = 940 };
+            var window = new RecordsView(files.Root) { Width = 1500, Height = 940 };
             window.Show();
             void Shot(string name)
             {
@@ -79,7 +79,7 @@ public sealed class RecordsPageTests
             RecordsTry.StartProcessForTests = start => { started.Add(start); return true; };
             await WorkshopWindowTests.Session.Value.Dispatch(() =>
             {
-                var window = new RecordsWindow(files.Root) { Width = 1500, Height = 940 };
+                var window = new RecordsView(files.Root) { Width = 1500, Height = 940 };
                 window.Show();
                 void Shot(string name)
                 {

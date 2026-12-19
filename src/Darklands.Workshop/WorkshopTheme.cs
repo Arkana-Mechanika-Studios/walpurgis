@@ -28,7 +28,34 @@ internal static class WorkshopTheme
     // the text
     public static readonly Color Text = Color.Parse("#e8e8ea");
     public static readonly Color Muted = Color.Parse("#a0a2a8");
+
+    /// <summary>
+    /// Help and hint text (WSUI-3): lighter than <see cref="Faint"/>, so it reads at 4.5:1 or more on every surface of the Workshop
+    /// (5.5:1 on the window's ground, 4.6:1 on a raised box); the 1.3.0-beta.1 hints were in Faint, about 3.7:1.
+    /// </summary>
+    public static readonly Color Helper = Color.Parse("#8b8e95");
+
+    /// <summary>Disabled things only (a greyed choice, a list's column heads): below the 4.5:1 that text to read needs.</summary>
     public static readonly Color Faint = Color.Parse("#6e7178");
+
+    /// <summary>The smallest text the Workshop's pages draw (WSUI-3): notes and hints were 10.5 to 11.5 pixels before the shell.</summary>
+    public const double SmallestText = 12.5;
+
+    /// <summary>The body text of the shell's pages (WSUI-3).</summary>
+    public const double BodyText = 14;
+
+    /// <summary>The WCAG contrast ratio of two colours (1 to 21), for the tests that hold the help text to 4.5:1.</summary>
+    public static double Contrast(Color a, Color b)
+    {
+        static double Channel(byte c)
+        {
+            var s = c / 255.0;
+            return s <= 0.03928 ? s / 12.92 : Math.Pow((s + 0.055) / 1.055, 2.4);
+        }
+        static double Luminance(Color c) => 0.2126 * Channel(c.R) + 0.7152 * Channel(c.G) + 0.0722 * Channel(c.B);
+        var (light, dark) = (Math.Max(Luminance(a), Luminance(b)), Math.Min(Luminance(a), Luminance(b)));
+        return (light + 0.05) / (dark + 0.05);
+    }
 
     // the accent and the states
     public static readonly Color Accent = Color.Parse("#c9a24a");
@@ -37,6 +64,9 @@ internal static class WorkshopTheme
     public static readonly Color Ok = Color.Parse("#4fa46a");
     public static readonly Color Warn = Color.Parse("#d9a03f");
     public static readonly Color Bad = Color.Parse("#e0564e");
+
+    /// <summary>A note (the problems panel's third level, WSUI-1): blue, apart from the warnings' amber.</summary>
+    public static readonly Color Info = Color.Parse("#7aa7e0");
 
     // the editor's earlier names, on the new palette
     public static readonly Color Wood = Bg;
@@ -114,9 +144,10 @@ internal static class WorkshopTheme
         r["TextControlForeground"] = Brush(Text);
         r["TextControlForegroundPointerOver"] = Brush(Text);
         r["TextControlForegroundFocused"] = Brush(Text);
-        r["TextControlPlaceholderForeground"] = Brush(Faint);
-        r["TextControlPlaceholderForegroundPointerOver"] = Brush(Faint);
-        r["TextControlPlaceholderForegroundFocused"] = Brush(Faint);
+        // a box's placeholder is read as a hint (WSUI-3: 4.5:1 or more)
+        r["TextControlPlaceholderForeground"] = Brush(Helper);
+        r["TextControlPlaceholderForegroundPointerOver"] = Brush(Helper);
+        r["TextControlPlaceholderForegroundFocused"] = Brush(Helper);
         r["TextControlBorderBrush"] = Brush(Line2);
         r["TextControlBorderBrushPointerOver"] = Brush(Line2);
         r["TextControlBorderBrushFocused"] = Brush(Accent);
@@ -186,11 +217,12 @@ internal static class WorkshopTheme
         {
             ToolTip.SetTip(button, tip);
         }
-        return button;
+        // without a tip of its own, the one its words call for (Shell/Tips.cs)
+        return Shell.Tips.Give(button);
     }
 
-    /// <summary>The primary action (one per view): the accent filled.</summary>
-    public static Button Primary(Control content) => new()
+    /// <summary>The primary action (one per view): the accent filled; its tip found by its words (Shell/Tips.cs).</summary>
+    public static Button Primary(Control content) => Shell.Tips.Give(new Button
     {
         Content = content,
         Background = Brush(Accent),
@@ -199,10 +231,10 @@ internal static class WorkshopTheme
         Padding = new Thickness(12, 6),
         CornerRadius = new CornerRadius(6),
         FontWeight = FontWeight.SemiBold,
-    };
+    });
 
-    /// <summary>A secondary action: outlined.</summary>
-    public static Button Outline(Control content) => new()
+    /// <summary>A secondary action: outlined; its tip found by its words (Shell/Tips.cs).</summary>
+    public static Button Outline(Control content) => Shell.Tips.Give(new Button
     {
         Content = content,
         Background = Brushes.Transparent,
@@ -211,7 +243,7 @@ internal static class WorkshopTheme
         Padding = new Thickness(12, 6),
         CornerRadius = new CornerRadius(6),
         Foreground = Brush(Text),
-    };
+    });
 
     /// <summary>An icon and words side by side (a button's content).</summary>
     public static Control IconText(string icon, string words, double size = 15) => new StackPanel

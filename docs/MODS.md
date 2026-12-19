@@ -66,6 +66,42 @@ card 2 (0x2): mod "The wayside shrine" 1.3.0 (wayside-shrine) overrides the game
 card 366 (0x16E): added by mod "The wayside shrine" 1.3.0 (wayside-shrine) (saved games name card 2 (0x2) in its place)
 ```
 
+## Making a mod in the Workshop
+
+The Workshop (since 1.3, beta) makes and changes a mod in one window. Its start page has two doors side by side: **Make a
+mod** (*New mod…*, *Open a mod…*, the mods opened lately and those in the game's `mods` folder, and the examples of this
+guide to learn from: a click opens a copy in the `mods` folder, made the first time and yours to change; the example
+itself never changes) and **Translate the game** (the language packs, [TRANSLATING.md](TRANSLATING.md)). Under them,
+**Look around the game** opens the game's cards as a map and its records, read only, without a mod.
+
+With a mod open, the window shows:
+
+* **The header**: where you are (*Mods › the mod › the part*), how many changes are not saved yet, and the toolbar in three
+  groups: *Save* (Ctrl+S) and *Undo* (Ctrl+Z; Ctrl+Y makes it again); *Check* (with the count of its mistakes or
+  warnings) and *Try in the game ▾* (the Try of the page shown: a shop, a battle, a prayer, the alchemy bench …);
+  *Pack to share…* (saves, checks, and packs `<id>-<version>.zip` beside the mod's folder). The *…* menu holds the rest:
+  *New mod…*, *Open a mod…*, *Copy the cards' text keys* ([Translating a mod](#translating-a-mod)), *Show file names*, the
+  game's cards as a map, the guide, *Report a problem…* and the way back to the start page.
+* **The sidebar**: the mod's parts, each with what it holds. *Overview*; **Story**: *Cards*, *Quests and state*, *On the
+  road, at gates*; **New in this mod**: *Items*, *Saints*, *Enemy types*, *Potions* (the mod's [new items](#new-items),
+  [saints](#new-saints), [enemy types](#new-enemy-types) and [potions](#new-potions)); **Changes to the game**: one part per
+  kind of record, with how many records the mod changes ("8 changed"); **Pictures and sounds**.
+* **The Overview**: what the mod holds (a click goes there), what is still to do before sharing it (its description and
+  author, changes not saved, the last check's mistakes), its *About this mod* form (name, version, description, authors,
+  licence: *Save these* writes them into `mod.json`), and what the last check read: the spec line and every line of its
+  cards.
+* **A record's page** (a part of *Changes to the game*): the list on the left (a search, *All* or *Changed*, and
+  *Change many…*), the record on the right in tabs. Each field has a plain label; the *?* beside it says what the game does
+  with it, its name in the mod's file, its range and when a change counts. The file names show on that hover, under the
+  *All fields* tab (every field, as the mod's files name it), and under every label with *Show file names*. A field the mod
+  changes has a gold edge and, beside it, *was 16 · undo*; the list marks the record ("● 8 fields"). *Change many…*
+  changes one field of every record listed by a percentage of the game's value, after a preview of each record's value now
+  and after (for enemy types, with the types not listed that change too); *Apply* is one step of the undo history.
+* **The problems panel** at the bottom: every mistake, warning and note of the last check, each with where it is; a click
+  goes there, F8 opens and folds it. The same marks show beside the record, the field and the part. A new mod is not warned
+  about what it does not hold yet.
+* **The status bar**: the last message ("Saved: …", "Packed: …"), the counts of the last check, the game folder.
+
 ## How cards are found
 
 The game moves from card to card: each card returns the number of the next one. The game's cards are numbered 0 to
@@ -221,7 +257,7 @@ A card may show a picture of the mod's own, a PNG file in the mod's folder:
   The mod is still played.
 * Two cards that show the same picture give it the same `pictureFallback`, `smallPicture` and `lightText`.
 
-The Workshop's Pictures page (beta) shows each picture of a mod as the game will draw it, imports new ones and checks
+The Workshop's *Pictures* (beta) shows each picture of a mod as the game will draw it, imports new ones and checks
 them ([modding/DATA-MODS.md](modding/DATA-MODS.md#pictures-and-sounds-of-your-own)).
 
 ### Music (`music`)
@@ -363,7 +399,7 @@ the card with neither.
 not kept on the disk, and a saved game is never in a card's fight. Saved on the result's page, the game saves as on any
 page of a new card (its `savesAs`).
 
-**In the Workshop.** The Records page of an enemy type lists the battles of the open project's cards that fight it, each
+**In the Workshop.** An enemy type's page (its tab *In the mod's cards*) lists the battles of the open project's cards that fight it, each
 with its field, groups and results and a *Play card* button that starts the card at a city (a scenario, as for a try of
 the type).
 
@@ -371,7 +407,7 @@ the type).
 
 A card gives, takes and tests the game's own items and saints by their ids: `item:<number>`, the item's number in the
 game's list (`item:0` to `item:199`), and `saint:<number>` (`saint:0` to `saint:135`; a mod's [new saint](#new-saints) by its id). The names are not written in the
-mod: they are the game's text, in the player's language. The Workshop's Records page lists every item and saint with
+mod: they are the game's text, in the player's language. The Workshop lists every item and saint with
 its number, and its Check names each id a mod uses, from your own game files. Each action runs the game's own rule for
 it, under the rules preset being played, so a mod's candle is the game's candle and its Fixed fixes (an item given to the
 whole party once, the chance of keeping each stack) apply as to the game's own cards.
@@ -436,18 +472,18 @@ colon and a name of lower-case letters, digits and `-`:
   never draws one. Once given it is an item like any: it can be carried, dropped, stored, sold (unless not traded), used
   in a battle as its stand-in is, and lost.
 * **Its name in other languages.** The name and short name are texts of the mod: `mod-<mod>-item-<name>-name` and
-  `-short` in the mod's translation (`mod-wayside-shrine-item-pilgrim-badge-name = …`); the Workshop's *Copy keys* lists them.
+  `-short` in the mod's translation (`mod-wayside-shrine-item-pilgrim-badge-name = …`); the Workshop's *Copy the cards' text keys* lists them.
 * **Saved games.** A `.SAV` holds the stand-in wherever the new item is (a pack, a city's store, a battle's loot), and the
   companion file where the new item is. Loaded with the mod, the new item is back; without it, the stand-in is there (the
   badge is an iron spike), and the game plays on ([Saved games of a modded game](#saved-games-of-a-modded-game)).
 
-**In the Workshop.** On the Records page, with the mod open, *Items* ends with **New items**: each of the mod's new items
-with its fields (empty: the stand-in's), its stand-in picked by name (the items that cannot stand in are greyed, with the
+**In the Workshop.** With the mod open, the sidebar's **New in this mod › Items** lists the mod's new items; the page shows
+the one chosen with its fields (empty: the stand-in's), its stand-in picked by name (the items that cannot stand in are greyed, with the
 reason), *Remove*, and *Carry it there*, which starts the game with the first member carrying it at a city's gate or at one
-of the mod's cards. *Add a new item* makes one standing in as the item chosen in its *Stand-in* list, which starts at the
-iron spike (`item:60`, the example's: an ordinary item), never at the item shown; the line under the list says what the
-chosen stand-in makes the new item (a hand weapon fights as one, an armour is worn as one). *Load a saved game without the mod* and
-*…with the mod* open the game's load screen on the Try's saved games, so a game saved while carrying the item can be
+of the mod's cards. *New item…* at the top of the list shows the form that adds one: *Add a new item* makes one standing in
+as the item chosen in its *Stand-in* list, which starts at the iron spike (`item:60`, the example's: an ordinary item), never at the item shown; the line under the list says what the
+chosen stand-in makes the new item (a hand weapon fights as one, an armour is worn as one). *Try in the game ▾* on the
+toolbar has *Load a saved game without the mod* and *…with the mod*, which open the game's load screen on the Try's saved games, so a game saved while carrying the item can be
 loaded both ways.
 
 ### New enemy types
@@ -489,15 +525,16 @@ letters, digits and `-`:
 * **Where it fights.** Only in the mods' cards' battles (and the Workshop's Try): the game's own encounters and battles never
   bring a new type.
 * **Its name in other languages.** The name is a text of the mod: `mod-<mod>-enemy-<name>-name` in the mod's translation
-  (`mod-wayside-shrine-enemy-road-robbers-name = …`); the Workshop's *Copy keys* lists it. The battle's information screen
+  (`mod-wayside-shrine-enemy-road-robbers-name = …`); the Workshop's *Copy the cards' text keys* lists it. The battle's information screen
   (E) shows it.
 * **Saved games.** Nothing of a new type is written into the `.SAV`. A card's battle is fought inside the card and cannot be
   saved in the middle, as the game's road ambushes cannot, so no saved battle holds one.
 
-**In the Workshop.** On the Records page, with the mod open, *Enemy types* ends with **New enemy types**: each of the mod's
-new types with its name, its base picked by name (with the sheets a copy takes), the sheet its numbers go on (every sheet,
+**In the Workshop.** With the mod open, the sidebar's **New in this mod › Enemy types** lists the mod's new types; the
+page shows the one chosen with its name, its base picked by name (with the sheets a copy takes), the sheet its numbers go on (every sheet,
 or one variant's), every number in a box (empty: the base's, shown beside it), *Remove*, and *Fight a band*, which starts the
-game in a battle on the road against a band of it. *Add a new enemy type* makes one copying the type shown.
+game in a battle on the road against a band of it. *New enemy type…* at the top of the list shows the form that adds one,
+copying the game's type shown last.
 
 **Its figures.** A new type looks like its base until the mod draws it anew: a `figures/` folder holds, for the new type
 and for any of the game's types the mod redraws, one PNG per animation, laid out as the game's frames and drawn in the
@@ -546,13 +583,14 @@ colon and a name of lower-case letters, digits and `-`:
   never give one. A member who knows it finds it on the character sheet's Saints scroll after the game's saints, and prays to
   it there, on the prayer screen as for a game saint. Without a mod that adds saints the scroll is as the game's.
 * **Its name in other languages.** Name, short name and description are texts of the mod:
-  `mod-<mod>-saint-<name>-name`, `-short` and `-desc` in the mod's translation; the Workshop's *Copy keys* lists them.
+  `mod-<mod>-saint-<name>-name`, `-short` and `-desc` in the mod's translation; the Workshop's *Copy the cards' text keys* lists them.
 * **Saved games.** The `.SAV` never holds a new saint ([Saved games](#saved-games-of-a-modded-game)).
 
-**In the Workshop.** On the Records page, with the mod open, *Saints* ends with **New saints** (how many the mod adds, of
-24): each with its name and id, its base picked by name, the notes on its base, its texts and numbers in boxes (empty: the
+**In the Workshop.** With the mod open, the sidebar's **New in this mod › Saints** lists the mod's new saints (of 24); the
+page shows the one chosen with its name and id, its base picked by name, the notes on its base, its texts and numbers in boxes (empty: the
 base's, shown beside it), *Remove*, and *Pray at the church*, which starts the game at a city's church with the first member
-knowing the saint and praying to it, on its feast day if asked. *Add a new saint* makes one on the saint shown.
+knowing the saint and praying to it, on its feast day if asked. *New saint…* at the top of the list shows the form that
+adds one, on the game's saint shown last.
 
 ### New potions
 
@@ -606,11 +644,12 @@ Each grade is a formula, with the numbers of a game formula ([RECORDS.md](moddin
   `mod-<mod>-formula-<name>-<grade>-name`, `-short` and `-desc`. The Workshop's *Copy keys* lists them.
 * **Saved games.** The `.SAV` never holds a new potion or a new formula ([Saved games](#saved-games-of-a-modded-game)).
 
-**In the Workshop.** On the Records page, with the mod open, *Formulae* ends with **New potions** (how many the mod adds, of
-20, and how many items they and its new items take, of 55): each with its name and id, its base picked by name, the notes on
+**In the Workshop.** With the mod open, the sidebar's **New in this mod › Potions** lists the mod's new potions (of 20;
+with its new items they take at most 55 items); the page shows the one chosen with its name and id, its base picked by name, the notes on
 its base, its item's fields and its three formulae in boxes (the base's beside each), *Remove*, and *Open the alchemy bench*,
-which starts the game at the first member's bench knowing the potion's formulae and carrying a grade's ingredients. *Add a
-new potion* makes one on the potion of the formula shown, its formulae the base's to start with.
+which starts the game at the first member's bench knowing the potion's formulae and carrying a grade's ingredients. *New
+potion…* at the top of the list shows the form that adds one, on the potion of the game's formula shown last, its formulae
+the base's to start with.
 
 ### Conditions (`if`)
 
@@ -681,7 +720,7 @@ and the world through the game's own rules, and changes nothing: it draws no ran
 | `hour`, `day`, `month`, `year`, `night`, `difficulty` | the time (`night`: yes or no), and the difficulty 0 (Basic) to 2 (Expert) |
 | `reputation`, `reputation(city:3)` | the party's standing here (on the road: the nearest city) or at a place, -99 to 99 |
 | `standingBand`, `standingBand(city:3)` | the game's band of that standing: 0 (51 or more) to 5 (-75 or less) |
-| `inCity`, `citySize`, `festival`, `hasBuilding(Cathedral)` | the party is in a city (yes or no); its size as the game's city record holds it (the Records page's Cities, Size), its festival is within 14 days, it has the building (`Fortress`, `Docks`, `Slums`, `Mint`, `TownHall`, `Barracks`, `University`, `Monastery`, `Cathedral`, `Pawnshop`); outside a city 0 or no |
+| `inCity`, `citySize`, `festival`, `hasBuilding(Cathedral)` | the party is in a city (yes or no); its size as the game's city record holds it (the Workshop's Cities, Size), its festival is within 14 days, it has the building (`Fortress`, `Docks`, `Slums`, `Mint`, `TownHall`, `Barracks`, `University`, `Monastery`, `Cathedral`, `Pawnshop`); outside a city 0 or no |
 | `today` | the day, as a whole number that grows by 1 each day (for a date: `today - state.lastVisit >= 7`) |
 | `state.visits`, `state.blessed(city:7)` | a value of the mod's own state ([Mod state](#mod-state)) |
 | `quest.pilgrimage.active`, `.started`, `.done`, `.failed`, `.expired`; `quest.pilgrimage.daysLeft` | where a quest of the mod stands (yes or no), and the days left before its deadline ([Quests](#quests)) |
@@ -717,7 +756,7 @@ or `"chosen"`.
 | `fame` | `{ "fame": 2 }`, `{ "fame": -1 }` | a prize of the game's sizes 1 to 5 (3, 10, 25, 64 or 200 fame; two thirds at Basic, half again at Expert), or a cost of size 1 to 4 (1, 2, 4 or 15 fame, more for a famous party) |
 
 * **Where.** `reputation` changes the standing where the party is; on the road, at the nearest city, as the game's road
-  cards do. `"at"` names a place: `"city:0"` to `"city:91"` or `"place:0"` to `"place:413"` (the Records page lists them).
+  cards do. `"at"` names a place: `"city:0"` to `"city:91"` or `"place:0"` to `"place:413"` (the Workshop lists them).
   The two numbers have the same sign, the smaller first, at most 50 (the most the game's own cards use).
 * **A fame cost under the Original preset.** The game's own fame-cost rule has a bug in the original program: the fame
   becomes the cost minus the fame instead of the fame minus the cost, so a famous party falls far below nothing. A mod's
@@ -828,7 +867,7 @@ the cards' pages. The Workshop shows it (below).
 * **Without the mod**, **a save without its companion file** and **a new game**: as for the [state](#mod-state). Without
   the companion file, no quest is started.
 
-**In the Workshop.** The Records page's **State and quests** shows each quest with its title and journal entries, the
+**In the Workshop.** The sidebar's **Story › Quests and state** shows each quest with its title and journal entries, the
 cards that start, move and end it, and the check's notes (a quest no card starts, one no card ends, an entry no card
 reaches). Below, the games saved while trying the mod, each with its quests (status, start, deadline, days left, the
 journal now and before) and values. **Try a quest** starts the game on one of the mod's cards with a quest where you
@@ -881,7 +920,7 @@ warns about any other.
 mod's id (`"encountersMet"`), and whether a game was saved in an encounter's cards (`"encounterUnderWay"`); nothing in the
 `.SAV`. River trips, the streets at night and the camp have no mod encounters yet.
 
-**In the Workshop.** The Records page's **State and quests** lists each encounter: its card, terrains, time, weight with
+**In the Workshop.** The sidebar's **Story › On the road, at gates** (and *Quests and state*) lists each encounter: its card, terrains, time, weight with
 its share on each terrain, its days and its `if`, with the check's notes. **Try** starts the game on the encounter's card
 as if it had just been met on the map, at day or night as it asks, so the way back to the map can be tried too.
 
@@ -965,8 +1004,8 @@ A translation is a [Fluent](LOCALISATION.md) file with those keys, in the writte
 They are read for the language pack in use; without one the mod's own words show. A page's translation keeps the mod's
 option lines and `$Names` (the same check as for the game's own card texts); one that does not, or that uses a letter
 the fonts lack, is not used: the mod's own text shows and the log says so once. An option line not translated keeps the
-mod's own words. The Workshop's Records page has **Copy keys**: it copies every text of the mod as such a file, in
-English, ready to paste into `text/<language>/cards.ftl` and translate; its Check lists, for each language folder of the
+mod's own words. The Workshop's *…* menu has **Copy the cards' text keys**: it copies every text of the mod as such a file,
+in English, ready to paste into `text/<language>/cards.ftl` and translate; its Check lists, for each language folder of the
 mod, the texts not yet translated and the keys no page has any more. Translations are only shown: they are not in saved
 games.
 
@@ -1204,7 +1243,7 @@ as they are.
 
 The pilgrim remembers this too (two more flags, `rescued` and `abandoned`): at the next shrine, he embraces his
 rescuers, or looks away from the party that left him to the robbers. To fight them at once with the headless host,
-`card:16F` starts on card 367; the Workshop's Records page of enemy 7 has a *Play card 367* button.
+`card:16F` starts on card 367; the Workshop's page of enemy 7 (its tab *In the mod's cards*) has a *Play card 367* button.
 
 **5. A pilgrimage.** A party the pilgrim has met before may ask where his road leads. He asks it to pray at the shrines
 before the gates of three other cities within forty days: a [quest](#quests), `pilgrimage`, with five journal entries
@@ -1228,7 +1267,7 @@ party, and the city's view of it and the party's fame rise.
 
 After forty days the quest reads as expired. At the next gate by day the pilgrim is waving (the gate's second line), and
 says it is too late: the journal moves to "late", and a flag (`toldLate`) keeps him from saying it again. The quest stays
-expired; it is taken once per game. The Workshop's **State and quests** shows the quest as the saved games of a Try hold
+expired; it is taken once per game. The Workshop's **Quests and state** shows the quest as the saved games of a Try hold
 it, and **Try a quest** starts card 366 with the quest active, past its deadline or done.
 
 **6. The pilgrim's badge.** At the third shrine the pilgrim also gives the party a pilgrim's badge, the mod's

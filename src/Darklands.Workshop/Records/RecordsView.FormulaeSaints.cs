@@ -15,7 +15,7 @@ namespace Darklands.Workshop.RecordsPage;
 /// a city's church, on its feast day if asked. The words are the player's own game's.
 /// </summary>
 // Not in the original: the Workshop's Records page.
-internal sealed partial class RecordsWindow
+internal sealed partial class RecordsView
 {
     // the alchemist the formula page's chance is shown for, and the members the saint's chance is shown for
     internal const int ShownIntelligence = 30, ShownAlchemy = 30, ShownDivineFavor = 99;

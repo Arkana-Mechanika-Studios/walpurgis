@@ -13,7 +13,7 @@ namespace Darklands.Workshop.RecordsPage;
 /// mod draws each anew and what the check says of it, and the button that writes the game's frames as templates to draw over.
 /// </summary>
 // Not in the original: the Workshop's Records page.
-internal sealed partial class RecordsWindow
+internal sealed partial class RecordsView
 {
     // the figures panel of the game's type `type`, under its sheet
     private Control FiguresPanel(int type)

@@ -54,7 +54,7 @@ public sealed class NewPotionFormTests
             RecordsTry.StartProcessForTests = start => { started.Add(start); return true; };
             await WorkshopWindowTests.Session.Value.Dispatch(() =>
             {
-                var window = new RecordsWindow(files.Root) { Width = 1500, Height = 1600 };
+                var window = new RecordsView(files.Root) { Width = 1500, Height = 1600 };
                 window.Show();
                 window.OpenMod(folder);
                 var project = window.Project!;
@@ -65,6 +65,9 @@ public sealed class NewPotionFormTests
                 var kind = RecordCatalogue.Kind("formula")!;
                 window.ShowKind(kind);
                 window.ShowRecord(60);
+                // the mod's new potions are a list of their own (release 1.3), the add form at its top (its base: the formula shown)
+                window.ShowNew(NewThing.Potions);
+                window.ShowAdder();
                 // the picture: the sample's own potion, before this test adds one
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
                 var heading = Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(window).OfType<Avalonia.Controls.TextBlock>()

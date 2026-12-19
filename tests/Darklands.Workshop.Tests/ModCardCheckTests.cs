@@ -182,7 +182,7 @@ public sealed class ModCardCheckTests
             var folder = CopyExampleMod(Path.Combine(root, "wayside-shrine"));
             await WorkshopWindowTests.Session.Value.Dispatch(() =>
             {
-                var window = new RecordsWindow(files.Root) { Width = 1500, Height = 940 };
+                var window = new RecordsView(files.Root) { Width = 1500, Height = 940 };
                 window.Show();
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
                 window.OpenMod(folder);
