@@ -101,6 +101,8 @@ internal sealed partial class RecordsProject
             }
         }
         project.OpenFindings = files.Findings;
+        // its cards, for the card editor (WORKSHOP-1)
+        project.ReadCards();
         project.StartHistory();
         return project;
     }
@@ -494,13 +496,17 @@ internal sealed partial class RecordsProject
         return removed;
     }
 
-    /// <summary>Writes the changes into the mod's record files (one per kind; a kind it no longer changes gets an empty file if it had one).</summary>
+    /// <summary>
+    /// Writes the changes into the mod's record files (one per kind; a kind it no longer changes gets an empty file if it had one) and
+    /// the cards, when they changed, into mod.json (the rest of it kept as written: ModCards.Write).
+    /// </summary>
     public void Save()
     {
         foreach (var kind in RecordPatchFiles.PatchableKinds)
         {
             RecordPatchFiles.Write(Folder, kind, Patches, _newItems, _newEnemies, _newSaints, _newPotions);
         }
+        WriteCards();
         // a spec-1 mod.json names the kinds the mod now holds (records, once it changes one)
         ModManifestKinds.Sync(Folder);
         Saved();
@@ -514,7 +520,7 @@ internal sealed partial class RecordsProject
         var (patches, findings, newItems) = files;
         return findings.Count == 0 && patches.OrderBy(p => p.Kind, StringComparer.Ordinal).ThenBy(p => p.Index).ThenBy(p => p.Field, StringComparer.Ordinal)
             .SequenceEqual(Patches) && newItems.SequenceEqual(_newItems) && SameEnemies(files.NewEnemies, _newEnemies)
-            && SameSaints(files.NewSaints, _newSaints) && SamePotions(files.NewPotions, _newPotions);
+            && SameSaints(files.NewSaints, _newSaints) && SamePotions(files.NewPotions, _newPotions) && SavedCardsMatch();
     }
 
     /// <summary>
@@ -683,8 +689,8 @@ internal sealed partial class RecordsProject
 
     /// <summary>
     /// Packs the mod (spec §12): saves it, runs the check, and writes <c>&lt;id&gt;-&lt;version&gt;.zip</c> into <paramref name="into"/> with
-    /// one top folder <c>&lt;id&gt;/</c>, every file of the mod's folder, a README.txt (the mod's description and its changes; the mod's
-    /// own README.txt when it has one) and CONTENTS.sha256 (the SHA-256 of every other file). Refused, with the findings, when the
+    /// one top folder <c>&lt;id&gt;/</c>, every file of the mod's folder (but the card editor's layout, which only the Workshop reads:
+    /// EditorLayout), a README.txt (the mod's description and its changes; the mod's own README.txt when it has one) and CONTENTS.sha256 (the SHA-256 of every other file). Refused, with the findings, when the
     /// check finds anything (also a picture or sound of the mod that cannot be used). The zip holds only the mod's own work: the numbers the mod sets, never a game file, name or value.
     /// </summary>
     public (string? Zip, IReadOnlyList<RecordFinding> Findings) Pack(string into)
@@ -701,7 +707,7 @@ internal sealed partial class RecordsProject
         Directory.CreateDirectory(into);
         var files = Directory.EnumerateFiles(Folder, "*", SearchOption.AllDirectories)
             .Select(f => (Full: f, Name: Path.GetRelativePath(Folder, f).Replace('\\', '/')))
-            .Where(f => f.Name is not "CONTENTS.sha256" && !string.Equals(Path.GetFullPath(f.Full), Path.GetFullPath(zip), StringComparison.OrdinalIgnoreCase))
+            .Where(f => f.Name is not "CONTENTS.sha256" and not CardEditor.EditorLayout.FileName && !string.Equals(Path.GetFullPath(f.Full), Path.GetFullPath(zip), StringComparison.OrdinalIgnoreCase))
             .OrderBy(f => f.Name, StringComparer.Ordinal)
             .ToList();
         var entries = files.Select(f => (f.Name, Bytes: File.ReadAllBytes(f.Full))).ToList();

@@ -1,0 +1,352 @@
+using System.Text.Json.Nodes;
+using Darklands.Workshop.CardEditor;
+
+namespace Darklands.Workshop.Tests;
+
+/// <summary>
+/// The card editor's model (WORKSHOP-1 steps 1 and 2): mod.json written back with every untouched part as it was (byte for byte
+/// with no change), a card read as pages with their ways out, its graph, and the edits of step 2 (texts, options, pages, where each
+/// leads), each refused when it would leave a card the game refuses. The texts are this test's own.
+/// </summary>
+public sealed class CardEditorModelTests
+{
+    // a mod.json in the example mods' style: comments, a trailing comma, one-line pages and pages one key a line
+    private const string Sample = """
+        // a test mod, written by hand
+        {
+          "spec": 1,
+          "id": "test-mod",
+          "name": "Test mod",
+          "version": "1.0.0",
+          "engine": ">=1.3.0 <2.0.0",
+          "kinds": ["cards"],
+          "cards": [
+            {
+              // the first card: a well by the road
+              "number": 370,
+              "name": "$Well00",
+              "savesAs": 12,
+              "picture": 155,
+              "pages": [
+                // where the party has been before
+                { "id": "start", "if": "state.seen", "next": "again", "otherwise": "well" },
+                {
+                  "id": "well",
+                  "text": "A stone well stands by the road.\nWhat will you do?",
+                  "options": [
+                    { "text": "...drink from it.", "next": "drink" },
+                    // only with money
+                    { "text": "...throw in a coin.", "if": { "pfennigs": 1 }, "do": { "pfennigs": -1 }, "next": "coin" },
+                    { "text": "...walk on.", "next": "previous" },
+                  ]
+                },
+                { "id": "drink", "text": "The water is cold and clear.", "next": "previous" },
+                { "id": "coin", "text": "The coin splashes far below.", "next": 12 },
+                { "id": "again", "text": "The well again.", "next": "well" }
+              ]
+            },
+            {
+              "number": 371,
+              "savesAs": 2,
+              "pages": [ { "id": "only", "text": "Short.", "next": "previous" } ]
+            }
+          ]
+        }
+        """;
+
+    // ---- mod.json kept as written ----
+
+    [Fact]
+    public void AModJsonWrittenWithNoChangeIsTheSameFileByteForByte()
+    {
+        foreach (var text in ExampleManifests().Append(Sample).Append(Sample.ReplaceLineEndings("\r\n")))
+        {
+            Assert.Equal(text, KeptJson.Write(text, KeptJson.Parse(text)));
+            // even with every card read and put back as a copy (what Save does)
+            var root = (JsonObject)KeptJson.Parse(text)!;
+            if (root["cards"] is JsonArray cards)
+            {
+                root["cards"] = new JsonArray([.. cards.Select(c => c!.DeepClone())]);
+            }
+            Assert.Equal(text, KeptJson.Write(text, root));
+        }
+    }
+
+    [Fact]
+    public void ModCardsSavedWithNoChangeLeaveTheFileAsItWas()
+    {
+        foreach (var example in ExampleFolders())
+        {
+            var folder = CopyOf(example);
+            try
+            {
+                var path = Path.Combine(folder, "mod.json");
+                var before = File.ReadAllBytes(path);
+                var time = File.GetLastWriteTimeUtc(path);
+                ModCards.Write(folder, ModCards.Read(folder));
+                Assert.Equal(before, File.ReadAllBytes(path));
+                Assert.Equal(time, File.GetLastWriteTimeUtc(path));
+            }
+            finally
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public void AChangedTextChangesOnlyItsOwnLine()
+    {
+        var root = (JsonObject)KeptJson.Parse(Sample)!;
+        var card = ModCard.Of((JsonObject)root["cards"]![0]!);
+        var edit = CardEdits.SetText(card.Json, card.Page("drink")!.Index, "The water tastes of iron.");
+        Assert.Null(edit.Refused);
+        root["cards"]![0] = edit.Card;
+        var written = KeptJson.Write(Sample, root);
+        var before = Sample.Split('\n');
+        var after = written.Split('\n');
+        Assert.Equal(before.Length, after.Length);
+        var changed = before.Zip(after).Where(p => p.First != p.Second).ToList();
+        Assert.Single(changed);
+        Assert.Equal("""        { "id": "drink", "text": "The water tastes of iron.", "next": "previous" },""", changed[0].Second);
+        Assert.True(JsonNode.DeepEquals(root, KeptJson.Parse(written)));
+    }
+
+    [Fact]
+    public void PagesMovedAddedAndRemovedKeepTheirCommentsAndTheRestItsText()
+    {
+        var root = (JsonObject)KeptJson.Parse(Sample)!;
+        var json = (JsonObject)root["cards"]![0]!;
+        // the option with a comment above it moved to the top, a page added after "well", the page "coin" left with nothing
+        //   leading to it, then removed
+        json = CardEdits.MoveOption(json, 1, 1, -1).Card!;
+        json = CardEdits.AddPage(json, 1, withOptions: false).Card!;
+        var coin = ModCard.Of(json).Page("coin")!.Index;
+        Assert.True(CardEdits.RemovePage(json, coin).IsRefused);
+        json = CardEdits.SetTarget(json, 1, 0, "next", new PageTarget(TargetKind.Page, "drink")).Card!;
+        json = CardEdits.RemovePage(json, ModCard.Of(json).Page("coin")!.Index).Card!;
+        root["cards"]![0] = json;
+        var written = KeptJson.Write(Sample, root);
+        Assert.True(JsonNode.DeepEquals(root, KeptJson.Parse(written)));
+        // every comment of the file is still there, the moved option's above it
+        foreach (var comment in Sample.Split('\n').Where(l => l.TrimStart().StartsWith("//", StringComparison.Ordinal)))
+        {
+            Assert.Contains(comment, written, StringComparison.Ordinal);
+        }
+        Assert.Contains("// only with money\n          { \"text\": \"...throw in a coin.\"", written.Replace("            ", "          "), StringComparison.Ordinal);
+        // the second card untouched, as written
+        Assert.Contains("\"pages\": [ { \"id\": \"only\", \"text\": \"Short.\", \"next\": \"previous\" } ]", written, StringComparison.Ordinal);
+        // the new page on one line in the pages' own indent
+        Assert.Contains("\n        { \"id\": \"page6\", \"text\": \"" + CardEdits.PlaceholderText + "\", \"next\": \"previous\" }", written, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AKeyAddedOrRemovedFollowsTheObjectsOwnLayout()
+    {
+        var root = (JsonObject)KeptJson.Parse(Sample)!;
+        var card = (JsonObject)root["cards"]![1]!;
+        card["name"] = "$Brook00";
+        card.Remove("savesAs");
+        var written = KeptJson.Write(Sample, root);
+        Assert.Contains("\"number\": 371,\n      \"pages\"", written, StringComparison.Ordinal);
+        Assert.Contains("],\n      \"name\": \"$Brook00\"\n    }", written, StringComparison.Ordinal);
+        Assert.True(JsonNode.DeepEquals(root, KeptJson.Parse(written)));
+    }
+
+    // ---- a card read, and its graph ----
+
+    [Fact]
+    public void ACardReadsAsPagesWithTheirWaysOutInPlainWords()
+    {
+        var card = SampleCard();
+        Assert.Equal(370, card.Number);
+        Assert.Equal(12, card.SavesAs);
+        Assert.Equal(["start", "well", "drink", "coin", "again"], card.Pages.Select(p => p.Id));
+        Assert.Equal(PageKind.Condition, card.Pages[0].Kind);
+        Assert.Equal(PageKind.Options, card.Pages[1].Kind);
+        Assert.Equal(3, card.Pages[1].Options.Count);
+        Assert.Equal(new PageTarget(TargetKind.Card, Card: 12), card.Page("coin")!.Exits.Single().Target);
+        Assert.Equal("needs 1 pfennigs", CardWords.Condition(card.Pages[1].Options[1].Json["if"]));
+        Assert.Equal(["pays 1 pfennigs"], CardWords.Effects(card.Pages[1].Options[1].Json["do"]));
+        Assert.Equal("if “seen”", CardWords.Condition(card.Pages[0].Json["if"]));
+        Assert.Equal("the travel map (card 12)", CardWords.Target(new PageTarget(TargetKind.Card, Card: 12)));
+        Assert.Contains("recorded as card 12, the travel map", CardWords.SavesAsSentence(12), StringComparison.Ordinal);
+        Assert.Contains("the city gate by day", CardWords.SavesAsSentence(2), StringComparison.Ordinal);
+        Assert.Equal("the end of the game", CardWords.GameCard(98));
+        Assert.Empty(card.Unreached());
+    }
+
+    [Fact]
+    public void TheGraphHasABoxPerPageAndWayOutAndALinePerWayLabelledInWords()
+    {
+        var graph = PageGraph.Of(SampleCard(), [370, 371]);
+        Assert.Equal(5, graph.Boxes.Count(b => b.Page >= 0));
+        // the ways out: "walk on" and "drink" go back (one box, two lines into it), "coin" to the map
+        Assert.Equal(2, graph.Boxes.Count(b => b.Kind == BoxKind.Exit));
+        Assert.Equal("→ the map", graph.Box("exit:card:12")!.Title);
+        Assert.Equal(2, graph.Lines.Count(l => l.To == "exit:previous"));
+        // the first page at the top, each page below the pages that lead to it
+        var start = graph.Box("page:start")!;
+        var well = graph.Box("page:well")!;
+        var drink = graph.Box("page:drink")!;
+        Assert.True(start.Layer < well.Layer && well.Layer < drink.Layer);
+        Assert.Contains(graph.Lines, l => l.From == "page:well" && l.To == "page:drink" && l.Words == "option 1");
+        Assert.Contains(graph.Lines, l => l.From == "page:start" && l.To == "page:again" && l.Words == "if so");
+        Assert.Contains(graph.Lines, l => l.From == "page:start" && l.To == "page:well" && l.Words == "otherwise");
+        // "again" leads on to "well", drawn below it; nothing in this card leads back up
+        Assert.Contains(graph.Lines, l => l.From == "page:again" && l.To == "page:well" && l.Words == "goes on" && !l.Back);
+        Assert.True(graph.Box("page:again")!.Layer < well.Layer);
+        // a card whose last page leads back to its first: that line goes back up
+        var loop = ModCard.Of(CardEdits.SetTarget(CardEdits.AddPage(CardEdits.NewCard(380, 12), 0, false).Card!, 1, null, "next", new PageTarget(TargetKind.Page, "start")).Card!);
+        var looped = PageGraph.Of(CardEdits.SetTarget(loop.Json, 0, null, "next", new PageTarget(TargetKind.Page, "page2")).Card! is var j ? ModCard.Of(j) : loop);
+        Assert.Contains(looped.Lines, l => l.From == "page:page2" && l.To == "page:start" && l.Back);
+        // no two boxes overlap
+        foreach (var a in graph.Boxes)
+        {
+            Assert.DoesNotContain(graph.Boxes, b => b != a && Math.Abs(a.X - b.X) < PageGraph.BoxWidth && Math.Abs(a.Y - b.Y) < PageGraph.BoxHeight);
+        }
+    }
+
+    [Fact]
+    public void EveryExampleCardHasAGraphWithEveryPage()
+    {
+        foreach (var folder in ExampleFolders())
+        {
+            foreach (var json in ModCards.Read(folder))
+            {
+                var card = ModCard.Of(json);
+                var graph = PageGraph.Of(card);
+                Assert.All(card.Pages, p => Assert.NotNull(graph.Box(PageGraph.PageKey(p.Id))));
+                Assert.DoesNotContain(graph.Boxes, b => b.Kind == BoxKind.Missing);
+            }
+        }
+    }
+
+    // ---- the edits ----
+
+    [Fact]
+    public void ARenamedPageTakesTheWaysThatLedToIt()
+    {
+        var card = SampleCard();
+        var renamed = CardEdits.RenamePage(card.Json, card.Page("well")!.Index, "stone-well");
+        Assert.Null(renamed.Refused);
+        var after = ModCard.Of(renamed.Card!);
+        Assert.Null(after.Page("well"));
+        Assert.Equal("stone-well", after.Pages[0].Exits.Single(e => e.Field == "otherwise").Target.Page);
+        Assert.Equal("stone-well", after.Page("again")!.Exits.Single().Target.Page);
+        // the old card is never changed
+        Assert.NotNull(card.Page("well"));
+        Assert.True(CardEdits.RenamePage(card.Json, 1, "has space").IsRefused);
+        Assert.True(CardEdits.RenamePage(card.Json, 1, "drink").IsRefused);
+        Assert.True(CardEdits.RenamePage(card.Json, 1, "previous").IsRefused);
+    }
+
+    [Fact]
+    public void OptionsAddedToATextPageAndAllRemovedTurnItIntoAndBackFromAPageWithOptions()
+    {
+        var card = SampleCard();
+        var drink = card.Page("drink")!.Index;
+        var added = ModCard.Of(CardEdits.AddOption(card.Json, drink).Card!);
+        Assert.Equal(PageKind.Options, added.Pages[drink].Kind);
+        Assert.False(added.Pages[drink].Json.ContainsKey("next"));
+        Assert.Equal(PageTarget.Previous, added.Pages[drink].Options.Single().Exits.Single().Target);
+        var removed = ModCard.Of(CardEdits.RemoveOption(added.Json, drink, 0).Card!);
+        Assert.Equal(PageKind.Text, removed.Pages[drink].Kind);
+        Assert.Equal(PageTarget.Previous, removed.Pages[drink].Exits.Single().Target);
+        // never only options with an "if" left
+        var well = card.Page("well")!.Index;
+        var two = CardEdits.RemoveOption(card.Json, well, 0).Card!;
+        Assert.True(CardEdits.RemoveOption(two, well, 1).IsRefused);
+        // a page that only asks has no options or text
+        Assert.True(CardEdits.AddOption(card.Json, 0).IsRefused);
+        Assert.True(CardEdits.SetText(card.Json, 0, "words").IsRefused);
+    }
+
+    [Fact]
+    public void EditsRefuseWhatTheGameWouldRefuse()
+    {
+        var card = SampleCard();
+        Assert.True(CardEdits.SetText(card.Json, 2, "Grüße").IsRefused);
+        Assert.Null(CardEdits.SetText(card.Json, 2, "Two lines\nof text, $PlaceName.").Refused);
+        Assert.True(CardEdits.SetOptionText(card.Json, 1, 0, "two\nlines").IsRefused);
+        Assert.True(CardEdits.SetName(card.Json, "$CityG01").IsRefused);
+        Assert.True(CardEdits.SetName(card.Json, "far too long a name").IsRefused);
+        Assert.True(CardEdits.SetSavesAs(card.Json, 98).IsRefused);
+        Assert.True(CardEdits.SetSavesAs(card.Json, 400).IsRefused);
+        Assert.True(CardEdits.SetTarget(card.Json, 2, null, "next", new PageTarget(TargetKind.Page, "nowhere")).IsRefused);
+        Assert.True(CardEdits.SetTarget(card.Json, 2, null, "next", new PageTarget(TargetKind.Original)).IsRefused);
+        Assert.True(CardEdits.MovePage(card.Json, 0, -1).IsRefused);
+        Assert.True(CardEdits.RemovePage(ModCard.Of(CardEdits.NewCard(380, 12)).Json, 0).IsRefused);
+        // a picture of the game takes away what goes only with a mod's picture
+        var own = CardEdits.SetPicture(card.Json, JsonValue.Create("mod:test-mod/pictures/well.png")).Card!;
+        own["lightText"] = true;
+        Assert.False(CardEdits.SetPicture(own, JsonValue.Create(4)).Card!.ContainsKey("lightText"));
+    }
+
+    [Fact]
+    public void ANewCardIsOneTheGameReads()
+    {
+        var folder = Directory.CreateTempSubdirectory("dl-new-card").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(folder, "mod.json"), Sample);
+            var card = CardEdits.NewCard(ModCards.FreeNumber(folder, [370, 371]), CardWords.TravelMap);
+            // the first number from 366 up that the mod does not use (370 and 371 are further up)
+            Assert.Equal(366, ModCard.Of(card).Number);
+            Assert.Equal(372, ModCards.FreeNumber(folder, [366, 367, 368, 369, 370, 371]));
+            var problems = ModCards.Check(folder, "test-mod", (JsonObject)KeptJson.Parse(Sample)!, [card]);
+            Assert.Empty(problems);
+            // a broken one: its problem names the card and the page
+            var broken = CardEdits.AddPage(card, 0, withOptions: false).Card!;
+            ((JsonObject)broken["pages"]![1]!)["next"] = "gone";
+            var found = ModCards.Check(folder, "test-mod", null, [broken]);
+            Assert.Contains(found, p => p.Card == 366 && p.Text.Contains("\"gone\"", StringComparison.Ordinal));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void WhereTheGameShowsACardIsSaidInWords()
+    {
+        var folder = ExampleFolders().First(f => f.EndsWith("wayside-shrine", StringComparison.Ordinal));
+        var manifest = (JsonObject)KeptJson.Parse(File.ReadAllText(Path.Combine(folder, "mod.json")))!;
+        var cards = ModCards.Read(folder).Select(ModCard.Of).ToList();
+        var shrine = ModCards.WhereShown(manifest, cards, 366);
+        Assert.Contains(shrine, s => s.StartsWith("A line on the menu of the city gate by day", StringComparison.Ordinal));
+        Assert.Contains(ModCards.WhereShown(manifest, cards, 367), s => s.StartsWith("Card 366 of this mod leads here, from its page “road”", StringComparison.Ordinal));
+        Assert.Contains(ModCards.WhereShown(manifest, cards, 368), s => s.StartsWith("The party meets it on the travel map, on road by day", StringComparison.Ordinal));
+    }
+
+    // ---- helpers ----
+
+    private static ModCard SampleCard() => ModCard.Of((JsonObject)((JsonObject)KeptJson.Parse(Sample)!)["cards"]![0]!.DeepClone());
+
+    /// <summary>The example mods' folders (docs/mods).</summary>
+    internal static IEnumerable<string> ExampleFolders()
+    {
+        var at = new DirectoryInfo(AppContext.BaseDirectory);
+        while (at is not null && !Directory.Exists(Path.Combine(at.FullName, "docs", "mods", "wayside-shrine")))
+        {
+            at = at.Parent;
+        }
+        return Directory.GetDirectories(Path.Combine(at!.FullName, "docs", "mods")).Where(d => File.Exists(Path.Combine(d, "mod.json"))).Order(StringComparer.Ordinal);
+    }
+
+    private static IEnumerable<string> ExampleManifests() => ExampleFolders().Select(f => File.ReadAllText(Path.Combine(f, "mod.json")));
+
+    // a copy of a folder under the temporary folder, with the same name (a mod's folder is its id)
+    internal static string CopyOf(string folder)
+    {
+        var to = Path.Combine(Directory.CreateTempSubdirectory("dl-card-editor").FullName, Path.GetFileName(folder));
+        foreach (var file in Directory.GetFiles(folder, "*", SearchOption.AllDirectories))
+        {
+            var target = Path.Combine(to, Path.GetRelativePath(folder, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(file, target);
+        }
+        return to;
+    }
+}

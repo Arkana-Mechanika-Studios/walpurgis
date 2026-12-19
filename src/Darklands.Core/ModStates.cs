@@ -215,6 +215,8 @@ public static class ModStates
 
         public bool EncounterUnderWay { get; set; }
 
+        public (int Card, string Page)? StartPage { get; set; }
+
         public List<string> PlacesFrom { get; } = [];
     }
 
@@ -266,6 +268,32 @@ public static class ModStates
             kept.Clear();
             kept.AddRange(list);
         }
+    }
+
+    /// <summary>
+    /// Opens mod card <paramref name="card"/> at its page <paramref name="page"/> the next time it runs, instead of its first (the Workshop's
+    /// "Try from this page", WORKSHOP-1 step 4: a scenario's <c>cardPage</c>). Kept for that one run, never saved; null clears it.
+    /// </summary>
+    public static void SetStartPage(GameState state, int card, string? page)
+    {
+        if (page is not null || Stores.TryGetValue(state, out _))
+        {
+            Stores.GetValue(state, _ => new Store()).StartPage = page is null ? null : (card, page);
+        }
+    }
+
+    /// <summary>
+    /// The page mod card <paramref name="card"/> opens at this once (<see cref="SetStartPage"/>), or null for its first page; asking
+    /// clears it, so the card runs from its first page again the next time.
+    /// </summary>
+    public static string? TakeStartPage(GameState state, int card)
+    {
+        if (!Stores.TryGetValue(state, out var store) || store.StartPage is not { } start || start.Card != card)
+        {
+            return null;
+        }
+        store.StartPage = null;
+        return start.Page;
     }
 
     /// <summary>Marks (or clears) a mod's encounter as under way (<see cref="EncounterUnderWay"/>).</summary>

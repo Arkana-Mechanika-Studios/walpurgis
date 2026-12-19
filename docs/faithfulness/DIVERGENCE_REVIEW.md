@@ -292,15 +292,15 @@ Each is a core-logic divergence where the C# does something the original does no
   original: `R037+0x3B58` (1462:3B58, draft)  
   divergence: the shield picture is the party panel's (loaded on demand).  
   recommendation: **justify** (checked against the original) - party-leave (R037 3b58) frees the slot's shield picture handle; the C# party panel loads shield pictures on demand from Character.ShieldLetter, so no game state differs (presentation resource handling only).
-- **D-18a7b4** `other` - `src/Darklands.Simulation/Mods/DataCard.cs:143` `DataCard.Run`  
+- **D-18a7b4** `other` - `src/Darklands.Simulation/Mods/DataCard.cs:144` `DataCard.Run`  
   original: `root 03A1:000A` (03A1:000A, matched), `R136+0xD090` (2DAE:0000, data)  
   divergence: no original: a mod's card (docs/MODS.md, CardRegistry); the game's table holds none, Classic never runs one.  
   recommendation: **keep** (checked against the original) - New code for mods (1.0 pillar 3, docs/MODS.md): a data card runs only when a mod registered it in CardRegistry; Classic registers none, so no game of the game's own cards reaches it. Tests: ModCardTests.
-- **D-e27a0f** `other` - `src/Darklands.Simulation/Mods/DataCard.cs:218` `DataCard.Run`  
+- **D-e27a0f** `other` - `src/Darklands.Simulation/Mods/DataCard.cs:219` `DataCard.Run`  
   original: `root 03A1:000A` (03A1:000A, matched), `R136+0xD090` (2DAE:0000, data)  
   divergence: no original: a mod card whose pages lead round in a circle (chance pages only) is ended here.  
   recommendation: **keep** (checked against the original) - New code for mods (1.0 pillar 3): the guard of a mod's data card whose branch pages lead round in a circle; never reached by the game's own cards. Tests: ModCardTests.
-- **D-ba7d34** `other` - `src/Darklands.Simulation/Mods/DataCard.cs:228` `DataCard.BringBackTheAway`  
+- **D-ba7d34** `other` - `src/Darklands.Simulation/Mods/DataCard.cs:229` `DataCard.BringBackTheAway`  
   original: `root 03A1:000A` (03A1:000A, matched), `R136+0xD090` (2DAE:0000, data)  
   divergence: no original: a mod card's battle (docs/MODS.md "Battles"); the game's cards always call one of the two themselves.  
   recommendation: **keep** (checked against the original) - New code for mods (1.3 V5): a data card's battle ends with nobody left away, as the game's own cards end theirs with a rejoin or a drop; never reached by the game's own cards. Tests: ModBattleTests.

@@ -69,7 +69,8 @@ internal sealed record ShellPart(string Key, string Group, string Words, string 
         var parts = new List<ShellPart>
         {
             new(OverviewKey, "", "Overview", "home"),
-            new(CardsKey, StoryGroup, "Cards", "cards", N(c.Cards)),
+            // the cards as the card editor holds them, marked while changed and not saved
+            new(CardsKey, StoryGroup, "Cards", "cards", N(project.ModCardList.Count), project.CardsChanged),
             new(StateKey, StoryGroup, "Quests and state", "book", c.Quests + c.Values == 0 ? "" : $"{c.Quests} · {c.Values}"),
             new(RoadKey, StoryGroup, "On the road, at gates", "road", N(c.Encounters)),
         };

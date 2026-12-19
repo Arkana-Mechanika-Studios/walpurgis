@@ -69,6 +69,19 @@ public sealed class TooltipTests
                     Assert.Null(shell.Records.SetNewSaintOwnHelp(saint, own: true));
                     Assert.Null(shell.Records.AddNewSaintBlock(saint, "if"));
                     Assert.Null(shell.Records.AddNewSaintBlock(saint, new HelpList(shell.Project.AddedSaints[0].Help!.Count - 1, HelpBranch.Else), "standing"));
+                    // a card with an option whose target list is open, so the card editor's list, graph, form and picker are searched
+                    shell.Show(ShellPart.CardsKey);
+                    shell.CardEditor!.NewCard();
+                    Assert.Null(shell.CardEditor.Edit(c => Darklands.Workshop.CardEditor.CardEdits.AddOption(c, 0)));
+                    // the option with a condition, an effect and a test as phrases, a line and an encounter, the Try open (steps 3 and 4)
+                    var cards = shell.CardEditor;
+                    Assert.Null(cards.Edit(c => Darklands.Workshop.CardEditor.CardEdits.SetPart(c, 0, 0, "if", System.Text.Json.Nodes.JsonNode.Parse("""{"groschen":1}"""), "tip")));
+                    Assert.Null(cards.Edit(c => Darklands.Workshop.CardEditor.CardEdits.SetPart(c, 0, 0, "do", System.Text.Json.Nodes.JsonNode.Parse("""{"hours":1}"""), "tip")));
+                    Assert.Null(cards.Edit(c => Darklands.Workshop.CardEditor.CardEdits.SetOptionTest(c, 0, 0, true)));
+                    Assert.Null(shell.Project.EditStory(s => Darklands.Workshop.CardEditor.StoryWays.AddLine(s, cards.CardShown!.Value, "inn")));
+                    Assert.Null(shell.Project.EditStory(s => Darklands.Workshop.CardEditor.StoryWays.AddEncounter(s, cards.CardShown!.Value)));
+                    cards.ShowTry(true);
+                    shell.CardEditor.Pick(0, 0, "next");
                     shell.Check();
                     Avalonia.Threading.Dispatcher.UIThread.RunJobs();
                     EveryPart(shell, window, "mod", missing);

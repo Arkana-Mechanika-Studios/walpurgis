@@ -27,6 +27,13 @@ internal sealed class WorkshopSettings
     public bool ShowFileNames { get; set; }
 
     /// <summary>
+    /// Developer mode (WSUI-7): the game's cards show their research details (hex numbers, text file names, source places, statuses)
+    /// and the research map, graph and world state beside the plain view; the card editor shows a card's numbers in hex and its
+    /// pages as written. Off, the Workshop speaks in plain words only. The shell's "…" menu turns it on and off.
+    /// </summary>
+    public bool DeveloperMode { get; set; }
+
+    /// <summary>
     /// The Workshop's own data folder: its settings, the card database and its unpacked engine (<c>cards</c>), the scenarios, the
     /// records' "try" folder and the test saves of the samples played from the start page. The program sets it as it starts
     /// (<see cref="WorkshopDataFolder.Decide"/>: <c>workshop-data</c> next to the program, else the per-user folder); until then,

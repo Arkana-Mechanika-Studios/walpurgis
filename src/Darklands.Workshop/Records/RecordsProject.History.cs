@@ -6,16 +6,18 @@ namespace Darklands.Workshop.RecordsPage;
 /// The mod's undo history (WSUI-6): every change since the mod was opened, one step each, to step back through with Undo (Ctrl+Z)
 /// and forward again with Redo (Ctrl+Y). A step is the whole of what one action changed: a field typed, a new item added, a
 /// "Change many" over 200 records (one step, as the user decided). The history holds the mod's records as the page holds them in
-/// memory (the fields it sets, the variants its enemies change, its new items, enemy types, saints and potions); the mod.json's
-/// own words (About) are written at once and are not in it. "Unsaved" is measured against the state last saved, so undoing back to
+/// memory (the fields it sets, the variants its enemies change, its new items, enemy types, saints and potions, and its cards: the
+/// card editor, WORKSHOP-1); the mod.json's own words (About) are written at once and are not in it. "Unsaved" is measured against the state last saved, so undoing back to
 /// it leaves nothing to save.
 /// </summary>
 // Not in the original: the Workshop's Records page.
 internal sealed partial class RecordsProject
 {
     /// <summary>
-    /// The mod's records at one moment: the values of the fields it sets, the variants its enemies change, and its new things. The
-    /// new things are records, replaced (never changed) by an edit, so a list is the same while its elements are the same objects.
+    /// The mod's records at one moment: the values of the fields it sets, the variants its enemies change, its new things and its
+    /// cards, with the story parts around them (menu lines, encounters, state, quests: one object) and the card editor's layout (one
+    /// object, CARDS-3). The new things are records and the others JSON objects, replaced (never changed) by an edit, so a list is the
+    /// same while its elements are the same objects.
     /// </summary>
     internal sealed record RecordsState(
         IReadOnlyDictionary<(string Kind, int Index, string Field), long> Values,
@@ -23,18 +25,22 @@ internal sealed partial class RecordsProject
         IReadOnlyList<NewItem> Items,
         IReadOnlyList<NewEnemy> Enemies,
         IReadOnlyList<NewSaint> Saints,
-        IReadOnlyList<NewPotion> Potions)
+        IReadOnlyList<NewPotion> Potions,
+        IReadOnlyList<System.Text.Json.Nodes.JsonObject> Cards,
+        IReadOnlyList<System.Text.Json.Nodes.JsonObject> Story,
+        IReadOnlyList<System.Text.Json.Nodes.JsonObject> Layout)
     {
         /// <summary>The two states hold the same records.</summary>
         public bool SameAs(RecordsState other) => Differences(other) == 0;
 
         /// <summary>
         /// How many changes lie between the two states, counted as the header's "3 changes not saved" counts them: each field whose
-        /// value differs, each enemy whose variant differs, each new thing added, removed or edited.
+        /// value differs, each enemy whose variant differs, each new thing and each card added, removed or edited.
         /// </summary>
         public int Differences(RecordsState other) =>
             Count(Values, other.Values) + Count(Variants, other.Variants)
-            + Count(Items, other.Items) + Count(Enemies, other.Enemies) + Count(Saints, other.Saints) + Count(Potions, other.Potions);
+            + Count(Items, other.Items) + Count(Enemies, other.Enemies) + Count(Saints, other.Saints) + Count(Potions, other.Potions)
+            + Count(Cards, other.Cards) + Count(Story, other.Story) + Count(Layout, other.Layout);
 
         // the keys whose value is not the same in both (one side lacking a key counts as a difference)
         private static int Count<TKey, TValue>(IReadOnlyDictionary<TKey, TValue> a, IReadOnlyDictionary<TKey, TValue> b) =>
@@ -59,12 +65,12 @@ internal sealed partial class RecordsProject
     private int _grouping;
 
     private static readonly RecordsState Empty = new(
-        new Dictionary<(string, int, string), long>(), new Dictionary<(string, int), int>(), [], [], [], []);
+        new Dictionary<(string, int, string), long>(), new Dictionary<(string, int), int>(), [], [], [], [], [], [], []);
 
     /// <summary>The mod's records as the page holds them now (a copy).</summary>
     internal RecordsState Current() => new(
         new Dictionary<(string, int, string), long>(_values), new Dictionary<(string, int), int>(_variants),
-        [.. _newItems], [.. _newEnemies], [.. _newSaints], [.. _newPotions]);
+        [.. _newItems], [.. _newEnemies], [.. _newSaints], [.. _newPotions], [.. _cards], [_story], [_layout]);
 
     /// <summary>Changes not written to the mod's files yet: the records differ from the state last saved.</summary>
     public bool Dirty => !Current().SameAs(_saved);
@@ -135,6 +141,9 @@ internal sealed partial class RecordsProject
         Replace(_newEnemies, state.Enemies);
         Replace(_newSaints, state.Saints);
         Replace(_newPotions, state.Potions);
+        Replace(_cards, state.Cards);
+        _story = state.Story.Count > 0 ? state.Story[0] : [];
+        _layout = state.Layout.Count > 0 ? state.Layout[0] : [];
     }
 
     private static void Replace<T>(List<T> list, IReadOnlyList<T> with)

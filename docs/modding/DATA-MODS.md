@@ -241,6 +241,23 @@ menu) copies them all with your English words, ready to paste into `text/<langua
 language pack may translate them too, and wins where both do. Without a language pack your own words show.
 [MODS.md](../MODS.md#translating-a-mod) has the details.
 
+**In the Workshop.** With a mod open, *Story › Cards* is the card editor (beta.2): the mod's cards at the left, the card
+chosen in the middle with its pages as a graph (a box per page, a line per way it leads, with its words), and the page
+clicked at the right, drawn as the game draws it. There you write a page's text and its options (the `$`-names each
+explained, with a button to put one in), choose where each page and option leads from a list, add, move and remove pages
+and options, and start a *New card* on a free number. The card says in a sentence what saved games record in its place
+(`savesAs`: "recorded as card 12, the travel map, so a game without the mod returns to the map") and where the game shows
+it. *Save* writes `mod.json` and keeps everything else in it as you wrote it, comments included. What a page or an
+option asks and does is a phrase with lists and boxes ("If [the party has at least] [2] [groschen]"; *Add an effect ▾* by
+kind), and so are tests, chances and battles. In the graph you drag a way's dot to a page, to back, the map, a place or
+another card, or to empty space for a new page; pages come from the palette above it, and boxes stay where you drag them
+(kept in `workshop-layout.json` beside `mod.json`: the game never reads it and *Pack to share…* leaves it out). A card's
+`title` is a name for you only, which the game never reads. Its menu lines and encounters are changed from the card, and
+*Try from this page…* starts the game at the page shown with the mod's values, quests, place and items as you pick them.
+*Copy from the game's cards…* shows the game's cards in plain words; *Copy into my mod*
+gives your mod a new card with one's shape (its pages, options and picture) and words of your own to write: the game's
+words are never copied.
+
 ## Music for a card
 
 A card may name a sound file of your own (`.ogg`, `.wav` or `.mid`, inside the mod's folder):

@@ -47,8 +47,8 @@ internal static class Tips
     public static string Try(bool mod, bool pageHasTry) => !mod
         ? "Starts the game with a mod, where you choose. " + NoMod
         : pageHasTry
-            ? "Saves the mod, then starts the game with it at the place this page tries: a shop, a battle, a church, the alchemy bench. Your own saved games are not touched."
-            : "This page has nothing to try in the game: choose a record under Changes to the game, or one of the mod's new things.";
+            ? "Saves the mod, then starts the game with it at the place this page tries: a shop, a battle, a church, the alchemy bench, a card from one of its pages. Your own saved games are not touched."
+            : "This page has nothing to try in the game: choose a record under Changes to the game, one of the mod's new things, or a card of the mod.";
 
     /// <summary>Pack to share.</summary>
     public static string Pack(bool mod) => mod
@@ -76,6 +76,7 @@ internal static class Tips
         : "Copies the texts of a mod's cards for translators. " + NoMod;
 
     public const string MenuFileNames = "Shows, under every label, the name each field has in the mod's files (for people who edit those files by hand). Click again to hide them.";
+    public const string MenuDeveloper = "Developer mode: the game's cards also show their research details (numbers in hex, text file names, source places, statuses) and the research map; the card editor shows numbers in hex and pages as written. Click again for plain words only.";
     public const string MenuGameCards = "Shows every card of the game as a map of which leads to which. Read only: nothing in the game or the mod changes.";
     public const string MenuGuide = "Opens the modding guide in your web browser.";
     public const string MenuReport = "Gathers what is needed to report a problem into one zip file for you to attach to a report form. Nothing is sent by itself.";
@@ -112,7 +113,7 @@ internal static class Tips
             ShellPart.OverviewKey => "What the mod holds, what is left to do before sharing it, and its name, version and description.",
             ShellPart.CardsKey => read
                 ? "Every card of the game as a map of which leads to which. Read only."
-                : "The mod's cards: the story pages it adds, and the line each one reads in the game." + counted,
+                : "The mod's cards: the story pages it adds, each as a graph of its pages, with its texts, options and where each leads, to change." + counted,
             ShellPart.StateKey => "The mod's quests and the values its cards remember, and how they stand in the games you saved while trying the mod."
                 + (part.Count.Length > 0 ? $" Quests · values: {part.Count}." : ""),
             ShellPart.RoadKey => "The encounters the mod adds on the road and the lines it adds at city gates and other places, each with a Try." + counted,

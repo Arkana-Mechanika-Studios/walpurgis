@@ -50,6 +50,7 @@ internal sealed class ModShell : UserControl
     private MediaView? _pictures;
     private MediaView? _sounds;
     private CardsView? _cards;
+    private CardEditor.CardEditorView? _editor;
 
     /// <summary>The shell over the game in <paramref name="gameFolder"/>; <paramref name="cardsOptions"/> makes the Cards page's options when it is first shown.</summary>
     public ModShell(string gameFolder, WorkshopSettings settings, Func<CardsOptions> cardsOptions)
@@ -95,6 +96,9 @@ internal sealed class ModShell : UserControl
 
     /// <summary>The Cards page (the game's cards as a map), once shown.</summary>
     internal CardsView? Cards => _cards;
+
+    /// <summary>The card editor (Story › Cards), once shown for the mod open.</summary>
+    internal CardEditor.CardEditorView? CardEditor => _editor;
 
     /// <summary>The mod open, or null (the game's records, read only).</summary>
     internal RecordsProject? Project => Records.Project;
@@ -173,11 +177,24 @@ internal sealed class ModShell : UserControl
             },
         };
         _crumb.Margin = new Thickness(20, 0, 0, 0);
+        // a long breadcrumb is cut at the room left, so the unsaved pill after it never touches the toolbar (step 2's review)
+        _crumb.ClipToBounds = true;
+        _unsaved.Margin = new Thickness(14, 0, 16, 0);
         var left = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Children = { brand, _crumb, _unsaved } };
         var bar = new DockPanel { Height = 52, Margin = new Thickness(14, 0) };
         DockPanel.SetDock(_toolbar, Dock.Right);
         bar.Children.Add(_toolbar);
         bar.Children.Add(left);
+        void Fit()
+        {
+            var room = bar.Bounds.Width - _toolbar.Bounds.Width - brand.Bounds.Width - _unsaved.Bounds.Width - _unsaved.Margin.Left - _unsaved.Margin.Right - _crumb.Margin.Left;
+            _crumb.MaxWidth = Math.Max(60, room);
+            ToolTip.SetTip(_crumb, Breadcrumb);
+        }
+        bar.SizeChanged += (_, _) => Fit();
+        _toolbar.SizeChanged += (_, _) => Fit();
+        _unsaved.SizeChanged += (_, _) => Fit();
+        _crumb.SizeChanged += (_, _) => ToolTip.SetTip(_crumb, Breadcrumb);
         return new Border { Child = bar, Background = B(WorkshopTheme.Side), BorderBrush = B(WorkshopTheme.Line), BorderThickness = new Thickness(0, 0, 0, 1) };
     }
 
@@ -332,7 +349,7 @@ internal sealed class ModShell : UserControl
                 ShellPart.RoadKey => RoadPage(),
                 ShellPart.PicturesKey => Media(MediaKind.Pictures),
                 ShellPart.SoundsKey => Media(MediaKind.Sounds),
-                ShellPart.CardsKey when Project is not null => ModCards(),
+                ShellPart.CardsKey when Project is not null => ModCardEditor(),
                 _ => GameCards(),
             };
         }
@@ -379,43 +396,48 @@ internal sealed class ModShell : UserControl
         return view;
     }
 
-    // the game's cards as a map (the Cards page, read only)
-    private CardsView GameCards() => _cards ??= new CardsView(_cardsOptions());
-
-    // the mod's cards: what the last check read of them, and the game's cards map a click away (the cards' own editor is a later phase)
-    private Control ModCards()
+    // the game's cards: in plain words to copy from first (WSUI-7), the research map in developer mode; "Copy into my mod" with a mod open
+    private CardsView GameCards()
     {
-        var (_, _, cards) = Project!.Declared();
-        var lines = new StackPanel { Spacing = 3 };
-        var uses = Project.CardUses();
-        foreach (var use in uses)
+        _cards ??= new CardsView(_cardsOptions() with { CopyFirst = true, DeveloperMode = _settings.DeveloperMode });
+        _cards.CopyInto = Project is null ? null : CopyIntoMod;
+        return _cards;
+    }
+
+    // "Copy into my mod": the game card's shape as a new card of the mod (never its words), shown in the card editor
+    private (bool Done, string Said) CopyIntoMod(Darklands.Workshop.Cards.CardRow card)
+    {
+        if (Project is not { } project || _cards?.Database is not { } db)
         {
-            lines.Children.Add(Code(use, 12.5));
+            return (false, "Open or make a mod first: a copy goes into the mod open.");
         }
-        if (uses.Count == 0)
+        var (json, said) = Darklands.Workshop.CardEditor.GameCardCopy.Copy(db, card, project.FreeCardNumber());
+        var refused = ModCardEditor().AddCopy(json, $"Copied the shape of the game's card {card.Number.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
+        if (refused is not null)
         {
-            lines.Children.Add(None("The mod has no cards yet. A mod's cards are written in its cards folder (docs/modding/CARDS.md)."));
+            return (false, refused);
         }
-        var map = WorkshopTheme.Outline(WorkshopTheme.IconText("cards", "The game's cards as a map", 14));
-        map.Click += (_, _) =>
+        _status.Text = said;
+        return (true, said + " It is open in Story › Cards.");
+    }
+
+    // the card editor of the mod open (made again for another mod)
+    private CardEditor.CardEditorView ModCardEditor()
+    {
+        if (_editor is null || _editor.Project != Project)
         {
-            _page.Content = GameCards();
-            _crumb.Children.Add(new TextBlock { Text = "The game's cards", FontSize = 14.5, Foreground = B(WorkshopTheme.Muted), VerticalAlignment = VerticalAlignment.Center });
-        };
-        return new ScrollViewer
-        {
-            Content = new StackPanel
+            _editor = new CardEditor.CardEditorView(Project!, _gameFolder, () => _settings.DeveloperMode);
+            _editor.Changed += ModChanged;
+            // "Try from this page": the Records page's Try (saved, checked, then the game started on the scenario)
+            _editor.Tryer = Records.StartTry;
+            _editor.CopyFromGame += () =>
             {
-                Margin = new Thickness(28, 22),
-                Children =
-                {
-                    new TextBlock { Text = "Cards", FontSize = 24, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 0, 4) },
-                    ShellUi.Explained($"The mod's {cards.Count} card(s), as the game reads them.", "Each line is what a card's page or option does, as Check reads it. The cards are written in the mod's cards folder; the game's own cards are on the map."),
-                    new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 14), Children = { map } },
-                    Panel("What the cards do", lines, $"{uses.Count} line(s)"),
-                },
-            },
-        };
+                _page.Content = GameCards();
+                _crumb.Children.Add(WorkshopIcons.Make("chevron-right", 13, B(WorkshopTheme.Helper)));
+                _crumb.Children.Add(new TextBlock { Text = "The game's cards", FontSize = 14.5, Foreground = B(WorkshopTheme.Muted), VerticalAlignment = VerticalAlignment.Center });
+            };
+        }
+        return _editor;
     }
 
     // "Mods › The wayside shrine › Changes › Enemy types"; without a mod "The game › Items"
@@ -460,7 +482,7 @@ internal sealed class ModShell : UserControl
         var mod = Project is not null;
         _save.IsEnabled = _check.IsEnabled = _pack.IsEnabled = mod;
         _undo.IsEnabled = Project?.UndoLabel is not null;
-        var pageHasTry = Records.TryContent() is not null && _page.Content == Records;
+        var pageHasTry = _page.Content == Records ? Records.TryContent() is not null : _editor is not null && _page.Content == _editor && _editor.HasTry;
         _try.IsEnabled = mod && pageHasTry;
         // each says what it does, or why it is greyed (the user's review of phase 1)
         Tips.Set(_save, Tips.Save(mod, Project?.Dirty == true));
@@ -554,6 +576,12 @@ internal sealed class ModShell : UserControl
             return;
         }
         Show(place.Part);
+        if (place.Part == ShellPart.CardsKey && place.Record is { } card && _editor is { } editor)
+        {
+            // the card editor: the card and the page named
+            editor.Show(card, place.Field);
+            return;
+        }
         if (place.Record is { } record && Records.ShownThing is null)
         {
             Records.ShowRecord(record);
@@ -666,13 +694,17 @@ internal sealed class ModShell : UserControl
         {
             media.Refresh();
         }
+        else if (_page.Content is CardEditor.CardEditorView editor)
+        {
+            editor.Refresh();
+        }
         Refresh();
     }
 
     // Try in the game ▾: the page's Try (a shop, a battle, a prayer …) in a flyout under the button
     private void ShowTry()
     {
-        if (Records.TryContent() is not { } content)
+        if (CurrentTry() is not { } content)
         {
             _status.Text = "This page has no Try: choose a record (an item, a city, an enemy type …) or the new items.";
             return;
@@ -682,7 +714,13 @@ internal sealed class ModShell : UserControl
     }
 
     /// <summary>The page's Try, as the toolbar's flyout shows it (the tests), or null.</summary>
-    internal Control? TryContent => Records.TryContent();
+    internal Control? TryContent => CurrentTry();
+
+    // the Try of the page shown: the Records page's, or the card editor's "Try from this page" (WORKSHOP-1 step 4)
+    private Control? CurrentTry() =>
+        _page.Content == Records ? Records.TryContent()
+        : _editor is not null && _page.Content == _editor ? _editor.TryContent()
+        : null;
 
     // the "…" menu: the mod's other actions, the setting, the way out
     internal MenuFlyout MoreMenu()
@@ -704,6 +742,9 @@ internal sealed class ModShell : UserControl
         var names = new MenuItem { Header = "Show file names", ToggleType = MenuItemToggleType.CheckBox, IsChecked = _settings.ShowFileNames };
         names.Click += (_, _) => ShowFileNames(!_settings.ShowFileNames);
         menu.Items.Add(Tips.Set(names, Tips.MenuFileNames));
+        var developer = new MenuItem { Header = "Developer mode", ToggleType = MenuItemToggleType.CheckBox, IsChecked = _settings.DeveloperMode };
+        developer.Click += (_, _) => DeveloperMode(!_settings.DeveloperMode);
+        menu.Items.Add(Tips.Set(developer, Tips.MenuDeveloper));
         menu.Items.Add(new Separator());
         menu.Items.Add(Item("The game's cards as a map", "cards", () => _page.Content = GameCards(), Tips.MenuGameCards));
         menu.Items.Add(Item("Modding guide", "book", () => _ = TopLevel.GetTopLevel(this)?.Launcher.LaunchUriAsync(new Uri(Darklands.Platform.ProjectLinks.Repository + "/blob/master/docs/MODS.md")), Tips.MenuGuide));
@@ -720,6 +761,24 @@ internal sealed class ModShell : UserControl
         Records.ShowFileNames = show;
         Tips.FileNames = show;
         Buttons();
+    }
+
+    /// <summary>
+    /// Developer mode on or off (WSUI-7, kept in the settings): the game's cards show their research details and views, the card
+    /// editor its numbers in hex and its pages as written. The pages shown are drawn again.
+    /// </summary>
+    internal void DeveloperMode(bool on)
+    {
+        _settings.DeveloperMode = on;
+        _settings.Save();
+        // the game's cards are made again with the views developer mode shows
+        var cardsShown = _cards is not null && _page.Content == _cards;
+        _cards = null;
+        if (cardsShown)
+        {
+            _page.Content = GameCards();
+        }
+        _editor?.Refresh();
     }
 
     /// <summary>New mod…: the form (name, id, place), then the mod made where it says.</summary>

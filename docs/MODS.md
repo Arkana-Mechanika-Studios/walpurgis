@@ -72,7 +72,8 @@ The Workshop (since 1.3, beta) makes and changes a mod in one window. Its start 
 mod** (*New mod…*, *Open a mod…*, the mods opened lately and those in the game's `mods` folder, and the examples of this
 guide to learn from: a click opens a copy in the `mods` folder, made the first time and yours to change; the example
 itself never changes) and **Translate the game** (the language packs, [TRANSLATING.md](TRANSLATING.md)). Under them,
-**Look around the game** opens the game's cards as a map and its records, read only, without a mod.
+**Look around the game** opens the game's cards (in plain words; their map in developer mode) and its records, read only,
+without a mod.
 
 With a mod open, the window shows:
 
@@ -80,8 +81,8 @@ With a mod open, the window shows:
   groups: *Save* (Ctrl+S) and *Undo* (Ctrl+Z; Ctrl+Y makes it again); *Check* (with the count of its mistakes or
   warnings) and *Try in the game ▾* (the Try of the page shown: a shop, a battle, a prayer, the alchemy bench …);
   *Pack to share…* (saves, checks, and packs `<id>-<version>.zip` beside the mod's folder). The *…* menu holds the rest:
-  *New mod…*, *Open a mod…*, *Copy the cards' text keys* ([Translating a mod](#translating-a-mod)), *Show file names*, the
-  game's cards as a map, the guide, *Report a problem…* and the way back to the start page.
+  *New mod…*, *Open a mod…*, *Copy the cards' text keys* ([Translating a mod](#translating-a-mod)), *Show file names*,
+  *Developer mode*, the game's cards, the guide, *Report a problem…* and the way back to the start page.
 * **The sidebar**: the mod's parts, each with what it holds. *Overview*; **Story**: *Cards*, *Quests and state*, *On the
   road, at gates*; **New in this mod**: *Items*, *Saints*, *Enemy types*, *Potions* (the mod's [new items](#new-items),
   [saints](#new-saints), [enemy types](#new-enemy-types) and [potions](#new-potions)); **Changes to the game**: one part per
@@ -97,6 +98,44 @@ With a mod open, the window shows:
   changes has a gold edge and, beside it, *was 16 · undo*; the list marks the record ("● 8 fields"). *Change many…*
   changes one field of every record listed by a percentage of the game's value, after a preview of each record's value now
   and after (for enemy types, with the types not listed that change too); *Apply* is one step of the undo history.
+* **The card editor** (*Story › Cards*, beta.2) in three columns. At the left, the mod's cards, each with how the party
+  comes to it (a line at the city gate, met on the road, from another card, or "nothing leads here yet") and its first
+  words; *New card* adds one on the first free number from 366 up (none of the mod's, nor of the mods beside it), and
+  *Copy from the game's cards…* opens the game's cards to copy one's shape (below). In the middle, the card: its name, its
+  picture (one of the game's by number, or one of the mod's pictures), the card saved games record in its place, said in a
+  sentence ("In a saved game this card is recorded as card 12, the travel map, so a game saved here and loaded without
+  the mod returns to the map where the party stood"), where the game shows it (its menu lines, encounters, the cards that
+  lead to it), and its pages as a graph: a box per page and per way out of the card, a line per way a page or an option
+  leads, with its words on it ("option 2", "if so", "won", "packs full"). *Texts* shows all its words in order, *As written*
+  the card as `mod.json` will hold it. At the right, the page clicked: its id, the page drawn as the game draws it (each
+  `$`-word as an example, as `$PlaceName` as a town), its text with the `$`-words it uses explained and a button for each to
+  put in, what happens when it shows, its options (each line, what it asks and does, where it leads, moved or taken out;
+  *Add an option*), where it leads, and pages added after it. A way's target is picked from a list: a page of the card,
+  back where the party came from, the map, a place's card, another card of the mod, any of the game's cards by number.
+  Every change is one step of *Undo*; the game's own check of the cards runs as they change, and marks its problems on the
+  card, the page and its box. *Save* writes the cards into `mod.json` and leaves the rest of the file as it was, comments
+  included; a mod saved with no change is not written at all. What a page or an option asks and does is written as phrases
+  with lists and boxes, as the saints' help is: "If [the party has at least] [2] [groschen]", "[Give] [1] × [a candle] to
+  [the leader]"; *Add a condition ▾* and *Add an effect ▾* offer them by kind (money and time, items, the members, saints,
+  standing, the mod's state, quests, a sound), each effect moved up or down and taken out; a test, a chance and a battle
+  (its field, its groups of foes) are phrases too, and *a new value…* and *a new quest…* declare one on the spot. A
+  condition written as a formula stays one. In the graph each way out is a dot on its page's box: drag it to another page,
+  to one of the boxes above the graph (back, the map, the six places, the mod's other cards, a game card by number) or to
+  empty space for a new page there (a page dropped on a box is moved to the nearest free place); pages are added from the palette above the graph (dragged in or clicked), and boxes
+  moved by dragging them (*Lay out again* forgets where): the places are kept in `workshop-layout.json` beside `mod.json`,
+  which the game never reads and *Pack to share…* leaves out. Options are dragged by their handle to reorder them. The card's
+  *title* is a name for you only (the list and the graph show it; the game never reads it), and its menu lines and
+  encounters are changed from the card itself (their own conditions as phrases too), each with its own *Try*. *Try from this page…* starts the game on the
+  card at the page shown, at a city picked from the list, by day or night, as if the party came from a place or the map,
+  with the mod's values, its quests (each not started, under way with days left, done, failed or past its time, at a
+  journal entry) and items and saints for the first member as picked. In *Developer mode* a page can also be written as
+  JSON and applied.
+* **The game's cards to copy from**: each card of the game in plain words (what it is, where the game shows it, where it
+  leads, its texts as your own game has them, read from your game folder and shown only), and *Copy into my mod*: a new
+  card of the mod with the card's shape (a page per text block, its options, its picture, saved games recording it as the
+  game's card), every text a placeholder for your own words. The game's words are never copied into a mod. *Developer
+  mode* (the *…* menu) adds the research details (numbers in hex, text file names, source places, statuses) and the
+  research map.
 * **The problems panel** at the bottom: every mistake, warning and note of the last check, each with where it is; a click
   goes there, F8 opens and folds it. The same marks show beside the record, the field and the part. A new mod is not warned
   about what it does not hold yet.
@@ -204,6 +243,7 @@ out by a mod that only changes records. `state` (optional) declares what the mod
 | `overrides` | `true`: replaces the game's card of that number |
 | `savesAs` | **new cards only, required**: the game's card a saved game names in this card's place (below) |
 | `name` | the card's text name, 1 to 12 characters without spaces (`"$Shrin00"`), not one of the game's; default `$Mod<number>` |
+| `title` | a name for the card in the Workshop only (its card editor shows it in the list and the graph); the game never reads it, so a mod plays the same with or without one; at most 80 characters |
 | `picture` | a card picture: one of the game's by its number (the list in `src/Darklands.Cards/PictureNames.cs`, e.g. 4 is `aproch1`, a city gate) or its name, or a picture of the mod's own, `"mod:<id>/pictures/<file>.png"` (below); default: none (an override takes the picture of the card it replaces) |
 | `pictureFallback` | with a picture of the mod's own: the game's picture (number or name) shown if the file cannot be used; default: none |
 | `smallPicture` | with a picture of the mod's own: a hand-made 320x200 version of it, `"mod:<id>/pictures/<file>.png"` (below) |

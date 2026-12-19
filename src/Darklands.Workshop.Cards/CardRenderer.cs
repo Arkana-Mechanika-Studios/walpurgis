@@ -54,6 +54,14 @@ public sealed class CardRenderer(GameFiles files)
     public ArgbImage ModCard(Content.Formats.Graphics.Pic picture, MessageFile? texts, int? block, bool lightText) =>
         Card(picture, texts, block, lightText ? Palette.White : Palette.Black);
 
+    /// <summary>
+    /// The card window as a mod card with one of the game's pictures shows it (the card editor's preview): the game's picture
+    /// <paramref name="picture"/> (none: a blank card) and block <paramref name="block"/> of the card's own texts, in the colour the game
+    /// gives text on that picture.
+    /// </summary>
+    public ArgbImage GameCard(string picture, MessageFile? texts, int? block) =>
+        Card(HasPicture(picture) ? _assets.Picture(picture) : null, texts, block, picture.StartsWith('x') ? Palette.White : Palette.Black);
+
     /// <summary>The whole 320x200 screen with a picture alone (the party column's place included), in the game's colours.</summary>
     public ArgbImage Screen320(Content.Formats.Graphics.Pic picture)
     {

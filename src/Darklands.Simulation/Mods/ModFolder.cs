@@ -714,6 +714,8 @@ public sealed class ModFolder
                 return Fail("needs a whole \"number\" (not text)");
             }
             _where = $"{mod}: card {number}";
+            // a card's "title" (and any key the game does not know) is never read: the Workshop's card editor keeps its own name for
+            //   the card there (docs/MODS.md "A card"), so a mod made with it plays the same with or without one
             var overrides = false;
             if (card.TryGetProperty("overrides", out var o))
             {

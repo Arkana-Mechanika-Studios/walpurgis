@@ -139,7 +139,8 @@ public sealed class DataCard(int number, string name, string picture, IReadOnlyL
     {
         var shown = false;
         var fought = false;
-        var page = pages[0];
+        // the first page, or the page the Workshop's "Try from this page" opens at (this once: ModStates.SetStartPage)
+        var page = ModStates.TakeStartPage(c.State, number) is { } start && pages.FirstOrDefault(p => p.Id == start) is { } opened ? opened : pages[0];
         // DIVERGENCE: no original: a mod's card (docs/MODS.md, CardRegistry); the game's table holds none, Classic never runs one.
         for (var step = 0; step < MaxSteps; step++)
         {

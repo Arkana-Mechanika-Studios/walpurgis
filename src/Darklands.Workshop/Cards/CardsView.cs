@@ -32,6 +32,16 @@ internal sealed record CardsOptions
     /// <summary>Load (or build) the database when the window opens (the tests show one already built).</summary>
     public bool LoadOnOpen { get; init; } = true;
 
+    /// <summary>
+    /// The plain view comes first (WSUI-7: the game's cards to copy from, in plain words); the research views (graph, card, world
+    /// state, what if) only in <see cref="DeveloperMode"/> or with the research layer. Off (the default of the older tests and
+    /// <c>--cards</c>), the research views alone.
+    /// </summary>
+    public bool CopyFirst { get; init; }
+
+    /// <summary>Developer mode is on (WorkshopSettings.DeveloperMode): the research views and details show beside the plain view.</summary>
+    public bool DeveloperMode { get; init; }
+
     public const string SourcesFlag = "--sources";
     public const string StoreFlag = "--cards-db";
     public const string CompareFlag = "--compare";
@@ -97,6 +107,35 @@ internal sealed class CardsView : UserControl
     private CardPage? _card;
     private StatePage? _state;
     private WhatIfPage? _whatIf;
+    private CopyFromPage? _copy;
+    private Func<CardRow, (bool Done, string Said)>? _copyInto;
+
+    /// <summary>
+    /// Copies one of the game's cards into the mod open ("Copy into my mod" of the plain view), or null when no mod is open. Set by
+    /// the shell.
+    /// </summary>
+    internal Func<CardRow, (bool Done, string Said)>? CopyInto
+    {
+        get => _copyInto;
+        set
+        {
+            _copyInto = value;
+            if (_copy is not null)
+            {
+                _copy.CopyInto = value;
+                if (_copy.Shown is int n)
+                {
+                    _copy.Show(n);
+                }
+            }
+        }
+    }
+
+    /// <summary>The plain view of the game's cards to copy from (WSUI-7), once loaded.</summary>
+    internal CopyFromPage? CopyFrom => _copy;
+
+    // the research views show: developer mode, the research layer, or the older Cards window without the plain view
+    private bool ResearchViews => !_options.CopyFirst || _options.DeveloperMode || _options.Research;
 
     /// <summary>The what-if engine, once read (the sources and data kept for re-judging; the tests may give one).</summary>
     internal WhatIfEngine? Engine { get; set; }
@@ -343,8 +382,16 @@ internal sealed class CardsView : UserControl
             _graph.ShowWhatIf(diff, title);
             _graph.ExportTo(path);
         });
+        _copy = new CopyFromPage(_ctx, () => _options.DeveloperMode, _copyInto);
         _ctx.OpenCard = n =>
         {
+            if (!ResearchViews)
+            {
+                // the plain view: the search and the links open the card there
+                _copy.Show(n);
+                ShowTab("copy");
+                return;
+            }
             _card.Show(n);
             ShowTab("card");
         };
@@ -362,8 +409,18 @@ internal sealed class CardsView : UserControl
             ShowTab("state");
         };
         _tabsHolder.Children.Clear();
-        _tabsHolder.Children.Add(Segmented([("graph", "Graph"), ("card", "Card"), ("state", "World state"), ("whatif", "What if")], "graph", ShowTab, out _tab));
-        ShowTab("graph");
+        var tabs = new List<(string Key, string Words)>();
+        if (_options.CopyFirst)
+        {
+            tabs.Add(("copy", "Copy from"));
+        }
+        if (ResearchViews)
+        {
+            tabs.AddRange([("graph", "Graph"), ("card", "Card"), ("state", "World state"), ("whatif", "What if")]);
+        }
+        var first = _options.CopyFirst ? "copy" : "graph";
+        _tabsHolder.Children.Add(Segmented(tabs, first, ShowTab, out _tab));
+        ShowTab(first);
         var unshown = db.Blocks.Count(b => b.Status != Darklands.CardMap.BlockStatus.Shown);
         _status.Text = $"{db.Cards.Count} cards · {db.Blocks.Count} text blocks, {unshown} never shown · {db.States.Count} world-state items · built {db.Meta.GetValueOrDefault("built")} from {db.Meta.GetValueOrDefault("game")}"
             + (research is { Problems.Count: > 0 } ? $" · research: {string.Join("; ", research.Problems)}" : "");
@@ -392,6 +449,7 @@ internal sealed class CardsView : UserControl
             "card" => _card?.View,
             "state" => _state?.View,
             "whatif" => _whatIf?.View,
+            "copy" => _copy?.View,
             _ => _graph?.View,
         };
     }

@@ -975,6 +975,12 @@ internal sealed partial class RecordsView : UserControl
     /// <summary>Saves the mod, checks it, and starts the game arriving in a city (the tests and Try). Returns what happened.</summary>
     internal string TryArrive(int city) => Try(() => RecordsTry.Arrive(city, _data, Project!.Id));
 
+    /// <summary>
+    /// Saves the mod, checks it and starts the game at <paramref name="scenario"/> (the card editor's "Try from this page", through
+    /// the shell). Returns what happened, in words.
+    /// </summary>
+    internal string StartTry(Func<Darklands.Simulation.GameScenario> scenario) => Try(scenario);
+
     private string Try(Func<Darklands.Simulation.GameScenario> scenario)
     {
         if (Project is not { } project)

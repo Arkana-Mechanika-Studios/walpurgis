@@ -13,15 +13,21 @@ namespace Darklands.Workshop.Tests;
 [Collection(WorkshopWindowTests.Collection)]
 public sealed class ModCardCheckTests
 {
-    // a copy of the repository's example mod (docs/mods/wayside-shrine), found from the tests' folder up
-    internal static string CopyExampleMod(string into)
+    // the repository's example mods (docs/mods), found from the tests' folder up
+    internal static string ExampleModsFolder()
     {
         var at = new DirectoryInfo(AppContext.BaseDirectory);
         while (at is not null && !Directory.Exists(Path.Combine(at.FullName, "docs", "mods", "wayside-shrine")))
         {
             at = at.Parent;
         }
-        var from = Path.Combine(at!.FullName, "docs", "mods", "wayside-shrine");
+        return Path.Combine(at!.FullName, "docs", "mods");
+    }
+
+    // a copy of the repository's example mod (docs/mods/wayside-shrine)
+    internal static string CopyExampleMod(string into)
+    {
+        var from = Path.Combine(ExampleModsFolder(), "wayside-shrine");
         foreach (var file in Directory.EnumerateFiles(from, "*", SearchOption.AllDirectories))
         {
             var target = Path.Combine(into, Path.GetRelativePath(from, file));

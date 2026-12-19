@@ -57,7 +57,8 @@ internal sealed record ProblemPlace(string Part, int? Record = null, string? New
         }
         if (finding.Where.StartsWith("card ", StringComparison.Ordinal) || file.StartsWith("cards/", StringComparison.OrdinalIgnoreCase))
         {
-            return new ProblemPlace(ShellPart.CardsKey);
+            // the card editor goes to the card and the page named ("card 367, page \"fight\"")
+            return new ProblemPlace(ShellPart.CardsKey, FirstNumber(finding.Where), Field: PageIn(finding.Where));
         }
         if (RecordCatalogue.Kinds.FirstOrDefault(k => k.File is { } f && string.Equals(f.PatchFile, name, StringComparison.OrdinalIgnoreCase)) is { } kind)
         {
@@ -97,6 +98,19 @@ internal sealed record ProblemPlace(string Part, int? Record = null, string? New
             return path.ToString();
         }
         return where.EndsWith(" help", StringComparison.Ordinal) || where == "help" ? "help" : null;
+    }
+
+    // the page a card's finding names ("card 367, page \"fight\"" → fight), or null
+    private static string? PageIn(string words)
+    {
+        var at = words.IndexOf("page \"", StringComparison.Ordinal);
+        if (at < 0)
+        {
+            return null;
+        }
+        var start = at + 6;
+        var end = words.IndexOf('"', start);
+        return end > start ? words[start..end] : null;
     }
 
     // the first whole number of a finding's "where" (the record's number), or null

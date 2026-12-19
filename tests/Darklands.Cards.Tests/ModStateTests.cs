@@ -350,4 +350,42 @@ public sealed class ModStateTests
         Assert.DoesNotContain("\"state\"", File.ReadAllText(Path.Combine(folder.Path, ModdedSaves.CompanionOf(name))));
         Assert.Empty(ModStates.All(Game()));
     }
+
+    [Fact]
+    public void TheWorkshopsTryFromAPageOpensTheCardAtThatPageOnceAndTheScenarioCarriesIt()
+    {
+        if (!CardHarness.Available)
+        {
+            return;
+        }
+        // a card of two pages: from its first it goes to card 2, from its second to card 3
+        var card = Card("""{ "id": "a", "text": "x", "next": 2 }, { "id": "b", "text": "y", "next": 3 }""");
+        var state = Game();
+        Assert.Equal(2, Run(card, state));
+        // the scenario of "Try from this page" (WORKSHOP-1 step 4): its "cardPage" read back from JSON, applied to the game
+        var written = new Darklands.Simulation.GameScenario { Title = "test", Card = 366, CardPage = "b" }.ToJson();
+        Assert.Contains("\"cardPage\": \"b\"", written, StringComparison.Ordinal);
+        var scenario = Darklands.Simulation.GameScenario.FromJson(written, out var error);
+        Assert.True(scenario is not null, error);
+        Assert.Equal("b", scenario.CardPage);
+        scenario.Apply(state);
+        Assert.Equal(3, Run(card, state));
+        // once: the next time the card runs from its first page; a page the card lacks is its first page
+        Assert.Equal(2, Run(card, state));
+        ModStates.SetStartPage(state, 366, "nowhere");
+        Assert.Equal(2, Run(card, state));
+        // another card is not opened at it
+        ModStates.SetStartPage(state, 367, "b");
+        Assert.Equal(2, Run(card, state));
+    }
+
+    [Fact]
+    public void ACardsEditorOnlyTitleIsAcceptedAndIgnoredByTheGame()
+    {
+        var log = new List<string>();
+        var json = """{ "version": "1.0", "cards": [ { "number": 366, "title": "The Workshop's name for it", "savesAs": 2, "name": "$Test00", "pages": [ { "id": "a", "text": "x", "next": 2 } ] } ] }""";
+        var set = ModSet.Load([new ModManifest("x", "test-mod", json, null)], log.Add);
+        Assert.True(set.Cards.HasModCards, string.Join("\n", log));
+        Assert.IsType<DataCard>(set.Cards.Find(366));
+    }
 }
