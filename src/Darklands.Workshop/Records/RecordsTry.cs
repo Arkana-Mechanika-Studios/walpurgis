@@ -51,17 +51,23 @@ internal static class RecordsTry
     public static string CityWords(GameData game, int city) =>
         game.World.Cities.Find(city) is { } c && c.ShortName.Length > 0 ? $"{c.ShortName} (city {city})" : $"city {city}";
 
-    /// <summary>The scenario of a visit to one of a city's shops, by day: the quarter's card, its first line taken (the shop opens).</summary>
-    public static GameScenario Shop(int city, (int Shop, int Card, string Words) shop, GameData game, string mod) => new()
+    /// <summary>
+    /// The scenario of a visit to one of a city's shops, by day: the quarter's card, its first line taken (the shop opens). With
+    /// <paramref name="carried"/> (the game item the page shows) the first member carries one, so its price shows in the shop's
+    /// selling list even when the shop's stock, drawn by the game's chance, does not offer it (rough spots 7 and A of the 1.3 dry run).
+    /// </summary>
+    public static GameScenario Shop(int city, (int Shop, int Card, string Words) shop, GameData game, string mod, int? carried = null) => new()
     {
-        Title = $"{shop.Words} of {CityWords(game, city)}, with the mod {mod}",
+        Title = $"{shop.Words} of {CityWords(game, city)}, with the mod {mod}" + (carried is { } item ? $", carrying item {item}" : ""),
         Card = shop.Card,
         Place = city,
         Hour = 12,
         Steps = [0],
         Watch = true,
         PauseMilliseconds = 600,
-        Notes = ["Started by the Workshop's Records page (Try): the shop as the mod makes it."],
+        Items = carried is { } code ? [new ScenarioItem { Item = code }] : null,
+        Notes = [carried is null ? "Started by the Workshop's Records page (Try): the shop as the mod makes it."
+            : "Started by the Workshop's Records page (Try): the shop as the mod makes it; the first member carries the item, to sell if the shop has none."],
     };
 
     /// <summary>
@@ -98,7 +104,7 @@ internal static class RecordsTry
         Card = Darklands.Simulation.CardDispatcher.OverlandMap,
         Hour = 12,
         Battle = new ScenarioBattle { Type = type, Quality = quality, Count = count },
-        Notes = ["Started by the Workshop's Records page (Try): the enemy as the mod makes it. E in the battle shows the enemy's sheet."],
+        Notes = ["Started by the Workshop's Records page (Try): the enemy as the mod makes it. E in the battle shows the enemy's armour and weapons."],
     };
 
     /// <summary>
@@ -111,7 +117,7 @@ internal static class RecordsTry
         Card = Darklands.Simulation.CardDispatcher.OverlandMap,
         Hour = 12,
         Battle = new ScenarioBattle { NewEnemy = id, Quality = quality, Count = count },
-        Notes = ["Started by the Workshop's Records page (Try): the new enemy type as the mod makes it. E in the battle shows its sheet."],
+        Notes = ["Started by the Workshop's Records page (Try): the new enemy type as the mod makes it. E in the battle shows its armour and weapons."],
     };
 
     /// <summary>
@@ -279,6 +285,37 @@ internal static class RecordsTry
         _ => quest.Status,
     };
 
+    /// <summary>
+    /// The day of the year a Try opens on when it sets none: 24 May, the first day a new game of the 1992 game may start on (its first
+    /// card draws 24 to 29 of May to August: PartyAtTheInn). The scenario's own state has no date of a game (day 0 of January).
+    /// </summary>
+    public const int FirstDayOfYear = 144;
+
+    /// <summary>
+    /// The file a Try's scenario is written to, in the Try folder: named by what the Try does and where (rough spot S6 of the tutorial:
+    /// a quest's Try and an encounter's Try of one card wrote the same file, the later replacing the earlier). Each kind of Try keeps
+    /// its own file, so the file the log names is the scenario that was played.
+    /// </summary>
+    public static string FileName(GameScenario scenario)
+    {
+        static string N(int n) => n.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (scenario.Battle is { } battle)
+        {
+            return $"try-battle-{battle.NewEnemy?[(battle.NewEnemy.IndexOf(':') + 1)..] ?? N(battle.Type)}.json";
+        }
+        var kind = scenario.Screen switch
+        {
+            "LoadGameScreen" => "saved-games",
+            "AlchemyScreen" => "alchemy",
+            "SaintPrayerScreen" => "prayer",
+            _ when scenario.ModQuests is { Count: > 0 } || scenario.ModValues is { Count: > 0 } => "quest",
+            _ when scenario.ModEncounter is true => "encounter",
+            _ when scenario.Items is { Count: > 0 } => "item",
+            _ => "card",
+        };
+        return kind == "saved-games" ? "try-saved-games.json" : $"try-{kind}-{scenario.Card:X2}-{N(scenario.Place ?? 0)}.json";
+    }
+
     /// <summary>The folder the Try scenarios and their saved games are kept in (the Workshop's own, never the game folder).</summary>
     public static string Folder => Path.Combine(WorkshopSettings.Folder, "try");
 
@@ -304,8 +341,10 @@ internal static class RecordsTry
         try
         {
             Directory.CreateDirectory(Path.Combine(Folder, "saves"));
-            var file = Path.Combine(Folder, scenario.Battle is { } battle ? $"try-battle-{battle.NewEnemy?[(battle.NewEnemy.IndexOf(':') + 1)..] ?? battle.Type.ToString(System.Globalization.CultureInfo.InvariantCulture)}.json"
-                : scenario.Screen == "LoadGameScreen" ? "try-saved-games.json" : $"try-{scenario.Card:X2}-{scenario.Place ?? 0}.json");
+            // a real day of the year unless the Try sets one (rough spot S7 of the tutorial: the bare state's day 0 showed in the
+            //   saved games as "0 January 1400")
+            scenario = scenario.DayOfYear is null ? scenario with { DayOfYear = FirstDayOfYear } : scenario;
+            var file = Path.Combine(Folder, FileName(scenario));
             File.WriteAllText(file, scenario.ToJson());
             var start = new ProcessStartInfo(program) { UseShellExecute = false };
             foreach (var argument in Arguments(file, withMod ? modFolder : null, gameFolder))

@@ -202,6 +202,9 @@ internal static class Tips
     public const string ShopCities = "Only in these cities, by number (as 3, 12); empty: in every city. Shops outside cities (the village smithy and stable, a "
         + "castle, a monastery, a caravan) sell it when ticked, whatever this says. Press Enter.";
 
+    /// <summary>A Try's list of cities (CityBox): listed by name.</summary>
+    public const string TryCity = "The city the game starts in, for this Try. The cities are listed by name; type a letter to jump to it.";
+
     public const string StockChance = "The game's own chance that a shop stocks an item, by the city's size and the item's rarity (adjusted by its quality), "
         + "for a shop of quality 25. Raise the rarity to make it rarer.";
 

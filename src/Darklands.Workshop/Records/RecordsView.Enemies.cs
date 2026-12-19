@@ -62,6 +62,13 @@ internal sealed partial class RecordsView
     }
 
     // the top of the enemy form: the variant the record changes, the types that share the kind, the sheet as the screen draws it
+    /// <summary>
+    /// What the battle's E screen shows of an enemy, in words (rough spot 9 of the 1.3 dry run: the Try said "E shows the enemy's
+    /// sheet", and a beginner looked there for the strength and skills changed). The screen is the game's own, unchanged.
+    /// </summary>
+    internal const string EScreenWords = "In the battle, E shows the enemy's armour and weapons, each with the game's word for how good it is, as the "
+        + "game's own screen does: its strength, skills and other numbers are not on it; they show in how it fights.";
+
     private Control EnemyPanel(int type)
     {
         var variants = _kind.Variants(_data.Original, type);
@@ -102,7 +109,9 @@ internal sealed partial class RecordsView
             : Words($"Also changed: {sharing.Count} other type(s) fight with the same kind, so they change too: "
                 + string.Join(", ", sharing.Select(t => $"{names[t].Name} ({t})")) + ".", 12.5, WorkshopTheme.Warn));
 
-        // the sheet as the battle's information screen draws it (E in a battle), the game's and the mod's
+        // the sheet as the battle's information screen draws it (E in a battle), the game's and the mod's; what it shows and does not
+        //   (rough spot 9 of the 1.3 dry run: a beginner looked there for the strength and skills changed)
+        body.Children.Add(Words(EScreenWords, 12.5, WorkshopTheme.Helper));
         var shownChooser = new ComboBox
         {
             ItemsSource = Enumerable.Range(1, variants).Select(v => $"variant {v}").ToList(),
@@ -221,7 +230,7 @@ internal sealed partial class RecordsView
             Children =
             {
                 Words("Starts the game with the mod (saved first) in a battle on the road against a band of this enemy, the same band each time. "
-                    + "In the battle, E shows the enemy's sheet. Its saved games go to the Workshop's own folder.", 11.5, WorkshopTheme.Muted),
+                    + EScreenWords + " Its saved games go to the Workshop's own folder.", 11.5, WorkshopTheme.Muted),
                 Row(quality, count, fight),
             },
         };
@@ -243,7 +252,7 @@ internal sealed partial class RecordsView
             return null;
         }
         var cities = RecordCatalogue.Kind("city")!.Rows(_data);
-        var city = new ComboBox { ItemsSource = cities.Select(c => $"{c.Index} {c.Title}").ToList(), SelectedIndex = 0, MinWidth = 170 };
+        var city = CityChoice(cities);
         var body = new StackPanel { Spacing = 8 };
         body.Children.Add(Words("A card's battle is fought inside the card, as the game's road ambushes are: the card goes on at the page of the result. "
             + "Changes to an enemy here count in it. Saving is not offered during such a battle (as in the game).", 11.5, WorkshopTheme.Muted));
@@ -267,7 +276,7 @@ internal sealed partial class RecordsView
             }
             var play = WorkshopTheme.Outline(new TextBlock { Text = $"Play card {battle.Card}" });
             var card = battle.Card;
-            play.Click += (_, _) => TryCard(card, city.SelectedIndex);
+            play.Click += (_, _) => TryCard(card, city.City);
             lines.Children.Add(Row(Words("at", 12.5), city, play));
             body.Children.Add(lines);
         }

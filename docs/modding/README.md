@@ -11,6 +11,8 @@ to them whenever you need every detail. How all of these become one mod format i
 * [DATA-MODS.md](DATA-MODS.md): for writers, adding or changing cards (scenes with a text and choices).
 * [FIGURES.md](FIGURES.md): for artists, a mod's battle figures for an enemy type (its own new types or the game's).
 * [SAINT-HELP.md](SAINT-HELP.md): for writers, a new saint's help of its own, in the game saints' building blocks.
+* [CARD-NUMBERS.md](CARD-NUMBERS.md) and [PICTURE-NUMBERS.md](PICTURE-NUMBERS.md): the game's card and picture numbers a card
+  of a mod may name (12 the travel map, 98 the end of the game, the places' cards, `savesAs`), with our names for them.
 * [LOCALISATION.md](../LOCALISATION.md): for translators, the game's text in another language, and fonts.
 
 ## The kinds of pack and mod

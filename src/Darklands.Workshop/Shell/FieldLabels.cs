@@ -125,11 +125,19 @@ internal static class FieldLabels
         return new Placed(label, "How it fights");
     }
 
-    // "Attribute: Strength" as "Strength", "Skill: Edged weapons" as "Edged weapons", "Shop quality: Blacksmith" as "Blacksmith"
+    // "Attribute: Strength" as "Strength", "Skill: Edged weapons" as "Edged weapons", "Shop quality: Blacksmith" as "Blacksmith"; the
+    //   two skills the enum names spell awkwardly ("Speak latin", "Read write": rough spot 17 of the 1.3 dry run) in plain English
+    //   words
     private static string Unprefixed(string label)
     {
         var colon = label.IndexOf(": ", StringComparison.Ordinal);
-        return colon > 0 && label[..colon] is "Attribute" or "Skill" or "Shop quality" ? label[(colon + 2)..] : label;
+        var plain = colon > 0 && label[..colon] is "Attribute" or "Skill" or "Shop quality" ? label[(colon + 2)..] : label;
+        return plain switch
+        {
+            "Speak latin" => "Speak Latin",
+            "Read write" => "Read and write",
+            _ => plain,
+        };
     }
 
     /// <summary>The kind's groups in the page's order, each with its fields (hidden ones left out), on <paramref name="tab"/>.</summary>

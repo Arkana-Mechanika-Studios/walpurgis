@@ -26,12 +26,17 @@ internal sealed partial class RecordsView
         body.Children.Add(Words("Each line comes after the card's own lines; at most 3 mods' lines fit on one card. Choosing it moves on to the mod's "
             + "card; \"previous\" leads back, and the game's card runs again from its start.", 11.5, WorkshopTheme.Muted));
         var cities = RecordCatalogue.Kind("city")!.Rows(_data);
-        var city = new ComboBox { ItemsSource = cities.Select(c => $"{c.Index} {c.Title}").ToList(), SelectedIndex = 0, MinWidth = 170 };
+        var city = CityChoice(cities);
         foreach (var entry in read.Attachments)
         {
             var block = new StackPanel { Spacing = 3 };
             block.Children.Add(Words(System.Text.Encoding.ASCII.GetString(entry.Text), 12.5));
             block.Children.Add(Words(AttachmentLine(entry), 11.5, WorkshopTheme.Faint));
+            if (entry.If is not null)
+            {
+                // rough spot S1 of the 1.3 tutorial: the line's condition may ask for a value, a quest or an item this Try does not set
+                block.Children.Add(Words(ConditionTryNote, 11.5, WorkshopTheme.Helper));
+            }
             // a city's way in can be tried in the city chosen below; a village's square is reached from the map
             if (entry.At.Name != "villageSquare")
             {
@@ -40,7 +45,7 @@ internal sealed partial class RecordsView
                 {
                     var night = card == entry.At.NightCard;
                     var play = WorkshopTheme.Outline(new TextBlock { Text = night ? "Try it, by night" : "Try it, by day" });
-                    play.Click += (_, _) => TryAttachment(card, city.SelectedIndex, night);
+                    play.Click += (_, _) => TryAttachment(card, city.City, night);
                     row.Children.Add(play);
                 }
                 block.Children.Add(row);
@@ -54,6 +59,13 @@ internal sealed partial class RecordsView
         body.Children.Add(Row(Words("Try in", 12.5), city));
         return Panel("Lines on the game's menus", body);
     }
+
+    /// <summary>
+    /// Said under a line or an encounter with an <c>if</c>: the Try here sets none of the mod's state, so the condition may keep it
+    /// hidden; the card editor's Try sets it.
+    /// </summary>
+    internal const string ConditionTryNote = "It shows only while its condition holds. Try here starts with none of the mod's values, quests or "
+        + "items; to try it with them, open its card in Story › Cards: the ▶ of its line or encounter starts with what Try from this page… picks.";
 
     /// <summary>One attachment in words: <c>on the cityGate by day (card 2), to card 366, with an if, hint "No danger."</c>.</summary>
     internal static string AttachmentLine(AttachmentEntry entry)

@@ -28,7 +28,7 @@ internal sealed partial class RecordsView
         body.Children.Add(Words("How often the party meets something stays the game's own; an encounter adds to what may be met. Its weight counts entries "
             + "of the terrain's own table (20 empty ones where the game meets nothing); the game's own encounters keep their odds between them.", 11.5, WorkshopTheme.Muted));
         var cities = RecordCatalogue.Kind("city")!.Rows(_data);
-        var city = new ComboBox { ItemsSource = cities.Select(c => $"{c.Index} {c.Title}").ToList(), SelectedIndex = 0, MinWidth = 170 };
+        var city = CityChoice(cities);
         foreach (var entry in read.Encounters)
         {
             var block = new StackPanel { Spacing = 3 };
@@ -36,8 +36,12 @@ internal sealed partial class RecordsView
             block.Children.Add(Words(string.Join("; ", Shares(entry)), 11.5, WorkshopTheme.Faint));
             var night = entry.When == EncounterTime.Night;
             var play = WorkshopTheme.Outline(new TextBlock { Text = night ? "Try it, by night" : "Try it, by day" });
-            play.Click += (_, _) => TryEncounter(entry.Card, city.SelectedIndex, night);
+            play.Click += (_, _) => TryEncounter(entry.Card, city.City, night);
             block.Children.Add(Row(play));
+            if (entry.If is not null)
+            {
+                block.Children.Add(Words(ConditionTryNote, 11.5, WorkshopTheme.Helper));
+            }
             body.Children.Add(block);
         }
         foreach (var note in read.Notes)

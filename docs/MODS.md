@@ -145,6 +145,9 @@ With a mod open, the window shows:
 
 The game moves from card to card: each card returns the number of the next one. The game's cards are numbered 0 to
 365 (`src/Darklands.Cards/CardTable.cs`); 12 is the travel map, 98 the end of the game.
+[modding/CARD-NUMBERS.md](modding/CARD-NUMBERS.md) lists every number with our name for it (the card editor's words, or the
+name of the card's script), what the six places' cards are, and whether a card may be led to, named as a `savesAs` or
+overridden; it is written from the code, so it never differs from what the game accepts.
 
 * **New cards** take numbers from 366 up (to 32767).
 * A mod card with one of the game's numbers **overrides** that card, and only when it says so (`"overrides": true`);
@@ -241,10 +244,10 @@ out by a mod that only changes records. `state` (optional) declares what the mod
 |---|---|
 | `number` | the card's number: 366 and up for a new card, 0..365 with `overrides` |
 | `overrides` | `true`: replaces the game's card of that number |
-| `savesAs` | **new cards only, required**: the game's card a saved game names in this card's place (below) |
+| `savesAs` | **new cards only, required**: the game's card a saved game names in this card's place (below; the numbers it may take: [modding/CARD-NUMBERS.md](modding/CARD-NUMBERS.md)) |
 | `name` | the card's text name, 1 to 12 characters without spaces (`"$Shrin00"`), not one of the game's; default `$Mod<number>` |
 | `title` | a name for the card in the Workshop only (its card editor shows it in the list and the graph); the game never reads it, so a mod plays the same with or without one; at most 80 characters |
-| `picture` | a card picture: one of the game's by its number (the list in `src/Darklands.Cards/PictureNames.cs`, e.g. 4 is `aproch1`, a city gate) or its name, or a picture of the mod's own, `"mod:<id>/pictures/<file>.png"` (below); default: none (an override takes the picture of the card it replaces) |
+| `picture` | a card picture: one of the game's by its number ([modding/PICTURE-NUMBERS.md](modding/PICTURE-NUMBERS.md) lists them with the cards that show each, e.g. 4 is `aproch1`, the city gate's) or its name, or a picture of the mod's own, `"mod:<id>/pictures/<file>.png"` (below); default: none (an override takes the picture of the card it replaces) |
 | `pictureFallback` | with a picture of the mod's own: the game's picture (number or name) shown if the file cannot be used; default: none |
 | `smallPicture` | with a picture of the mod's own: a hand-made 320x200 version of it, `"mod:<id>/pictures/<file>.png"` (below) |
 | `lightText` | with a picture of the mod's own: `true` writes the card's text in white, for a dark picture; default `false` (black) |
@@ -473,7 +476,9 @@ option's (or the page's) `ifNoRoom` leads on instead of `next`; without one the 
 cards lose such an item without a word; a mod's never does.)
 
 **$ItemName.** After a `giveItem`, a `takeItem` or a `has`, the text may say `$ItemName`: the item's name in the
-player's language. A saint has no such name: write it in the mod's own words.
+player's language. A page's own text already names the item its own `do` gives or takes (the first such action), though
+the action itself runs after the text, as always ("Take this $ItemName." on the page that gives it). An option's `do` names
+its item for the pages after it. A saint has no such name: write it in the mod's own words.
 
 ### New items
 

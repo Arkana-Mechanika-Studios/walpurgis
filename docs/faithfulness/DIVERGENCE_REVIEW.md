@@ -19,7 +19,7 @@ id); this file is generated from it. Nothing here changes behaviour.
 
 ## Summary
 
-- Part A (not-modelled, deliberate-fix, other in core logic): 59 entries; recommendations: document: 2, justify: 42, keep: 15.
+- Part A (not-modelled, deliberate-fix, other in core logic): 60 entries; recommendations: document: 2, justify: 42, keep: 16.
 - Part B (undefined-memory in core logic): 163 entries; determinism: deterministic: 1, n/a: 83, no: 62, partly: 12, yes: 5.
 - Entries without a recommendation yet: 0.
 
@@ -222,7 +222,7 @@ Entries made faithful (the marker was replaced by the original behaviour, or rew
 
 Each is a core-logic divergence where the C# does something the original does not. Action: `implement` (make it as the original), `justify` (keep, with the reason given), `implement-later` (blocked on a missing subsystem), `remove-marker` (the divergence is gone; the marker is to be removed).
 
-### rules (18)
+### rules (19)
 
 #### not-modelled (2)
 
@@ -274,7 +274,7 @@ Each is a core-logic divergence where the C# does something the original does no
   divergence: data safety (OriginalBehaviour.FixCacheStoreLimit): a Put the compact CACHE.TMP layout cannot hold is refused here, with a message, the item staying in the pack.  
   recommendation: **justify** (checked against the original) - Shows the refusal of Put (Storing.CanPut) with a message box; the item stays in the pack. Data safety, switchable (OriginalBehaviour.FixCacheStoreLimit).
 
-#### other (7)
+#### other (8)
 
 - **D-b8f363** `other` - `src/Darklands.Core/Characters/Creation/Occupation.cs:50` `CreationTables`  
   original: `R136+0xBBB1` (290E:3521, data)  
@@ -296,14 +296,18 @@ Each is a core-logic divergence where the C# does something the original does no
   original: `root 03A1:000A` (03A1:000A, matched), `R136+0xD090` (2DAE:0000, data)  
   divergence: no original: a mod's card (docs/MODS.md, CardRegistry); the game's table holds none, Classic never runs one.  
   recommendation: **keep** (checked against the original) - New code for mods (1.0 pillar 3, docs/MODS.md): a data card runs only when a mod registered it in CardRegistry; Classic registers none, so no game of the game's own cards reaches it. Tests: ModCardTests.
-- **D-e27a0f** `other` - `src/Darklands.Simulation/Mods/DataCard.cs:219` `DataCard.Run`  
+- **D-e27a0f** `other` - `src/Darklands.Simulation/Mods/DataCard.cs:220` `DataCard.Run`  
   original: `root 03A1:000A` (03A1:000A, matched), `R136+0xD090` (2DAE:0000, data)  
   divergence: no original: a mod card whose pages lead round in a circle (chance pages only) is ended here.  
   recommendation: **keep** (checked against the original) - New code for mods (1.0 pillar 3): the guard of a mod's data card whose branch pages lead round in a circle; never reached by the game's own cards. Tests: ModCardTests.
-- **D-ba7d34** `other` - `src/Darklands.Simulation/Mods/DataCard.cs:229` `DataCard.BringBackTheAway`  
+- **D-ba7d34** `other` - `src/Darklands.Simulation/Mods/DataCard.cs:230` `DataCard.BringBackTheAway`  
   original: `root 03A1:000A` (03A1:000A, matched), `R136+0xD090` (2DAE:0000, data)  
   divergence: no original: a mod card's battle (docs/MODS.md "Battles"); the game's cards always call one of the two themselves.  
   recommendation: **keep** (checked against the original) - New code for mods (1.3 V5): a data card's battle ends with nobody left away, as the game's own cards end theirs with a rejoin or a drop; never reached by the game's own cards. Tests: ModBattleTests.
+- **D-3129cf** `other` - `src/Darklands.Simulation/Mods/DataCard.cs:249` `DataCard.NameTheItem`  
+  original: `root 03A1:000A` (03A1:000A, matched), `R136+0xD090` (2DAE:0000, data)  
+  divergence: no original: a mod's card (docs/MODS.md "Items and saints"); the game's own cards set their item names themselves.  
+  recommendation: **keep** (checked against the original) - New code for mods (1.3, rough spot S2 of the modding tutorial): before a mod card page's text is drawn, $ItemName names the item the page's own do gives or takes; mod data cards only, the game's own cards set their item names themselves. Tests: ModItemNameTests.
 
 ### cards (15)
 

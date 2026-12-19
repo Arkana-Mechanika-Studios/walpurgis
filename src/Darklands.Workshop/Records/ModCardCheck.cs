@@ -181,14 +181,17 @@ internal static class ModCardCheck
                     $"the test's chance is always {chance.ConstantValue}, kept at {Math.Clamp(chance.ConstantValue, 1, 99)} as the game's cards keep theirs"));
             }
         }
+        // an item by its name from the player's files and its id, as the list above names it (rough spot S5 of the 1.3 tutorial)
+        string Item(int code) => game is not null && code >= 0 && code < game.World.Items.Items.Count && game.World.Items.Items[code].Name is { Length: > 0 } name
+            ? $"{name} (item:{code})" : $"item:{code}";
         foreach (var card in mod.Cards)
         {
             foreach (var page in card.Pages)
             {
                 var where = $"card {card.Number}, page \"{page.Id}\"";
-                foreach (var take in page.Effects.Actions.OfType<CardAction.TakeItem>())
+                foreach (var take in page.Effects.Actions.OfType<CardAction.TakeItem>().Where(t => !ArrivesCarrying(mod, card, t.Code)))
                 {
-                    notes.Add(new RecordFinding(ModFolders.ManifestName, where, $"takes item:{take.Code} whenever the page shows; with none carried nothing is taken"));
+                    notes.Add(new RecordFinding(ModFolders.ManifestName, where, $"takes {Item(take.Code)} whenever the page shows; with none carried nothing is taken"));
                 }
                 foreach (var (option, i) in page.Options.Select((o, i) => (o, i)))
                 {
@@ -197,7 +200,7 @@ internal static class ModCardCheck
                         if (!option.Condition.Tests.OfType<CardTest.Has>().Any(h => h.Code == take.Code))
                         {
                             notes.Add(new RecordFinding(ModFolders.ManifestName, $"{where}, option {i + 1}",
-                                $"takes item:{take.Code} but no \"has\" in its \"if\" asks for it: it can be chosen without the item, and nothing is taken"));
+                                $"takes {Item(take.Code)} but no \"has\" in its \"if\" asks for it: it can be chosen without the item, and nothing is taken"));
                         }
                     }
                 }
@@ -239,6 +242,31 @@ internal static class ModCardCheck
             }
         }
         return notes;
+    }
+
+    /// <summary>
+    /// Whether the party always comes to <paramref name="card"/> carrying item <paramref name="code"/>: the card is reached only by the
+    /// mod's lines and encounters (no card of the mod leads to it, and it replaces no game card), each of which asks for the item with
+    /// a <c>has</c>, and no page of the card takes or loses items before. Then a page's <c>takeItem</c> of it needs no note (rough spot
+    /// S5 of the 1.3 tutorial: the altar reached only by the line that needs the relic).
+    /// </summary>
+    internal static bool ArrivesCarrying(ModFolder mod, DataCardDefinition card, int code)
+    {
+        static bool Asks(CardCondition? condition, int code) => condition?.Tests.OfType<CardTest.Has>().Any(h => h.Code == code) == true;
+        var lines = mod.Attachments.Where(a => a.Card == card.Number).ToList();
+        var encounters = mod.Encounters.Where(e => e.Card == card.Number).ToList();
+        if (card.Overrides || lines.Count + encounters.Count == 0 || !lines.All(a => Asks(a.If, code)) || !encounters.All(e => Asks(e.If, code)))
+        {
+            return false;
+        }
+        if (mod.Cards.Any(c => c.Pages.SelectMany(ModSet.Targets).OfType<CardTarget.Card>().Any(t => t.Number == card.Number)))
+        {
+            return false;
+        }
+        // one take of the item at most: a second could find it gone; nothing lost before either
+        var actions = card.Pages.SelectMany(p => p.Options.Select(o => o.Effects).Prepend(p.Effects)).SelectMany(e => e.Actions).ToList();
+        return actions.OfType<CardAction.TakeItem>().Count(t => t.Code == code) == 1
+            && !actions.Any(a => a is CardAction.LoseItems or CardAction.KeepItems);
     }
 
     /// <summary>
@@ -485,6 +513,15 @@ internal static class ModCardCheck
             if (test?.Chance is { } chance)
             {
                 yield return chance;
+            }
+        }
+        // an encounter's and a line's own "if" read the state too (rough spot S4 of the 1.3 tutorial: "not state.robbed" on an
+        //   encounter was said to be read by no card)
+        foreach (var condition in mod.Encounters.Select(e => e.If).Concat(mod.Attachments.Select(a => a.If)).OfType<CardCondition>())
+        {
+            foreach (var expression in condition.Tests.SelectMany(Of))
+            {
+                yield return expression;
             }
         }
         foreach (var (_, battle, _) in Battles(mod))

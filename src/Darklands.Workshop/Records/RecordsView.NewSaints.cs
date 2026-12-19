@@ -816,11 +816,11 @@ internal sealed partial class RecordsView
     private Control NewSaintTryPanel(string id)
     {
         var cities = RecordCatalogue.Kind("city")!.Rows(_data);
-        var city = new ComboBox { ItemsSource = cities.Select(c => c.Title.Length > 0 ? c.Title : $"city {Text(c.Index)}").ToList(), SelectedIndex = 0, MinWidth = 170 };
+        var city = CityChoice(cities);
         Tips.Set(city, "The city whose church the Try starts at.");
         var feast = Tips.Give(new CheckBox { Content = "on its feast day", IsChecked = true });
         var pray = WorkshopTheme.Outline(new TextBlock { Text = "Pray at the church" });
-        pray.Click += (_, _) => TryNewSaint(id, city.SelectedIndex, feast.IsChecked == true);
+        pray.Click += (_, _) => TryNewSaint(id, city.City, feast.IsChecked == true);
         return Panel("Try in the game", new StackPanel
         {
             Spacing = 6,

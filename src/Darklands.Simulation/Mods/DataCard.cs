@@ -169,6 +169,7 @@ public sealed class DataCard(int number, string name, string picture, IReadOnlyL
             }
             else
             {
+                NameTheItem(c, page.Effects);
                 if (!shown && page.Block >= 0)
                 {
                     c.Screen.Show(name, picture);
@@ -238,6 +239,26 @@ public sealed class DataCard(int number, string name, string picture, IReadOnlyL
     /// <summary>The Shift hint of option <paramref name="index"/>: its test's chance, or the game's "success assured" for a line without one.</summary>
     private static OptionHint Hint(CardContext c, DataPage page, int index) =>
         index >= 0 && index < page.Options.Count && page.Options[index].Test is { } test ? test.Hint(c) : OptionHint.Say(CardTexts.SuccessAssured);
+
+    /// <summary>
+    /// Before a page's text is drawn, <c>$ItemName</c> names the item the page's own <c>do</c> gives or takes (its first such action),
+    /// though the action itself runs after the text, as always. Without it the text named the item of an earlier page (rough spot S2
+    /// of the 1.3 tutorial). Only the name is set: nothing is given or taken earlier. A page whose <c>do</c> names no item leaves the
+    /// name as it was.
+    /// </summary>
+    // DIVERGENCE: no original: a mod's card (docs/MODS.md "Items and saints"); the game's own cards set their item names themselves.
+    private static void NameTheItem(CardContext c, CardEffects effects)
+    {
+        if (effects.Actions.Select(a => a switch
+            {
+                CardAction.GiveItem give => give.Code,
+                CardAction.TakeItem take => take.Code,
+                _ => (int?)null,
+            }).FirstOrDefault(code => code is not null) is { } item)
+        {
+            c.Variables.Item = item;
+        }
+    }
 
     /// <summary>The mod's sound of a page or an option, if it names one (a host without sound, or without the file, plays nothing).</summary>
     // DIVERGENCE: no original: a mod's own sound (docs/MODS.md "sound"); nothing of the game's state changes and no random number is drawn.

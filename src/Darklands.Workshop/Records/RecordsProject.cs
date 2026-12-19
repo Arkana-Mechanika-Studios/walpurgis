@@ -592,6 +592,35 @@ internal sealed partial class RecordsProject
     /// </summary>
     public IReadOnlyList<RecordFinding> CardNotes() => ModCardCheck.Notes(Cards(), Id, Folder, Layered);
 
+    /// <summary>
+    /// Two enemy types of the mod that fight with one kind and set a field of its sheets to different values (rough spot 8 of the 1.3
+    /// dry run: Bandit's Strength 22 and Brigand's 30 passed the check). Both write the same sheets, so only one value can play: the
+    /// later in the mod's file, the higher type number. One warning per field and kind, naming the types, their values and the one
+    /// that plays. The game plays the mod; the modder probably meant something else.
+    /// </summary>
+    public IReadOnlyList<RecordFinding> SharedKindClashes()
+    {
+        var kind = RecordCatalogue.Kind("enemy")!;
+        var enm = Game.FileBytes(kind.File!.GameFile);
+        var names = Game.Enemies.Types;
+        var findings = new List<RecordFinding>();
+        // only the fields of the sheets (a type's own name, template and flags are its own); a variant set apart is its own sheet
+        var sheetFields = kind.Fields.Where(f => f.Spot is not null).Select(f => f.Name).ToHashSet(StringComparer.Ordinal);
+        var clashes = Patches.Where(p => p.Kind == kind.Word && sheetFields.Contains(p.Field) && p.Index >= 0 && p.Index < names.Count)
+            .GroupBy(p => (Sheet: EnemySheets.FirstTemplate(enm, p.Index), p.Variant, p.Field))
+            .Where(g => g.Select(p => p.Value).Distinct().Count() > 1);
+        foreach (var clash in clashes)
+        {
+            var label = kind.Field(clash.Key.Field)?.Label ?? clash.Key.Field;
+            var plays = clash.OrderBy(p => p.Index).Last();
+            var each = string.Join(", ", clash.OrderBy(p => p.Index).Select(p => $"{names[p.Index].Name} ({p.Index.ToString(CultureInfo.InvariantCulture)}) {p.Value.ToString(CultureInfo.InvariantCulture)}"));
+            findings.Add(new RecordFinding(RecordPatchFiles.Folder + "/" + kind.File.PatchFile, $"enemy:{plays.Index.ToString(CultureInfo.InvariantCulture)}",
+                $"{label}: {each}: these types fight with one kind and write the same sheets, so only {plays.Value.ToString(CultureInfo.InvariantCulture)} "
+                + $"({names[plays.Index].Name}'s, the last in the file) plays for all of them; give them one value, or a variant each"));
+        }
+        return findings;
+    }
+
     /// <summary>What the mod's cards give, take, test and teach, with the names from the player's files (shown only).</summary>
     public IReadOnlyList<string> CardUses() => ModCardCheck.Uses(Cards(), Layered);
 
@@ -740,8 +769,10 @@ internal sealed partial class RecordsProject
         var text = new StringBuilder();
         text.Append(name).Append(version.Length > 0 ? " " + version : "").Append('\n').Append('\n');
         text.Append(description).Append('\n').Append('\n');
-        text.Append("A mod for Walpurgis (Darklands). Put the folder ").Append(Id).Append(" in a mods folder next to the program and start the game with --mod ")
-            .Append(Id).Append(" (docs/modding/DATA-MODS.md).\n");
+        // the launcher's Mods tab first (rough spots D and 17 of the 1.3 dry run: the README spoke only of --mod)
+        text.Append("A mod for Walpurgis (Darklands). To play it, drop this zip on the launcher's window (it is copied into the mods folder and ")
+            .Append("ticked), or unzip it into the mods folder next to the program and tick ").Append(name).Append(" in the launcher's Mods tab. ")
+            .Append("On the command line: --mod ").Append(Id).Append(" (docs/MODS.md).\n");
         var changes = ChangeList(withGameValues: false);
         if (changes.Count > 0)
         {

@@ -78,6 +78,21 @@ internal static partial class CardWords
             : $"the game's card {N(number)}";
     }
 
+    /// <summary>
+    /// Whether a new card may name <paramref name="number"/> as its <c>savesAs</c>, as the game's card registry accepts it: the travel
+    /// map, or a card of the game's own (0 to 365, one its scripts define), never the end of the game. A number the game has no card
+    /// for would leave the mod unplayed (docs/modding/CARD-NUMBERS.md).
+    /// </summary>
+    public static bool IsGameCardForSaves(int number) =>
+        number == TravelMap || number != EndOfGame && ClassNames.Value.ContainsKey(number);
+
+    /// <summary>
+    /// Whether a page or an option may lead to the game's <paramref name="number"/>, as the mod check accepts it: the travel map, the
+    /// end of the game, or a card the game's scripts define (docs/modding/CARD-NUMBERS.md).
+    /// </summary>
+    public static bool IsGameCardToLeadTo(int number) =>
+        number is TravelMap or EndOfGame || ClassNames.Value.ContainsKey(number);
+
     // the game's cards by number, each its class's name ("BeforeTheCityWalls"): the rewrite's own names, said in words (a copied
     //   card's savesAs names the card it was copied from: step 2's review)
     private static readonly Lazy<IReadOnlyDictionary<int, string>> ClassNames = new(() =>

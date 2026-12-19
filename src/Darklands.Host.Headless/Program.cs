@@ -62,7 +62,7 @@ using Darklands.Rendering;
 //   card:<hex>                   starts a Quickstart game at that card (key:q still chooses Quickstart)
 //   startat:<card:$FILE#n|screen:Name>   (with languagepack:) the translation test's start (Walpurgis --start-at): no start screen
 //   scenario:<file>                       a scenario of the Workshop's Cards page (Walpurgis --scenario): a Quick Start party at its card
-//   option:<n>                   the pointer onto line n of the card menu being chosen from (then key:enter chooses it)
+//   option:<n>                   the pointer onto line n of the card menu being chosen from, counted from 0 (then key:enter chooses it)
 //   state:<name>                 writes the game being played as a saved game, <name>.sav in the output folder (the comment
 //                                "Darklands"; tools/oracle/lockstep.py compares it with the original's at the same point)
 //   load:<file>                  starts with that saved game of the saves folder; a game saved in a battle resumes it

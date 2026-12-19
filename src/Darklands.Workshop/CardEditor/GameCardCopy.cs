@@ -72,7 +72,7 @@ internal static class GameCardCopy
         {
             ["number"] = number,
             ["name"] = "$Mod" + N(number),
-            ["savesAs"] = card.Number is >= 0 and < CardWords.FirstNewCard and not CardWords.EndOfGame ? card.Number : CardWords.TravelMap,
+            ["savesAs"] = CardWords.IsGameCardForSaves(card.Number) ? card.Number : CardWords.TravelMap,
         };
         if (card.Pictures.Count > 0 && Array.FindIndex(PictureNames.All, p => string.Equals(p, card.Pictures[0], StringComparison.OrdinalIgnoreCase)) is >= 0 and var picture)
         {

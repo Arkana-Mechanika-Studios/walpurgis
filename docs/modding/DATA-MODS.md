@@ -145,8 +145,10 @@ values, without changing them: `inCity`, `citySize`, `festival`, `hasBuilding(Ca
 are in [MODS.md](../MODS.md#mod-state).
 
 A new card needs two more things: `savesAs`, the game's own card that a saved game names in your card's place (so
-the original game can still load the save), and usually a `picture` (a number or name from `src/Darklands.Cards/PictureNames.cs`;
-4 is a city gate).
+the original game can still load the save), and usually a `picture` (a number or name; 4 is a city gate). The numbers are
+listed, with our names for them, in [CARD-NUMBERS.md](CARD-NUMBERS.md) (12 the travel map, 98 the end of the game, the six
+places' cards, and every card a mod may lead to or save as) and [PICTURE-NUMBERS.md](PICTURE-NUMBERS.md) (each picture with
+the cards that show it).
 
 ## Met on the road
 
@@ -387,8 +389,12 @@ A record names an **enemy type** (`enemy:7`) and changes the sheets of the kind 
 
 **In the Workshop.** Under *Changes to the game*, *Enemy types*: the tabs *Fighting numbers* and *Weapons and armour* hold
 the fields; *The sheet in battle* shows the enemy's sheet as the battle's information screen (E) draws it, the game's beside the mod's, the types that share its kind, and a choice of *every variant* or one.
+That screen is the game's own: it shows the enemy's armour and weapons, each with the game's word for how good it is, but
+not its strength, skills or other numbers, which show in how it fights. *Check* warns when two types of one kind are given
+different values for the same field: they write the same sheets, so only the last in the file plays.
 Weapons and armour are picked by name from your game's items. *Try in the game* → *Fight a band* starts the game with the
-mod in a battle on the road against a band of that enemy, the same band each time; press E there to see their sheet.
+mod in a battle on the road against a band of that enemy, the same band each time; press E there to see their armour and
+weapons.
 
 The example is [`docs/mods/tougher-band`](../mods/tougher-band/mod.json) (in a release: `Workshop/examples/example-mod-tougher-band`).
 

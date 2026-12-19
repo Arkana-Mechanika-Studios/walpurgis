@@ -203,8 +203,11 @@ public sealed record GameScenario
     /// <summary>The game's own words for it: a short page before the card is drawn (the full notes stay in the Workshop's dialog).</summary>
     [JsonIgnore]
     public string ShortNotice => Watch && Steps.Count > 0
-        ? $"Preview from a scenario: the way here was skipped. A branch of {Steps.Count(s => s >= 0)} choices plays by itself; press a key during it to take over. Press a key."
+        ? $"Preview from a scenario: the way here was skipped. {Branch(Steps.Count(s => s >= 0))} plays by itself; press a key during it to take over. Press a key."
         : "Preview from a scenario: the way here was skipped. Press a key.";
+
+    // "A branch of 1 choice", "A branch of 3 choices" (rough spot 17 of the 1.3 dry run: "1 choices")
+    private static string Branch(int choices) => choices == 1 ? "A branch of 1 choice" : $"A branch of {choices} choices";
 
     /// <summary>The value a card sees for a roll below <paramref name="below"/> drawn as <paramref name="drawn"/>, as <see cref="Rolls"/> says.</summary>
     public int Roll(int below, int drawn) => Rolls switch

@@ -819,6 +819,7 @@ internal sealed partial class RecordsView : UserControl
             return 0;
         }
         var changed = project.ChangeBy(_kind, Listed.Select(r => r.Index), field, percent);
+        LastMany = (name, percent);
         var also = ManyAlsoChanged();
         Say([($"{field.Label}: {changed} of the {Listed.Count} listed record(s) changed by {percent.ToString("+0.##;-0.##", System.Globalization.CultureInfo.InvariantCulture)}% of the game's value.", WorkshopTheme.Ok),
             .. also.Count == 0 ? Array.Empty<(string, Color)>() : [(AlsoChangedWords(also), WorkshopTheme.Warn)]]);
@@ -843,6 +844,12 @@ internal sealed partial class RecordsView : UserControl
         var titles = Listed.ToDictionary(r => r.Index, r => r.Title);
         return [.. project.PreviewChangeBy(_kind, Listed.Select(r => r.Index), field, percent).Select(p => (p.Index, titles[p.Index], p.Now, p.New))];
     }
+
+    /// <summary>
+    /// The field and percentage Change many last applied on this page (null: none yet): the dialog opens on them again, so it shows
+    /// what was done instead of its defaults (rough spot 11 of the 1.3 dry run).
+    /// </summary>
+    internal (string Field, double Percent)? LastMany { get; private set; }
 
     // Change many…: the dialog with its preview; Apply changes the listed records (one step of the undo history)
     private async Task AskChangeMany()
@@ -889,6 +896,10 @@ internal sealed partial class RecordsView : UserControl
         + string.Join(", ", also.Select(a => $"{a.Name} ({a.Type}, the kind of {a.ThroughName})"))
         + ". To leave them as they are, narrow the search so that the listed type whose kind they share is not in the list.";
 
+    /// <summary>The cities of a Try panel by name (<see cref="CityBox"/>), <paramref name="chosen"/> (a city number) chosen first.</summary>
+    internal static CityBox CityChoice(IReadOnlyList<RecordRow> cities, int chosen = 0) =>
+        Tips.Set(new CityBox(cities.Select(c => (c.Index, c.Title)), chosen), Tips.TryCity);
+
     // the city and the shop last chosen in Try (kept while the page shows other records; null: the proposed ones)
     private int? _tryCity;
     private int _tryShop = 1;
@@ -900,14 +911,15 @@ internal sealed partial class RecordsView : UserControl
         var game = Project!.Layered;
         var cities = RecordCatalogue.Kind("city")!.Rows(_data);
         var chosen = _kind.Word == "city" ? index : _tryCity ?? RecordsTry.ShopCity(game);
-        var city = new ComboBox { ItemsSource = cities.Select(c => c.Title.Length > 0 ? c.Title : $"city {c.Index}").ToList(), SelectedIndex = chosen, MinWidth = 170, IsEnabled = _kind.Word != "city" };
+        var city = CityChoice(cities, chosen);
+        city.IsEnabled = _kind.Word != "city";
         var shop = new ComboBox { MinWidth = 220 };
         var offered = new List<(int Shop, int Card, string Words)>();
         // the shop list of the city chosen: the shop chosen before when the city has it, else the merchant (every city has one)
         void Shops()
         {
             var keep = offered.Count > 0 && shop.SelectedIndex >= 0 ? offered[shop.SelectedIndex].Shop : RecordsTry.Shops[_tryShop].Shop;
-            offered = [.. RecordsTry.ShopsOf(game, city.SelectedIndex)];
+            offered = [.. RecordsTry.ShopsOf(game, city.City)];
             shop.ItemsSource = offered.Select(s => s.Words).ToList();
             shop.SelectedIndex = offered.FindIndex(s => s.Shop == keep) is >= 0 and var at ? at : Math.Max(0, offered.FindIndex(s => s.Shop == 1));
         }
@@ -916,7 +928,7 @@ internal sealed partial class RecordsView : UserControl
         {
             if (city.SelectedIndex >= 0 && _kind.Word != "city")
             {
-                _tryCity = city.SelectedIndex;
+                _tryCity = city.City;
                 Shops();
             }
         };
@@ -933,10 +945,10 @@ internal sealed partial class RecordsView : UserControl
         {
             if (shop.SelectedIndex >= 0 && shop.SelectedIndex < offered.Count)
             {
-                TryShop(city.SelectedIndex, RecordsTry.Shops.ToList().FindIndex(s => s.Shop == offered[shop.SelectedIndex].Shop));
+                TryShop(city.City, RecordsTry.Shops.ToList().FindIndex(s => s.Shop == offered[shop.SelectedIndex].Shop));
             }
         };
-        arrive.Click += (_, _) => TryArrive(city.SelectedIndex);
+        arrive.Click += (_, _) => TryArrive(city.City);
         var body = new StackPanel
         {
             Spacing = 6,
@@ -944,6 +956,12 @@ internal sealed partial class RecordsView : UserControl
             {
                 ShellUi.Explained("Starts the game with the mod (saved first) at a city's shop by day, or arriving in the city.",
                     "The shops listed are the ones the city has (a shop quality above 0, with the mod's changes). The Try's saved games go to the Workshop's own folder."),
+                // rough spots 7 and A of the 1.3 dry run: the item changed was not on sale where it was tried
+                Words(_kind.Word == "item"
+                    ? "A shop's goods are drawn by the game's chance (by the city's size and the item's rarity), so this item may not be on sale there. "
+                        + "In the Try the first member carries one: the shop's selling list shows its price as the mod makes it."
+                    : "A shop's goods are drawn by the game's chance (by the city's size and each item's rarity), so a changed item may not be on sale there.",
+                    12.5, WorkshopTheme.Helper),
                 new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { city, shop, visit, arrive } },
             },
         };
@@ -969,7 +987,9 @@ internal sealed partial class RecordsView : UserControl
             Say([(refused, WorkshopTheme.Bad)]);
             return refused;
         }
-        return Try(() => RecordsTry.Shop(city, wanted, game, project.Id));
+        // an item's page: the item shown is carried, so its price can be seen even when the shop's stock has none
+        int? carried = _kind.Word == "item" && ShownThing is null && Shown is { } item ? item.Index : null;
+        return Try(() => RecordsTry.Shop(city, wanted, game, project.Id, carried));
     }
 
     /// <summary>Saves the mod, checks it, and starts the game arriving in a city (the tests and Try). Returns what happened.</summary>
@@ -1090,6 +1110,8 @@ internal sealed partial class RecordsView : UserControl
             var words = warning.StartsWith(project.Id + ": ", StringComparison.Ordinal) ? warning[(project.Id.Length + 2)..] : warning;
             messages.Add(new ShellMessage("Note: " + words, MessageLevel.Note, new ProblemPlace(ShellPart.OverviewKey), ModFolders.ManifestName));
         }
+        // enemy types of one kind given different values for one field: only one can play (rough spot 8 of the 1.3 dry run)
+        messages.AddRange(project.SharedKindClashes().Select(f => Problem(f, MessageLevel.Warning, project.Id, "Warning: ")));
         // the cards' items and saints, named from the player's files, and their notes (a take nothing guards, a translation's keys)
         messages.AddRange(project.CardNotes().Select(f => Problem(f, MessageLevel.Note, project.Id, "Note: ")));
         // the notes on the new saints with help of their own (SAINTS-1: an empty help, a saint teaching itself, the protections the

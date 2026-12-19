@@ -296,7 +296,7 @@ internal sealed partial class RecordsView
 
         // Try: carrying it at a city's gate, or at one of the mod's cards
         var cities = RecordCatalogue.Kind("city")!.Rows(_data);
-        var city = new ComboBox { ItemsSource = cities.Select(c => $"{c.Index} {c.Title}").ToList(), SelectedIndex = 0, MinWidth = 160 };
+        var city = CityChoice(cities);
         ToolTip.SetTip(city, "The city whose gate (or the mod's card in it) the Try starts at.");
         var cards = new List<int> { RecordsTry.CityGate };
         cards.AddRange(project.Declared().Cards.Where(n => n != RecordsTry.CityGate));
@@ -308,7 +308,7 @@ internal sealed partial class RecordsView
         };
         ToolTip.SetTip(card, "Where the Try starts: the city's gate, or one of the mod's cards.");
         var carry = WorkshopTheme.Outline(new TextBlock { Text = "Carry it there" });
-        carry.Click += (_, _) => TryNewItem(item.Id, cards[card.SelectedIndex], city.SelectedIndex);
+        carry.Click += (_, _) => TryNewItem(item.Id, cards[card.SelectedIndex], city.City);
         children.Add(Row(Words("Try: the first member carries it at", 12, WorkshopTheme.Muted), card, Words("of", 12, WorkshopTheme.Muted), city, carry));
 
         var stack = new StackPanel { Spacing = 6 };

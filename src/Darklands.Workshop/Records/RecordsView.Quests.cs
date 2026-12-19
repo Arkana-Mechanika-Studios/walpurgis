@@ -193,7 +193,7 @@ internal sealed partial class RecordsView
     {
         var cities = RecordCatalogue.Kind("city")!.Rows(_data);
         var card = new ComboBox { ItemsSource = cards.Select(n => $"card {n}").ToList(), SelectedIndex = 0, MinWidth = 120 };
-        var city = new ComboBox { ItemsSource = cities.Select(c => $"{c.Index} {c.Title}").ToList(), SelectedIndex = 0, MinWidth = 170 };
+        var city = CityChoice(cities);
         var quest = new ComboBox { ItemsSource = quests.Select(q => q.Id).ToList(), SelectedIndex = quests.Count > 0 ? 0 : -1, MinWidth = 140, IsEnabled = quests.Count > 0 };
         var status = new ComboBox { ItemsSource = TryStatuses.Select(s => s.Words).ToList(), SelectedIndex = quests.Count > 0 ? 1 : 0, MinWidth = 140, IsEnabled = quests.Count > 0 };
         var days = new TextBox { Text = "10", Width = 60, Watermark = "days" };
@@ -223,7 +223,7 @@ internal sealed partial class RecordsView
             int? left = int.TryParse(days.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var d) ? d : null;
             var values = boxes.Select(b => (b.Value.Name, int.TryParse(b.Box.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) ? v : 0))
                 .Where(v => v.Item2 != 0).ToList();
-            TryQuest(cards[card.SelectedIndex], city.SelectedIndex, quest.SelectedIndex >= 0 ? quests[quest.SelectedIndex].Id : null,
+            TryQuest(cards[card.SelectedIndex], city.City, quest.SelectedIndex >= 0 ? quests[quest.SelectedIndex].Id : null,
                 status.SelectedIndex, left, entry.SelectedItem as string, values);
         };
         body.Children.Add(Row(card, Words("at", 12.5), city, play));

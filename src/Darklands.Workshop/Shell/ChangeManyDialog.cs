@@ -73,7 +73,13 @@ internal sealed class ChangeManyDialog : Window
     {
         var fields = _page.ManyFields;
         _field.ItemsSource = fields.Select(f => FieldLabels.Of(_page.Kind, f).Label).ToList();
-        _field.SelectedIndex = fields.ToList().FindIndex(f => f.Name is "value" or "price") is >= 0 and var at ? at : 0;
+        // the field and percentage applied last on this page, else the price or the first field and +10
+        var last = _page.LastMany is { } l ? fields.ToList().FindIndex(f => f.Name == l.Field) : -1;
+        _field.SelectedIndex = last >= 0 ? last : fields.ToList().FindIndex(f => f.Name is "value" or "price") is >= 0 and var at ? at : 0;
+        if (last >= 0)
+        {
+            _percent.Value = (decimal)_page.LastMany!.Value.Percent;
+        }
         _field.SelectionChanged += (_, _) => Preview();
         _percent.ValueChanged += (_, _) => Preview();
         _apply.Click += (_, _) => Apply();

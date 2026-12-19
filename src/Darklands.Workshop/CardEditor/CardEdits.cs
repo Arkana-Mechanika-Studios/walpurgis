@@ -96,6 +96,12 @@ internal static class CardEdits
         {
             return CardEdit.No("A saved game can only name one of the game's cards, 0 to 365 (not 98, the end of the game).");
         }
+        // the game's registry refuses a number its scripts define no card for (the mod would not be played): said here, before Save
+        if (!CardWords.IsGameCardForSaves(savesAs))
+        {
+            return CardEdit.No($"The game has no card {savesAs.ToString(CultureInfo.InvariantCulture)}: a saved game can only name one the game has "
+                + "(docs/modding/CARD-NUMBERS.md lists them).");
+        }
         return Changed(card, $"Card {Number(card)} saved as card {savesAs.ToString(CultureInfo.InvariantCulture)}", c => c["savesAs"] = savesAs);
     }
 
@@ -355,6 +361,11 @@ internal static class CardEdits
         if (target.Kind == TargetKind.Original && !ModCard.Of(card).Overrides)
         {
             return CardEdit.No("Only a card that replaces one of the game's cards can lead to the game's own card.");
+        }
+        // a game card by number must be one the game runs, or the map or the end (the mod check refuses any other: ModSet)
+        if (target.Kind == TargetKind.Card && target.Card < CardWords.FirstNewCard && !CardWords.IsGameCardToLeadTo(target.Card))
+        {
+            return CardEdit.No($"The game has no card {target.Card.ToString(CultureInfo.InvariantCulture)} to lead to (docs/modding/CARD-NUMBERS.md lists them).");
         }
         var where = option is int n ? $"option {(n + 1).ToString(CultureInfo.InvariantCulture)} of page “{IdOf(card, page)}”" : $"page “{IdOf(card, page)}”";
         return Changed(card, $"Where {where} leads ({field})", c =>

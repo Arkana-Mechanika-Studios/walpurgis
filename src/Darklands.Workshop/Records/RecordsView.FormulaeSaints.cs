@@ -137,10 +137,10 @@ internal sealed partial class RecordsView
     private Control SaintTryPanel(int saint)
     {
         var cities = RecordCatalogue.Kind("city")!.Rows(_data);
-        var city = new ComboBox { ItemsSource = cities.Select(c => $"{c.Index} {c.Title}").ToList(), SelectedIndex = 0, MinWidth = 170 };
+        var city = CityChoice(cities);
         var feast = new CheckBox { Content = "on its feast day", IsChecked = true };
         var pray = WorkshopTheme.Outline(new TextBlock { Text = "Pray at the church" });
-        pray.Click += (_, _) => TryPrayer(saint, city.SelectedIndex, feast.IsChecked == true);
+        pray.Click += (_, _) => TryPrayer(saint, city.City, feast.IsChecked == true);
         var body = new StackPanel
         {
             Spacing = 6,

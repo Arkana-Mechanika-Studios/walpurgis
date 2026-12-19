@@ -92,6 +92,26 @@ internal sealed partial class CardEditorView
         var way = WayIn.All.FirstOrDefault(w => w.Name == from);
         int? previous = from == "map" ? CardWords.TravelMap : way is null ? null : _tryNight && way.NightCard is { } night ? night : way.DayCard;
         var city = _names.Cities.ElementAtOrDefault(_tryCity)?.Words ?? "city " + Num(_tryCity);
+        return WithTryChoices(new GameScenario
+        {
+            Title = $"card {Num(card.Number)} of the mod {_project.Id}, page \"{page.Id}\", at {city} by {(_tryNight ? "night" : "day")}",
+            Card = card.Number,
+            CardPage = page.Index == 0 ? null : page.Id,
+            Place = _tryCity,
+            Hour = _tryNight ? 22 : 12,
+            PreviousCard = previous,
+            ModEncounter = from == "map" ? true : null,
+            Notes = ["Started by the Workshop's card editor (Try from this page): the mod's card at the page chosen, its state as chosen; the cards and pages before were skipped."],
+        });
+    }
+
+    /// <summary>
+    /// <paramref name="scenario"/> with the Try's choices of the mod's state: its values, its quests, the items the first member
+    /// carries and the saints the member knows. "Try from this page" and the Trys of a card's lines and encounters (rough spot S1
+    /// of the 1.3 tutorial: a line that asks for an item or a quest never showed in its Try) start with them alike.
+    /// </summary>
+    internal GameScenario WithTryChoices(GameScenario scenario)
+    {
         var state = _names.State;
         var quests = _tryQuests.Where(q => q.Value.Status is not null && _names.Quests.Any(d => d.Id == q.Key)).Select(q => new ScenarioQuest
         {
@@ -110,22 +130,46 @@ internal sealed partial class CardEditorView
         }).ToList();
         var items = _tryItems.Select(id => Number(id, "item") is { } n ? new ScenarioItem { Item = n } : new ScenarioItem { NewItem = id }).ToList();
         var saints = _trySaints.Select(id => Number(id, "saint")).OfType<int>().ToList();
-        return new GameScenario
+        return scenario with
         {
-            Title = $"card {Num(card.Number)} of the mod {_project.Id}, page \"{page.Id}\", at {city} by {(_tryNight ? "night" : "day")}",
-            Card = card.Number,
-            CardPage = page.Index == 0 ? null : page.Id,
-            Place = _tryCity,
-            Hour = _tryNight ? 22 : 12,
-            PreviousCard = previous,
-            ModEncounter = from == "map" ? true : null,
             ModQuests = quests.Count == 0 ? null : quests,
             ModValues = values.Count == 0 ? null : values,
             Items = items.Count == 0 ? null : items,
             Saints = saints.Count == 0 ? null : saints,
             NewSaint = _trySaints.FirstOrDefault(id => Number(id, "saint") is null),
-            Notes = ["Started by the Workshop's card editor (Try from this page): the mod's card at the page chosen, its state as chosen; the cards and pages before were skipped."],
         };
+    }
+
+    /// <summary>
+    /// What the Trys of a card's lines and encounters start with, in a sentence (the city, the values, quests and items picked in
+    /// "Try from this page"), so a line that asks for something can be tried with it.
+    /// </summary>
+    internal string TryChoicesWords()
+    {
+        var city = _names.Cities.ElementAtOrDefault(_tryCity)?.Words ?? "city " + Num(_tryCity);
+        var picked = new List<string>();
+        var values = _tryValues.Count(v => v.Value != 0 && _names.State.Any(s => s.Name == v.Key));
+        var quests = _tryQuests.Count(q => q.Value.Status is not null && _names.Quests.Any(d => d.Id == q.Key));
+        if (values > 0)
+        {
+            picked.Add($"{Num(values)} value(s) of the mod set");
+        }
+        if (quests > 0)
+        {
+            picked.Add($"{Num(quests)} quest(s) under way or ended");
+        }
+        if (_tryItems.Count > 0)
+        {
+            picked.Add($"{Num(_tryItems.Count)} item(s) carried");
+        }
+        if (_trySaints.Count > 0)
+        {
+            picked.Add($"{Num(_trySaints.Count)} saint(s) known");
+        }
+        return $"▶ starts the game in {city}"
+            + (picked.Count == 0 ? ", with none of the mod's values, quests or items: a line or an encounter that asks for one does not show. "
+                : $", with {string.Join(", ", picked)}. ")
+            + "Pick them with Try from this page… (the toolbar's Try in the game).";
     }
 
     // "item:58" → 58; a mod's own id → null
@@ -155,9 +199,10 @@ internal sealed partial class CardEditorView
         body.Children.Add(new TextBlock { Text = $"Try card {Num(card.Number)} from page “{page.Id}”", FontSize = 15, FontWeight = FontWeight.SemiBold });
         body.Children.Add(Words("Saves the mod, checks it and starts the game here, as if what you pick below had happened before. Its saved games go to the Workshop's own folder.", 12.5, WorkshopTheme.Muted));
         // where and when
-        var city = new ComboBox { ItemsSource = _names.Cities.Select(c => c.Words).ToList(), SelectedIndex = Math.Clamp(_tryCity, 0, Math.Max(0, _names.Cities.Count - 1)), MinWidth = 170, MaxDropDownHeight = 420 };
-        ToolTip.SetTip(city, "The city the game starts at: the place the card's texts name ($PlaceName), and where values kept per place are set.");
-        city.SelectionChanged += (_, _) => _tryCity = Math.Max(0, city.SelectedIndex);
+        // the cities by name (rough spot S8 of the 1.3 tutorial), each read back by its number
+        var city = new CityBox(_names.Cities.Select((c, i) => (i, c.Words)), _tryCity);
+        Tips.Set(city, "The city the game starts at: the place the card's texts name ($PlaceName), and where values kept per place are set. Listed by name.");
+        city.SelectionChanged += (_, _) => _tryCity = city.City;
         var from = _tryFrom ?? DefaultFrom(card.Number);
         var came = new ComboBox { ItemsSource = Froms.Select(f => f.Words).ToList(), SelectedIndex = Math.Max(0, Froms.ToList().FindIndex(f => f.Key == from)), MinWidth = 200 };
         ToolTip.SetTip(came, "Where the party was before the card: where \"back where the party came from\" leads. From the map, leading back puts the party in the open country, as after an encounter.");

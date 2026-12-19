@@ -99,6 +99,11 @@ internal sealed partial class CardEditorView
         {
             body.Children.Add(Words("• " + sentence, 13));
         }
+        if (lines.Count + encounters.Count > 0)
+        {
+            // what the ▶ Trys start with: the choices of "Try from this page" (rough spot S1 of the 1.3 tutorial)
+            body.Children.Add(Words(TryChoicesWords(), 12.5, WorkshopTheme.Helper));
+        }
         if (count == 0)
         {
             body.Children.Add(Words("Nothing leads to this card yet: the game never shows it. Give it a line on a menu, meet it on the road, or lead to it from another card.", 13, WorkshopTheme.Warn));
@@ -139,7 +144,7 @@ internal sealed partial class CardEditorView
             new PhraseText("text", CardPhrases.Str(line["text"]) ?? "", "The line as the player reads it on the menu: one line of plain letters, digits and signs, at most 120. Press Enter.", 420),
         ];
         var phrase = Phrase(pieces, (field, value) => EditStory(s => StoryWays.SetLine(s, index, field, CardPhrases.Str(value) ?? "")),
-            PhraseTools(("▶", "Try: saves, checks and starts the game at this place, where the line shows with the game's own.", () => TryLine(at, when == "night")),
+            PhraseTools(("▶", "Try: saves, checks and starts the game at this place, where the line shows with the game's own, with the values, quests and items picked in Try from this page.", () => TryLine(at, when == "night")),
                 ("✕", "Takes the line out of the menu. Ctrl+Z puts it back.", () => EditStory(s => StoryWays.RemoveLine(s, index)))));
         return new StackPanel { Spacing = 2, Children = { phrase, StoryCondition("attachments", index, line["if"]) } };
     }
@@ -177,7 +182,7 @@ internal sealed partial class CardEditorView
             new HelpWords("days"),
         ];
         var phrase = Phrase(pieces, (field, value) => EditStory(s => StoryWays.SetEncounter(s, index, field, value)),
-            PhraseTools(("▶", "Try: saves, checks and starts the game on this card as if just met on the road, by the encounter's time.", () => TryEncounter(card.Number, when == "night")),
+            PhraseTools(("▶", "Try: saves, checks and starts the game on this card as if just met on the road, by the encounter's time, with the values, quests and items picked in Try from this page.", () => TryEncounter(card.Number, when == "night")),
                 ("✕", "Takes the encounter out. Ctrl+Z puts it back.", () => EditStory(s => StoryWays.RemoveEncounter(s, index)))));
         return new StackPanel { Spacing = 2, Children = { Words("Met on the travel map on", 13.5), chips, phrase, StoryCondition("encounters", index, encounter["if"]) } };
     }
@@ -200,7 +205,7 @@ internal sealed partial class CardEditorView
     }
 
     // a line's Try:the game's card of the place, in the Try's city, by day or night (the Records page's way-in Try)
-    private void TryLine(string at, bool night)
+    internal void TryLine(string at, bool night)
     {
         if (Tryer is not { } start || WayIn.All.FirstOrDefault(w => w.Name == at) is not { } way)
         {
@@ -209,13 +214,13 @@ internal sealed partial class CardEditorView
             return;
         }
         var card = night && way.NightCard is { } n ? n : way.DayCard;
-        _refused = Said(start(() => RecordsTry.WayIn(card, _tryCity, night, _project.Id)));
+        _refused = Said(start(() => WithTryChoices(RecordsTry.WayIn(card, _tryCity, night, _project.Id))));
         Changed?.Invoke();
         Refresh();
     }
 
     // an encounter's Try: the card as just met on the road near the Try's city
-    private void TryEncounter(int card, bool night)
+    internal void TryEncounter(int card, bool night)
     {
         if (Tryer is not { } start)
         {
@@ -223,7 +228,7 @@ internal sealed partial class CardEditorView
             Refresh();
             return;
         }
-        _refused = Said(start(() => RecordsTry.Encounter(card, _tryCity, night, _project.Id)));
+        _refused = Said(start(() => WithTryChoices(RecordsTry.Encounter(card, _tryCity, night, _project.Id))));
         Changed?.Invoke();
         Refresh();
     }

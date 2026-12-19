@@ -46,6 +46,12 @@ internal sealed class CardPreview(string gameFolder)
             var page = card.Pages.FirstOrDefault(p => p.Id == pageId);
             int? block = page is { Block: >= 0 } ? page.Block : null;
             var words = block is null ? "This page shows no text of its own: the picture stays as it was." : "As the game draws it; the $-words as examples.";
+            // every option is drawn; in the game one whose condition fails is left out (rough spot 17 of the 1.3 dry run: two
+            //   options of one text, each for its own case, looked like a mistake)
+            if (page?.Options.Count(o => !o.Condition.IsNone) is > 0 and var conditional)
+            {
+                words += $" Every option is shown here; in the game an option whose condition fails is left out, or greyed when only the money is lacking ({conditional} of them have a condition).";
+            }
             if (card.PictureFile is { } own && OwnPicture(own) is { } small)
             {
                 return (renderer.ModCard(small, card.Texts, block, own.LightText), words);
