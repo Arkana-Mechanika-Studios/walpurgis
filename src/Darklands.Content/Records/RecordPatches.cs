@@ -199,7 +199,7 @@ public static class RecordPatchFiles
                     {
                         findings.Add(new RecordFinding(file, record.Name, "is named twice in this file; name each new item once, with all its fields"));
                     }
-                    else if (Records.NewItems.Read(record, modId, file, findings) is { } item)
+                    else if (Records.NewItems.Read(record, modId, file, findings, game.Original.World.Items) is { } item)
                     {
                         newItems.Add(item);
                     }

@@ -5,7 +5,11 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Darklands.Content;
+using Darklands.Content.Formats.Exe;
 using Darklands.Content.Records;
+using Darklands.Core.Battles;
+using Darklands.Core.Items;
+using Darklands.Core.Rules;
 using Darklands.Simulation.Mods;
 
 namespace Darklands.Workshop.RecordsPage;
@@ -82,7 +86,9 @@ internal sealed partial class RecordsProject
     {
         var project = new RecordsProject(Path.GetFullPath(folder), game);
         var files = RecordPatchFiles.Read(project.Folder, project.Game, project.Id);
-        project._newItems.AddRange(files.NewItems);
+        // an older mod's weapon or armour named after a game item fights with that item's numbers: the page shows them, and saving
+        //   writes them out (KINDS-Q1, KINDS-W1), so the item fights exactly as before
+        project._newItems.AddRange(files.NewItems.Select(project.WithStandInNumbers));
         project._newEnemies.AddRange(files.NewEnemies);
         project._newSaints.AddRange(files.NewSaints);
         project._newPotions.AddRange(files.NewPotions);
@@ -304,11 +310,25 @@ internal sealed partial class RecordsProject
     public IReadOnlyList<NewItem> AddedItems => _newItems;
 
     /// <summary>
-    /// Adds a new item standing in as game item <paramref name="standIn"/>, named <paramref name="name"/>; its id is the mod's id and
-    /// the name in lower case with hyphens (<c>wayside-shrine:pilgrim-badge</c>), numbered when another has it. Returns the item, or
-    /// why it was refused (the check's words): an item the game would not take is never added.
+    /// Adds a new item of <paramref name="kind"/>, named <paramref name="name"/> (STANDIN-1): a saved game holds the kind's plain item;
+    /// a weapon or armour starts with the plain item's fighting numbers, to change. Its id is the mod's id and the name in lower case
+    /// with hyphens (<c>wayside-shrine:pilgrim-badge</c>), numbered when another has it. Returns the item, or why it was refused (the
+    /// check's words): an item the game would not take is never added.
     /// </summary>
-    public (NewItem? Item, string? Refused) AddNewItem(string name, int standIn)
+    public (NewItem? Item, string? Refused) AddNewItem(string name, ItemKind kind)
+    {
+        ArgumentNullException.ThrowIfNull(kind);
+        return kind.Row is { } row ? AddNewItem(name, row.PlainItem, kind) : (null, $"no kind \"{kind}\"");
+    }
+
+    /// <summary>
+    /// Adds a new item standing in as game item <paramref name="standIn"/> (the older way, KINDS-Q1: the item gets that item's kind and
+    /// numbers, and saved games hold that item), named <paramref name="name"/>. Returns the item, or why it was refused.
+    /// </summary>
+    public (NewItem? Item, string? Refused) AddNewItem(string name, int standIn) => AddNewItem(name, standIn,
+        standIn >= 0 && standIn < Game.Original.World.Items.Items.Count ? ItemKinds.OfStandIn(Game.Original.World.Items.Items[standIn]) : null);
+
+    private (NewItem? Item, string? Refused) AddNewItem(string name, int standIn, ItemKind? kind)
     {
         name = name.Trim();
         var plain = new string([.. name.ToLowerInvariant().Select(ch => char.IsAsciiLetterLower(ch) || char.IsAsciiDigit(ch) ? ch : '-')]);
@@ -322,7 +342,7 @@ internal sealed partial class RecordsProject
         {
             local = $"{plain}-{n.ToString(CultureInfo.InvariantCulture)}";
         }
-        var item = new NewItem($"{Id}:{local}", standIn, name);
+        var item = WithStandInNumbers(new NewItem($"{Id}:{local}", standIn, name) { Kind = kind });
         if (NewItems.Problems(item) is { Count: > 0 } problems)
         {
             return (null, problems[0].Where + ": " + problems[0].Message);
@@ -365,13 +385,21 @@ internal sealed partial class RecordsProject
                 NewItems.QualityField => item with { Quality = Number() },
                 NewItems.RarityField => item with { Rarity = Number() },
                 NewItems.NotTradedField => item with { NotTraded = empty ? null : bool.Parse(text) },
-                NewItems.StandInField or NewItems.NameField => throw new ArgumentException($"a new item needs its {field}"),
+                NewItems.KindField when !empty => OfKind(item, text),
+                StartFromField when !empty => StartFrom(item, (int)(Parse(text.StartsWith("item:", StringComparison.Ordinal) ? text[5..] : text) ?? throw new FormatException())),
+                NewWeapon.AnimationField => item with { Animation = empty ? null : (int)(Parse(text.StartsWith("item:", StringComparison.Ordinal) ? text[5..] : text) ?? throw new FormatException()) },
+                NewWeapon.ProtectionField => item with { Protection = Number() },
+                _ when NewWeapon.Fields.Contains(field) => item with { Weapon = (item.Weapon ?? new NewWeapon(1, 25, 1, 1, 0, 1, 1)).With(field, Number()) },
+                ShopsStockField => item with { Shops = empty ? null : (item.Shops ?? new ShopOffer(false, Dealing(item), [])) with { Always = text == NewShops.Always } },
+                ShopsAtField => item with { Shops = (item.Shops ?? new ShopOffer(false, [], [])) with { At = [.. Words(text)] } },
+                ShopsCitiesField => item with { Shops = (item.Shops ?? new ShopOffer(false, Dealing(item), [])) with { Cities = [.. Words(text).Select(City)] } },
+                NewItems.StandInField or NewItems.NameField or NewItems.KindField or StartFromField => throw new ArgumentException($"a new item needs its {field}"),
                 _ => throw new ArgumentException($"a new item has no field \"{field}\""),
             };
         }
         catch (FormatException)
         {
-            return field == NewItems.NotTradedField ? "type true or false" : "type a whole number";
+            return field == NewItems.NotTradedField ? "type true or false" : field == ShopsCitiesField ? "name cities by number, as 3, 12" : "type a whole number";
         }
         catch (ArgumentException e)
         {
@@ -385,6 +413,78 @@ internal sealed partial class RecordsProject
         Recorded($"{changed.Name}: {field}");
         return null;
     }
+
+    /// <summary>The page's own words for SetNewItem: copy a game item's fighting numbers, and the three parts of "shops".</summary>
+    public const string StartFromField = "startFrom", ShopsStockField = "shops.stock", ShopsAtField = "shops.at", ShopsCitiesField = "shops.cities";
+
+    /// <summary>The game's weapon and armour tables (the executable's), whose numbers a new weapon or armour starts from.</summary>
+    public CombatTables Tables => _tables ??= CombatTablesReader.Read(DarklandsExecutable.Load(Game.Files));
+
+    private CombatTables? _tables;
+
+    /// <summary>The numbers game item <paramref name="code"/> fights with, in a new weapon's words (the tables of its type).</summary>
+    public NewWeapon WeaponNumbersOf(int code)
+    {
+        var record = Game.Original.World.Items.Items[code];
+        return NewWeapon.FromTables(WeaponNumbers.FromTables(Tables, record.Type), ItemKinds.OfRecord(record) is { } kind && ItemKinds.IsMissile(kind));
+    }
+
+    /// <summary>The protection game armour <paramref name="code"/> gives (the armour table's of its type).</summary>
+    public int ProtectionOf(int code) => Tables.ArmourValue(Game.Original.World.Items.Items[code].Type);
+
+    /// <summary>The kinds of shop that deal in the item: in its save item's kind bits (the kind's plain item, or its stand-in).</summary>
+    public IReadOnlyList<string> Dealing(NewItem item) => ShopKinds.Dealing(ItemKinds.BitsOf(Game.Original.World.Items.Items[item.StandIn]));
+
+    // a weapon or armour without numbers of its own takes its save item's (the numbers it fought with anyway); other kinds none
+    private NewItem WithStandInNumbers(NewItem item) => item.Kind?.Kind switch
+    {
+        ItemKinds.Weapon when item.Weapon is null => item with { Weapon = WeaponNumbersOf(item.StandIn) },
+        ItemKinds.Armour when item.Protection is null => item with { Protection = ProtectionOf(item.StandIn) },
+        _ => item,
+    };
+
+    // the item made another kind: its save item is the kind's plain item, its numbers the plain item's, its animation its own, and it
+    //   keeps only the shops that deal in the new kind
+    private NewItem OfKind(NewItem item, string text)
+    {
+        var parts = text.Split('/', 2);
+        var kind = new ItemKind(parts[0], parts.Length > 1 ? parts[1] : "");
+        if (kind.Row is not { } row)
+        {
+            throw new ArgumentException($"no kind \"{text}\": {ItemKinds.KindList}");
+        }
+        var changed = WithStandInNumbers(item with { Kind = kind, StandIn = row.PlainItem, Weapon = null, Protection = null, Animation = null });
+        if (changed.Shops is { } shops)
+        {
+            var dealing = Dealing(changed);
+            var at = shops.At.Where(dealing.Contains).ToList();
+            changed = changed with { Shops = at.Count > 0 ? shops with { At = at } : dealing.Count > 0 ? shops with { At = dealing } : null };
+        }
+        return changed;
+    }
+
+    // a weapon's or armour's numbers copied from game item `code` (the page's "Start from", which lists the game items of the item's
+    //   kind; design §3.4): the numbers, a weapon's animation (the game item's, when not its plain item's), and the value, weight and
+    //   rarity the item leaves empty
+    private NewItem StartFrom(NewItem item, int code)
+    {
+        var game = Game.Original.World.Items.Items[code];
+        var copied = item.Kind?.Kind switch
+        {
+            ItemKinds.Weapon => item with { Weapon = WeaponNumbersOf(code), Animation = game.Type == Game.Original.World.Items.Items[item.StandIn].Type ? null : code },
+            ItemKinds.Armour => item with { Protection = ProtectionOf(code) },
+            _ => throw new ArgumentException("only a weapon or armour has fighting numbers to start from"),
+        };
+        return copied with { Value = item.Value ?? game.Value, Weight = item.Weight ?? game.Weight, Rarity = item.Rarity ?? game.Rarity };
+    }
+
+    // words typed in a list: "artificer, monastery" or "city:3 12"
+    private static IEnumerable<string> Words(string text) =>
+        text.Split([',', ' ', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    private static int City(string word) =>
+        int.TryParse(word.StartsWith("city:", StringComparison.Ordinal) ? word[5..] : word, NumberStyles.None, CultureInfo.InvariantCulture, out var city)
+            ? city : throw new FormatException();
 
     /// <summary>Takes new item <paramref name="id"/> out of the mod (saved games that hold it keep its stand-in). False: the mod has none.</summary>
     public bool RemoveNewItem(string id)

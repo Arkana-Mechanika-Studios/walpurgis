@@ -161,9 +161,55 @@ internal static class Tips
     public static string FieldUndo(string game) =>
         $"Puts back the game's value, {game}, for this field only. (Ctrl+Z takes back your changes one at a time.)";
 
+    // ---- a new item's page (kinds, fighting numbers, shops: STANDIN-1, KINDS-Q2, SHOPS-1) ----
+
+    public const string NewItemKind = "What the item is: its kind, and for a weapon, ammunition, armour or a shield its category. The kind decides how the "
+        + "game treats it (its slot, its skill, the shops that deal in it) and the game item a saved game holds in its place, so the game loads without the mod.";
+
+    public const string NewItemStandIn = "This item was made the older way, as a copy of a game item (its stand-in). Saved games hold that item in its "
+        + "place, so it is kept; choosing another kind here makes it an item of that kind, held as the kind's plain item.";
+
+    public const string StartFrom = "Copies the fighting numbers of a game item of this kind into the boxes, to change from there. Nothing else of the item changes.";
+
+    /// <summary>A fighting number's box: what it does, and its range.</summary>
+    public static string WeaponNumber(string field, string range) => field switch
+    {
+        "hands" => "One hand: the member may carry a shield. Two hands: no shield. ",
+        "blowTime" => "How long a blow takes: higher is slower. The game's from the dagger's 25 to the pike's 140. ",
+        "damage" => "The damage of a blow before armour, strength and potions. ",
+        "penetration" => "How well a blow pierces armour, against the armour's protection. The game's weapons 1 to 7. ",
+        "leastSkill" => "Below this skill the weapon fights worse. The game's weapons 7 to 30. ",
+        "leastStrength" => "Below this Strength the weapon is too heavy: the member fights and aims worse. The game's weapons 10 to 24. ",
+        "fullStrength" => "Above this Strength blows hit harder; 99: never. The game's weapons 27 to 35, or 99. ",
+        "reload" => "How long a missile weapon takes to reload before the next aim. The game's missile weapons 38 to 195. ",
+        _ => "How well the armour protects, against a blow's penetration. The game's armour 0 to 5: padded 1, chainmail 4, plate 5. ",
+    } + $"Range: {range}. Press Enter.";
+
+    public const string Animation = "The battle picture the weapon is drawn with when it strikes: its kind's own, or one of the game's weapons of the same category.";
+
+    public const string ShopsStock = "Whether shops sell it: not at all, always in stock at every visit, or by the game's own chance by city size and rarity. "
+        + "Either way the answer is fixed for a whole game, as the game's own stock, and draws nothing from the game's dice.";
+
+    /// <summary>A shop kind's box: where it stands, or why it is greyed.</summary>
+    public static string ShopKind(string kind, string words, bool deals, string what) => deals
+        ? $"Sold at {words}, when ticked."
+        : $"A {kind} does not deal in {what}: the game's own shops of that kind never sell such an item, so this one may not either.";
+
+    public const string ShopCities = "Only in these cities, by number (as 3, 12); empty: in every city. Shops outside cities (the village smithy and stable, a "
+        + "castle, a monastery, a caravan) sell it when ticked, whatever this says. Press Enter.";
+
+    public const string StockChance = "The game's own chance that a shop stocks an item, by the city's size and the item's rarity (adjusted by its quality), "
+        + "for a shop of quality 25. Raise the rarity to make it rarer.";
+
     // ---- the problems panel and the status bar ----
 
     public const string ProblemsHead = "Shows or hides the problems the last Check found: mistakes the game would refuse, warnings and notes. (F8)";
+
+    /// <summary>The "Check again" link beside "Check ran at 14:06 · changes since" (WSUI-13).</summary>
+    public const string CheckAgain = "The mod has changed since the last Check, so its problems may be out of date. Saves the mod and runs Check again.";
+
+    /// <summary>The words "Check ran at 14:06" (WSUI-13).</summary>
+    public const string CheckRanAt = "When Check last ran on this mod. The problems listed are what it found then.";
 
     public static string Problem(string where, bool canGo) => canGo
         ? $"Goes to the place of this problem: {where}."
@@ -212,6 +258,8 @@ internal static class Tips
 
     private static readonly Dictionary<string, string> ByWords = new(StringComparer.Ordinal)
     {
+        // the last Check's time on the Overview and the problems panel (WSUI-13)
+        ["Check again"] = CheckAgain,
         // start page
         ["New mod…"] = MenuNewMod,
         ["Open a mod…"] = MenuOpenMod,
@@ -239,7 +287,7 @@ internal static class Tips
         ["Brew it"] = "Saves the mod, then starts the game at the alchemy bench to brew this formula.",
         ["Write the templates"] = "Writes the game's own pictures of this type into the mod's folder, one per animation, to draw over. A picture already there is never overwritten.",
         // the new things
-        ["Add a new item"] = "Adds a new item to the mod, behaving like the item chosen as its stand-in. You can rename it and change its numbers after.",
+        ["Add a new item"] = "Adds a new item of the kind chosen to the mod. You can rename it and change its numbers after.",
         ["Add a new enemy type"] = "Adds a new enemy type to the mod, copying the type chosen. You can rename it and change its numbers after.",
         ["Add a new saint"] = "Adds a new saint to the mod, on the saint chosen. You can rename it and change its feast day and numbers after.",
         ["Add a new potion"] = "Adds a new potion to the mod, on the potion chosen, with its formulae to start with. You can change them after.",

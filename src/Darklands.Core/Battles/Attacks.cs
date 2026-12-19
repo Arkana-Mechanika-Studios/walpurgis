@@ -584,23 +584,28 @@ public static class Attacks
         {
             weapon = CombatTables.BareHands;
         }
+        // Not in the original: the weapon's numbers through the one lookup (KINDS-Q2): for a game item (code 0, and every enemy) the
+        //   tables by type, the very reads below always made; for a mod's new weapon readied from its slot, its own numbers
+        var code = missileFlag == 0 ? (weapon == c.DefaultWeapon ? c.DefaultWeaponCode : 0) : (weapon == c.MissileWeapon ? c.MissileWeaponCode : 0);
+        var numbers = battle.Numbers.Weapon(weapon, code);
         // C: a weapon of −1 with the missile flag indexes the tables at −1 (the byte before each table).
         c.AttackRate = 0xFF;
         c.StrikeQuality = missileFlag == 0 ? c.HandWeaponQuality : c.MissileQuality;
-        c.WeaponSpeed = tables.WeaponSpeed(weapon);
-        c.WeaponClass = tables.WeaponClass(weapon);
-        c.WeaponDamage = tables.WeaponDamage(weapon);
-        c.ReadiedMinimumSkill = tables.MinimumSkill(weapon);
-        var minimumStrength = tables.MinimumStrength(weapon);
+        c.WeaponSpeed = numbers.Speed;
+        c.WeaponClass = numbers.Class;
+        c.WeaponDamage = numbers.Damage;
+        c.ReadiedMinimumSkill = numbers.MinimumSkill;
+        var minimumStrength = numbers.MinimumStrength;
         c.MinimumStrength = minimumStrength;
-        var fullStrength = (byte)tables.FullStrength(weapon);
+        var fullStrength = (byte)numbers.FullStrength;
         c.FullStrength = fullStrength;
-        c.WeaponRange = tables.WeaponRange(weapon);
-        c.ArmourValue[0] = tables.ArmourValue(Math.Max((int)c.ArmourType[0], 0));
-        c.ArmourValue[1] = tables.ArmourValue(Math.Max((int)c.ArmourType[1], 0));
+        c.WeaponRange = numbers.Range;
+        c.ArmourValue[0] = battle.Numbers.ArmourValue(c.ArmourType[0], c.ArmourCode[0]);
+        c.ArmourValue[1] = battle.Numbers.ArmourValue(c.ArmourType[1], c.ArmourCode[1]);
+        // the skill by type: a new weapon's type is its category's, so it is fought with the category's skill
         int skill = c.ReadiedSkill = c.Skills[tables.SkillCategory(weapon)];
         c.FullStrength = (byte)(fullStrength | missileFlag);
-        animationCode?.Invoke(battle.AnimationCode(weapon));
+        animationCode?.Invoke(battle.AnimationCode(battle.Numbers.AnimationType(weapon, code)));
         int strength = c.MaximumStrength;
         int tooWeakFighting = 0, tooWeakAiming = 0, unskilledFighting = 0, unskilledAiming = 0;
         var d = minimumStrength - strength;
@@ -609,13 +614,13 @@ public static class Attacks
             tooWeakFighting = d * 3;
             tooWeakAiming = d;
         }
-        d = tables.MinimumSkill(weapon) - skill;
+        d = numbers.MinimumSkill - skill;
         if (d > 0)
         {
             unskilledFighting = d * 2;
             unskilledAiming = d * 2;
         }
-        d = strength - tables.FullStrength(weapon);
+        d = strength - numbers.FullStrength;
         var strong = d < 1 ? 0 : d * 2;
         var aiming = skill - tooWeakAiming - unskilledAiming;
         var fighting = strong - tooWeakFighting - unskilledFighting + skill;
@@ -648,14 +653,16 @@ public static class Attacks
             c.LastMissileWeapon = weapon;
         }
         var ammunition = battle.Tables.AmmunitionType(weapon);
+        // Not in the original: a mod's new thrown weapon spends itself, not a game javelin of its type and quality (KINDS-Q2)
         var left = ammunition == 0
-            ? ConsumeItem(battle, i, (byte)weapon, (byte)c.MissileQuality)
+            ? ConsumeItem(battle, i, (byte)weapon, (byte)c.MissileQuality, c.MissileWeaponCode)
             : ConsumeItem(battle, i, (byte)ammunition, 25);
         if (left == -1)
         {
             if (battle.Tables.AmmunitionType(c.MissileWeapon) == 0)
             {
                 c.MissileWeapon = -1;
+                c.MissileWeaponCode = 0;
             }
             ranOut?.Invoke(i);
             c.EnemyClass = 0;
@@ -671,17 +678,29 @@ public static class Attacks
         battle[i].Items.Any(s => (byte)s.Type == type && (byte)s.Quality == quality);
 
     /// <summary>Takes one item of a type and quality; returns how many are left in that stack, or −1 when it is gone or was not there.</summary>
+    /// <param name="newCode">For an equipped slot's item (a thrown weapon, a worn-out armour): a mod's new item's number, whose stacks
+    /// alone are taken (KINDS-Q2), or 0 for the game's items' stacks alone (in a pack without new items, every stack, as in the original).
+    /// Null: any stack of the type and quality (ammunition, potions: the original's test).</param>
     // orig: use-up-item R014+0xB244 (18BF:0DB4) draft
-    public static int ConsumeItem(Battle battle, int i, byte type, byte quality)
+    public static int ConsumeItem(Battle battle, int i, byte type, byte quality, int? newCode = null)
     {
         var items = battle[i].Items;
-        var k = items.FindIndex(s => (byte)s.Type == type && (byte)s.Quality == quality);
+        var k = items.FindIndex(s => IsItem(s, type, quality, newCode));
         if (k < 0)
         {
             return -1;
         }
         return ConsumeSlot(battle, i, k);
     }
+
+    /// <summary>
+    /// Whether a carried stack is the item of <paramref name="type"/> and <paramref name="quality"/> (compared as the original's bytes)
+    /// that a slot holding <paramref name="newCode"/> means: that new item's stacks for a new item, the game's for 0 (KINDS-Q2); any
+    /// stack for null.
+    /// </summary>
+    // Not in the original: the number test (the 1.3 mods' new items); without new items in the pack it is the original's test.
+    public static bool IsItem(Characters.ItemStack stack, byte type, byte quality, int? newCode) =>
+        (byte)stack.Type == type && (byte)stack.Quality == quality && (newCode is not { } code || Characters.EquippedItem.NewCodeOf(stack) == code);
 
     /// <summary>Takes one item from pack slot <paramref name="k"/>; −1 when the slot is used up (and removed).</summary>
     // orig: use-up-slot R014+0xB434 (18BF:0FA4) draft

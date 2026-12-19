@@ -222,7 +222,7 @@ public sealed partial class TacticalBattle
 
     /// <summary>Counts a missile that can be recovered (thrown weapons, 70% of arrows and quarrels).</summary>
     // orig: R018+0x03AE (1EF8:03AE) matched
-    private void DropRecoverable(int kind, int quality)
+    private void DropRecoverable(int kind, int quality, int newCode = 0)
     {
         // C: for other kinds the id and item are uninitialised; only these six are ever passed.
         var (item, pad) = kind switch
@@ -235,6 +235,11 @@ public sealed partial class TacticalBattle
             0x41 => (0x22, 1),
             _ => (kind, 1),
         };
+        // Not in the original: a mod's new thrown weapon lies there as itself, with its own weight, not as the game's javelin (KINDS-Q2)
+        if (Battle.Numbers.NewItem(newCode) is { } thrown && thrown.Type == kind)
+        {
+            (item, pad) = (newCode, thrown.Weight & 0xFF);
+        }
         var q = (sbyte)quality;
         var k = Recoverables.FindIndex(r => r.Item == item && r.Kind == kind && r.Quality == q);
         if (k >= 0)

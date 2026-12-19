@@ -77,6 +77,24 @@ public sealed partial class Combatant
     // Not in the original: the Fixed rules, battle Q9
     public int LastMissileWeapon { get; set; } = -1;
 
+    /// <summary>
+    /// The numbers of the mod's new items a party member has equipped (KINDS-Q2): the hand weapon's, the missile weapon's, the body and
+    /// limb armour's and the shield's, beside their types; 0 for a game item, for nothing and for every enemy (enemies never carry a new
+    /// item). The battle reads a new item's own numbers through them (<see cref="ItemNumbers"/>). Fields of the rebuild only, in no record
+    /// of the original: filled from the member's slots (<see cref="CombatantSetup.FromMember"/>) and written back with them.
+    /// </summary>
+    // Not in the original: the 1.3 mods' new items.
+    public int DefaultWeaponCode { get; set; }
+
+    /// <inheritdoc cref="DefaultWeaponCode"/>
+    public int MissileWeaponCode { get; set; }
+
+    /// <inheritdoc cref="DefaultWeaponCode"/>
+    public int[] ArmourCode { get; } = new int[2];
+
+    /// <inheritdoc cref="DefaultWeaponCode"/>
+    public int ShieldCode { get; set; }
+
     /// <summary>+0x23: minimum skill of the readied weapon.</summary>
     public sbyte ReadiedMinimumSkill { get; set; }
 

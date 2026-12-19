@@ -36,7 +36,9 @@ the game is included.
   - change fields of the game's **items, cities, places, enemies, formulae and saints** (a price, a shop's wares, an
     enemy's strength), without writing a card;
   - add **new items, enemy types, saints and potions**, give a card skill tests, standing and fame, keep its own state
-    (flags, counters, dates) in the saved game, and run **quests**;
+    (flags, counters, dates) in the saved game, and run **quests**; a new item says what it is (a trinket, a weapon of a
+    category, armour …), a new weapon or armour fights with numbers of its own, and shops can sell new items, the same
+    on every visit of a game, without changing the game's own stock;
   - meet the party with its own **encounters** on the road and add lines to the game's menus (six ways in);
   - fight **battles** from its cards, and **draw enemy types anew** for the battles over the game's animations;
   - be translated: a mod's texts have their own keys, and a language pack can carry them.

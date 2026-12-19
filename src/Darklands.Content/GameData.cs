@@ -79,7 +79,7 @@ public sealed class GameData
         //   the game's 66, held here, not in the item list's formula names (which the game's cards count)
         NewPotions = Records.NewPotions.Place(Mods);
         ItemCopiesChanged = Patches.Where(p => p.Kind == "item" && p.Field is "type" or "weight").Select(p => p.Index).ToHashSet();
-        _world = new(() => DecodeWorld(files, FileBytes, [.. NewSaints.Select(n => n.Saint.Base)], NewPotions));
+        _world = new(() => DecodeWorld(files, FileBytes, [.. NewSaints.Select(n => n.Saint.Base)], NewPotions, NewItemRules()));
         // through the layer (step R4): a mod's formula numbers reach the alchemy screen and the brewing; without one, the file as it is;
         //   the new potions' formulae (step R5c) after the game's
         _formulas = new(() => [.. FormulaBook.Build(AlchemyDecoder.DecodeBytes(FileBytes("DARKLAND.ALC"), "DARKLAND.ALC"), World),
@@ -165,6 +165,19 @@ public sealed class GameData
     /// <summary>The new item of number <paramref name="code"/>, or null (a game item, or no such number).</summary>
     public PlacedNewItem? NewItem(int code) => code >= Records.NewItems.FirstCode && code - Records.NewItems.FirstCode < NewItems.Count
         ? NewItems[code - Records.NewItems.FirstCode] : null;
+
+    /// <summary>
+    /// What the rules know of each new item beyond its record (KINDS-Q2): its id, its own weapon numbers or protection, and the type of
+    /// the game weapon whose animation it borrows (that weapon's type in the game's own list). Empty without new items.
+    /// </summary>
+    // Not in the original: the 1.3 mods' new items.
+    private IReadOnlyDictionary<int, Core.Items.NewItemRules> NewItemRules() => NewItems.ToDictionary(n => n.Code, n => new Core.Items.NewItemRules(n.Item.Id)
+    {
+        Weapon = n.Item.Weapon?.ToTables(),
+        Protection = n.Item.Protection is { } p ? (sbyte)p : null,
+        AnimationType = n.Item.Animation is { } a ? Original.World.Items.Items[a].Type : null,
+        Shops = n.Item.Shops,
+    });
 
     /// <summary>The number of the new item <paramref name="id"/> ("wayside-shrine:pilgrim-badge"), or null when no played mod adds it.</summary>
     public int? NewItemCode(string id) => NewItems.FirstOrDefault(n => n.Item.Id == id)?.Code;
@@ -280,7 +293,7 @@ public sealed class GameData
     //   (<paramref name="saintBases"/>: the bases of the mods' new saints, by number from 136; step R5b)
     //   (<paramref name="potions"/>: the mods' new potions, whose bases their effects and formulae lead to; step R5c)
     private static WorldData DecodeWorld(GameFiles files, Func<string, byte[]> read, IReadOnlyList<int> saintBases,
-        IReadOnlyList<PlacedNewPotion> potions) => new(
+        IReadOnlyList<PlacedNewPotion> potions, IReadOnlyDictionary<int, Core.Items.NewItemRules> newItemRules) => new(
         new DarklandCitiesDecoder().Decode(read("DARKLAND.CTY"), "DARKLAND.CTY"),
         new DarklandLocationsDecoder().Decode(read("DARKLAND.LOC"), "DARKLAND.LOC"),
         DarklandListDecoder.DecodeBytes(read("DARKLAND.LST"), "DARKLAND.LST"),
@@ -288,7 +301,8 @@ public sealed class GameData
             ? new DarklandDescriptionsDecoder().Decode(files.Read("DARKLAND.DSC"), "DARKLAND.DSC")
             : new DarklandDescriptions("DARKLAND.DSC", []),
         SaintNumbers.Read(read(SaintNumbers.Name)),
-        new Lazy<Formats.Text.Strings.OriginalWords>(() => Formats.Text.Strings.OriginalWords.Load(files)))
+        new Lazy<Formats.Text.Strings.OriginalWords>(() => Formats.Text.Strings.OriginalWords.Load(files)),
+        newItemRules)
     {
         SaintBases = saintBases,
         PotionBases = potions.ToDictionary(p => p.Code, p => p.Potion.Base),

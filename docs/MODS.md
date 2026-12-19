@@ -437,54 +437,159 @@ player's language. A saint has no such name: write it in the mod's own words.
 
 ### New items
 
-A mod can add items of its own, in its `records/items.json` beside any changes to the game's items. A new item is one of
-the game's items, its **stand-in**, under the mod's own name and fields. It keeps the stand-in's type and kind bits: what
-it is (a weapon of a kind, an armour, a tool), and what it does in a battle or on a member. Its id is the mod's id, a
-colon and a name of lower-case letters, digits and `-`:
+A mod can add items of its own, in its `records/items.json` beside any changes to the game's items. A new item says **what
+it is**: its `kind` (a trinket, a tool, a light, an instrument, a mount, a weapon, ammunition, armour or a shield), and for
+a weapon, ammunition, armour or a shield its category. Its id is the mod's id, a colon and a name of lower-case letters,
+digits and `-`:
 
 ```json
 // records/items.json of the wayside shrine
 {
-  "wayside-shrine:pilgrim-badge": { "standIn": "item:60", "name": "Pilgrim's badge", "shortName": "Badge", "value": 8, "notTraded": true }
+  "wayside-shrine:pilgrim-badge": { "kind": "trinket", "name": "Pilgrim's badge", "shortName": "Badge", "value": 8, "notTraded": true },
+  "wayside-shrine:pilgrims-staff": {
+    "kind": "weapon", "category": "polearm", "name": "Pilgrim's staff", "shortName": "Staff", "value": 12, "weight": 6, "rarity": 7,
+    "hands": 2, "blowTime": 45, "damage": 5, "penetration": 1, "leastSkill": 8, "leastStrength": 14, "fullStrength": 30,
+    "animation": "item:22",
+    "shops": { "stock": "chance", "at": [ "artificer", "monastery" ] }
+  }
 }
 ```
 
+**Why kinds.** The game treats an item by its type and kind bits: whether it is worn, which skill it is fought with, which
+ammunition it shoots, which shops deal in it. A kind sets them, so a new item is treated as the game treats items of that
+kind. And the game knows only its own 200 items, so a saved game holds, where a new item is, the **save item** of its kind:
+a plain game item of that kind that no rule of the game or its cards tests by number. Loaded without the mod, the game
+finds that item in its place and plays on; loaded with the mod, the new item is back.
+
+| kind | category | save item | what it is |
+|---|---|---|---|
+| `trinket` | | iron spike (`item:60`) | a thing carried, of no use in a battle |
+| `tool` | | grappling hook (`item:63`) | a tool |
+| `light` | | torch (`item:57`) | a light |
+| `instrument` | | flute (`item:66`) | a musical instrument |
+| `mount` | | mule (`item:71`) | a mount the party rides |
+| `weapon` | `edged` | dagger (`item:7`) | fought with Edged Weapons |
+| | `impact` | mace (`item:14`) | fought with Impact Weapons |
+| | `flail` | military flail (`item:17`) | fought with Flails; shields do not stop it |
+| | `polearm` | short spear (`item:21`) | fought with Polearms |
+| | `thrown` | javelin (`item:24`) | thrown with Thrown Weapons, and spent |
+| | `bow` | short bow (`item:28`) | shot with Bows; it shoots arrows |
+| | `crossbow` | crossbow (`item:30`) | shot with Missile Devices; it shoots quarrels |
+| | `handgun` | iron handgun (`item:31`) | shot with Missile Devices; it shoots balls |
+| `ammunition` | `arrow`, `quarrel`, `ball` | arrow, quarrel, ball (`item:33` to `35`) | shot by bows, crossbows, handguns |
+| `armour` | `"wornOn": "body"` or `"limbs"`, with `"metal": true` or not | padded or scale armour (`item:37`, `41`, `46`, `50`) | worn on the body or the limbs; a clothmaker never sells metal armour |
+| `shield` | `"size": "small"`, `"medium"` or `"large"` | small, medium, large shield (`item:54` to `56`) | carried in a battle |
+
 | field | | |
 |---|---|---|
-| `standIn` | required | the game item it stands in for, `"item:<number>"` |
+| `kind` | required | the kind, with `category` (weapons, ammunition), `wornOn` and `metal` (armour) or `size` (shields) |
 | `name` | required | 20 letters at most |
 | `shortName` | | 10 letters at most; without it, the name's first 10 |
-| `value`, `weight`, `quality`, `rarity` | | as the game's items ([RECORDS.md](modding/RECORDS.md#items)); without them, the stand-in's |
-| `notTraded` | | `true`: shops neither buy nor sell it; `false`: they do; without it, as the stand-in |
+| `value`, `weight`, `quality`, `rarity` | | as the game's items ([RECORDS.md](modding/RECORDS.md#items)); without them, the save item's. `rarity` is also the chance a shop stocks it |
+| `notTraded` | | `true`: shops neither buy nor sell it; `false`: they do; without it, as the save item |
+| `hands` … `reload`, `animation` | weapons | its own fighting numbers (below) |
+| `protection` | armour | its own protection (below) |
+| `shops` | | the shops that sell it (below); without it, no shop does |
 
-* **Not every item can stand in.** The game and its cards test some items by their number: the ropes (15 and 59), the
-  lockpick (64), the horse (67), the alchemy ingredients (72 to 94), the potions (95 to 116), the guilds' papers (120 to
-  128), the quest items (129 to 149) and the relics (150 to 171); 172 to 199 are empty slots. A new item has its own
-  number, so it would never do what they do, and without the mod the stand-in would suddenly start doing it: the check
-  refuses them. Every other item can stand in. (A mod cannot set a new item's `type`, `kinds` or `tradeBits`: those are
-  the stand-in's.)
+A mod cannot set a new item's `type`, `kinds` or `tradeBits`: its kind sets them.
+
+**A weapon's or armour's own numbers.** A new weapon fights with numbers of its own, all of them required; the battle reads
+them where it reads a game weapon's from the weapon tables, and the item's quality works with them as with a game weapon.
+Its skill, its ammunition and whether it is thrown come from its category.
+
+| field | what it does | range | the game's weapons |
+|---|---|---|---|
+| `hands` | 1: one hand, a shield may be carried; 2: two hands, no shield | 1, 2 (a thrown weapon: 1) | |
+| `blowTime` | how long a blow takes: higher is slower | hand weapons 25 to 200, missile weapons 0 to 255 | the dagger 25 to the pike 140 |
+| `damage` | the damage of a blow | 1 to 20 | 5 to 15 |
+| `penetration` | how well it pierces armour, against the armour's protection | 1 to 9 | 1 to 7 |
+| `leastSkill` | below this skill it fights worse | 0 to 99 | 7 to 30 |
+| `leastStrength` | below this Strength it is too heavy | 1 to 99 | 10 to 24 |
+| `fullStrength` | above this Strength blows hit harder; 99: never | `leastStrength` to 99 | 27 to 35, and 99 |
+| `reload` | missile weapons only: the time to reload before aiming | 1 to 255 | 38 to 195 |
+| `animation` | optional: the battle picture of a game weapon of the same category, `"item:22"` | | without it, the save item's |
+
+The bounds keep the battle's arithmetic safe: a blow time of 25 (the dagger's, the quickest) keeps the attack rate above
+zero, 20 damage stays inside the damage table with strength and potions, and the full strength's byte keeps room for the
+flag the game stores beside it. A new armour has `protection`, 0 to 9 (the game's: padded 1, chainmail 4, plate 5). A
+shield has no numbers of its own (it blocks by its size and quality, as the game's), nor has ammunition (the weapon that
+shoots it decides the damage). The numbers belong to the new item alone: the game's own items keep the tables of their type,
+and a mod cannot change those ([RECORDS.md](modding/RECORDS.md#items)). Without the mod the item is its save item, with the
+save item's numbers.
+
+**Sold in shops.** `"shops"` lets the game's shops sell the item:
+
+* `"stock": "always"`: in stock at every visit of every shop named; `"chance"`: by the game's own chance, from its table by
+  the city's size and the item's rarity (adjusted by its quality, as the game adjusts it).
+* `"at"`: the kinds of shop, from the table below; without it, every kind that deals in the item. A shop **deals in** an
+  item when the game's own shops of that kind sell items of its kind (the game's test of the kind bits against the shop's
+  wares): only those may sell it, and the check names them when another is written.
+* `"cities"`: optional, `["city:12", "city:40"]`: the shops in cities sell it only there. The shops outside cities (the
+  village smithy and stable, a castle, a monastery, a caravan) sell it when named, whatever `cities` says.
+* Refused: `shops` with `"notTraded": true`, an empty `at`, an unknown word.
+
+| shop kind | where the game opens it | deals in |
+|---|---|---|
+| `blacksmith` | the blacksmiths' guild; the village smithy | weapons but crossbows and handguns, armour, shields |
+| `swordsmith` | the swordsmiths' guild; the crafts quarter | as the blacksmith; the crafts quarter's, hand weapons only |
+| `armourer` | the armourers' guild; the crafts quarter | as the blacksmith; the crafts quarter's, armour and shields |
+| `bowyer` | the bowyers' guild | by day thrown weapons, bows, crossbows, handguns, ammunition; at night as the blacksmith |
+| `artificer` | the artificers' guild | impact weapons, polearms, flails |
+| `clothmaker` | the clothmakers' guild | armour that is not metal |
+| `merchant` | the marketplace and the city's merchants | trinkets, lights, instruments |
+| `arms-outfitter` | Soldiers' street | as the blacksmith |
+| `foreign-trader` | the foreign traders, and the marketplace's | hand weapons, thrown weapons, bows, lights, ammunition |
+| `pawnshop` | the marketplace's pawnshop | every kind but mounts |
+| `stable` | the inn's stablemaster; the village stable | mounts |
+| `castle` | a castle lord's household, for its guests | edged weapons, polearms, flails, bows, mounts |
+| `monastery` | a monastery's abbot's clerk | impact weapons, flails, polearms, thrown weapons, armour that is not metal, trinkets, lights, instruments, mounts |
+| `caravan` | a merchant caravan on the road | by its wares that day |
+
+A shop's stock is **the same on every visit of a game**, as the game's own is: the game draws its stock from the party's
+founding and the place, never from the day. A new item "by chance" follows the same rule: whether a shop has it is a fixed
+answer of the party, the place, the shop's kind and the item's id, checked against the game's chance. It is worked out
+apart from the game's own dice, so the game's own stock, its prices and everything after stay exactly as without the mod
+(a mod's items are listed after the game's). So a mod **added to a game already under way** stocks its items from the next
+shop visited, as if it had always been there; **removed**, its items stop appearing (those bought stay, as their save
+item); a new version that changes an item's rarity, quality or shops changes the answers. A new item's price is the game's
+formula with its own value, quality and rarity; where the game adds a little chance to prices, the new item's comes from
+the same fixed answer. One trace of the mod remains in those few places: scrolling the shop's list down into the mod's
+items redraws the game's lines above them, which draws the game's dice as scrolling always does.
+
+* **The older way: `"standIn"`.** Mods made before kinds name a game item instead, `"standIn": "item:60"`: the new item is
+  that item under the mod's name and fields, takes its kind, and a saved game holds that item. Such mods load exactly as
+  before, and their saved games too; a weapon or armour named so fights with its stand-in's numbers. Written with a kind,
+  `standIn` must be an item of that kind (a saved game keeps holding it). Not every item can stand in: the game and its
+  cards test some by number (the ropes 15 and 59, the lockpick 64, the horse 67, the ingredients 72 to 94, the potions 95 to
+  116, the guilds' papers 120 to 128, the quest items 129 to 149, the relics 150 to 171; 172 to 199 are empty), so the check
+  refuses them. The Workshop writes `kind` when it saves such a mod, keeps the stand-in, and writes out its numbers.
 * **Its number.** The game numbers new items from 200 on, in the played mods' load order, 55 in all at most (the game's
   item list holds 255). A mod whose new items would pass 55 is left out whole, with a line in the log.
 * **Its cards.** Cards name it by its id: `{ "giveItem": "wayside-shrine:pilgrim-badge" }`, `{ "has": "wayside-shrine:pilgrim-badge", "who": "anyone" }`,
   `takeItem`. A card may name another mod's new item; the mod is then played only with that mod before it. An
   [expression](#expressions) cannot name a new item yet (`has(anyone, item:58)` takes only the game's items): use `has` in an `if`.
-* **Where it is found.** Only the mod's cards give it (and the Workshop's Try): shops never stock a new item and random loot
-  never draws one. Once given it is an item like any: it can be carried, dropped, stored, sold (unless not traded), used
-  in a battle as its stand-in is, and lost.
+* **Where it is found.** The mod's cards give it, shops sell it when its `shops` says so, and the Workshop's Try; random
+  loot never draws one. Once given it is an item like any: it can be carried, equipped, dropped, stored, sold (unless not
+  traded), used in a battle as its kind is (with its own numbers), and lost. A member who equips it holds that item, never
+  a game item of its type and quality in the same pack.
 * **Its name in other languages.** The name and short name are texts of the mod: `mod-<mod>-item-<name>-name` and
   `-short` in the mod's translation (`mod-wayside-shrine-item-pilgrim-badge-name = …`); the Workshop's *Copy the cards' text keys* lists them.
-* **Saved games.** A `.SAV` holds the stand-in wherever the new item is (a pack, a city's store, a battle's loot), and the
-  companion file where the new item is. Loaded with the mod, the new item is back; without it, the stand-in is there (the
-  badge is an iron spike), and the game plays on ([Saved games of a modded game](#saved-games-of-a-modded-game)).
+* **Saved games.** A `.SAV` holds the save item wherever the new item is (a pack, an equipped slot, a city's store, a
+  battle's loot), and the companion file where the new item is. Loaded with the mod, the new item is back (and equipped
+  where it was); without it, the save item is there (the badge is an iron spike), and the game plays on ([Saved games of a
+  modded game](#saved-games-of-a-modded-game)).
 
 **In the Workshop.** With the mod open, the sidebar's **New in this mod › Items** lists the mod's new items; the page shows
-the one chosen with its fields (empty: the stand-in's), its stand-in picked by name (the items that cannot stand in are greyed, with the
-reason), *Remove*, and *Carry it there*, which starts the game with the first member carrying it at a city's gate or at one
-of the mod's cards. *New item…* at the top of the list shows the form that adds one: *Add a new item* makes one standing in
-as the item chosen in its *Stand-in* list, which starts at the iron spike (`item:60`, the example's: an ordinary item), never at the item shown; the line under the list says what the
-chosen stand-in makes the new item (a hand weapon fights as one, an armour is worn as one). *Try in the game ▾* on the
-toolbar has *Load a saved game without the mod* and *…with the mod*, which open the game's load screen on the Try's saved games, so a game saved while carrying the item can be
-loaded both ways.
+the one chosen with its kind and category picked in a list (the line under it says what the kind makes the item), its
+fields (empty: the save item's), *Remove*, and *Carry it there*, which starts the game with the first member carrying it at
+a city's gate or at one of the mod's cards. A weapon has a **Fighting** part: its numbers in boxes with their ranges, *Start
+from* a game item of its kind (which fills the numbers, the animation, and the value, weight and rarity left empty) and its
+*Animation*; an armour its *Protection*. The **Shops** part has *Sold in shops* (not sold, always in stock, by chance), a
+box for each kind of shop (those that do not deal in the item greyed, with the reason), *Only in these cities*, and for "by
+chance" the chance in a small, a middling and a large city. *New item…* at the top of the list shows the form that adds
+one: *Add a new item* makes one of the kind chosen, a trinket to start with, never the item on screen. *Try in the game ▾*
+on the toolbar has *Load a saved game without the mod* and *…with the mod*, which open the game's load screen on the Try's
+saved games, so a game saved while carrying the item can be loaded both ways.
 
 ### New enemy types
 
@@ -1271,11 +1376,17 @@ expired; it is taken once per game. The Workshop's **Quests and state** shows th
 it, and **Try a quest** starts card 366 with the quest active, past its deadline or done.
 
 **6. The pilgrim's badge.** At the third shrine the pilgrim also gives the party a pilgrim's badge, the mod's
-[new item](#new-items) (`records/items.json`): the game's iron spike (`item:60`) as its stand-in, under its own name,
-worth 8 and never traded. With full packs the pilgrim keeps it (`badge-no-room`). From then on, a party carrying the badge
+[new item](#new-items) (`records/items.json`): a trinket (a saved game holds the game's iron spike in its place), under its
+own name, worth 8 and never traded. With full packs the pilgrim keeps it (`badge-no-room`). From then on, a party carrying the badge
 is greeted as fellow pilgrims (a branch page, `badge-seen`, before the usual greeting), and the shrine has one more line,
 "show the pilgrim your badge" (`"if": { "has": "wayside-shrine:pilgrim-badge", "who": "anyone" }`). Save a game with the
 badge and load it without the mod: the badge is an iron spike; load it with the mod again: the badge is back.
+
+**7. The pilgrim's staff.** The mod's second new item is a weapon, a polearm with fighting numbers of its own (two hands, a
+quick blow, little damage), drawn in a battle as the game's quarterstaff. No card gives it: the artificers' guilds and the
+monasteries' clerks sell it by chance, by the game's own chance for its rarity, 7: about two artificers' guilds in five have
+it in a middling city, most in a large one, few in a small one, and a monastery's clerk only now and then. The answer is the
+same on every visit of a game.
 
 ## Developer mode
 
@@ -1327,11 +1438,14 @@ them, the stacks of those items take the mod's values (the console says how many
 saved. The other items' stacks are never touched.
 
 A mod's [new item](#new-items) is never written into a `.SAV`: where it is (a member's pack, a city's store, a battle's
-loot), the `.SAV` holds its stand-in, with the stand-in's weight, and the companion file lists each place (`"items"`:
-where, the new item's id, the stand-in's number). Loaded with the mod, each new item is back in its place, with its own
-weight; a place where the stand-in is no longer found is left as it is, with a line in the log. Loaded without the mod, the
-stand-ins stay: the original game, and this program without the mod, see the iron spike. A game loaded without the mod and
-saved again keeps the stand-ins for good (the companion file no longer lists them).
+loot), the `.SAV` holds its save item (its kind's plain item, or an older mod's stand-in), with that item's type and
+weight, and the companion file lists each place (`"items"`: where, the new item's id, the save item's number). An equipped
+slot holds the save item's type and quality, as the game keeps it, and the companion file lists it too (`"in": "equipped"`).
+Loaded with the mod, each new item is back in its place, with its own type and weight, and equipped again where it was; a
+place where the save item is no longer found is left as it is, with a line in the log. A new version of the mod that made
+an item another kind brings it back from the item it was saved as (the log says so). Loaded without the mod, the save items
+stay: the original game, and this program without the mod, see the iron spike. A game loaded without the mod and saved
+again keeps the save items for good (the companion file no longer lists them).
 
 A mod's [new saint](#new-saints) is never in a `.SAV` either: when the game is saved, the played mods' saints are taken out of
 each character's known saints, and the companion file lists who knows which (`"saints"`: the character's record and the
@@ -1379,7 +1493,7 @@ whole `CardContext`: the party, the events, the battles, the screens. Such a car
 
 Data cards cannot yet fight a battle kept on the disk (the game's castles and mines, fought from the main loop), start a card at a date or when time passes (a quest's deadline is read when the quest is read; a card started by it may come later),
 be met on a river trip, in a street at night or in camp (only on the travel map: [encounters](#encounters)), add a line on the travel map or in camp (only on the six [ways in](#attachments)), show a mod's quests in the game itself (the Workshop shows them), or
-change the game's own events and place flags, add places (it changes the game's own, for new games: [modding/RECORDS.md](modding/RECORDS.md#places)), and add items only as [new items](#new-items) with a stand-in (a new item
-cannot be stocked by shops nor drawn by loot, nor named in an expression); expressions have no random numbers. A mod's own pictures are pictures of cards and
+change the game's own events and place flags, add places (it changes the game's own, for new games: [modding/RECORDS.md](modding/RECORDS.md#places)), and add items only as [new items](#new-items) of a kind (a new item
+cannot be drawn by loot, nor named in an expression); expressions have no random numbers. A mod's own pictures are pictures of cards and
 [battle figures drawn over the game's animations](modding/FIGURES.md); animations with frames, steps or sizes of their own,
 and the party's figures, come later.

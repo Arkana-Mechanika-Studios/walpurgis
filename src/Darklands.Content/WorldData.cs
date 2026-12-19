@@ -14,7 +14,8 @@ public sealed class WorldData : IGameData
     private readonly Lazy<OriginalWords> _words;
 
     internal WorldData(DarklandCities cities, DarklandLocations locations, DarklandList items, DarklandDescriptions descriptions,
-        IReadOnlyList<Darklands.Core.Characters.SaintInfo> saints, Lazy<OriginalWords> words)
+        IReadOnlyList<Darklands.Core.Characters.SaintInfo> saints, Lazy<OriginalWords> words,
+        IReadOnlyDictionary<int, NewItemRules>? newItemRules = null)
     {
         _words = words;
         Saints = saints;
@@ -22,7 +23,9 @@ public sealed class WorldData : IGameData
         Descriptions = descriptions;
         LocationRecords = locations;
         Items = items;
-        ItemDefinitions = items.Items.Select(ToDefinition).ToList();
+        // Not in the original: a mod's new item carries its own rules (its id, its own combat numbers) beside its record (KINDS-Q2)
+        ItemDefinitions = items.Items.Select(d => newItemRules is not null && newItemRules.TryGetValue(d.Code, out var rules)
+            ? ToDefinition(d) with { NewItem = rules } : ToDefinition(d)).ToList();
     }
 
     public DarklandCities Cities { get; }

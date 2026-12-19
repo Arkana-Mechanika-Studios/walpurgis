@@ -254,19 +254,19 @@ public sealed class RoughSpotsTests
                 Assert.Equal("5", window.FindChild<TextBox>()!.Text);
                 Assert.Equal(listed, window.Listed.Count);
 
-                // RS 4: on a hand weapon's page the new item's stand-in is the neutral one, said in words
+                // RS 4: on a hand weapon's page the new item's kind is the neutral one (a trinket), said in words; never the item shown
                 Assert.Contains("a hand weapon", RecordsView.StandInWords(list[5]), StringComparison.Ordinal);
-                Assert.Contains("an ordinary item", RecordsView.StandInWords(list[RecordsView.DefaultStandIn]), StringComparison.Ordinal);
+                Assert.Contains("a thing carried, of no use in a battle", RecordsView.KindWords(RecordsView.DefaultKind), StringComparison.Ordinal);
                 // (the add form heads the list of the mod's new items since release 1.3)
                 window.ShowNew(NewThing.Items);
                 window.ShowAdder();
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
                 var words = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<TextBlock>().Select(t => t.Text ?? "").ToList();
-                Assert.Contains(RecordsView.StandInWords(list[RecordsView.DefaultStandIn]), words);
-                Assert.DoesNotContain(RecordsView.StandInWords(list[5]), words);
-                Assert.Null(window.AddNewItem("Charm", RecordsView.DefaultStandIn));
+                Assert.Contains(RecordsView.KindWords(RecordsView.DefaultKind), words);
+                Assert.DoesNotContain(words, w => w.Contains("an edged weapon", StringComparison.Ordinal));
+                Assert.Null(window.AddNewItem("Charm", RecordsView.DefaultKind));
                 Assert.Equal(RecordsView.DefaultStandIn, Assert.Single(window.Project!.AddedItems).StandIn);
-                Assert.Contains("it is and does what that item is and does", window.Status[0], StringComparison.Ordinal);
+                Assert.Contains("a trinket", window.Status[0], StringComparison.Ordinal);
                 window.ShowKind(items);
                 window.ShowRecord(5);
 

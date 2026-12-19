@@ -118,7 +118,7 @@ internal sealed partial class RecordsView
             new TextBlock { Text = NewWords(thing).Title, FontSize = 24, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 0, 4) },
             ShellUi.Explained(thing switch
             {
-                NewThing.Items => "A new item is one of the game's items, its stand-in, under the mod's own name and fields.",
+                NewThing.Items => "A new item says what it is, its kind; a saved game holds the kind's plain game item in its place.",
                 NewThing.Saints => "A new saint is one of the game's saints, its base, under the mod's own name, words and numbers.",
                 NewThing.EnemyTypes => "A new enemy type fights with the sheets of one of the game's types, its base, under the mod's own name and fields.",
                 _ => "A new potion is one of the game's potions, its base, with the mod's own name, formula and grades.",
@@ -165,7 +165,7 @@ internal sealed partial class RecordsView
             Spacing = 8,
             Children =
             {
-                ShellUi.Explained("Opens the game's load screen on the Try's saved games.", "Carry a new item (its page's Try), save the game, then load it without the mod (the stand-in is in the pack) and with it (the new item is back)."),
+                ShellUi.Explained("Opens the game's load screen on the Try's saved games.", "Carry a new item (its page's Try), save the game, then load it without the mod (its plain item is in the pack) and with it (the new item is back)."),
                 new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { without, with } },
             },
         });

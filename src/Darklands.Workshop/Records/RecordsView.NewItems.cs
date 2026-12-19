@@ -3,23 +3,26 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Darklands.Content.Records;
+using Darklands.Core.Rules;
+using Darklands.Workshop.Shell;
 using static Darklands.Workshop.CardsPage.CardsUi;
 
 namespace Darklands.Workshop.RecordsPage;
 
 /// <summary>
-/// The Records page's new items (release 1.3 R5; design note "R5 decisions"): with a mod open, under the items, the items the mod
-/// adds. Each is a game item, its stand-in, under the mod's own name and fields: it keeps the stand-in's type and kind (what it is
-/// and does), and a saved game holds the stand-in, so the game loads without the mod. The stand-in is chosen among the game's items;
-/// those the game or its cards test by number are greyed, with the reason. A new item starts from a neutral stand-in, the one the
-/// wayside shrine's example uses (<see cref="DefaultStandIn"/>), never the item on screen (rough spot 4 of the 1.3 dry run: a charm
-/// added while a sword was shown fought as a sword), and the form says in words what the chosen stand-in makes the item. Try starts the game with the first member carrying the
-/// item, at a city's gate or one of the mod's cards; and opens the load screen on the Try's saved games with the mod or without it.
+/// The Records page's new items (release 1.3; STANDIN-1, KINDS-Q2, SHOPS-1; design note DESIGN-kinds-shops-saints-2026-12-18.md §2.6,
+/// §3.4, §4.7), under New in this mod › Items. A new item says what it is, its kind (and for a weapon, ammunition, armour or a shield
+/// its category): the kind decides how the game treats it and the plain game item a saved game holds in its place, so the game loads
+/// without the mod. A weapon has its own fighting numbers (a block of boxes with their ranges, started from a game weapon of its kind)
+/// and may borrow a game weapon's animation; an armour its protection. Shops may sell it, always or by the game's chance, at the kinds
+/// of shop that deal in its kind (the others greyed, with the reason), in some cities. An item made the older way, as a copy of a game
+/// item (its stand-in), keeps it, and the page says so. Try starts the game with the first member carrying the item, at a city's gate
+/// or one of the mod's cards; and opens the load screen on the Try's saved games with the mod or without it.
 /// </summary>
 // Not in the original: the Workshop's Records page.
 internal sealed partial class RecordsView
 {
-    // the fields of a new item typed in a box, with their labels (the stand-in has its own list, not traded its own choice)
+    // the fields of a new item typed in a box, with their labels
     private static readonly IReadOnlyList<(string Field, string Label)> NewItemBoxes =
     [
         (NewItems.NameField, "Name"),
@@ -30,11 +33,27 @@ internal sealed partial class RecordsView
         (NewItems.RarityField, "Rarity"),
     ];
 
+    // a weapon's numbers with their labels, in the file's order
+    private static readonly IReadOnlyList<(string Field, string Label)> WeaponBoxes =
+    [
+        (NewWeapon.HandsField, "Hands"),
+        (NewWeapon.BlowTimeField, "Blow time"),
+        (NewWeapon.DamageField, "Damage"),
+        (NewWeapon.PenetrationField, "Penetration"),
+        (NewWeapon.LeastSkillField, "Least skill"),
+        (NewWeapon.LeastStrengthField, "Least strength"),
+        (NewWeapon.FullStrengthField, "Full strength"),
+        (NewWeapon.ReloadField, "Reload"),
+    ];
+
     /// <summary>
-    /// The stand-in a new item starts from: item 60, an ordinary carried item the game and its cards never test by number (the
-    /// stand-in of the wayside shrine's pilgrim badge, docs/MODS.md "New items"). The modder changes it in the list.
+    /// The item a new item stood in as before kinds (the older way): item 60, the trinket's plain item, which the game and its cards
+    /// never test by number. The tests add items the older way with it; the form adds them by kind, a trinket first.
     /// </summary>
     internal const int DefaultStandIn = 60;
+
+    /// <summary>The kind the add form proposes: a trinket, the plain kind no rule of the game tests (rough spot 4 of the 1.3 dry run).</summary>
+    internal static readonly ItemKind DefaultKind = new(ItemKinds.Trinket);
 
     // the kind bits that make an item worn or carried in a battle, as the game's own item list sets them (every armour has 0x40, metal,
     //   or 0x04000000, the others; every shield 0x80) and the arrows, quarrels and balls (0x40000, 0x100000, 0x200000); the weapons'
@@ -44,29 +63,49 @@ internal sealed partial class RecordsView
     private const uint AmmunitionBits = 0x0034_0000;
 
     /// <summary>
-    /// What a stand-in makes a new item, in words, from the stand-in's kind bits: a hand weapon, a missile weapon, ammunition,
-    /// armour, a shield, a mount, or an ordinary item (the tests and the form).
+    /// What a stand-in makes a new item made the older way, in words, from the stand-in's kind bits: a hand weapon, a missile weapon,
+    /// ammunition, armour, a shield, a mount, or an ordinary item.
     /// </summary>
     internal static string StandInWords(Darklands.Content.Formats.World.DarklandItemDefinition item)
     {
-        var bits = (uint)(item.Flags[0] | item.Flags[1] << 8 | item.Flags[2] << 16) | (uint)item.Flags[3] << 24;
+        var bits = ItemKinds.BitsOf(item);
         var name = item.Name.Length > 0 ? item.Name : $"item {item.Code.ToString(CultureInfo.InvariantCulture)}";
-        var what = (bits & Darklands.Core.Items.ItemFlags.HandWeapon) != 0 ? "a hand weapon: the new item fights as one in a battle"
-            : (bits & Darklands.Core.Items.ItemFlags.MissileWeapon) != 0 ? "a missile weapon: the new item shoots or is thrown as one in a battle"
-            : (bits & AmmunitionBits) != 0 ? "ammunition: the new item is shot as it is"
-            : (bits & ArmourBits) != 0 ? "armour: the new item is worn as it is, and protects as it does"
-            : (bits & ShieldBits) != 0 ? "a shield: the new item is carried in a battle as one"
-            : (bits & Darklands.Core.Items.ItemFlags.Mount) != 0 ? "a mount: the new item is ridden as one"
-            : "an ordinary item, no weapon, armour, shield or mount: the new item is carried as one";
-        return $"The stand-in decides what the new item is and does. {name} is {what}.";
+        var what = (bits & Darklands.Core.Items.ItemFlags.HandWeapon) != 0 ? "a hand weapon"
+            : (bits & Darklands.Core.Items.ItemFlags.MissileWeapon) != 0 ? "a missile weapon"
+            : (bits & AmmunitionBits) != 0 ? "ammunition"
+            : (bits & ArmourBits) != 0 ? "armour"
+            : (bits & ShieldBits) != 0 ? "a shield"
+            : (bits & Darklands.Core.Items.ItemFlags.Mount) != 0 ? "a mount"
+            : "an ordinary item, no weapon, armour, shield or mount";
+        return $"Made the older way, as a copy of {name}, {what}: saved games hold {name} in its place, so it is kept.";
     }
 
-    // the choices of "not traded": the stand-in's, traded, not traded
-    private static readonly string[] TradeChoices = ["as the stand-in", "traded", "not traded"];
+    /// <summary>What a kind makes a new item, in words: the kind's own (the slot, the skill) and the game item a saved game holds.</summary>
+    internal static string KindWords(ItemKind kind) =>
+        kind.Row is { } row ? $"The kind decides what the new item is and does: {row.Words}." : "";
+
+    // the choices of "not traded"
+    private static readonly string[] TradeChoices = ["as its kind", "traded", "not traded"];
+
+    // the choices of "Sold in shops", in the order of the list
+    private static readonly string[] StockChoices = ["Not sold", "Always in stock", "By chance"];
 
     /// <summary>
-    /// Adds a new item to the mod, named <paramref name="name"/>, standing in as game item <paramref name="standIn"/>, and shows the
-    /// items again (the tests and Add). Returns why it was refused (the check's words), or null.
+    /// Adds a new item to the mod, named <paramref name="name"/>, of <paramref name="kind"/>, and shows the items again (the tests and
+    /// Add). Returns why it was refused (the check's words), or null.
+    /// </summary>
+    internal string? AddNewItem(string name, ItemKind kind)
+    {
+        if (Project is not { } project)
+        {
+            return "no mod is open";
+        }
+        return Added(project.AddNewItem(name, kind), $"a {kind}");
+    }
+
+    /// <summary>
+    /// Adds a new item the older way, standing in as game item <paramref name="standIn"/> (KINDS-Q1: it gets that item's kind and
+    /// numbers, and saved games hold that item), and shows the items again (the tests). Returns why it was refused, or null.
     /// </summary>
     internal string? AddNewItem(string name, int standIn)
     {
@@ -74,10 +113,14 @@ internal sealed partial class RecordsView
         {
             return "no mod is open";
         }
-        var (item, refused) = project.AddNewItem(name, standIn);
         var standInName = standIn >= 0 && standIn < project.Game.World.Items.Items.Count ? project.Game.World.Items.Items[standIn].Name : "";
-        Say([refused is null ? ($"Added the new item {item!.Id}, standing in as item:{standIn.ToString(CultureInfo.InvariantCulture)} ({standInName}): it is and does what that item is and does.", WorkshopTheme.Ok)
-            : ("Not added: " + refused, WorkshopTheme.Bad)]);
+        return Added(project.AddNewItem(name, standIn), $"standing in as item:{standIn.ToString(CultureInfo.InvariantCulture)} ({standInName}): it is and does what that item is and does");
+    }
+
+    private string? Added((NewItem? Item, string? Refused) added, string what)
+    {
+        var (item, refused) = added;
+        Say([refused is null ? ($"Added the new item {item!.Id}, {what}.", WorkshopTheme.Ok) : ("Not added: " + refused, WorkshopTheme.Bad)]);
         ModHasChanged();
         if (refused is null)
         {
@@ -86,7 +129,11 @@ internal sealed partial class RecordsView
         return refused;
     }
 
-    /// <summary>Sets a field of a new item to the text typed (empty: the stand-in's). Returns why it was refused, or null (the tests and the boxes).</summary>
+    /// <summary>
+    /// Sets a field of a new item to the text typed (empty: the kind's, or none). Besides the file's fields: the kind as
+    /// "weapon/edged", "startFrom" with a game item, and the parts of "shops" (<see cref="RecordsProject.ShopsStockField"/> …).
+    /// Returns why it was refused, or null (the tests and the boxes).
+    /// </summary>
     internal string? SetNewItemField(string id, string field, string text)
     {
         if (Project is not { } project)
@@ -118,43 +165,37 @@ internal sealed partial class RecordsView
         return said;
     }
 
-    // the mod's new items: what a new item is, one block per item, a way to add one (the stand-in a choice of its own, proposed neutral,
-    //   with what it makes the item in words)
+    // the add form: what a new item is, a name, its kind (said in words), Add; and the saved-game Try
     private Control NewItemsPanel()
     {
         var project = Project!;
         var body = new StackPanel { Spacing = 10 };
-        body.Children.Add(Words("A new item is one of the game's items, its stand-in, under the mod's own name and fields. It keeps the stand-in's type "
-            + "and kind: what it is, and what it does in a battle or on a member. A saved game holds the stand-in, and its companion file "
-            + "where the new item was, so the game loads without the mod (the stand-in in its place) and brings the new item back with it. "
-            + "The game numbers new items from 200 on, in load order (55 in all at most). Shops never stock them and random loot never draws "
-            + "them: the mod's cards give them (\"giveItem\" with the item's id) and test them (\"has\").", 11.5, WorkshopTheme.Muted));
+        body.Children.Add(Words("A new item says what it is: its kind, and for a weapon, ammunition, armour or a shield its category. The kind "
+            + "decides how the game treats it, and a saved game holds the kind's plain game item in its place, with the new item in its "
+            + "companion file, so the game loads without the mod and brings the item back with it. A weapon fights with its own numbers, "
+            + "an armour protects with its own; shops may sell it. The game numbers new items from 200 on, in load order (55 in all at most); "
+            + "the mod's cards give them (\"giveItem\" with the item's id) and test them (\"has\").", 11.5, WorkshopTheme.Muted));
         foreach (var item in project.AddedItems)
         {
             body.Children.Add(NewItemBlock(item));
         }
 
         var name = new TextBox { Watermark = "Name, like Pilgrim's badge", Width = 200, Padding = new Thickness(6, 3) };
-        var standIn = StandInList(DefaultStandIn);
-        var standInSays = Words(StandInWords(project.Game.World.Items.Items[DefaultStandIn]), 11.5, WorkshopTheme.Muted);
-        standIn.SelectionChanged += (_, _) =>
-        {
-            if (standIn.SelectedIndex >= 0 && standIn.SelectedIndex < project.Game.World.Items.Items.Count)
-            {
-                standInSays.Text = StandInWords(project.Game.World.Items.Items[standIn.SelectedIndex]);
-            }
-        };
+        ToolTip.SetTip(name, "The new item's name, as the game shows it.");
+        var kind = KindList(DefaultKind);
+        var kindSays = Words(KindWords(DefaultKind), 11.5, WorkshopTheme.Muted);
+        kind.SelectionChanged += (_, _) => kindSays.Text = KindWords(KindAt(kind.SelectedIndex));
         var add = WorkshopTheme.Outline(new TextBlock { Text = "Add a new item" });
         var why = Words("", 11, WorkshopTheme.Bad);
         add.Click += (_, _) =>
         {
-            if (AddNewItem(name.Text ?? "", standIn.SelectedIndex) is { } refused)
+            if (AddNewItem(name.Text ?? "", KindAt(kind.SelectedIndex)) is { } refused)
             {
                 why.Text = refused;
             }
         };
-        body.Children.Add(Row(name, Words("Stand-in (what it is and does):", 12.5), standIn, add));
-        body.Children.Add(standInSays);
+        body.Children.Add(Row(name, Words("Kind:", 12.5), kind, add));
+        body.Children.Add(kindSays);
         body.Children.Add(why);
 
         var without = WorkshopTheme.Outline(new TextBlock { Text = "Load a saved game without the mod" });
@@ -162,24 +203,26 @@ internal sealed partial class RecordsView
         without.Click += (_, _) => TrySavedGames(withMod: false);
         with.Click += (_, _) => TrySavedGames(withMod: true);
         body.Children.Add(Words("Try a saved game: carry a new item (Try below an item), save the game, then open the game's load screen on the "
-            + "Try's saved games without the mod (the stand-in is in the pack) and with it (the new item is back).", 11.5, WorkshopTheme.Muted));
+            + "Try's saved games without the mod (the kind's plain item is in the pack) and with it (the new item is back).", 11.5, WorkshopTheme.Muted));
         body.Children.Add(Row(without, with));
         return Panel("New items", body, $"{project.AddedItems.Count} of the mod");
     }
 
-    // one new item: its id and stand-in, its fields in boxes (empty: the stand-in's), traded or not, a way out, and its Try
+    // one new item: its id and kind, its fields in boxes (empty: the kind's plain item's), traded or not, its fighting numbers, the
+    //   shops that sell it, a way out, and its Try
     private Border NewItemBlock(NewItem item)
     {
         var project = Project!;
-        var game = project.Game.World.Items.Items;
-        var definition = game[item.StandIn];
+        var game = project.Game.Original.World.Items.Items;
+        var saved = game[item.StandIn];
         var why = Words("", 11, WorkshopTheme.Bad);
-        var standIn = StandInList(item.StandIn);
-        standIn.SelectionChanged += (_, _) =>
+        var kind = KindList(item.Kind ?? DefaultKind);
+        kind.SelectionChanged += (_, _) =>
         {
-            if (standIn.SelectedIndex >= 0 && standIn.SelectedIndex != item.StandIn)
+            var chosen = KindAt(kind.SelectedIndex);
+            if (chosen != item.Kind)
             {
-                if (SetNewItemField(item.Id, NewItems.StandInField, standIn.SelectedIndex.ToString(CultureInfo.InvariantCulture)) is { } refused)
+                if (SetNewItemField(item.Id, NewItems.KindField, KindText(chosen)) is { } refused)
                 {
                     why.Text = refused;
                     return;
@@ -187,7 +230,7 @@ internal sealed partial class RecordsView
                 ShowSelected();
             }
         };
-        var remove = WorkshopTheme.Ghost(new TextBlock { Text = "Remove", FontSize = 11.5 }, "Takes the item out of the mod; saved games that hold it keep its stand-in");
+        var remove = WorkshopTheme.Ghost(new TextBlock { Text = "Remove", FontSize = 11.5 }, "Takes the item out of the mod; saved games that hold it keep its plain item");
         remove.Click += (_, _) =>
         {
             project.RemoveNewItem(item.Id);
@@ -196,31 +239,15 @@ internal sealed partial class RecordsView
             ShowSelected();
         };
 
-        var fields = new Grid { ColumnDefinitions = new ColumnDefinitions("110,210,*") };
-        var line = 0;
-        void Field(string label, Control box, string standInValue)
-        {
-            fields.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-            var words = Words(label, 12.5);
-            var shownValue = Words(standInValue, 11, WorkshopTheme.Faint);
-            foreach (var (c, column) in new (Control, int)[] { (words, 0), (box, 1), (shownValue, 2) })
-            {
-                Grid.SetColumn(c, column);
-                Grid.SetRow(c, line);
-                c.Margin = new Thickness(0, 2, 10, 2);
-                c.VerticalAlignment = VerticalAlignment.Center;
-                fields.Children.Add(c);
-            }
-            line++;
-        }
+        var fields = FieldGrid();
         var standInValues = new Dictionary<string, string>
         {
             [NewItems.NameField] = "",
             [NewItems.ShortNameField] = $"the name's first {NewItems.ShortNameLength.ToString(CultureInfo.InvariantCulture)} letters",
-            [NewItems.ValueField] = $"the stand-in's: {definition.Value.ToString(CultureInfo.InvariantCulture)}",
-            [NewItems.WeightField] = $"the stand-in's: {definition.Weight.ToString(CultureInfo.InvariantCulture)}",
-            [NewItems.QualityField] = $"the stand-in's: {definition.Quality.ToString(CultureInfo.InvariantCulture)}",
-            [NewItems.RarityField] = $"the stand-in's: {definition.Rarity.ToString(CultureInfo.InvariantCulture)}",
+            [NewItems.ValueField] = $"{saved.Name}'s: {saved.Value.ToString(CultureInfo.InvariantCulture)}",
+            [NewItems.WeightField] = $"{saved.Name}'s: {saved.Weight.ToString(CultureInfo.InvariantCulture)}",
+            [NewItems.QualityField] = $"{saved.Name}'s: {saved.Quality.ToString(CultureInfo.InvariantCulture)}",
+            [NewItems.RarityField] = $"{saved.Name}'s: {saved.Rarity.ToString(CultureInfo.InvariantCulture)}; also the chance a shop stocks it",
         };
         foreach (var (field, label) in NewItemBoxes)
         {
@@ -233,48 +260,44 @@ internal sealed partial class RecordsView
                 NewItems.QualityField => item.Quality?.ToString(CultureInfo.InvariantCulture),
                 _ => item.Rarity?.ToString(CultureInfo.InvariantCulture),
             };
-            var box = new TextBox { Text = text ?? "", Width = 200, Padding = new Thickness(6, 3), Watermark = field == NewItems.NameField ? "" : "the stand-in's" };
-            ToolTip.SetTip(box, field == NewItems.NameField ? $"The item's name, {NewItems.NameLength.ToString(CultureInfo.InvariantCulture)} letters at most; press Enter"
-                : "Press Enter; empty: the stand-in's");
-            var last = box.Text;
-            void Apply()
-            {
-                if (box.Text == last)
-                {
-                    return;
-                }
-                if (SetNewItemField(item.Id, field, box.Text ?? "") is { } refused)
-                {
-                    why.Text = $"{label}: {refused}";
-                    box.BorderBrush = B(WorkshopTheme.Bad);
-                    return;
-                }
-                last = box.Text;
-                why.Text = "";
-                box.BorderBrush = B(WorkshopTheme.Accent);
-            }
-            box.AddHandler(KeyDownEvent, (_, e) =>
-            {
-                if (e.Key == Avalonia.Input.Key.Enter)
-                {
-                    Apply();
-                    e.Handled = true;
-                }
-            }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-            box.LostFocus += (_, _) => Apply();
-            Field(label, box, standInValues[field]);
+            var tip = field == NewItems.NameField ? $"The item's name, {NewItems.NameLength.ToString(CultureInfo.InvariantCulture)} letters at most; press Enter"
+                : $"Press Enter; empty: {saved.Name}'s, the item a saved game holds in its place";
+            AddField(fields, label, NumberBox(item.Id, field, label, text, field == NewItems.NameField ? "" : saved.Name + "'s", tip, why), standInValues[field]);
         }
         var trade = new ComboBox { ItemsSource = TradeChoices, SelectedIndex = item.NotTraded switch { null => 0, false => 1, true => 2 }, Width = 200 };
+        ToolTip.SetTip(trade, "Whether shops buy and sell the item: as its kind's plain item, always, or never (a quest item).");
         trade.SelectionChanged += (_, _) =>
         {
             var refused = SetNewItemField(item.Id, NewItems.NotTradedField, trade.SelectedIndex switch { 1 => "false", 2 => "true", _ => "" });
             why.Text = refused ?? "";
+            if (refused is null)
+            {
+                ShowSelected();
+            }
         };
-        Field("Trade", trade, definition.Flags[4] >= 0x80 ? "the stand-in is not traded" : "the stand-in is traded");
+        AddField(fields, "Trade", trade, saved.Flags[4] >= 0x80 ? $"{saved.Name} is not traded" : $"{saved.Name} is traded");
+
+        var children = new List<Control>
+        {
+            Row(new TextBlock { Text = item.Name, FontSize = 14, FontWeight = Avalonia.Media.FontWeight.SemiBold }, Code(item.Id, 11), Words("Kind:", 12.5), kind, remove),
+            Words(item.Kind is { } k ? KindWords(k) : "", 11.5, WorkshopTheme.Muted),
+        };
+        if (item.KeepsStandIn)
+        {
+            children.Add(Tips.Set(Words(StandInWords(saved), 11.5, WorkshopTheme.Muted), Tips.NewItemStandIn));
+        }
+        children.Add(fields);
+        if (FightingBlock(item, why) is { } fighting)
+        {
+            children.Add(fighting);
+        }
+        children.Add(ShopsBlock(item, why));
+        children.Add(why);
 
         // Try: carrying it at a city's gate, or at one of the mod's cards
         var cities = RecordCatalogue.Kind("city")!.Rows(_data);
         var city = new ComboBox { ItemsSource = cities.Select(c => $"{c.Index} {c.Title}").ToList(), SelectedIndex = 0, MinWidth = 160 };
+        ToolTip.SetTip(city, "The city whose gate (or the mod's card in it) the Try starts at.");
         var cards = new List<int> { RecordsTry.CityGate };
         cards.AddRange(project.Declared().Cards.Where(n => n != RecordsTry.CityGate));
         var card = new ComboBox
@@ -283,52 +306,239 @@ internal sealed partial class RecordsView
             SelectedIndex = 0,
             MinWidth = 160,
         };
+        ToolTip.SetTip(card, "Where the Try starts: the city's gate, or one of the mod's cards.");
         var carry = WorkshopTheme.Outline(new TextBlock { Text = "Carry it there" });
         carry.Click += (_, _) => TryNewItem(item.Id, cards[card.SelectedIndex], city.SelectedIndex);
+        children.Add(Row(Words("Try: the first member carries it at", 12, WorkshopTheme.Muted), card, Words("of", 12, WorkshopTheme.Muted), city, carry));
 
+        var stack = new StackPanel { Spacing = 6 };
+        foreach (var child in children)
+        {
+            stack.Children.Add(child);
+        }
         return new Border
         {
             BorderBrush = B(WorkshopTheme.Line2),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(6),
             Padding = new Thickness(10, 8),
-            Child = new StackPanel
-            {
-                Spacing = 6,
-                Children =
-                {
-                    Row(new TextBlock { Text = item.Name, FontSize = 14, FontWeight = Avalonia.Media.FontWeight.SemiBold }, Code(item.Id, 11), Words("Stand-in (what it is and does):", 12.5), standIn, remove),
-                    Words(StandInWords(definition), 11.5, WorkshopTheme.Muted),
-                    fields,
-                    why,
-                    Row(Words("Try: the first member carries it at", 12, WorkshopTheme.Muted), card, Words("of", 12, WorkshopTheme.Muted), city, carry),
-                },
-            },
+            Child = stack,
         };
     }
 
-    // the game's items a new item may stand in as, by number; those it may not (tested by number, empty slots) greyed, with the reason
-    private ComboBox StandInList(int selected)
+    // a weapon's fighting numbers (KINDS-Q2, design §3.4): Start from a game weapon of its kind, the eight boxes with their ranges, the
+    //   animation; an armour's protection; a shield or ammunition says why it has none; null for the other kinds
+    private Control? FightingBlock(NewItem item, TextBlock why)
     {
-        var items = Project!.Game.World.Items.Items;
-        var list = new ComboBox { MinWidth = 260, MaxDropDownHeight = 420 };
-        for (var code = 0; code < NewItems.FirstCode; code++)
+        if (item.Kind is not { } kind || kind.Kind is not (ItemKinds.Weapon or ItemKinds.Armour or ItemKinds.Shield or ItemKinds.Ammunition))
         {
-            var problem = NewItems.StandInProblem(code);
-            var name = code < items.Count && items[code].Name.Length > 0 ? items[code].Name : "(no name)";
-            var entry = new ComboBoxItem
-            {
-                Content = problem is null ? $"{code.ToString(CultureInfo.InvariantCulture)} {name}" : $"{code.ToString(CultureInfo.InvariantCulture)} {name}: {problem}",
-                IsEnabled = problem is null,
-            };
-            if (problem is not null)
-            {
-                entry.Foreground = B(WorkshopTheme.Faint);
-                ToolTip.SetTip(entry, problem);
-            }
-            list.Items.Add(entry);
+            return null;
         }
-        list.SelectedIndex = selected;
+        var project = Project!;
+        var game = project.Game.Original.World.Items.Items;
+        var body = new StackPanel { Spacing = 4 };
+        if (kind.Kind is ItemKinds.Shield or ItemKinds.Ammunition)
+        {
+            body.Children.Add(Words(kind.Kind == ItemKinds.Shield
+                ? "A shield blocks by its size and its quality, as the game's own shields: it has no numbers of its own."
+                : "Ammunition has no numbers of its own: the weapon that shoots it decides the damage, as with the game's own.", 11.5, WorkshopTheme.Muted));
+            return Section("Fighting", body);
+        }
+        // the game items of its kind, to start from
+        var same = Enumerable.Range(0, NewItems.FirstCode).Where(c => c < game.Count && game[c].Name.Length > 0 && ItemKinds.OfRecord(game[c]) == kind).ToList();
+        var startFrom = new ComboBox { ItemsSource = same.Select(c => game[c].Name).ToList(), MinWidth = 200, PlaceholderText = "a game item of its kind" };
+        ToolTip.SetTip(startFrom, Tips.StartFrom);
+        startFrom.SelectionChanged += (_, _) =>
+        {
+            if (startFrom.SelectedIndex >= 0)
+            {
+                var refused = SetNewItemField(item.Id, RecordsProject.StartFromField, same[startFrom.SelectedIndex].ToString(CultureInfo.InvariantCulture));
+                why.Text = refused ?? "";
+                if (refused is null)
+                {
+                    ShowSelected();
+                }
+            }
+        };
+        body.Children.Add(Row(Words("Start from", 12.5), startFrom));
+        var grid = FieldGrid();
+        if (kind.Kind == ItemKinds.Armour)
+        {
+            var range = NewWeapon.Range(NewWeapon.ProtectionField, false);
+            AddField(grid, "Protection", NumberBox(item.Id, NewWeapon.ProtectionField, "Protection", item.Protection?.ToString(CultureInfo.InvariantCulture), "",
+                Tips.WeaponNumber(NewWeapon.ProtectionField, range.Why), why), range.Why);
+            body.Children.Add(grid);
+            return Section("Fighting", body);
+        }
+        var missile = ItemKinds.IsMissile(kind);
+        foreach (var (field, label) in WeaponBoxes)
+        {
+            if (field == NewWeapon.ReloadField && !missile)
+            {
+                continue;
+            }
+            var range = NewWeapon.Range(field, missile, item.Weapon?.LeastStrength ?? 1);
+            AddField(grid, label, NumberBox(item.Id, field, label, item.Weapon?.Get(field)?.ToString(CultureInfo.InvariantCulture), "",
+                Tips.WeaponNumber(field, range.Why), why), range.Why);
+        }
+        // the animation: its kind's own, or a game weapon's of its category
+        var animations = new List<int?> { null };
+        animations.AddRange(same.Where(c => game[c].Type != game[item.StandIn].Type).Select(c => (int?)c));
+        var animation = new ComboBox
+        {
+            ItemsSource = animations.Select(c => c is { } code ? game[code].Name : "its kind's own").ToList(),
+            SelectedIndex = Math.Max(0, animations.IndexOf(item.Animation)),
+            Width = 200,
+        };
+        ToolTip.SetTip(animation, Tips.Animation);
+        animation.SelectionChanged += (_, _) =>
+        {
+            var chosen = animation.SelectedIndex > 0 ? animations[animation.SelectedIndex] : null;
+            why.Text = SetNewItemField(item.Id, NewWeapon.AnimationField, chosen?.ToString(CultureInfo.InvariantCulture) ?? "") ?? "";
+        };
+        AddField(grid, "Animation", animation, $"{game[item.StandIn].Name}'s by default");
+        body.Children.Add(grid);
+        return Section("Fighting", body);
+    }
+
+    // the shops that sell it (SHOPS-1, design §4.7): not sold, always in stock or by chance; the kinds of shop that deal in its kind
+    //   (the others greyed, with the reason); only in some cities; under "by chance" the chance in a small, a middling and a large city
+    private Control ShopsBlock(NewItem item, TextBlock why)
+    {
+        var project = Project!;
+        var body = new StackPanel { Spacing = 4 };
+        var stock = new ComboBox { ItemsSource = StockChoices, SelectedIndex = item.Shops is not { } s ? 0 : s.Always ? 1 : 2, Width = 200 };
+        ToolTip.SetTip(stock, Tips.ShopsStock);
+        stock.SelectionChanged += (_, _) =>
+        {
+            var refused = SetNewItemField(item.Id, RecordsProject.ShopsStockField, stock.SelectedIndex switch { 1 => NewShops.Always, 2 => NewShops.Chance, _ => "" });
+            why.Text = refused ?? "";
+            if (refused is null)
+            {
+                ShowSelected();
+            }
+        };
+        body.Children.Add(Row(Words("Sold in shops", 12.5), stock));
+        if (item.NotTraded == true)
+        {
+            body.Children.Add(Words("An item not traded is sold in no shop: set Trade first.", 11.5, WorkshopTheme.Muted));
+        }
+        if (item.Shops is not { } offer)
+        {
+            return Section("Shops", body);
+        }
+        var dealing = project.Dealing(item);
+        var what = item.Kind is { } kind ? (kind.Row?.Words ?? kind.ToString()).Split(" (", 2)[0] : "this kind of item";
+        var boxes = new WrapPanel { Orientation = Orientation.Horizontal };
+        foreach (var (shopKind, words, _, _) in ShopKinds.All)
+        {
+            var deals = dealing.Contains(shopKind);
+            var box = new CheckBox { Content = shopKind, IsChecked = offer.At.Contains(shopKind), IsEnabled = deals, Margin = new Thickness(0, 0, 12, 0) };
+            Tips.Set(box, Tips.ShopKind(shopKind, words, deals, what));
+            box.IsCheckedChanged += (_, _) =>
+            {
+                var at = ShopKinds.Kinds.Where(k => k == shopKind ? box.IsChecked == true : offer.At.Contains(k));
+                var refused = SetNewItemField(item.Id, RecordsProject.ShopsAtField, string.Join(",", at));
+                why.Text = refused ?? "";
+                if (refused is null)
+                {
+                    ShowSelected();
+                }
+            };
+            boxes.Children.Add(box);
+        }
+        body.Children.Add(boxes);
+        var cities = NumberBox(item.Id, RecordsProject.ShopsCitiesField, "Only in these cities",
+            string.Join(", ", offer.Cities.Select(c => c.ToString(CultureInfo.InvariantCulture))), "every city", Tips.ShopCities, why);
+        var cityNames = RecordCatalogue.Kind("city")!.Rows(_data);
+        var named = string.Join(", ", offer.Cities.Select(c => c < cityNames.Count ? cityNames[c].Title : c.ToString(CultureInfo.InvariantCulture)));
+        body.Children.Add(Row(Words("Only in these cities", 12.5), cities, Words(named, 11, WorkshopTheme.Faint)));
+        if (!offer.Always)
+        {
+            var saved = project.Game.Original.World.Items.Items[item.StandIn];
+            var rarity = item.Rarity ?? saved.Rarity;
+            var offered = ((sbyte)(item.Quality ?? saved.Quality) + 25) / 2;
+            string Chance(int size) => Trading.StockChanceOf(size - 1, rarity, offered).ToString(CultureInfo.InvariantCulture) + " %";
+            body.Children.Add(Tips.Set(Words($"Chance a shop has it: a small city (size 3) {Chance(3)}, a middling city (5) {Chance(5)}, a large city (8) {Chance(8)}; "
+                + $"outside cities {Chance(2)}. The same answer on every visit of a game.", 11.5, WorkshopTheme.Muted), Tips.StockChance));
+        }
+        return Section("Shops", body);
+    }
+
+    // a titled part of an item's block
+    private static Control Section(string title, Control body) => new StackPanel
+    {
+        Spacing = 4,
+        Margin = new Thickness(0, 6, 0, 0),
+        Children = { new TextBlock { Text = title, FontSize = 13, FontWeight = Avalonia.Media.FontWeight.SemiBold }, body },
+    };
+
+    private static Grid FieldGrid() => new() { ColumnDefinitions = new ColumnDefinitions("110,210,*") };
+
+    // a row of a field grid: its label, its box, and in grey its default or range
+    private static void AddField(Grid grid, string label, Control box, string hint)
+    {
+        var line = grid.RowDefinitions.Count;
+        grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+        foreach (var (c, column) in new (Control, int)[] { (Words(label, 12.5), 0), (box, 1), (Words(hint, 11, WorkshopTheme.Faint), 2) })
+        {
+            Grid.SetColumn(c, column);
+            Grid.SetRow(c, line);
+            c.Margin = new Thickness(0, 2, 10, 2);
+            c.VerticalAlignment = VerticalAlignment.Center;
+            grid.Children.Add(c);
+        }
+    }
+
+    // a box for one of a new item's fields: applied on Enter or leaving it; a refusal is said in the block's line and marked in red
+    private TextBox NumberBox(string id, string field, string label, string? text, string watermark, string tip, TextBlock why)
+    {
+        var box = new TextBox { Text = text ?? "", Width = 200, Padding = new Thickness(6, 3), Watermark = watermark };
+        ToolTip.SetTip(box, tip);
+        var last = box.Text;
+        void Apply()
+        {
+            if (box.Text == last)
+            {
+                return;
+            }
+            if (SetNewItemField(id, field, box.Text ?? "") is { } refused)
+            {
+                why.Text = $"{label}: {refused}";
+                box.BorderBrush = B(WorkshopTheme.Bad);
+                return;
+            }
+            last = box.Text;
+            why.Text = "";
+            box.BorderBrush = B(WorkshopTheme.Accent);
+        }
+        box.AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (e.Key == Avalonia.Input.Key.Enter)
+            {
+                Apply();
+                e.Handled = true;
+            }
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        box.LostFocus += (_, _) => Apply();
+        return box;
+    }
+
+    // the kinds and categories, in the table's order, said in words
+    private static ComboBox KindList(ItemKind selected)
+    {
+        var list = new ComboBox { MinWidth = 260, MaxDropDownHeight = 420 };
+        foreach (var row in ItemKinds.All)
+        {
+            list.Items.Add(new ComboBoxItem { Content = row.Kind.Category.Length > 0 ? $"{row.Kind.Kind} · {row.Kind.Category}" : row.Kind.Kind });
+        }
+        list.SelectedIndex = Math.Max(0, ItemKinds.All.ToList().FindIndex(r => r.Kind == selected));
+        Tips.Set(list, Tips.NewItemKind);
         return list;
     }
+
+    private static ItemKind KindAt(int index) => index >= 0 && index < ItemKinds.All.Count ? ItemKinds.All[index].Kind : DefaultKind;
+
+    // the kind as SetNewItem takes it: "weapon/edged", "trinket"
+    private static string KindText(ItemKind kind) => kind.Category.Length > 0 ? $"{kind.Kind}/{kind.Category}" : kind.Kind;
 }

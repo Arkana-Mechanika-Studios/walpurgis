@@ -39,7 +39,7 @@ public sealed class WornArmourSplitOffTests
     private static void Wear(TacticalBattle t, int amount)
     {
         var c = t.Battle[Member];
-        typeof(EffectField).GetMethod("WearItem", Any)!.Invoke(t.Effects, [Member, c.ArmourType[0], (byte)c.ArmourQuality[0], amount]);
+        typeof(EffectField).GetMethod("WearItem", Any)!.Invoke(t.Effects, [Member, c.ArmourType[0], (byte)c.ArmourQuality[0], amount, c.ArmourCode[0]]);
         c.ArmourQuality[0] = (sbyte)(c.ArmourQuality[0] - amount);
         typeof(EffectField).GetMethod("DropWornOut", Any)!.Invoke(t.Effects, [Member]);
     }

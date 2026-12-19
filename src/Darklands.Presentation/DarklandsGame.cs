@@ -152,10 +152,10 @@ public sealed class DarklandsGame
         }
         : null;
 
-    /// <summary>The played mods' new items as a save writes their stand-ins (release 1.3 R5): numbers, ids, and both items' weights from the layer.</summary>
+    /// <summary>The played mods' new items as a save writes their stand-ins (release 1.3 R5): numbers, ids, and both items' weights and the new item's type from the layer.</summary>
     public static IReadOnlyList<Persistence.SavedNewItem> SavedNewItems(GameData layer) =>
         [.. layer.NewItems.Select(n => new Persistence.SavedNewItem(n.Code, n.Item.Id, n.Item.StandIn,
-            layer.World.Items.Items[n.Item.StandIn].Weight, layer.World.Items.Items[n.Code].Weight))];
+            layer.World.Items.Items[n.Item.StandIn].Weight, layer.World.Items.Items[n.Code].Weight) { Type = layer.World.Items.Items[n.Code].Type })];
 
     /// <summary>The card numbers a saved game's header takes for the mods' new cards (the headless host's state writer), null without mods.</summary>
     public Func<int, int?>? SavedCardOf => SaveMods?.SavedCardOf;

@@ -5,11 +5,12 @@ using Darklands.Workshop.RecordsPage;
 namespace Darklands.Workshop.Tests;
 
 /// <summary>
-/// The Records page's new items (release 1.3 R5), drawn without a screen, on a copy of the example mod in a temporary folder: the
-/// mod's pilgrim's badge is listed under the items; a stand-in the game tests by number is refused with the reason; a new item is
-/// added, its fields set (and a value out of range refused), saved beside the badge and checked; Try starts the game carrying it,
-/// and opens the load screen on the Try's saves without the mod and with it. With DARKLANDS_WORKSHOP_RECORDS_SHOTS set, a picture of
-/// the panel is saved there. No game text is written here.
+/// The Records page's new items (release 1.3; STANDIN-1, KINDS-Q2, SHOPS-1), drawn without a screen, on a copy of the example mod in a
+/// temporary folder: the mod's pilgrim's badge is listed under the items, a trinket; a stand-in the game tests by number is refused
+/// with the reason; a new item is added by kind, its fields set (and a value out of range refused), saved beside the badge and
+/// checked; a new weapon is given its numbers (started from a game weapon, one changed, one out of range refused) and sold in shops
+/// (a shop that does not deal in it refused); Try starts the game carrying it, and opens the load screen on the Try's saves without
+/// the mod and with it. With DARKLANDS_WORKSHOP_RECORDS_SHOTS set, pictures of the forms are saved there. No game text is written here.
 /// </summary>
 [Collection(WorkshopWindowTests.Collection)]
 public sealed class NewItemFormTests
@@ -59,9 +60,11 @@ public sealed class NewItemFormTests
                 window.Show();
                 window.OpenMod(folder);
                 var project = window.Project!;
-                // the sample's badge, read from its records/items.json
-                var badge = Assert.Single(project.AddedItems);
-                Assert.Equal(new NewItem(Badge, IronSpike, "Pilgrim's badge", "Badge", Value: 8, NotTraded: true), badge);
+                // the sample's badge and staff, read from its records/items.json
+                Assert.Equal(2, project.AddedItems.Count);
+                var badge = project.AddedItems[0];
+                Assert.Equal((new ItemKind(ItemKinds.Weapon, "polearm"), 22), (project.AddedItems[1].Kind, project.AddedItems[1].Animation));
+                Assert.Equal(new NewItem(Badge, IronSpike, "Pilgrim's badge", "Badge", Value: 8, NotTraded: true) { Kind = new ItemKind(ItemKinds.Trinket) }, badge);
                 window.ShowKind(RecordCatalogue.Kind("item")!);
                 window.ShowRecord(IronSpike);
                 // the mod's new items are a list of their own (release 1.3), the add form at its top
@@ -78,18 +81,58 @@ public sealed class NewItemFormTests
                 Assert.Contains("potions", window.AddNewItem("Holy water", 95), StringComparison.Ordinal);
                 Assert.Contains("an empty slot", window.AddNewItem("Holy water", 180), StringComparison.Ordinal);
                 Assert.Contains("20 at most", window.AddNewItem("A name much longer than twenty", 20), StringComparison.Ordinal);
-                Assert.Single(project.AddedItems);
+                Assert.Equal(2, project.AddedItems.Count);
 
-                // a new item standing in as a game item: its id from the name, its fields set, a weight out of range refused
-                Assert.Null(window.AddNewItem("Shrine token", 20));
-                var token = project.AddedItems[1];
-                Assert.Equal(("wayside-shrine:shrine-token", 20), (token.Id, token.StandIn));
+                // a new item of a kind: its id from the name, its plain item the kind's, its fields set, a weight out of range refused
+                Assert.Null(window.AddNewItem("Shrine token", new ItemKind(ItemKinds.Trinket)));
+                var token = project.AddedItems[2];
+                Assert.Equal(("wayside-shrine:shrine-token", IronSpike), (token.Id, token.StandIn));
+                if (shots is { Length: > 0 })
+                {
+                    window.ShowNew(NewThing.Items);
+                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                    window.CaptureRenderedFrame()?.Save(Path.Combine(shots, "records-16-new-trinket.png"));
+                }
                 Assert.Null(window.SetNewItemField(token.Id, NewItems.ValueField, "3"));
                 Assert.Null(window.SetNewItemField(token.Id, NewItems.ShortNameField, "Token"));
                 Assert.Contains("0 to 255", window.SetNewItemField(token.Id, NewItems.WeightField, "300"), StringComparison.Ordinal);
                 Assert.Contains("cannot be a stand-in", window.SetNewItemField(token.Id, NewItems.StandInField, "item:64"), StringComparison.Ordinal);
                 Assert.Null(window.SetNewItemField(token.Id, NewItems.NotTradedField, "true"));
-                Assert.Equal(new NewItem("wayside-shrine:shrine-token", 20, "Shrine token", "Token", Value: 3, NotTraded: true), project.AddedItems[1]);
+                Assert.Equal(new NewItem("wayside-shrine:shrine-token", IronSpike, "Shrine token", "Token", Value: 3, NotTraded: true) { Kind = new ItemKind(ItemKinds.Trinket) },
+                    project.AddedItems[2]);
+
+                // a new weapon: started from a game weapon of its kind, a number changed, one out of range refused; sold by chance at the
+                //   artificer (a clothmaker does not deal in polearms)
+                Assert.Null(window.AddNewItem("Shrine staff", new ItemKind(ItemKinds.Weapon, "polearm")));
+                var staff = project.AddedItems[3];
+                Assert.Equal(21, staff.StandIn);
+                Assert.Equal(project.WeaponNumbersOf(21), staff.Weapon);
+                Assert.Null(window.SetNewItemField(staff.Id, RecordsProject.StartFromField, "22"));
+                Assert.Equal(project.WeaponNumbersOf(22), project.AddedItems[3].Weapon);
+                Assert.Null(window.SetNewItemField(staff.Id, NewWeapon.DamageField, "6"));
+                Assert.Contains("from 1 to 20", window.SetNewItemField(staff.Id, NewWeapon.DamageField, "30"), StringComparison.Ordinal);
+                Assert.Contains("only a missile weapon reloads", window.SetNewItemField(staff.Id, NewWeapon.ReloadField, "40"), StringComparison.Ordinal);
+                Assert.Null(window.SetNewItemField(staff.Id, RecordsProject.ShopsStockField, NewShops.Chance));
+                Assert.Contains("a clothmaker does not deal", window.SetNewItemField(staff.Id, RecordsProject.ShopsAtField, "artificer, clothmaker"), StringComparison.Ordinal);
+                Assert.Null(window.SetNewItemField(staff.Id, RecordsProject.ShopsAtField, "artificer, monastery"));
+                Assert.Null(window.SetNewItemField(staff.Id, RecordsProject.ShopsCitiesField, "3, 12"));
+                staff = project.AddedItems[3];
+                Assert.Equal(6, staff.Weapon!.Damage);
+                Assert.Equal(new Darklands.Core.Items.ShopOffer(false, ["artificer", "monastery"], [3, 12]), staff.Shops);
+                if (shots is { Length: > 0 })
+                {
+                    window.ShowNew(NewThing.Items);
+                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                    window.CaptureRenderedFrame()?.Save(Path.Combine(shots, "records-17-new-weapon.png"));
+                }
+                // made another kind: its plain item, numbers and shops follow (body armour: its protection, no weapon numbers; the
+                //   monastery kept, the artificer dropped: it deals in no armour)
+                Assert.Null(window.SetNewItemField(staff.Id, NewItems.KindField, "armour/body"));
+                Assert.Equal((37, (NewWeapon?)null, project.ProtectionOf(37)), (project.AddedItems[3].StandIn, project.AddedItems[3].Weapon, project.AddedItems[3].Protection));
+                Assert.Equal(["monastery"], project.AddedItems[3].Shops!.At);
+                Assert.Null(window.SetNewItemField(staff.Id, NewItems.KindField, "weapon/polearm"));
+                Assert.Null(window.SetNewItemField(staff.Id, NewWeapon.DamageField, "6"));
+                Assert.Null(window.SetNewItemField(staff.Id, RecordsProject.ShopsAtField, "artificer, monastery"));
 
                 // saved beside the badge, read back as they are, and checked as the game checks them
                 window.Save();
@@ -97,12 +140,15 @@ public sealed class NewItemFormTests
                 Assert.Empty(window.RunCheck());
                 var text = File.ReadAllText(Path.Combine(folder, "records", "items.json"));
                 Assert.Contains($"\"{Badge}\"", text, StringComparison.Ordinal);
-                Assert.Contains("\"wayside-shrine:shrine-token\": { \"standIn\": \"item:20\"", text, StringComparison.Ordinal);
+                Assert.Contains("\"wayside-shrine:shrine-token\": { \"kind\": \"trinket\", \"name\": \"Shrine token\"", text, StringComparison.Ordinal);
+                Assert.Contains("\"damage\": 6", text, StringComparison.Ordinal);
+                Assert.Contains("\"shops\": { \"stock\": \"chance\"", text, StringComparison.Ordinal);
                 Assert.Contains(project.ChangeList(withGameValues: false), l => l.StartsWith("new item \"wayside-shrine:shrine-token\"", StringComparison.Ordinal));
-                // the layer the page tries: item 200 the badge, 201 the token, each with its stand-in's type
+                // the layer the page tries: item 200 the badge, 202 the token, each with its plain item's type; 203 the staff with its numbers
                 var layered = project.Layered.World.Items.Items;
-                Assert.Equal(("Pilgrim's badge", "Shrine token"), (layered[200].Name, layered[201].Name));
-                Assert.Equal(layered[20].Type, layered[201].Type);
+                Assert.Equal(("Pilgrim's badge", "Shrine token"), (layered[200].Name, layered[202].Name));
+                Assert.Equal(layered[IronSpike].Type, layered[202].Type);
+                Assert.Equal(6, project.Layered.World.ItemDefinitions[203].NewItem!.Weapon!.Value.Damage);
                 // the translation template holds the new items' names
                 Assert.Contains("mod-wayside-shrine-item-shrine-token-name = Shrine token", project.TextKeyTemplate(), StringComparison.Ordinal);
 
@@ -128,6 +174,7 @@ public sealed class NewItemFormTests
 
                 // removed: the file no longer holds it
                 Assert.True(project.RemoveNewItem(token.Id));
+                Assert.True(project.RemoveNewItem(staff.Id));
                 window.Save();
                 Assert.DoesNotContain("shrine-token", File.ReadAllText(Path.Combine(folder, "records", "items.json")), StringComparison.Ordinal);
                 window.Close();

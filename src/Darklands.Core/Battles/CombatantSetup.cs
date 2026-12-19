@@ -52,6 +52,7 @@ public static class CombatantSetup
         c.LastMissileWeapon = -1;
         c.ShieldType = (sbyte)member.Shield.Type;
         c.ShieldQuality = (sbyte)member.Shield.Quality;
+        NewItemCodes(c, member);
         c.Load = (sbyte)Math.Clamp(member.Encumbrance, sbyte.MinValue, sbyte.MaxValue);
         c.WeaponBonus = (byte)member.WeaponPotions;
         c.Protection = (byte)member.ArmourPotions;
@@ -91,11 +92,23 @@ public static class CombatantSetup
         c.LastMissileWeapon = -1;
         c.ShieldType = (sbyte)member.Shield.Type;
         c.ShieldQuality = (sbyte)member.Shield.Quality;
+        NewItemCodes(c, member);
         c.Load = (sbyte)Math.Clamp(member.Encumbrance, sbyte.MinValue, sbyte.MaxValue);
         c.WeaponBonus = (byte)member.WeaponPotions;
         c.Protection = (byte)member.ArmourPotions;
         c.PiercingResistance = (sbyte)member.FirewallStrength;
         c.Items.CopyFrom(member.Pack);
+    }
+
+    // Not in the original: the numbers of the mod's new items the member has equipped, beside their types (KINDS-Q2); all 0 in a game
+    //   without new items
+    private static void NewItemCodes(Combatant c, Character member)
+    {
+        c.DefaultWeaponCode = member.Weapon.NewCode;
+        c.MissileWeaponCode = member.MissileWeapon.NewCode;
+        c.ArmourCode[0] = member.VitalArmor.NewCode;
+        c.ArmourCode[1] = member.LimbArmor.NewCode;
+        c.ShieldCode = member.Shield.NewCode;
     }
 
     /// <summary>Writes what the battle changed back into the party member.</summary>
@@ -122,13 +135,14 @@ public static class CombatantSetup
             member.Skills[k] = c.Skills[k];
         }
         // C: the record's +0x22 / +0x5A as the battle left them (an empty slot keeps its quality byte)
-        member.MissileWeapon = new EquippedItem(c.MissileWeapon < 0 ? -1 : c.MissileWeapon, c.MissileQuality);
+        // Not in the original: a new item's number goes back with its slot while the slot still holds it (KINDS-Q2)
+        member.MissileWeapon = new EquippedItem(c.MissileWeapon < 0 ? -1 : c.MissileWeapon, c.MissileQuality, c.MissileWeapon < 0 ? 0 : c.MissileWeaponCode);
         // The effects wear armour down and throw it away when it is worn through (R019 0968 / 0914).
         // orig: the party record is the combatant record: an empty armour slot keeps its quality byte (+0x4F / +0x50) as it was: the
         // loaded file's (a stale 0 for a member who never wore armour) until R019+0x0914 sets 0x19 on a piece worn through; the combat
         // character sheet (R022+0x0000) does not touch it, so its close leaves it (the quality of None, 25, would replace a 0)
-        member.VitalArmor = new EquippedItem(c.ArmourType[0] < 0 ? -1 : c.ArmourType[0], c.ArmourQuality[0]);
-        member.LimbArmor = new EquippedItem(c.ArmourType[1] < 0 ? -1 : c.ArmourType[1], c.ArmourQuality[1]);
+        member.VitalArmor = new EquippedItem(c.ArmourType[0] < 0 ? -1 : c.ArmourType[0], c.ArmourQuality[0], c.ArmourType[0] < 0 ? 0 : c.ArmourCode[0]);
+        member.LimbArmor = new EquippedItem(c.ArmourType[1] < 0 ? -1 : c.ArmourType[1], c.ArmourQuality[1], c.ArmourType[1] < 0 ? 0 : c.ArmourCode[1]);
         member.WeaponPotions = c.WeaponBonus;
         member.ArmourPotions = c.Protection;
         member.FirewallStrength = (byte)c.PiercingResistance;
@@ -158,6 +172,8 @@ public static class CombatantSetup
         var c = battle[index];
         c.Member = null;
         c.Action = CombatAction.None;
+        // Not in the original: an enemy never carries a mod's new item (its sheet names the game's items only)
+        c.DefaultWeaponCode = c.MissileWeaponCode = c.ShieldCode = c.ArmourCode[0] = c.ArmourCode[1] = 0;
         c.Level = level;
         c.Facing = c.SpriteFacing = facing;
         c.AnimationSlot = slot;

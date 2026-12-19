@@ -325,7 +325,7 @@ internal sealed class StartPage
         var words = new StackPanel { Margin = new Thickness(18, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         // the program's name, "Walpurgis" large and "a native engine for Darklands" under it, as on the launcher (the 1.3 rename;
         // until 1.2 "Darklands" and "Restoration Project" side by side). The line under it is drawn up a little into the room
-        // the name keeps for its descenders, so that the name, the rule and the Workshop's line still fit the band's 128 pixels;
+        // the name keeps for its descenders, so that the name, the rule and the Workshop's line ("Walpurgis Workshop", WSUI-12) still fit the band's 128 pixels;
         // the name's own line height is left as it is, or the "p" and the "g" would be cut off.
         words.Children.Add(new TextBlock
         {
@@ -356,7 +356,7 @@ internal sealed class StartPage
             Margin = new Thickness(0, 6, 0, 0),
             Children =
             {
-                new TextBlock { Text = "Workshop · mods and translations", FontSize = 12.5, Foreground = WorkshopTheme.Brush(WorkshopTheme.Muted) },
+                new TextBlock { Text = Darklands.Platform.ProgramNames.Workshop, FontSize = 12.5, Foreground = WorkshopTheme.Brush(WorkshopTheme.Muted) },
                 new TextBlock { Text = Versions(), FontSize = 12.5, Foreground = WorkshopTheme.Brush(WorkshopTheme.Helper) },
             },
         });

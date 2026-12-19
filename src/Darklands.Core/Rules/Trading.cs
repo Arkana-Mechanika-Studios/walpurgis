@@ -13,7 +13,15 @@ namespace Darklands.Core.Rules;
 public sealed record Shop(int Number, string? Name, long Categories, int Quality);
 
 /// <summary>What a shop offers today: the item codes in list order, and the prices the listing showed for the first four.</summary>
-public sealed record ShopStock(IReadOnlyList<int> Codes, IReadOnlyList<int> ListedPrices);
+/// <param name="Codes">The codes listed: the game's own, then the played mods' new items (<see cref="ModStock"/>).</param>
+/// <param name="ListedPrices">The prices the listing showed for the first four (the game's items: the mods' come after them).</param>
+/// <param name="GameCount">How many of <paramref name="Codes"/> are the game's own items (−1: all of them): only those fill the
+/// listing array the original keeps (DS:86A2), so its stale entries stay what they would be without the mods.</param>
+public sealed record ShopStock(IReadOnlyList<int> Codes, IReadOnlyList<int> ListedPrices, int GameCount = -1)
+{
+    /// <summary>How many of the codes are the game's own items, which the listing array holds.</summary>
+    public int GameCodes => GameCount < 0 ? Codes.Count : GameCount;
+}
 
 /// <summary>
 /// Buying and selling (the barter screen's rules): shop quality, the quality of the goods,
@@ -135,7 +143,11 @@ public static class Trading
         // C: all terms are 32-bit longs with C's truncating division; value is the signed list word (+0x2C), rarity a signed char (+0x27).
         long value = (short)d.Value;
         long quality = OfferedQuality(s, shop, code);
-        var (rarity, extra) = LocalAdjustments(s, (sbyte)d.Rarity);
+        // Not in the original: a mod's new item's flag-8 quality comes from a fixed roll, not the generator (SHOPS-1, design §4.3), so
+        //   drawing, scrolling to or buying its line draws nothing
+        var (rarity, extra) = code >= Characters.EquippedItem.FirstNewItem && d.NewItem is { } rules
+            ? LocalAdjustments(s, (sbyte)d.Rarity, () => (int)(ModStock.Roll(s, ShopKinds.Of(shop.Number, shop.Categories, s.CurrentCard) ?? "", rules.Id, "price") % 10))
+            : LocalAdjustments(s, (sbyte)d.Rarity);
         quality += extra;
         var price = value * quality * 2 / 25;
         if (s.CurrentLocation != GameState.Wilderness)
@@ -188,7 +200,7 @@ public static class Trading
     /// </summary>
     // orig: the location block price-to-buy R032+0x192E and price-to-sell R032+0x1B26 each contain: flags & 2, else flags & 0x41, else flags & 8 → q += roll-below(10)
     // C: the two first tests are separate else-if arms with the same effect (rarity += 3); kept as one condition.
-    private static (long Rarity, int ExtraQuality) LocalAdjustments(GameState s, long rarity)
+    private static (long Rarity, int ExtraQuality) LocalAdjustments(GameState s, long rarity, Func<int>? fixedRoll = null)
     {
         if (s.CurrentLocation == GameState.Wilderness)
         {
@@ -199,7 +211,7 @@ public static class Trading
         {
             return (rarity + 3, 0);
         }
-        return (flags & 8) != 0 ? (rarity, s.Random.Below(10)) : (rarity, 0);
+        return (flags & 8) != 0 ? (rarity, fixedRoll is null ? s.Random.Below(10) : fixedRoll()) : (rarity, 0);
     }
 
     /// <summary>The city size in a city, 2 elsewhere.</summary>
@@ -261,6 +273,25 @@ public static class Trading
     }
 
     /// <summary>
+    /// The chance in % that a shop stocks <paramref name="code"/> on row <paramref name="row"/> of the stock table (city size − 1),
+    /// with the item's rarity adjusted by the quality offered, as <see cref="ShopHasItem"/> adjusts it; no draw.
+    /// </summary>
+    // Not in the original: the chance a mod's new item "by chance" is in stock (ModStock), from the game's own table and adjustment.
+    public static int StockChanceFor(GameState s, Shop shop, int code, int row) =>
+        StockChanceOf(row, (sbyte)s.Item(code).Rarity, OfferedQuality(s, shop, code));
+
+    /// <summary>
+    /// The stock table's chance in % for row <paramref name="row"/> (city size − 1, 0..9) and an item of <paramref name="rarity"/>
+    /// offered at <paramref name="offeredQuality"/>: rarer below quality 23, commoner above 26 and above 29, as the game adjusts it.
+    /// </summary>
+    // Not in the original: the chance the Workshop shows for a mod's new item, and ModStock's.
+    public static int StockChanceOf(int row, int rarity, int offeredQuality)
+    {
+        rarity += offeredQuality < 0x17 ? 1 : offeredQuality > 0x1D ? -2 : offeredQuality > 0x1A ? -1 : 0;
+        return StockChance(Math.Clamp(row, 0, 9), Math.Clamp(rarity, 0, 11));
+    }
+
+    /// <summary>
     /// The day's stock: the generator is seeded with the city's ordinal + the party seed in a
     /// city (party seed + location elsewhere), item codes 0..199 are tested in order, and the
     /// clock reseeds the generator afterwards. The first four goods are priced while listing
@@ -291,12 +322,16 @@ public static class Trading
             }
             codes.Add(code);
         }
+        // Not in the original: the played mods' new items this shop sells, after the game's own and before the clock reseeds the
+        //   generator; ModStock draws nothing, so the game's stock, its four prices and the generator stay as without the mods
+        var gameCount = codes.Count;
+        codes.AddRange(ModStock.For(s, shop));
         // C: srand((unsigned)time(0)) after the listing; the clock is injected (no clock: the generator keeps its state).
         if (s.ClockSeed is { } clock)
         {
             s.Random.Seed(clock());
         }
-        return new ShopStock(codes, prices);
+        return new ShopStock(codes, prices, gameCount);
     }
 
     // ---- buying and selling ---------------------------------------------------------

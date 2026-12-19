@@ -1,9 +1,24 @@
-// A new item (docs/modding/DATA-MODS.md "New items"): the pilgrim's badge, which the old pilgrim gives a party that has made the
-// pilgrimage to three shrines. It is named by an id of the mod's own, the mod's id then a name.
-// "standIn" is the game item it stands for: the iron spike (item:60), an ordinary item the game never tests by its number. The badge
-// takes the spike's type and kind bits, so it behaves in play as a spike does, under its own name, value and weight; a saved game
-// holds the spike in its place, so the original game (or this one without the mod) loads it, and finds an iron spike in the pack.
-// It keeps the spike's weight (1); "notTraded": a keepsake, which no merchant buys.
+// New items (docs/MODS.md "New items", docs/modding/DATA-MODS.md "New items"), each named by an id of the mod's own, the mod's id
+// then a name, and saying what it is: its "kind" (and for a weapon, ammunition, armour or a shield its category). The kind decides
+// how the game treats the item, and the game item a saved game holds in its place (the kind's plain item), so the original game (or
+// this one without the mod) loads the game and finds that plain item in the pack; with the mod, the new item comes back.
 {
-  "wayside-shrine:pilgrim-badge": { "standIn": "item:60", "name": "Pilgrim's badge", "shortName": "Badge", "value": 8, "notTraded": true }
+  // The pilgrim's badge, which the old pilgrim gives a party that has made the pilgrimage to three shrines: a trinket, carried and of
+  // no use in a battle (saved games hold an iron spike in its place). It weighs what the spike weighs (1); "notTraded": a keepsake,
+  // which no merchant buys.
+  "wayside-shrine:pilgrim-badge": { "kind": "trinket", "name": "Pilgrim's badge", "shortName": "Badge", "value": 8, "notTraded": true },
+
+  // A pilgrim's staff: a polearm (fought with the Polearms skill; saved games hold a short spear in its place) with fighting numbers
+  // of its own, modest ones: two hands, a quick blow (45), little damage (5) that hardly pierces armour (1), easy to use (least skill
+  // 8, least strength 14; blows hit harder above Strength 30). It is drawn in a battle as the game's quarterstaff ("animation").
+  // Shops sell it "by chance" (the game's own chance by the city's size and its rarity, 7: an uncommon thing) at the artificers'
+  // guild and a monastery's clerk, two of the shops that deal in polearms and would sell a staff: about two guilds in five in a
+  // middling city (size 5), most in a large one, one in seven in a small one, and a monastery's clerk only now and then (the
+  // game's chance outside cities is low); the answer is the same on every visit of a game, as the game's own stock.
+  "wayside-shrine:pilgrims-staff": {
+    "kind": "weapon", "category": "polearm", "name": "Pilgrim's staff", "shortName": "Staff", "value": 12, "weight": 6, "rarity": 7,
+    "hands": 2, "blowTime": 45, "damage": 5, "penetration": 1, "leastSkill": 8, "leastStrength": 14, "fullStrength": 30,
+    "animation": "item:22",
+    "shops": { "stock": "chance", "at": [ "artificer", "monastery" ] }
+  }
 }

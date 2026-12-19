@@ -339,7 +339,7 @@ public sealed partial class TacticalBattle
                 }
                 if (c.MissileWeapon is >= 0x17 and <= 0x1A)
                 {
-                    DropRecoverable(c.MissileWeapon, c.MissileQuality);
+                    DropRecoverable(c.MissileWeapon, c.MissileQuality, c.MissileWeaponCode);
                 }
                 // The draw is always made: 70% of arrows and quarrels can be picked up afterwards.
                 if (Scaled(10) < 7)

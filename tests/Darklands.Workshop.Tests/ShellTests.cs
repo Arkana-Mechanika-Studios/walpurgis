@@ -178,6 +178,67 @@ public sealed class ShellTests
         });
     }
 
+    /// <summary>
+    /// WSUI-13: the problems panel and the Overview say when Check last ran; once the mod changes after it they add "changes since"
+    /// with "Check again", which checks the mod again. Before any Check the panel says "not checked yet".
+    /// </summary>
+    [Fact]
+    public async Task ThePanelAndTheOverviewSayWhenCheckRanAndOfferToCheckAgainAfterAChange()
+    {
+        if (GameFolder.Files is not { } files)
+        {
+            return;
+        }
+        await InTempFolder("dl-shell-check-time", async root =>
+        {
+            await WorkshopWindowTests.Session.Value.Dispatch(() =>
+            {
+                var shell = Shell(files.Root, root, out var window);
+                try
+                {
+                    shell.NewMod(Path.Combine(root, "mods", "timed"));
+                    Assert.Equal("not checked yet", shell.ProblemsPanel.CountWords);
+                    Assert.Equal("", shell.ProblemsPanel.CheckTimeWords);
+                    Assert.False(shell.ProblemsPanel.OffersCheckAgain);
+
+                    var before = DateTime.Now;
+                    shell.Check();
+                    Assert.Matches(@"^Check ran at \d\d:\d\d$", shell.ProblemsPanel.CheckTimeWords);
+                    Assert.InRange(shell.Project!.CheckedAt!.Value, before, DateTime.Now);
+                    Assert.False(shell.ProblemsPanel.OffersCheckAgain);
+                    Assert.Contains(Texts(shell), t => t.StartsWith("Check ran at ", StringComparison.Ordinal));
+
+                    // a change after it: "changes since" and Check again, on the panel and on the Overview
+                    shell.Show(ShellPart.KindKey("enemy"));
+                    shell.Records.ShowRecord(7);
+                    Assert.Null(shell.Records.SetField("attributeStrength", "26"));
+                    Assert.Matches(@"^Check ran at \d\d:\d\d · changes since:$", shell.ProblemsPanel.CheckTimeWords);
+                    Assert.True(shell.ProblemsPanel.OffersCheckAgain);
+                    shell.Show(ShellPart.OverviewKey);
+                    Assert.Contains(Texts(shell), t => t.Contains("the problems listed may be out of date", StringComparison.Ordinal));
+                    var again = Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(shell.ProblemsPanel).OfType<Button>()
+                        .Single(b => Tips.WordsOf(b) == "Check again");
+                    Assert.Equal(Tips.CheckAgain, ToolTip.GetTip(again));
+
+                    // Check again: the mod is saved and checked, nothing changed since
+                    again.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                    Assert.False(shell.Project.Dirty);
+                    Assert.False(shell.Project.ChangedSinceCheck);
+                    Assert.False(shell.ProblemsPanel.OffersCheckAgain);
+                    Assert.Matches(@"^Check ran at \d\d:\d\d$", shell.ProblemsPanel.CheckTimeWords);
+                }
+                finally
+                {
+                    window.Close();
+                }
+            }, CancellationToken.None);
+        });
+
+        // the words of every text block shown in the shell
+        static List<string> Texts(ModShell shell) =>
+            [.. Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(shell).OfType<TextBlock>().Select(t => t.Text ?? "")];
+    }
+
     // ---- WSUI-6: change marks and the undo history ----
 
     [Fact]

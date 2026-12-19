@@ -14,6 +14,10 @@ public sealed record ItemDefinition(int Code, string Name, string ShortName, int
 {
     /// <summary>Shops neither sell nor buy the item (quest items, relics ...).</summary>
     public bool CannotBeTraded => (TradeFlags & 0x80) != 0;
+
+    /// <summary>A mod's new item's own rules (its id, its own combat numbers), or null for every game item (release 1.3).</summary>
+    // Not in the original: the 1.3 mods' new items.
+    public NewItemRules? NewItem { get; init; }
 }
 
 /// <summary>Item kind bits the rules test.</summary>

@@ -61,8 +61,8 @@ value each one gets:
   formula keeps at least one ingredient; a saint's least Divine Favor may not be above its most. The check takes the
   record as the mod leaves it: the game's values with the mod's changes.
 * **New items only.** An id must be one of the game's own records, except a mod's new item in `records/items.json`: an
-  id of the mod's own (`wayside-shrine:pilgrim-badge`) with a stand-in, one of the game's items whose type and kinds it
-  keeps ([MODS.md](../MODS.md#new-items)). A mod cannot add a city, a place or any other record.
+  id of the mod's own (`wayside-shrine:pilgrim-badge`) with a kind, which sets its type and kinds, and for a weapon or armour
+  its own fighting numbers ([MODS.md](../MODS.md#new-items)). A mod cannot add a city, a place or any other record.
 * **Two mods setting the same field** conflict (since 1.3, mod spec §6.2, D4): the later one is not played, unless it names
   the earlier in its `loadAfter` or `requires`; then its value wins, and the game's log says which mod's value was replaced.
 * **The check.** When the game starts with a mod, it checks the files first. A mistake (an unknown field, a value out of
@@ -76,7 +76,9 @@ records, the game reads its files exactly as before.
 
 From `DARKLAND.LST`. A saved game keeps, for each stack in a pack, the item's number and copies of its type and weight;
 shops' stock and some events also hold item numbers. A mod may change every field here but the words and the unnamed words
-(`records/items.json`).
+(`records/items.json`). A weapon's or armour's fighting numbers (blow time, damage, protection …) are not fields of the item:
+they belong to its type, in the program's weapon tables, and a mod cannot change them for the game's own items; a mod's
+[new weapon or armour](../MODS.md#new-items) has numbers of its own.
 
 | Name | Field | Range | A change takes effect |
 |------|-------|-------|-----------------------|
@@ -87,7 +89,7 @@ shops' stock and some events also hold item numbers. A mod may change every fiel
 | `tradeBits` | Trade bits: 0x80 means shops neither sell nor buy it | 0 to 255 | at once |
 | `weight` | Weight | 0 to 255 | at once; packs keep a copy |
 | `quality` | Quality: the default quality | 0 to 255 | at once |
-| `rarity` | Rarity: how rarely shops stock it | 0 to 255 | at once |
+| `rarity` | Rarity: how rarely shops stock it (also the chance a shop stocks a mod's new item sold "by chance") | 0 to 255 | at once |
 | `value` | Value: the base price | -32768 to 32767 | at once |
 | `unnamed1` | Unnamed word 1 | 0 to 65535 | not known yet |
 | `unnamed2` | Unnamed word 2 | 0 to 65535 | not known yet |

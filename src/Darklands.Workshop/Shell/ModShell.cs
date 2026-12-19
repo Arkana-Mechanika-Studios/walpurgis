@@ -78,6 +78,7 @@ internal sealed class ModShell : UserControl
         _toolbar = Toolbar();
         Content = Build();
         _problems.GoTo += GoTo;
+        _problems.CheckAgain += () => Check();
         AddHandler(KeyDownEvent, OnKey, Avalonia.Interactivity.RoutingStrategies.Bubble);
         Refresh();
         Show(ShellPart.KindKey("item"));
@@ -349,7 +350,7 @@ internal sealed class ModShell : UserControl
         Content = new Border
         {
             Margin = new Thickness(28, 22),
-            Child = OverviewPage.Build(Project!, Records, Parts, _listing, _found, _checked, Show),
+            Child = OverviewPage.Build(Project!, Records, Parts, _listing, _found, _checked, Show, () => Check()),
         },
     };
 
@@ -467,6 +468,8 @@ internal sealed class ModShell : UserControl
         Tips.Set(_check, Tips.Check(mod));
         Tips.Set(_try, Tips.Try(mod, pageHasTry));
         Tips.Set(_pack, Tips.Pack(mod));
+        // when Check last ran, and whether the mod changed since (WSUI-13)
+        _problems.ShowCheckTime(Project?.CheckedAt, Project?.ChangedSinceCheck == true);
         var (m, w, _) = _problems.Counts;
         _checkPill.IsVisible = m + w > 0;
         _checkCount.Text = (m > 0 ? m : w).ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -512,6 +515,7 @@ internal sealed class ModShell : UserControl
             var parts = report.Messages.Select(m => m.Place?.Part).ToHashSet();
             _found = wholeMod ? report.Problems : [.. _found.Where(f => !parts.Contains(f.Place?.Part)), .. report.Problems];
             _checked = true;
+            Project?.MarkChecked(DateTime.Now);
             Records.Problems = _found;
             _problems.Show(_found, _checked);
             if (_found.Any(p => p.Level is MessageLevel.Mistake or MessageLevel.Warning))

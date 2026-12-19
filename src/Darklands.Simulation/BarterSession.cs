@@ -54,7 +54,9 @@ public sealed class BarterSession(GameState state, int shop, string? name, long 
     public ShopStock ListStock()
     {
         Stock = Trading.Stock(state, Shop);
-        for (var i = 0; i < Stock.Codes.Count && i < listing.Length; i++)
+        // Not in the original: only the game's own codes (the mods' new items come after them), so the stale entries a short list leaves
+        //   are the ones the game alone would leave
+        for (var i = 0; i < Stock.GameCodes && i < listing.Length; i++)
         {
             listing[i] = Stock.Codes[i];
         }

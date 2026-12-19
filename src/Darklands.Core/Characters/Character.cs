@@ -47,8 +47,29 @@ public enum CharacterStatus
 }
 
 /// <summary>An equipped item: its item type and quality; type -1 means nothing equipped.</summary>
-public readonly record struct EquippedItem(int Type, int Quality)
+/// <param name="Type">The item's type (−1: nothing), as the member record keeps it.</param>
+/// <param name="Quality">The item's quality.</param>
+/// <param name="NewCode">
+/// A mod's new item equipped: its number (200 and up), so a new sword and a game dagger of one type and quality in a pack are never
+/// taken for each other and the battle reads the sword's own numbers (KINDS-Q2). 0 for a game item (or nothing): what every slot holds
+/// in a game without new items. Memory only: the member record keeps type and quality as the 1992 game does; a saved game's companion
+/// file keeps the number (<c>"equipped"</c>).
+/// </param>
+// Not in the original: NewCode (the 1.3 mods' new items).
+public readonly record struct EquippedItem(int Type, int Quality, int NewCode = 0)
 {
+    /// <summary>The number a slot holds for an equipped stack: its item's number when it is a mod's new item, else 0.</summary>
+    public static int NewCodeOf(ItemStack stack) => (stack.Code & 0xFFF) >= FirstNewItem ? stack.Code & 0xFFF : 0;
+
+    /// <summary>The first number of a mod's new item: the game's list has 200 items.</summary>
+    public const int FirstNewItem = 200;
+
+    /// <summary>
+    /// Whether <paramref name="stack"/> is the item this slot holds, by type and quality as the game compares them, and for a new item
+    /// also by its number; a slot holding a game item takes only the game's stacks. Without new items in a pack this is the game's test.
+    /// </summary>
+    public bool IsStack(ItemStack stack) => stack.Type == Type && stack.Quality == Quality && NewCodeOf(stack) == NewCode;
+
     public static EquippedItem None => new(-1, 25);
 
     public bool IsEmpty => Type < 0;

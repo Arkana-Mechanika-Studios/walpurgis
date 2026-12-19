@@ -13,9 +13,14 @@ public sealed class Battle
         Tables = tables;
         Random = random;
         Combatants = [.. Enumerable.Range(0, Combatant.Count).Select(i => new Combatant(i))];
+        Numbers = new ItemNumbers(this);
     }
 
     public CombatTables Tables { get; }
+
+    /// <summary>The numbers an equipped item fights with: the tables' by type for a game item, a mod's new item's own (KINDS-Q2).</summary>
+    // Not in the original: the 1.3 mods' new items; for the game's items it reads the tables exactly as before.
+    public ItemNumbers Numbers { get; }
 
     public IRandomSource Random { get; }
 

@@ -225,9 +225,9 @@ public sealed class ModCardCheckTests
                 Assert.NotNull(template);
                 Assert.Contains("mod-wayside-shrine-card-366-saint =", template, StringComparison.Ordinal);
                 Assert.DoesNotContain(item, template, StringComparison.Ordinal);
-                // the cards' and lines' 56 texts, the pilgrim's badge's name and short name (1.3 R5), the road robbers' name (1.3 R5a) and St. Wayfarer's
+                // the cards' and lines' 56 texts, the pilgrim's badge's and the pilgrim's staff's name and short name (1.3 R5, kinds), the road robbers' name (1.3 R5a) and St. Wayfarer's
                 //   name, short name and description (1.3 R5b), the pilgrim's draught's name and short name and its three formulae's (1.3 R5c)
-                Assert.Contains(window.Status, l => l.StartsWith("Copied 70 text key(s) in English", StringComparison.Ordinal));
+                Assert.Contains(window.Status, l => l.StartsWith("Copied 72 text key(s) in English", StringComparison.Ordinal));
                 Assert.Contains("mod-wayside-shrine-formula-pilgrims-draught-1-name = Pilgrim's draught", template, StringComparison.Ordinal);
                 Assert.Contains("mod-wayside-shrine-saint-travellers-patron-name = St. Wayfarer", template, StringComparison.Ordinal);
                 Assert.Contains("mod-wayside-shrine-enemy-road-robbers-name = Road robber", template, StringComparison.Ordinal);

@@ -114,12 +114,12 @@ public sealed class NewPotionFormTests
                 var text = File.ReadAllText(Path.Combine(folder, "records", "formulae.json"));
                 Assert.Contains("\"wayside-shrine:pilgrims-sunfire\": { \"base\": \"item:101\", \"name\": \"Pilgrim's sunfire\"", text, StringComparison.Ordinal);
                 Assert.Contains(project.ChangeList(withGameValues: false), l => l.StartsWith("new potion \"wayside-shrine:pilgrims-sunfire\"", StringComparison.Ordinal));
-                // the layer the page tries: an item after the mod's badge and draught (201, 202), its formulae after the draught's (69 to 71)
+                // the layer the page tries: an item after the mod's badge, staff and draught (200 to 202), its formulae after the draught's (69 to 71)
                 var layered = project.Layered;
-                Assert.Equal((202, 69), (layered.NewRecordCode("item", potion.Id), layered.NewRecordCode("formula", potion.Id)));
-                Assert.Equal(("Pilgrim's sunfire", "Sunfire", 40), (layered.World.Items.Items[202].Name, layered.World.Items.Items[202].ShortName, layered.World.Items.Items[202].Value));
+                Assert.Equal((203, 69), (layered.NewRecordCode("item", potion.Id), layered.NewRecordCode("formula", potion.Id)));
+                Assert.Equal(("Pilgrim's sunfire", "Sunfire", 40), (layered.World.Items.Items[203].Name, layered.World.Items.Items[203].ShortName, layered.World.Items.Items[203].Value));
                 Assert.Equal((70, "Pilgrim's sunfire, strong", 33), (layered.Formulas[70].Index, layered.Formulas[70].Name, layered.Formulas[70].MysticNumber));
-                Assert.Equal(Sunburst, layered.World.PotionOrigin(202));
+                Assert.Equal(Sunburst, layered.World.PotionOrigin(203));
                 // the translation template holds the potion's texts, as an item and as formulae
                 var template = project.TextKeyTemplate();
                 Assert.Contains("mod-wayside-shrine-item-pilgrims-sunfire-name = Pilgrim's sunfire", template, StringComparison.Ordinal);

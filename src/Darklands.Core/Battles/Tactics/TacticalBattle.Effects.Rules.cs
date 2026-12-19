@@ -157,12 +157,12 @@ public sealed partial class EffectField
                         var d = Battle.RollOneTo(8) + (lvl + 2) * 2;
                         if (c.ArmourType[0] != -1)
                         {
-                            WearItem(i, c.ArmourType[0], (byte)c.ArmourQuality[0], d);
+                            WearItem(i, c.ArmourType[0], (byte)c.ArmourQuality[0], d, c.ArmourCode[0]);
                             c.ArmourQuality[0] = (sbyte)(c.ArmourQuality[0] - d);
                         }
                         if (c.ArmourType[1] != -1)
                         {
-                            WearItem(i, c.ArmourType[1], (byte)c.ArmourQuality[1], d);
+                            WearItem(i, c.ArmourType[1], (byte)c.ArmourQuality[1], d, c.ArmourCode[1]);
                             c.ArmourQuality[1] = (sbyte)(c.ArmourQuality[1] - d);
                         }
                         if (c.ArmourQuality[0] <= 0 || c.ArmourType[0] == -1)
@@ -269,8 +269,8 @@ public sealed partial class EffectField
             if (dmg >> 2 > 0)
             {
                 dmg >>= 2;
-                WearItem(i, c.ArmourType[0], (byte)c.ArmourQuality[0], dmg);
-                WearItem(i, c.ArmourType[1], (byte)c.ArmourQuality[1], dmg);
+                WearItem(i, c.ArmourType[0], (byte)c.ArmourQuality[0], dmg, c.ArmourCode[0]);
+                WearItem(i, c.ArmourType[1], (byte)c.ArmourQuality[1], dmg, c.ArmourCode[1]);
                 c.ArmourQuality[0] = (sbyte)(c.ArmourQuality[0] - dmg);
                 c.ArmourQuality[1] = (sbyte)(c.ArmourQuality[1] - dmg);
                 DropWornOut(i);
@@ -346,26 +346,32 @@ public sealed partial class EffectField
                 // (worn down with it by WearItem) are thrown away with it.
                 // (FixWornArmourSplitOff: WearItem splits the worn piece off its stack first, so only that piece is of this quality.)
                 // Decision: fix, battle Q5 (overnight authority, 2026-12-14): a data-safety fix in every rule set.
-                while (Attacks.ConsumeItem(Battle, i, (byte)c.ArmourType[k], (byte)c.ArmourQuality[k]) != -1)
+                // Not in the original: a mod's new armour throws away its own stacks, not a game armour's of its type (KINDS-Q2)
+                while (Attacks.ConsumeItem(Battle, i, (byte)c.ArmourType[k], (byte)c.ArmourQuality[k], c.ArmourCode[k]) != -1)
                 {
                 }
                 c.ArmourType[k] = -1;
+                c.ArmourCode[k] = 0;
                 c.ArmourValue[k] = 0;
                 c.ArmourQuality[k] = 0x19;
             }
         }
     }
 
-    /// <summary>The first carried item of type <paramref name="code"/> and quality <paramref name="quality"/> loses <paramref name="amount"/> quality.</summary>
+    /// <summary>
+    /// The first carried item of type <paramref name="code"/> and quality <paramref name="quality"/> loses <paramref name="amount"/>
+    /// quality; <paramref name="newCode"/>: the worn slot's new item's number (its own stacks alone wear, KINDS-Q2), 0 for a game item.
+    /// </summary>
     // orig: R019+0x0968 (1EF8:0968) matched
     // C: the type is compared as an int with the item's unsigned byte (a type of −1 never matches); the quality is an
     // unsigned byte compare and subtraction.
-    private void WearItem(int i, int code, byte quality, int amount)
+    private void WearItem(int i, int code, byte quality, int amount, int newCode)
     {
         var items = Battle[i].Items;
         for (var k = 0; k < items.Count; k++)
         {
-            if ((byte)items[k].Type == code && (byte)items[k].Quality == quality)
+            // Not in the original: the number test (Attacks.IsItem); without new items in the pack, the original's type and quality test
+            if ((byte)items[k].Type == code && Attacks.IsItem(items[k], (byte)code, quality, newCode))
             {
                 // Not in the original: battle Q5 (B-8e79e5, B-fd2f1c), the data-safety fix FixWornArmourSplitOff: the worn piece
                 //   is split off its stack before it wears, so the identical spares keep their quality (and DropWornOut, which

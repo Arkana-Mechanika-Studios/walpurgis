@@ -413,29 +413,45 @@ formula 12 cheaper, with four ingredients, and St. Edward the Confessor's feast 
 
 ## New items
 
-A mod can add items of its own, in `records/items.json`: each is one of the game's items, its stand-in, under the mod's
-own name and fields. It keeps the stand-in's type and kinds (a new item standing in as a dagger fights as a dagger):
+A mod can add items of its own, in `records/items.json`. Each says what it is, its **kind** (a trinket, a tool, a light, an
+instrument, a mount, a weapon, ammunition, armour or a shield, with a category for the fighting kinds): the game treats it
+as it treats items of that kind, and a saved game holds the kind's plain game item in its place, so the game loads without
+the mod. A weapon fights with numbers of its own, an armour protects with its own, and shops may sell it:
 
 ```json
-// records/items.json of the wayside shrine: the pilgrim's badge
+// records/items.json of the wayside shrine: the pilgrim's badge, and a staff sold by chance at two kinds of shop
 {
-  "wayside-shrine:pilgrim-badge": { "standIn": "item:60", "name": "Pilgrim's badge", "shortName": "Badge", "value": 8, "notTraded": true }
+  "wayside-shrine:pilgrim-badge": { "kind": "trinket", "name": "Pilgrim's badge", "shortName": "Badge", "value": 8, "notTraded": true },
+  "wayside-shrine:pilgrims-staff": {
+    "kind": "weapon", "category": "polearm", "name": "Pilgrim's staff", "shortName": "Staff", "value": 12, "weight": 6, "rarity": 7,
+    "hands": 2, "blowTime": 45, "damage": 5, "penetration": 1, "leastSkill": 8, "leastStrength": 14, "fullStrength": 30,
+    "animation": "item:22",
+    "shops": { "stock": "chance", "at": [ "artificer", "monastery" ] }
+  }
 }
 ```
 
-* **The id** is the mod's id, a colon, and a name of lower-case letters, digits and `-`. `standIn` and `name` are required;
-  `shortName`, `value`, `weight`, `quality`, `rarity` and `notTraded` are the stand-in's when not written.
-* **Not every item can stand in**: the ropes, the lockpick, the horse, the ingredients, the potions, the guilds' papers,
-  the quest items and the relics are tested by their number, so the check refuses them (the Workshop greys them, with
-  the reason).
-* **Cards give it by its id**: `{ "giveItem": "wayside-shrine:pilgrim-badge" }`, and test it with `has`. Shops never stock
-  a new item and loot never draws one.
+* **The id** is the mod's id, a colon, and a name of lower-case letters, digits and `-`. `kind` (with its category) and
+  `name` are required; `shortName`, `value`, `weight`, `quality`, `rarity` and `notTraded` are the plain item's when not
+  written.
+* **A weapon's numbers** (`hands`, `blowTime`, `damage`, `penetration`, `leastSkill`, `leastStrength`, `fullStrength`, and
+  `reload` for a missile weapon) are all required, each in a range the check gives; `animation` borrows a game weapon's
+  battle picture of the same category. **An armour** gives its `protection`. A shield and ammunition have none.
+* **Sold in shops**: `"shops"` with `"stock": "always"` or `"chance"` (the game's own chance by city size and rarity), the
+  kinds of shop that sell it (only those that deal in its kind), and optionally the cities. Whether a shop has it is fixed
+  for a whole game, as the game's own stock, and never moves the game's dice; a mod added to a game under way stocks its
+  items as if it had always been there.
+* **Cards give it by its id**: `{ "giveItem": "wayside-shrine:pilgrim-badge" }`, and test it with `has`. Loot never draws
+  a new item.
 * **55 at most** in all the played mods (numbered 200 on, in load order).
-* **A saved game** holds the stand-in, and its companion file where the new item was: loaded without the mod, the badge
-  is an iron spike; with it, the badge is back.
+* **A saved game** holds the plain item, and its companion file where the new item was (in a pack, a slot, a store, loot):
+  loaded without the mod, the badge is an iron spike; with it, the badge is back.
+* **Older mods** name a game item with `"standIn"` instead of a kind: they load exactly as before (the item takes that
+  item's kind and numbers, and saved games hold that item); the Workshop writes the kind when it saves them.
 
-The example is the wayside shrine's pilgrim's badge, which the pilgrim gives when the pilgrimage is done.
-[MODS.md](../MODS.md#new-items) has every field and rule; in the Workshop, the sidebar's **New in this mod › Items** lists the mod's new items.
+The example is the wayside shrine's pilgrim's badge, which the pilgrim gives when the pilgrimage is done, and its pilgrim's
+staff. [MODS.md](../MODS.md#new-items) has every field and rule, the kinds and their plain items, the fighting numbers with
+the game's own, and the kinds of shop; in the Workshop, the sidebar's **New in this mod › Items** lists the mod's new items.
 
 ## New enemy types
 
@@ -569,7 +585,7 @@ of that square is shown below it, and *New game at this place* starts a game wit
 
 A saved game stays in the original format. A new card is never written into the `.SAV`; its `savesAs` card is. Beside it,
 `DKSAVE<n>.MODS.JSON` records the mods, the real card numbers, which kinds of record each mod changes, each mod's own state,
-where its new items are (the `.SAV` holds their stand-ins), who knows its new saints and formulae, when its encounters were last met,
+where its new items are (the `.SAV` holds their plain items), who knows its new saints and formulae, when its encounters were last met,
 and the places mods the game was started with (a game started without one keeps the game's places, and is told so). Loaded with its mods, the game goes on where it was;
 loaded without them, a message names the missing mods and the game carries on from the card the `.SAV` names. Nothing breaks.
 A game once played with a mod stays marked, even after the mod is gone.
@@ -578,7 +594,7 @@ A game once played with a mod stays marked, even after the mod is gone.
 
 Data cards cannot yet fight a battle kept on the disk (a card's own battle they can: [MODS.md](../MODS.md#battles)), start
 a card at a date or when time passes, be met on a river trip, in a street at night or in camp (only on the map), add a line on the map or in camp (only on the six ways in), show a mod's [quests](../MODS.md#quests) in the game itself (the Workshop shows
-them), or change the game's own events and place flags. A mod adds items only as [new items](#new-items) with a stand-in, enemy types as [new types](#new-enemy-types) on a
+them), or change the game's own events and place flags. A mod adds items only as [new items](#new-items) of a kind, enemy types as [new types](#new-enemy-types) on a
 game type, saints as [new saints](#new-saints) on a game saint, and formulae as [new potions](#new-potions) on a game potion; it cannot yet add cities, set how many foes a band has, or add places (it [moves and changes](#moving-a-place) the game's own, for new games). A mod's own
 pictures are still pictures of cards only: battle figures and animations of your own come later. A checker for mods
 and a launcher row for mods are planned for release 1.3, the mods release ([SPEC-DRAFT.md](SPEC-DRAFT.md)). If you build the program yourself you can write cards in C#:

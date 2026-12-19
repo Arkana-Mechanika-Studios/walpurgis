@@ -237,6 +237,8 @@ public sealed class SaveFolder(string path)
         if (newItems.Count > 0)
         {
             sav = NewItemSaves.InSave(sav, newItems, stoodIn);
+            // and the new items the characters have equipped, whose numbers ride beside their types in memory only (KINDS-Q2)
+            NewItemSaves.EquippedIn(state, newItems, stoodIn);
         }
         // DIVERGENCE: no original: a mod's new saint is never in the .SAV; the companion file lists who knows it (release 1.3 R5b)
         var knownSaints = new List<KnownNewSaint>();

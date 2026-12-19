@@ -52,16 +52,19 @@ public sealed class NewItemTests
         var game = GameData.For(files);
         var set = ModSet.Load([ModFolders.Read(SampleMod())], game: game);
         Assert.True(set.Cards.HasModCards, string.Join("\n", set.Log));
-        Assert.Contains(set.Log, l => l.Contains($"adds 1 new item(s): {Badge} (200)"));
+        Assert.Contains(set.Log, l => l.Contains($"adds 2 new item(s): {Badge} (200), wayside-shrine:pilgrims-staff (201)"));
         var layer = GameData.With(files, set.Records);
         Assert.Equal(200, layer.NewItemCode(Badge));
         Assert.Equal(Badge, layer.NewItem(200)!.Item.Id);
         Assert.Null(layer.NewItem(199));
 
-        // the badge, then the sample's pilgrim's draught (a new potion is a new item too, 1.3 R5c: 201)
+        // the badge and the staff, then the sample's pilgrim's draught (a new potion is a new item too, 1.3 R5c: 202)
         var items = layer.World.Items.Items;
-        Assert.Equal(202, items.Count);
-        Assert.Equal("Pilgrim's draught", items[201].Name);
+        Assert.Equal(203, items.Count);
+        Assert.Equal("Pilgrim's staff", items[201].Name);
+        // rarity 7 (SHOPS-Q10): by the game's chance, about two artificers' guilds in five in a middling city have it
+        Assert.Equal(7, items[201].Rarity);
+        Assert.Equal("Pilgrim's draught", items[202].Name);
         Assert.Equal(200, game.World.Items.Items.Count);
         var spike = items[IronSpike];
         var badge = items[200];
@@ -93,13 +96,13 @@ public sealed class NewItemTests
     [InlineData("""{ "m:thing": { "standIn": "item:180", "name": "Thing" } }""", "m:thing standIn", "an empty slot")]
     [InlineData("""{ "m:thing": { "standIn": "item:200", "name": "Thing" } }""", "m:thing standIn", "item:0 to item:199")]
     [InlineData("""{ "m:thing": { "standIn": 60, "name": "Thing" } }""", "m:thing standIn", "as \"item:60\"")]
-    [InlineData("""{ "m:thing": { "standIn": "item:60", "name": "Thing", "type": 3 } }""", "m:thing type", "takes its stand-in's type")]
+    [InlineData("""{ "m:thing": { "standIn": "item:60", "name": "Thing", "type": 3 } }""", "m:thing type", "a new item's kind sets its type")]
     [InlineData("""{ "m:thing": { "standIn": "item:60", "name": "A name longer than twenty" } }""", "m:thing name", "20 at most")]
     [InlineData("""{ "m:thing": { "standIn": "item:60", "name": "Thing", "shortName": "Much too long" } }""", "m:thing shortName", "10 at most")]
     [InlineData("""{ "m:thing": { "standIn": "item:60", "name": "Thing", "weight": 300 } }""", "m:thing weight", "0 to 255")]
     [InlineData("""{ "m:thing": { "standIn": "item:60", "name": "Thing", "notTraded": 1 } }""", "m:thing notTraded", "must be true")]
     [InlineData("""{ "m:thing": { "standIn": "item:60", "name": "Thing", "colour": 1 } }""", "m:thing colour", "has no field")]
-    [InlineData("""{ "m:thing": { "name": "Thing" } }""", "m:thing", "names no stand-in")]
+    [InlineData("""{ "m:thing": { "name": "Thing" } }""", "m:thing", "says not what it is")]
     [InlineData("""{ "m:thing": { "standIn": "item:60" } }""", "m:thing", "has no name")]
     [InlineData("""{ "other:thing": { "standIn": "item:60", "name": "Thing" } }""", "other:thing", "starts with the id of the mod")]
     [InlineData("""{ "m:Thing_1": { "standIn": "item:60", "name": "Thing" } }""", "m:Thing_1", "lower-case")]
@@ -128,7 +131,7 @@ public sealed class NewItemTests
         var files = RecordPatchFiles.Read(mod, game, "m");
         Assert.Empty(files.Findings);
         Assert.Equal([new RecordPatch("item", 20, "value", 99)], files.Patches);
-        Assert.Equal([new NewItem("m:thing", IronSpike, "Thing", Weight: 4)], files.NewItems);
+        Assert.Equal([new NewItem("m:thing", IronSpike, "Thing", Weight: 4) { Kind = new ItemKind(ItemKinds.Trinket) }], files.NewItems);
         RecordPatchFiles.Write(mod, RecordCatalogue.Kind("item")!, files.Patches, files.NewItems);
         var again = RecordPatchFiles.Read(mod, game, "m");
         Assert.Equal(files.Patches, again.Patches);

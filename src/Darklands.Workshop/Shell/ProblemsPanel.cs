@@ -20,11 +20,16 @@ internal sealed class ProblemsPanel : Border
     private readonly TextBlock _hint = new() { FontSize = 12.5, Foreground = B(WorkshopTheme.Helper), VerticalAlignment = VerticalAlignment.Center };
     private readonly ScrollViewer _list;
     private readonly ContentControl _chevron = new() { VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _ran = new() { FontSize = 12.5, Foreground = B(WorkshopTheme.Helper), VerticalAlignment = VerticalAlignment.Center };
+    private readonly Button _again;
     private IReadOnlyList<ShellMessage> _problems = [];
     private bool _checked;
 
     /// <summary>Raised with the problem clicked: the shell goes where it is.</summary>
     public event Action<ShellMessage>? GoTo;
+
+    /// <summary>Raised by "Check again" (WSUI-13): the shell saves and checks the mod.</summary>
+    public event Action? CheckAgain;
 
     public ProblemsPanel()
     {
@@ -32,6 +37,9 @@ internal sealed class ProblemsPanel : Border
         BorderBrush = B(WorkshopTheme.Line);
         BorderThickness = new Thickness(0, 1, 0, 0);
         _list = new ScrollViewer { Content = _lines, MaxHeight = 220, IsVisible = false };
+        Tips.Set(_ran, Tips.CheckRanAt);
+        _again = ShellUi.Link("Check again", () => CheckAgain?.Invoke(), Tips.CheckAgain);
+        _again.IsVisible = false;
         var head = new DockPanel { Height = 34, Margin = new Thickness(14, 0), Background = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.Hand) };
         DockPanel.SetDock(_hint, Dock.Right);
         head.Children.Add(_hint);
@@ -39,7 +47,7 @@ internal sealed class ProblemsPanel : Border
         {
             Orientation = Orientation.Horizontal,
             Spacing = 10,
-            Children = { _chevron, new TextBlock { Text = "Problems", FontSize = 13.5, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center }, _counts },
+            Children = { _chevron, new TextBlock { Text = "Problems", FontSize = 13.5, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center }, _counts, _ran, _again },
         });
         head.PointerPressed += (_, _) => Toggle();
         Tips.Set(head, Tips.ProblemsHead);
@@ -109,6 +117,29 @@ internal sealed class ProblemsPanel : Border
         }
         Chevron();
     }
+
+    /// <summary>The words of <see cref="ShowCheckTime"/> as shown (the tests): "Check ran at 14:06 · changes since:", or "".</summary>
+    public string CheckTimeWords => _ran.Text ?? "";
+
+    /// <summary>"Check again" is offered (the mod changed since the last Check).</summary>
+    public bool OffersCheckAgain => _again.IsVisible;
+
+    /// <summary>
+    /// Says when Check last ran (<paramref name="at"/>, null before any: the counts then say "not checked yet"), and when the mod has
+    /// changed since, offers "Check again" (WSUI-13).
+    /// </summary>
+    public void ShowCheckTime(DateTime? at, bool changedSince)
+    {
+        _ran.Text = CheckTime(at, changedSince);
+        _again.IsVisible = at is not null && changedSince;
+    }
+
+    /// <summary>
+    /// When Check last ran, in words: "" before any Check, "Check ran at 14:06", and "Check ran at 14:06 · changes since:" when the mod
+    /// changed after it (the Overview and the problems panel say it alike; "Check again" follows the colon).
+    /// </summary>
+    public static string CheckTime(DateTime? at, bool changedSince) => at is not { } time ? ""
+        : $"Check ran at {time.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture)}" + (changedSince ? " · changes since:" : "");
 
     private void Chevron() => _chevron.Content = WorkshopIcons.Make(_list.IsVisible ? "chevron-down" : "chevron-right", 14, B(WorkshopTheme.Muted));
 

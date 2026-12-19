@@ -21,7 +21,7 @@ internal static class OverviewPage
     /// <paramref name="go"/>), <paramref name="listing"/> what the last check read, <paramref name="problems"/> its problems.
     /// </summary>
     public static Control Build(RecordsProject project, RecordsView records, IReadOnlyList<ShellPart> parts, IReadOnlyList<string> listing,
-        IReadOnlyList<ShellMessage> problems, bool checkedOnce, Action<string> go)
+        IReadOnlyList<ShellMessage> problems, bool checkedOnce, Action<string> go, Action checkAgain)
     {
         var (name, version, _) = project.About;
         var title = new StackPanel
@@ -41,7 +41,7 @@ internal static class OverviewPage
         // the two columns: what it holds and what is to do; the About form under them
         var columns = new Grid { ColumnDefinitions = new ColumnDefinitions("*,24,*") };
         var holds = Holds(parts, go);
-        var todo = ToDo(project, problems, checkedOnce, go);
+        var todo = ToDo(project, problems, checkedOnce, go, checkAgain);
         Grid.SetColumn(todo, 2);
         columns.Children.Add(holds);
         columns.Children.Add(todo);
@@ -101,7 +101,7 @@ internal static class OverviewPage
     }
 
     // what is still to do before sharing: the About placeholders, changes not saved, the last check
-    private static Control ToDo(RecordsProject project, IReadOnlyList<ShellMessage> problems, bool checkedOnce, Action<string> go)
+    private static Control ToDo(RecordsProject project, IReadOnlyList<ShellMessage> problems, bool checkedOnce, Action<string> go, Action checkAgain)
     {
         var list = new StackPanel { Spacing = 8 };
         void Item(MessageLevel level, string words, Action? act = null, string? actWords = null)
@@ -134,6 +134,12 @@ internal static class OverviewPage
         {
             Item(MessageLevel.Note, "Not checked yet: Check runs the game's own check of the mod's saved files.");
         }
+        else if (project.ChangedSinceCheck)
+        {
+            // WSUI-13: the problems listed are those of the mod as it was then
+            Item(MessageLevel.Warning, ProblemsPanel.CheckTime(project.CheckedAt, changedSince: true) + " the problems listed may be out of date.",
+                checkAgain, "Check again");
+        }
         var mistakes = problems.Count(p => p.Level == MessageLevel.Mistake);
         if (mistakes > 0)
         {
@@ -143,6 +149,11 @@ internal static class OverviewPage
         if (list.Children.Count == 0)
         {
             list.Children.Add(Words("Nothing: the mod is ready to pack and share.", 14, WorkshopTheme.Ok));
+        }
+        if (project.CheckedAt is not null && !project.ChangedSinceCheck)
+        {
+            // WSUI-13: when the problems were found, quietly under the list
+            list.Children.Add(Tips.Set(Words(ProblemsPanel.CheckTime(project.CheckedAt, changedSince: false) + ".", 12.5, WorkshopTheme.Helper), Tips.CheckRanAt));
         }
         return Panel("To do before sharing", list);
     }

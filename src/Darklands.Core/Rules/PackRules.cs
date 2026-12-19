@@ -21,7 +21,8 @@ public static class PackRules
         var m = s.Party.Slot(member);
         var stack = m.Pack[index];
         var flags = s.Item(stack.Code & 0xFFF).Flags;
-        var item = new EquippedItem(stack.Type, stack.Quality);
+        // Not in the original: a mod's new item's number rides beside its type (KINDS-Q2); 0 for a game item
+        var item = new EquippedItem(stack.Type, stack.Quality, EquippedItem.NewCodeOf(stack));
         if ((flags & ItemFlags.HandWeapon) != 0)
         {
             m.Weapon = item;

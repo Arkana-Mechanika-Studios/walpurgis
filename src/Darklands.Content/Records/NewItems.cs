@@ -6,32 +6,68 @@ using Darklands.Content.Formats.World;
 namespace Darklands.Content.Records;
 
 /// <summary>
-/// A new item a mod adds (release 1.3 step R5; design note "R5 decisions", code/local/post-1.0/DESIGN-data-seam-2026-12-10.md), as its
+/// A new item a mod adds (release 1.3 step R5; STANDIN-1, KINDS-Q1; design note DESIGN-kinds-shops-saints-2026-12-18.md §2), as its
 /// <c>records/items.json</c> writes it beside its changes to the game's items:
-/// <code>"wayside-shrine:pilgrim-badge": { "standIn": "item:60", "name": "Pilgrim's badge", "shortName": "Badge", "value": 8, "notTraded": true }</code>
+/// <code>"wayside-shrine:pilgrim-badge": { "kind": "trinket", "name": "Pilgrim's badge", "shortName": "Badge", "value": 8, "notTraded": true }</code>
 /// </summary>
 /// <remarks>
 /// <para>
-/// The item is the game's item <see cref="StandIn"/> under another name: it takes the stand-in's type and kind bits unchanged, so it
-/// behaves in play as the stand-in does (combat tables, armour slots, light, mounts and the character sheet's pictures all read the
-/// type), and a saved game holds the stand-in in its place (the original's format has no room for a new item). The mod sets its name
-/// and short name, and may set its value, weight, default quality, rarity and whether shops trade it; a field it leaves out takes the
-/// stand-in's value (the short name: the name's first ten letters).
+/// The item says what it is by its <see cref="Kind"/> (and for a weapon, ammunition, armour or a shield its category). The kind fixes
+/// the item's type and kind bits, so the game's rules treat it as an item of that kind (the weapon's skill, the armour's slot, a light,
+/// a mount); and the plain game item a saved game holds in its place, <see cref="StandIn"/>, since the 1992 format has room only for
+/// the game's 200 items (<see cref="ItemKinds"/>). The mod sets its name and short name, and may set its value, weight, default
+/// quality, rarity and whether shops trade it; a field it leaves out takes the plain item's (the short name: the name's first ten
+/// letters).
+/// </para>
+/// <para>
+/// A mod written for 1.3.0-rc1 names the game item instead, <c>"standIn": "item:60"</c> (KINDS-Q1): it is read exactly as then (the
+/// item is that game item under another name, and saved games hold that item), and its kind is read from that item's type and bits.
+/// The Workshop, saving such a mod, writes the kind and keeps <c>"standIn"</c> when it is not the kind's plain item, so the saved
+/// games keep the item they already hold.
 /// </para>
 /// <para>Not in the original: the 1.3 mods' new items.</para>
 /// </remarks>
 /// <param name="Id">The item's id, <c>&lt;mod&gt;:&lt;name&gt;</c> (mod spec §5).</param>
-/// <param name="StandIn">The game item it stands for: its type and kind bits, and what a saved game holds in its place.</param>
+/// <param name="StandIn">The game item a saved game holds in its place, whose record (type, kind bits, trade byte) the item copies: the
+/// kind's plain item, or the game item an older mod names.</param>
 /// <param name="Name">The item's name, in the mod's language (20 letters at most); a language pack translates it by <see cref="NewItems.NameKey"/>.</param>
 /// <param name="ShortName">The short name (10 letters at most), or null for the name's first ten letters.</param>
-/// <param name="Value">The base price, or null for the stand-in's.</param>
-/// <param name="Weight">The weight of one, or null for the stand-in's.</param>
-/// <param name="Quality">The default quality, or null for the stand-in's.</param>
-/// <param name="Rarity">How rarely shops would stock it (they never do in 1.3, R5 question 3), or null for the stand-in's.</param>
-/// <param name="NotTraded">Shops neither sell nor buy it (bit 0x80 of the trade byte), or null for the stand-in's.</param>
+/// <param name="Value">The base price, or null for the plain item's.</param>
+/// <param name="Weight">The weight of one, or null for the plain item's.</param>
+/// <param name="Quality">The default quality, or null for the plain item's.</param>
+/// <param name="Rarity">How rarely shops stock it, or null for the plain item's.</param>
+/// <param name="NotTraded">Shops neither sell nor buy it (bit 0x80 of the trade byte), or null for the plain item's.</param>
 public sealed record NewItem(string Id, int StandIn, string Name, string? ShortName = null, int? Value = null, int? Weight = null,
     int? Quality = null, int? Rarity = null, bool? NotTraded = null)
 {
+    /// <summary>
+    /// What the item is (STANDIN-1): its kind and category. Read from the file's <c>"kind"</c>, or for an older mod's record with
+    /// <c>"standIn"</c> only from that game item; null only for a record made in code without one (a new potion's item).
+    /// </summary>
+    public ItemKind? Kind { get; init; }
+
+    /// <summary>Whether the file must name <see cref="StandIn"/>: it is not the plain item of the item's kind (an older mod's choice).</summary>
+    public bool KeepsStandIn => Kind?.Row is not { } row || row.PlainItem != StandIn;
+
+    /// <summary>
+    /// A new weapon's own combat numbers (KINDS-Q2, KINDS-W1: all required for a weapon written with a kind), or null: it fights with the
+    /// tables of its type (an older mod's weapon named after a game weapon, which fights as that weapon).
+    /// </summary>
+    public NewWeapon? Weapon { get; init; }
+
+    /// <summary>A new armour's own protection, 0 to 9 (KINDS-Q2, KINDS-W1), or null: the armour table's of its type (an older mod's armour).</summary>
+    public int? Protection { get; init; }
+
+    /// <summary>The game weapon whose battle animation a new weapon borrows (KINDS-W5: one of its category), or null: its plain item's.</summary>
+    public int? Animation { get; init; }
+
+    /// <summary>Where shops sell it (SHOPS-1), or null: no shop sells it.</summary>
+    public Core.Items.ShopOffer? Shops { get; init; }
+
+    /// <summary>A new item of <paramref name="kind"/>: its plain item is what a saved game holds.</summary>
+    public static NewItem OfKind(string id, ItemKind kind, string name) =>
+        new(id, (ItemKinds.Find(kind) ?? throw new ArgumentException($"no such kind: {kind}", nameof(kind))).PlainItem, name) { Kind = kind };
+
     /// <summary>The mod that adds it (<c>wayside-shrine</c> of <c>wayside-shrine:pilgrim-badge</c>).</summary>
     public string ModId => Id[..Id.IndexOf(':', StringComparison.Ordinal)];
 
@@ -68,9 +104,14 @@ public static class NewItems
     public const string StandInField = "standIn", NameField = "name", ShortNameField = "shortName", ValueField = "value",
         WeightField = "weight", QualityField = "quality", RarityField = "rarity", NotTradedField = "notTraded";
 
+    /// <summary>The fields that say what a new item is (STANDIN-1): its kind, and the category of a weapon or ammunition, where an armour
+    /// is worn and whether it is metal, a shield's size.</summary>
+    public const string KindField = "kind", CategoryField = "category", WornOnField = "wornOn", MetalField = "metal", SizeField = "size";
+
     // the fields a new item's record may hold, in the order the Workshop writes them
     private static readonly string[] Fields =
-        [StandInField, NameField, ShortNameField, ValueField, WeightField, QualityField, RarityField, NotTradedField];
+        [KindField, CategoryField, WornOnField, MetalField, SizeField, StandInField, NameField, ShortNameField, ValueField, WeightField,
+            QualityField, RarityField, NotTradedField, .. NewWeapon.Fields, NewWeapon.AnimationField, NewWeapon.ProtectionField, NewShops.Field];
 
     /// <summary>
     /// The game items no new item may stand in for (R5 question 2): the game or its cards test these by their number, and a new item,
@@ -123,9 +164,11 @@ public static class NewItems
 
     /// <summary>
     /// Reads one new item's record of a mod's items.json (<paramref name="modId"/>: the mod whose file it is): the item, or null with a
-    /// finding for every problem.
+    /// finding for every problem. <paramref name="gameItems"/> are the game's items as the files hold them, which an older mod's
+    /// <c>"standIn"</c> names: its kind is read from that item, and a record with both a kind and a stand-in must agree (null: the
+    /// Workshop's check of a record it wrote itself, which keeps the kind it has).
     /// </summary>
-    internal static NewItem? Read(JsonProperty record, string modId, string file, List<RecordFinding> findings)
+    internal static NewItem? Read(JsonProperty record, string modId, string file, List<RecordFinding> findings, DarklandList? gameItems = null)
     {
         var id = record.Name;
         var before = findings.Count;
@@ -144,7 +187,7 @@ public static class NewItems
         }
         if (record.Value.ValueKind != JsonValueKind.Object)
         {
-            Problem("", "must be an object of the new item's fields: { \"standIn\": \"item:60\", \"name\": \"…\" }");
+            Problem("", "must be an object of the new item's fields: { \"kind\": \"trinket\", \"name\": \"…\" }");
             return null;
         }
         var items = RecordCatalogue.Kind("item")!;
@@ -156,6 +199,16 @@ public static class NewItems
         {
             switch (field.Name)
             {
+                case KindField or CategoryField or WornOnField or MetalField or SizeField:
+                    // read together below: which of them a record needs depends on its kind
+                    break;
+                case NewWeapon.HandsField or NewWeapon.BlowTimeField or NewWeapon.DamageField or NewWeapon.PenetrationField or NewWeapon.LeastSkillField
+                    or NewWeapon.LeastStrengthField or NewWeapon.FullStrengthField or NewWeapon.ReloadField or NewWeapon.AnimationField or NewWeapon.ProtectionField:
+                    // the fighting numbers (KINDS-Q2), read together below by the item's kind
+                    break;
+                case NewShops.Field:
+                    // read below, against the item's kind (SHOPS-1)
+                    break;
                 case StandInField:
                     standIn = StandIn(field.Value, out var standInProblem);
                     if (standInProblem is not null)
@@ -214,26 +267,138 @@ public static class NewItems
                         Problem(field.Name, "must be true (shops neither sell nor buy it) or false");
                     }
                     break;
-                case "type" or "kinds" or "tradeBits":
-                    Problem(field.Name, "a new item takes its stand-in's type and kind bits, so it behaves as the stand-in does; "
-                        + "choose a stand-in of the kind wanted (\"notTraded\" sets whether shops trade it)");
+                case "type" or "kinds" or "tradeBits" or "unnamed1" or "unnamed2":
+                    Problem(field.Name, "a new item's kind sets its type and kind bits, so the game's rules treat it as an item of that kind; "
+                        + $"choose the kind wanted (\"kind\": {ItemKinds.KindList}; \"notTraded\" sets whether shops trade it)");
                     break;
                 default:
                     Problem(field.Name, $"a new item has no field \"{field.Name}\"; its fields are {string.Join(", ", Fields.SkipLast(1))} and {Fields[^1]}");
                     break;
             }
         }
-        if (!record.Value.TryGetProperty(StandInField, out _))
+        var kind = ReadKind(record.Value, Problem);
+        if (!record.Value.TryGetProperty(KindField, out _) && !record.Value.TryGetProperty(StandInField, out _))
         {
-            Problem("", "names no stand-in: \"standIn\": \"item:<number>\", the game item a saved game holds in its place");
+            Problem("", $"says not what it is: \"kind\": {ItemKinds.KindList} (a weapon, ammunition, armour or a shield also its category)");
+        }
+        // an older mod's stand-in (KINDS-Q1): its kind is the stand-in's; with a kind written as well, the two must agree
+        if (standIn is { } named && gameItems?.Items is { } list && named < list.Count && ItemKinds.OfStandIn(list[named]) is { } standInKind)
+        {
+            if (kind is null && !record.Value.TryGetProperty(KindField, out _))
+            {
+                kind = standInKind;
+            }
+            else if (kind is not null && kind != standInKind)
+            {
+                Problem(StandInField, $"is {list[named].Name}, a {standInKind}; the item says it is a {kind}: leave \"standIn\" out "
+                    + "(the kind's plain item is what saved games hold), or name a game item of that kind");
+            }
         }
         if (!record.Value.TryGetProperty(NameField, out _))
         {
             Problem("", "has no name: \"name\": \"…\"");
         }
+        // its own fighting numbers (KINDS-Q2): required for a weapon or armour that names its kind (KINDS-W1); an older mod's item named
+        //   after a game weapon or armour fights as that item, unless it gives numbers of its own
+        var (weapon, protection, animation) = NewWeapon.Read(record.Value, kind, record.Value.TryGetProperty(KindField, out _), gameItems, Problem);
+        // the shops that sell it (SHOPS-1): those that deal in its kind bits, its stand-in's when it keeps one
+        uint? bits = standIn is { } held && gameItems?.Items is { } heldList && held < heldList.Count ? ItemKinds.BitsOf(heldList[held])
+            : kind?.Row?.Bits;
+        var shops = NewShops.Read(record.Value, bits, notTraded == true, Problem);
         return findings.Count > before ? null
-            : new NewItem(id, standIn!.Value, name!, shortName, value, weight, quality, rarity, notTraded);
+            : new NewItem(id, standIn ?? kind!.Row.PlainItem, name!, shortName, value, weight, quality, rarity, notTraded)
+            {
+                Kind = kind, Weapon = weapon, Protection = protection, Animation = animation, Shops = shops,
+            };
     }
+
+    /// <summary>
+    /// The kind a record says (<c>"kind"</c> with its category, or where an armour is worn and whether it is metal, or a shield's size),
+    /// or null with a problem; null without one when the record names no kind (an older mod's stand-in).
+    /// </summary>
+    private static ItemKind? ReadKind(JsonElement record, Action<string, string> problem)
+    {
+        string? Text(string field) => record.TryGetProperty(field, out var v) ? v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "\0" : null;
+        var kind = Text(KindField);
+        var category = Text(CategoryField);
+        var wornOn = Text(WornOnField);
+        var size = Text(SizeField);
+        bool? metal = record.TryGetProperty(MetalField, out var m) ? m.ValueKind switch { JsonValueKind.True => true, JsonValueKind.False => false, _ => null } : false;
+        if (kind is null)
+        {
+            foreach (var (field, present) in new[] { (CategoryField, category), (WornOnField, wornOn), (SizeField, size) })
+            {
+                if (present is not null)
+                {
+                    problem(field, "goes with \"kind\", which this record does not name");
+                }
+            }
+            return null;
+        }
+        if (!ItemKinds.Kinds.Contains(kind))
+        {
+            problem(KindField, $"must be one of {ItemKinds.KindList}");
+            return null;
+        }
+        // the fields a kind has, and those it may not have
+        var allowed = kind switch
+        {
+            ItemKinds.Weapon or ItemKinds.Ammunition => CategoryField,
+            ItemKinds.Armour => WornOnField,
+            ItemKinds.Shield => SizeField,
+            _ => null,
+        };
+        var bad = false;
+        foreach (var (field, present) in new[] { (CategoryField, category), (WornOnField, wornOn), (SizeField, size) })
+        {
+            if (present is not null && field != allowed)
+            {
+                problem(field, allowed is null ? $"a {kind} has no {field}" : $"a {kind} has no {field}; its own is \"{allowed}\"");
+                bad = true;
+            }
+        }
+        if (record.TryGetProperty(MetalField, out _) && kind != ItemKinds.Armour)
+        {
+            problem(MetalField, "only armour is metal or not");
+            bad = true;
+        }
+        if (metal is null)
+        {
+            problem(MetalField, "must be true (metal armour: scale, chainmail, plate) or false");
+            bad = true;
+        }
+        if (bad)
+        {
+            return null;
+        }
+        switch (kind)
+        {
+            case ItemKinds.Weapon or ItemKinds.Ammunition:
+                if (category is null || !ItemKinds.Categories(kind).Contains(category))
+                {
+                    problem(CategoryField, $"{(category is null ? "is missing" : "is not one")}: a {kind}'s category is {ItemKinds.CategoryList(kind)}");
+                    return null;
+                }
+                return new ItemKind(kind, category);
+            case ItemKinds.Armour:
+                if (wornOn is not ("body" or "limbs"))
+                {
+                    problem(WornOnField, $"{(wornOn is null ? "is missing" : "is not one")}: armour is worn on the \"body\" or the \"limbs\"");
+                    return null;
+                }
+                return new ItemKind(kind, metal == true ? wornOn + "-metal" : wornOn);
+            case ItemKinds.Shield:
+                if (size is null || !ItemKinds.Categories(kind).Contains(size))
+                {
+                    problem(SizeField, $"{(size is null ? "is missing" : "is not one")}: a shield's size is {ItemKinds.CategoryList(kind)}");
+                    return null;
+                }
+                return new ItemKind(kind, size);
+            default:
+                return new ItemKind(kind);
+        }
+    }
+
 
     // the stand-in's number, or null with the problem
     private static int? StandIn(JsonElement value, out string? problem)
@@ -336,20 +501,37 @@ public static class NewItems
     /// What the check finds in one new item (the Workshop's fields, before they are saved): its record is read as the game reads the
     /// mod's items.json. Empty: the game takes it.
     /// </summary>
-    public static IReadOnlyList<RecordFinding> Problems(NewItem item)
+    /// <param name="item">The item.</param>
+    /// <param name="gameItems">The game's items, which a kept stand-in must agree with (null: not compared).</param>
+    public static IReadOnlyList<RecordFinding> Problems(NewItem item, DarklandList? gameItems = null)
     {
         ArgumentNullException.ThrowIfNull(item);
         var findings = new List<RecordFinding>();
         using var json = JsonDocument.Parse("{ " + Text(item) + " }");
         var colon = item.Id.IndexOf(':', StringComparison.Ordinal);
-        Read(json.RootElement.EnumerateObject().First(), colon > 0 ? item.Id[..colon] : item.Id, "items.json", findings);
+        Read(json.RootElement.EnumerateObject().First(), colon > 0 ? item.Id[..colon] : item.Id, "items.json", findings, gameItems);
         return findings;
     }
 
-    /// <summary>A new item's record as the Workshop writes it in the mod's items.json: the fields it sets, in the order of the format.</summary>
+    /// <summary>
+    /// A new item's record as the Workshop writes it in the mod's items.json: the fields it sets, in the order of the format. Its kind
+    /// is written (KINDS-Q1: also for an older mod's item, whose kind was read from its stand-in), and <c>"standIn"</c> only when it is
+    /// not the kind's plain item, so the saved games keep the item they already hold.
+    /// </summary>
     public static string Text(NewItem item)
     {
-        var fields = new List<string> { $"\"{StandInField}\": \"item:{item.StandIn.ToString(CultureInfo.InvariantCulture)}\"", $"\"{NameField}\": {Quoted(item.Name)}" };
+        var fields = new List<string>();
+        // an older mod's weapon or armour without numbers of its own is written as it was read, by its stand-in alone: with its kind
+        //   written, its numbers would be required (the Workshop writes them out before it saves such an item)
+        if (item.Kind is { } kind && !(item.KeepsStandIn && (kind.Kind == ItemKinds.Weapon && item.Weapon is null || kind.Kind == ItemKinds.Armour && item.Protection is null)))
+        {
+            fields.AddRange(KindText(kind));
+        }
+        if (item.KeepsStandIn)
+        {
+            fields.Add($"\"{StandInField}\": \"item:{item.StandIn.ToString(CultureInfo.InvariantCulture)}\"");
+        }
+        fields.Add($"\"{NameField}\": {Quoted(item.Name)}");
         if (item.ShortName is { } shortName)
         {
             fields.Add($"\"{ShortNameField}\": {Quoted(shortName)}");
@@ -369,7 +551,41 @@ public static class NewItems
         {
             fields.Add($"\"{NotTradedField}\": {(notTraded ? "true" : "false")}");
         }
+        // the fighting numbers (KINDS-Q2)
+        if (item.Weapon is { } own)
+        {
+            fields.AddRange(own.Text());
+        }
+        if (item.Animation is { } borrowed)
+        {
+            fields.Add($"\"{NewWeapon.AnimationField}\": \"{ItemKinds.ItemId(borrowed)}\"");
+        }
+        Number(NewWeapon.ProtectionField, item.Protection);
+        if (item.Shops is { } shops)
+        {
+            fields.Add(NewShops.Text(shops));
+        }
         return $"{Quoted(item.Id)}: {{ {string.Join(", ", fields)} }}";
+    }
+
+    // a kind's fields as the file writes them: "kind", then the category, where an armour is worn and whether it is metal, or a size
+    private static IEnumerable<string> KindText(ItemKind kind)
+    {
+        yield return $"\"{KindField}\": {Quoted(kind.Kind)}";
+        switch (kind.Kind)
+        {
+            case ItemKinds.Weapon or ItemKinds.Ammunition:
+                yield return $"\"{CategoryField}\": {Quoted(kind.Category)}";
+                break;
+            case ItemKinds.Armour:
+                var metal = kind.Category.EndsWith("-metal", StringComparison.Ordinal);
+                yield return $"\"{WornOnField}\": {Quoted(metal ? kind.Category[..^"-metal".Length] : kind.Category)}";
+                yield return $"\"{MetalField}\": {(metal ? "true" : "false")}";
+                break;
+            case ItemKinds.Shield:
+                yield return $"\"{SizeField}\": {Quoted(kind.Category)}";
+                break;
+        }
     }
 
     private static string Quoted(string text) => JsonSerializer.Serialize(text, QuoteOptions);

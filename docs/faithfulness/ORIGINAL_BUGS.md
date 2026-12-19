@@ -357,13 +357,13 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 - **B-2cf199** `bug`, no fix flag - `src/Darklands.Core/Rules/Storing.cs:84` `Storing.Get`  
   original: `R035+0x0A46` (1462:0A46, matched)  
   why: taking from an inn store into a full pack loses the item: the store entry gives it up whatever AddStack did, and with 64 stacks and none that the item joins, AddStack adds nothing.
-- **B-700b91** `bug`, flag `FixShopStockSize` - `src/Darklands.Core/Rules/Trading.cs:237` `Trading.ShopHasItem`  
+- **B-700b91** `bug`, flag `FixShopStockSize` - `src/Darklands.Core/Rules/Trading.cs:249` `Trading.ShopHasItem`  
   original: `R032+0x1D18` (1462:1D18, draft)  
   why: the original compares its uninitialised size slot where location-now was meant (checked against asm 1D72: mov dx,[bp-2]; cmp dx,5Ch; inc dx); OriginalBehaviour.FixShopStockSize uses the city size always.
-- **B-fd421f** `bug`, no fix flag - `src/Darklands.Core/Rules/Trading.cs:321` `Trading.Buy`  
+- **B-fd421f** `bug`, no fix flag - `src/Darklands.Core/Rules/Trading.cs:356` `Trading.Buy`  
   original: `R032+0x0F60` (1462:0F60, draft)  
   why: buying into a full pack loses the money: the price is paid before the item is added and the screen does not test the pack, so with 64 stacks and none that the item joins, AddStack adds nothing and the money is not given back.
-- **B-abb9be** `bug`, no fix flag - `src/Darklands.Simulation/BarterSession.cs:100` `BarterSession.Purchase`  
+- **B-abb9be** `bug`, no fix flag - `src/Darklands.Simulation/BarterSession.cs:102` `BarterSession.Purchase`  
   original: `R032+0x0F60` (1462:0F60, draft)  
   why: a click lights any of the four shop rows (R032+0x0000: DS:8832 = (y - 0x55) >> 3), also one past a shorter list's end; P then buys DS:86A2[row], the code an earlier, longer listing of this run of the game left there (item 0 before any), at this shop's price and quality (local/batch/c2stale/barter_probe.py: with 1 item listed and row 3, R032+0x0F60 prices, rates and adds DS:86A2[3]).
 
@@ -747,7 +747,7 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 - **B-a044f7** `bug`, flag `FixEnemyGroupCompaction` - `src/Darklands.Core/Battles/BattlefieldForces.cs:679` `BattlefieldForces.FixGroups`  
   original: `R004+0x1D90` (0E76:1D90, draft)  
   why: the original removes an empty group by shifting the later groups down but keeps testing the same (stale, zero) counter, so every group after the first empty one is removed too.
-- **B-d7cb44** `bug`, no fix flag - `src/Darklands.Core/Battles/CombatantSetup.cs:110` `CombatantSetup.BackToMember`  
+- **B-d7cb44** `bug`, no fix flag - `src/Darklands.Core/Battles/CombatantSetup.cs:123` `CombatantSetup.BackToMember`  
   original: `R002+0x0000` (0E76:0000, draft)  
   why: the record's +0x00 word is the roster's location of the character and the combatant's scrx: the battle's last frame leaves the member's screen x there (fighter-screen-position R014+0x99F6), which the inn's roster later reads as a location. Decision: keep, the user's choice (2026-12-14, battle Q11): harmless in play: the inn's roster reads the word only for characters out of the party, and leaving the party writes the town over it first (PartyRules); the next battle reads it back as the first screen x (line 21), as the original does, so a fix would only move where members are first drawn.
   decision: keep: the user's choice (2026-12-14, battle Q11): harmless in play: the inn's roster reads the word only for characters out of the party, and leaving the party writes the town over it first (PartyRules); the next battle reads it back as the first screen x (line 21), as the original does, so a fix would only move where members are first drawn
@@ -876,16 +876,16 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
   why: OriginalBehaviour.FixCombatAcrossLevels - a spell or potion effect lands on the level SHOWN, whatever level its missile flew on (split audit row 7)
 - **B-fd2f1c** `bug`, flag `FixWornArmourSplitOff` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Effects.Rules.cs:345` `EffectField.DropWornOut`  
   original: `R019+0x0914` (1EF8:0914, matched)  
-  why: items are consumed until none of that type and quality is left: the spares stacked with the worn piece (worn down with it by WearItem) are thrown away with it. (FixWornArmourSplitOff: WearItem splits the worn piece off its stack first, so only that piece is of this quality.) Decision: fix, battle Q5 (overnight authority, 2026-12-14): a data-safety fix in every rule set.
-  decision: fix: battle Q5 (overnight authority, 2026-12-14): a data-safety fix in every rule set
-- **B-8e79e5** `bug`, flag `FixWornArmourSplitOff` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Effects.Rules.cs:389` `EffectField.WearItem`  
+  why: items are consumed until none of that type and quality is left: the spares stacked with the worn piece (worn down with it by WearItem) are thrown away with it. (FixWornArmourSplitOff: WearItem splits the worn piece off its stack first, so only that piece is of this quality.) Decision: fix, battle Q5 (overnight authority, 2026-12-14): a data-safety fix in every rule set. Not in the original: a mod's new armour throws away its own stacks, not a game armour's of its type (KINDS-Q2)
+  decision: fix: battle Q5 (overnight authority, 2026-12-14): a data-safety fix in every rule set. Not in the original: a mod's new armour throws away its own stacks, not a game armour's of its type (KINDS-Q2)
+- **B-8e79e5** `bug`, flag `FixWornArmourSplitOff` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Effects.Rules.cs:395` `EffectField.WearItem`  
   original: `R019+0x0968` (1EF8:0968, matched)  
   why: armour wear hits the whole stack: the stack loses the quality, not one piece, so identical spare pieces stacked with the worn armour wear down with it. (FixWornArmourSplitOff, above, splits the worn piece off first.) Decision: fix, battle Q5 (overnight authority, 2026-12-14): a data-safety fix in every rule set.
   decision: fix: battle Q5 (overnight authority, 2026-12-14): a data-safety fix in every rule set
-- **B-3cc78a** `bug`, flag `FixCloudLineOneTooMany` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Effects.Rules.cs:659` `EffectField.LineCrossesCloud`  
+- **B-3cc78a** `bug`, flag `FixCloudLineOneTooMany` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Effects.Rules.cs:665` `EffectField.LineCrossesCloud`  
   original: `R014+0x10672` (1EC9:0142, draft)  
   why: the loop runs to the count inclusive, so the slot after the last cloud (an old cloud's copy, or zeros) is tested too (OriginalBehaviour.FixCloudLineOneTooMany stops at the last cloud).
-- **B-bfb04e** `bug`, flag `FixCloudLineOneTooMany` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Effects.Rules.cs:661` `EffectField.LineCrossesCloud`  
+- **B-bfb04e** `bug`, flag `FixCloudLineOneTooMany` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Effects.Rules.cs:667` `EffectField.LineCrossesCloud`  
   original: `R014+0x10672` (1EC9:0142, draft)  
   why: a missed box reloads the line from the saved words, which are the stack residue until a box was hit: the clouds after it are tested against that line (3, 17405)-(state words), not a → t. Kept.
 - **B-de34f4** `bug`, flag `FixCombatAcrossLevels` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.EnemyTurn.cs:49` `TacticalBattle.EnemySees`  

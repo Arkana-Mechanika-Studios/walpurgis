@@ -481,7 +481,9 @@ public static class Inventory
         var found = -1;
         for (var i = 0; i < m.Pack.Count; i++)
         {
-            if (m.Pack[i].Type == item.Type)
+            // Not in the original: a slot holding a mod's new item takes only that item's stacks, a slot holding a game item only the
+            //   game's (KINDS-Q2); in a pack without new items every stack passes, as in the original
+            if (m.Pack[i].Type == item.Type && EquippedItem.NewCodeOf(m.Pack[i]) == item.NewCode)
             {
                 found = i;
                 last.Skill = i;
@@ -503,7 +505,7 @@ public static class Inventory
     {
         var m = s.Party.Slot(who);
         var flags = s.Item(CodeOf(stack)).Flags;
-        bool Is(EquippedItem e) => !e.IsEmpty && e.Type == stack.Type && e.Quality == stack.Quality;
+        bool Is(EquippedItem e) => !e.IsEmpty && e.IsStack(stack);
         return ((flags & ItemFlags.HandWeapon) != 0 && Is(m.Weapon)) || ((flags & ItemFlags.MissileWeapon) != 0 && Is(m.MissileWeapon))
             || Is(m.VitalArmor) || Is(m.LimbArmor) || Is(m.Shield);
     }
@@ -516,26 +518,28 @@ public static class Inventory
         var m = s.Party.Slot(who);
         var stack = m.Pack[index];
         var flags = s.Item(CodeOf(stack)).Flags;
-        bool Is(EquippedItem e) => e.Type == stack.Type && e.Quality == stack.Quality;
+        // Not in the original: a new item's stack is the slot's only when the slot holds that item (KINDS-Q2): selling a game dagger
+        //   does not unequip a new sword of its type and quality; without new items, the game's test
+        bool Is(EquippedItem e) => e.IsStack(stack);
         if ((flags & ItemFlags.HandWeapon) != 0 && Is(m.Weapon))
         {
-            m.Weapon = m.Weapon with { Type = -1 };
+            m.Weapon = m.Weapon with { Type = -1, NewCode = 0 };
         }
         else if ((flags & ItemFlags.MissileWeapon) != 0 && Is(m.MissileWeapon))
         {
-            m.MissileWeapon = m.MissileWeapon with { Type = -1 };
+            m.MissileWeapon = m.MissileWeapon with { Type = -1, NewCode = 0 };
         }
         else if (Is(m.VitalArmor))
         {
-            m.VitalArmor = m.VitalArmor with { Type = -1 };
+            m.VitalArmor = m.VitalArmor with { Type = -1, NewCode = 0 };
         }
         else if (Is(m.LimbArmor))
         {
-            m.LimbArmor = m.LimbArmor with { Type = -1 };
+            m.LimbArmor = m.LimbArmor with { Type = -1, NewCode = 0 };
         }
         else if (Is(m.Shield))
         {
-            m.Shield = m.Shield with { Type = -1 };
+            m.Shield = m.Shield with { Type = -1, NewCode = 0 };
         }
         EquipmentWeight(s, who);
     }

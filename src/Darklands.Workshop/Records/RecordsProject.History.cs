@@ -72,6 +72,22 @@ internal sealed partial class RecordsProject
     /// <summary>How many changes are not saved yet (the header's pill: "3 changes not saved").</summary>
     public int UnsavedChanges => Current().Differences(_saved);
 
+    // the records as the last Check read them, null before any Check (WSUI-13)
+    private RecordsState? _checkedState;
+
+    /// <summary>When Check last ran on the mod (the Workshop's local time), or null before any Check (WSUI-13).</summary>
+    public DateTime? CheckedAt { get; private set; }
+
+    /// <summary>Notes that Check ran now: what it read is the mod's records as they stand (WSUI-13).</summary>
+    public void MarkChecked(DateTime at)
+    {
+        _checkedState = Current();
+        CheckedAt = at;
+    }
+
+    /// <summary>The records have changed since the last Check, so its problems may be out of date (false before any Check).</summary>
+    public bool ChangedSinceCheck => _checkedState is { } state && !Current().SameAs(state);
+
     /// <summary>What Undo would take back ("Strength 15 → 26"), or null when there is nothing to undo.</summary>
     public string? UndoLabel => _undo.Count > 0 ? _undo[^1].Label : null;
 
