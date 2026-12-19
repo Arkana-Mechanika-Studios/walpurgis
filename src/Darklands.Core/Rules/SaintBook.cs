@@ -54,7 +54,7 @@ public sealed class SaintEffects : ISaintEffects
 // DORMANT: R039+0x9578 and R039+0x97B2 are saint functions that saint-handler-tables does not list
 //   (Unlisted below); `what` outside 0..8 returns t[what] past the 7-entry table (stack garbage) — no
 //   caller passes it.
-public static class SaintBook
+public static partial class SaintBook
 {
     /// <summary>
     /// One part of a saint's help, granted to member <c>who</c> (a slot 0..4, the leader for −1);
@@ -84,8 +84,20 @@ public static class SaintBook
     /// <summary>Saint <paramref name="saint"/> helps member <paramref name="who"/> (−1 the leader).</summary>
     public static void Help(GameState s, int who, int saint)
     {
-        // C: a mod's new saint (release 1.3 step R5b) helps as its base does: the row of the game saint it names (its origin)
-        Grant(s, s.Party.Resolve(who), who, Table[s.Data.SaintOrigin(saint)].Boons);
+        // C: a mod's new saint (release 1.3 step R5b) helps as its base does: the row of the game saint it names (its origin);
+        //   one with help of its own (SAINTS-1) grants that list instead, written in the game saints' own blocks (SaintBook.Blocks.cs)
+        var boons = s.Data.SaintOwnHelp(saint) ?? Table[s.Data.SaintOrigin(saint)].Boons;
+        Grant(s, s.Party.Resolve(who), who, boons);
+    }
+
+    /// <summary>
+    /// The help <paramref name="boons"/> granted to member <paramref name="who"/> (−1 the leader) as a prayer grants a saint's row:
+    /// for the tests that compare a saint's help written in blocks (<see cref="Compile"/>) with the game saint's own row.
+    /// </summary>
+    public static void Help(GameState s, int who, IReadOnlyList<Boon> boons)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        Grant(s, s.Party.Resolve(who), who, [.. boons]);
     }
 
     /// <summary>The saint's help and its original function.</summary>
@@ -249,13 +261,20 @@ public static class SaintBook
     private static Boon IfWoman(Boon[] woman, Boon[] man) => (s, who, given) =>
         Grant(s, who, given, given != Who.Leader && s.Party.Slot(who).IsFemale ? woman : man);
 
-    /// <summary>The help comes only while an able woman is in the party (St.Agnes; her chance needs one too).</summary>
+    /// <summary>
+    /// The help comes only while an able woman is in the party (St.Agnes; her chance needs one too); <paramref name="otherwise"/>
+    /// (none for St.Agnes) when there is none: a mod saint's "else" (SAINTS-Q7).
+    /// </summary>
     // orig: if (party-able-total()) { ... } R029+0x007C
-    private static Boon IfAbleWomen(Boon[] boons) => (s, who, given) =>
+    private static Boon IfAbleWomen(Boon[] boons, Boon[]? otherwise = null) => (s, who, given) =>
     {
         if (PartyQueries.AbleWomen(s) != 0)
         {
             Grant(s, who, given, boons);
+        }
+        else if (otherwise is not null)
+        {
+            Grant(s, who, given, otherwise);
         }
     };
 
@@ -346,6 +365,10 @@ public static class SaintBook
         ForTheParty(DayProtections.AnimalArmour, 1)(s, who, given);
     };
 
+    /// <summary>St.Michael in the Fixed rules: every present member's weapons and armour count <paramref name="points"/> better in quality, about a day.</summary>
+    private static Boon ArmsQualityForTheParty(int points) =>
+        All(ForTheParty(DayProtections.MichaelWeaponQuality, points), ForTheParty(DayProtections.MichaelArmourQuality, points));
+
     // ---- F-1 set 2 (the user's decisions of 2026-11-27): the saints' help as their texts say. Not in the original. ----
 
     // Nancy, St.Nicholas's place (location 0x59: record 89 of DARKLAND.LOC)
@@ -407,6 +430,10 @@ public static class SaintBook
         Boost(SpeakCommon, 6, 11)(s, one, one);
     };
 
+    /// <summary>St. Eustace's week in the Fixed rules: a step through woods takes 2/3 of its time (DayProtections.EustaceTravel), for the one prayed for.</summary>
+    private static readonly Boon WoodsTravelWeek = (s, who, given) =>
+        DayProtections.Start(s, PrayedFor(s, who, given), DayProtections.EustaceTravel, 1, 168);
+
     /// <summary>St. Christopher's travel: a week in which an overland step takes 2/3 of its time (DayProtections.ChristopherTravel).</summary>
     private static readonly Boon ChristophersTravel = (s, who, given) =>
         DayProtections.Start(s, PrayedFor(s, who, given), DayProtections.ChristopherTravel, 1, 168);
@@ -421,7 +448,7 @@ public static class SaintBook
         {
             Boost(k, 15, 29)(s, who, given);
         }
-        DayProtections.Start(s, PrayedFor(s, who, given), DayProtections.EustaceTravel, 1, 168);
+        WoodsTravelWeek(s, who, given);
     };
 
     /// <summary>The standing +<paramref name="a"/>/<paramref name="b"/> here (the nearest city in the open country) if that city has a monastery or a university.</summary>
@@ -437,53 +464,59 @@ public static class SaintBook
         }
     };
 
-    /// <summary>St.Polycarp: every present member gets the charm 0xB (high nibble) at a strength of 90.</summary>
+    /// <summary>St.Polycarp: every present member gets the charm 0xB (high nibble) at a strength of <paramref name="strength"/> (his: 90).</summary>
     // orig: Set the high nibble of +0x41 to 0xB, preserving the low nibble. Store strength 90 at +0x10.
-    private static readonly Boon FirewallForAll = (s, _, _) =>
+    private static Boon FirewallForAll(int strength) => (s, _, _) =>
     {
         foreach (var m in s.Party.Occupied)
         {
             m.BattleCharms = (byte)(m.BattleCharms & 0x0F | 0xB0);
-            m.CharmStrength = 90;
+            m.CharmStrength = (byte)strength;
         }
     };
 
-    /// <summary>St.Crispin: the body and limb armour of every present member gain 10 quality.</summary>
+    /// <summary>St.Crispin: the body and limb armour of every present member gain <paramref name="points"/> quality (his: 10).</summary>
     // orig: Skip empty party slots. Both armour fields gain 10 even when the member wears no armour.
     // C: The quality fields at +0x3b and +0x3c are signed bytes. For example,
     //   125 + 10 wraps to −121.
     // C: St.Crispin's row has the BUG marker.
-    private static readonly Boon MendArmor = (s, _, _) =>
+    private static Boon MendArmor(int points) => (s, _, _) =>
     {
         foreach (var m in s.Party.Occupied)
         {
-            m.VitalArmor = m.VitalArmor with { Quality = (sbyte)(m.VitalArmor.Quality + 10) };
-            m.LimbArmor = m.LimbArmor with { Quality = (sbyte)(m.LimbArmor.Quality + 10) };
-        }
-    };
-
-    /// <summary>St.Alexis: a party with no florins and no groschen gets 3..9 groschen (its pfennigs stay).</summary>
-    // orig: if (party-purse.fl == 0 && party-purse.gr == 0) party-purse.gr = roll-below(7) + 3
-    private static readonly Boon AlmsForThePenniless = (s, _, _) =>
-    {
-        if (s.Party.Purse is { Florins: 0, Groschen: 0 })
-        {
-            s.Party.Purse = s.Party.Purse with { Groschen = (short)(s.Random.Below(7) + 3) };
-        }
-    };
-
-    /// <summary>St.Dorothy of Montau: a member who carries no edged weapon gets a long sword.</summary>
-    // orig: if (!item-tally-by-flags(who, 1L)) give-one-item-form(who, 3)
-    private static readonly Boon SwordForTheUnarmed = (s, who, _) =>
-    {
-        if (Inventory.CountWithFlags(s, who, EdgedWeapon) == 0)
-        {
-            Inventory.Add(s, who, LongSword);
+            m.VitalArmor = m.VitalArmor with { Quality = (sbyte)(m.VitalArmor.Quality + points) };
+            m.LimbArmor = m.LimbArmor with { Quality = (sbyte)(m.LimbArmor.Quality + points) };
         }
     };
 
     /// <summary>
-    /// St.Edward the Confessor: every present member's Virtue is raised to at least 20; then
+    /// St.Alexis: a party with no florins and no groschen gets <paramref name="least"/>..<paramref name="most"/> groschen (his: 3..9; its
+    /// pfennigs stay).
+    /// </summary>
+    // orig: if (party-purse.fl == 0 && party-purse.gr == 0) party-purse.gr = roll-below(7) + 3
+    private static Boon AlmsForThePenniless(int least, int most) => (s, _, _) =>
+    {
+        if (s.Party.Purse is { Florins: 0, Groschen: 0 })
+        {
+            s.Party.Purse = s.Party.Purse with { Groschen = (short)(s.Random.Below(most - least + 1) + least) };
+        }
+    };
+
+    /// <summary>
+    /// St.Dorothy of Montau: a member who carries nothing of the kinds <paramref name="kinds"/> (hers: an edged weapon) gets item
+    /// <paramref name="item"/> (hers: a long sword); with no kinds (0) the member always gets it.
+    /// </summary>
+    // orig: if (!item-tally-by-flags(who, 1L)) give-one-item-form(who, 3)
+    private static Boon GiftForTheUnarmed(int item, uint kinds) => (s, who, _) =>
+    {
+        if (kinds == 0 || Inventory.CountWithFlags(s, who, kinds) == 0)
+        {
+            Inventory.Add(s, who, item);
+        }
+    };
+
+    /// <summary>
+    /// St.Edward the Confessor: every present member's Virtue is raised to at least <paramref name="level"/> (his: 20); then
     /// (when anyone is present) the purse loses a quarter of its pfennig total.
     /// </summary>
     // orig: Charge once after checking all five slots if anyone is present, even if everyone already has
@@ -495,16 +528,16 @@ public static class SaintBook
     //   Fixed (FixEdwardPurse): a true quarter of the whole purse from its 32-bit pfennig total (the purse is set from the total, not
     //   subtracted in 16-bit pfennigs, which wraps from 32768), and only when at least one member's Virtue was raised, as the manual
     //   ties the cost to the raising. Decision: fix, in Fixed (the user's choice, 2026-11-27, F-1 set 3).
-    private static readonly Boon VirtueForAllAtAPrice = (s, _, _) =>
+    private static Boon VirtueForAllAtAPrice(int level) => (s, _, _) =>
     {
         var anyone = false;
         for (var i = 0; i < s.Party.Slots.Count; i++)
         {
             if (s.Party.Slots[i].OccupiesSlot)
             {
-                if (MemberRules.Skill(s, i, (int)Virtue) < 20)
+                if (MemberRules.Skill(s, i, (int)Virtue) < level)
                 {
-                    MemberRules.SetSkill(s, i, (int)Virtue, 20);
+                    MemberRules.SetSkill(s, i, (int)Virtue, level);
                 }
                 anyone = true;
             }
@@ -519,14 +552,14 @@ public static class SaintBook
     /// St.Edward in the Fixed rules (FixEdwardPurse): the same Virtue raising; the price is a true quarter of the whole purse (its 32-bit pfennig
     /// total less a quarter, rounded down), paid only when at least one member's Virtue was raised.
     /// </summary>
-    private static readonly Boon VirtueForAllAtATrueQuarter = (s, _, _) =>
+    private static Boon VirtueForAllAtATrueQuarter(int level) => (s, _, _) =>
     {
         var raised = false;
         for (var i = 0; i < s.Party.Slots.Count; i++)
         {
-            if (s.Party.Slots[i].OccupiesSlot && MemberRules.Skill(s, i, (int)Virtue) < 20)
+            if (s.Party.Slots[i].OccupiesSlot && MemberRules.Skill(s, i, (int)Virtue) < level)
             {
-                MemberRules.SetSkill(s, i, (int)Virtue, 20);
+                MemberRules.SetSkill(s, i, (int)Virtue, level);
                 raised = true;
             }
         }
@@ -539,31 +572,33 @@ public static class SaintBook
         }
     };
 
-    /// <summary>St.Giles of Portugal: a point of current Strength (rest restores it) and a point of Virtue.</summary>
+    /// <summary>St.Giles of Portugal: a point of current Strength (rest restores it) and a point of Virtue, its two halves in order.</summary>
     // orig: raise-attribute-by(who, 1, -1); raise-skill-by(who, 9, -1) (the Virtue loss is reported like any skill change)
-    private static readonly Boon Penance = (s, who, _) =>
-    {
-        MemberRules.AddAttribute(s, who, (int)Strength, -1);
-        MemberRules.AddSkill(s, who, (int)Virtue, -1);
-    };
+    private static readonly Boon Penance = All(LoseAttribute(Strength, 1), LoseVirtue(1));
 
-    /// <summary>St.Raymond Lull: an attribute below 9 is set to 9.</summary>
+    /// <summary>Penance's first half: <paramref name="points"/> of the attribute's current value lost (rest restores Strength and Endurance).</summary>
+    private static Boon LoseAttribute(Attribute a, int points) => (s, who, _) => MemberRules.AddAttribute(s, who, (int)a, -points);
+
+    /// <summary>Penance's second half: <paramref name="points"/> of Virtue lost for good (reported like any skill change).</summary>
+    private static Boon LoseVirtue(int points) => (s, who, _) => MemberRules.AddSkill(s, who, (int)Virtue, -points);
+
+    /// <summary>St.Raymond Lull: an attribute below <paramref name="level"/> (his: 9) is set to it.</summary>
     // orig: if (member-stat(who, k) < 9) stat-assign(who, k, 9)
-    private static Boon RaiseToNine(Attribute a) => (s, who, _) =>
+    private static Boon RaiseToNine(Attribute a, int level = 9) => (s, who, _) =>
     {
-        if (MemberRules.Attribute(s, who, (int)a) < 9)
+        if (MemberRules.Attribute(s, who, (int)a) < level)
         {
-            MemberRules.SetAttribute(s, who, (int)a, 9);
+            MemberRules.SetAttribute(s, who, (int)a, level);
         }
     };
 
-    /// <summary>St.Matthew: the standing with the Fugger and with the Medici bankers each rise by 20..39.</summary>
+    /// <summary>St.Matthew: the standing with the Fugger and with the Medici bankers each rise by <paramref name="least"/>..<paramref name="most"/> (his: 20..39).</summary>
     // orig: DS:4BB6 += roll-below(0x14) + 0x14; DS:4BB8 += roll-below(0x14) + 0x14 (DS:4BB6 read by $fugge00, DS:4BB8 by $Medic00)
     // C: 16-bit ints: they wrap at 32767.
-    private static readonly Boon BankersFavor = (s, _, _) =>
+    private static Boon BankersFavor(int least, int most) => (s, _, _) =>
     {
-        s.FuggerStanding = (short)(s.FuggerStanding + s.Random.Below(20) + 20);
-        s.MediciStanding = (short)(s.MediciStanding + s.Random.Below(20) + 20);
+        s.FuggerStanding = (short)(s.FuggerStanding + s.Random.Below(most - least + 1) + least);
+        s.MediciStanding = (short)(s.MediciStanding + s.Random.Below(most - least + 1) + least);
     };
 
     // ---- the table ------------------------------------------------------------------
@@ -603,7 +638,7 @@ public static class SaintBook
         // 5 St.Alcuin
         new("R039+0x241E", [Boost(Intelligence, 6, 11), Boost(SpeakLatin, 20, 39), Boost(ReadWrite, 20, 39)]),
         // 6 St.Alexis
-        new("R039+0x24D6", [Standing(10, 20), Boost(Charisma, 6, 11), AlmsForThePenniless]),
+        new("R039+0x24D6", [Standing(10, 20), Boost(Charisma, 6, 11), AlmsForThePenniless(3, 9)]),
         // 7 St.Andrew
         new("R039+0x25A4", [Boost(Endurance, 6, 11), Boost(Charisma, 8, 15)]),
         // 8 St.Andrew the Tribune
@@ -683,7 +718,7 @@ public static class SaintBook
         // event (MendArmor); worn pieces are matched to their pack stacks by type and quality (Inventory.Unequip), so a mended
         // piece no longer matches its stack: taking that piece out of the pack (Inventory.TakeAt, RemoveStackAt) leaves the
         // armour worn.
-        new("R039+0x3808", [MendArmor]),
+        new("R039+0x3808", [MendArmor(10)]),
         // 29 St.Cyprian
         new("R039+0x388A", [Boost(Alchemy, 5, 9), Boost(Intelligence, 5, 9)]),
         // 30 St.Damian
@@ -708,7 +743,7 @@ public static class SaintBook
         // 36 St.Dominic
         new("R039+0x3D82", [Boost(SpeakCommon, 10, 19), Boost(SpeakLatin, 10, 19), Boost(ReadWrite, 20, 39), Boost(Intelligence, 10, 19)]),
         // 37 St.Dorothy of Montau
-        new("R039+0x3E56", [Boost(Charisma, 10, 19), Boost(Perception, 6, 11), Boost(Healing, 10, 19), SwordForTheUnarmed]),
+        new("R039+0x3E56", [Boost(Charisma, 10, 19), Boost(Perception, 6, 11), Boost(Healing, 10, 19), GiftForTheUnarmed(LongSword, EdgedWeapon)]),
         // 38 St.Drogo
         // orig: R039+0x3F2C
         // BUG: the text (DARKLAND.SNT) "increases the party speed, but not the frequency of encounters"; the code starts event 0x4F
@@ -733,7 +768,7 @@ public static class SaintBook
         //   (the user's choice, 2026-11-27, F-1 set 3).
         new("R039+0x41A8", [Either(b => b.FixEdwardHealingOnly, Boost(Endurance, 4, 7), HealBy(Endurance, 4, 7)), Boost(Intelligence, 6, 11),
             Boost(Perception, 8, 15), Boost(Riding, 8, 15), .. AllWeapons(6, 11),
-            Either(b => b.FixEdwardPurse, VirtueForAllAtAPrice, VirtueForAllAtATrueQuarter)]),
+            Either(b => b.FixEdwardPurse, VirtueForAllAtAPrice(20), VirtueForAllAtATrueQuarter(20))]),
         // 42 St.Eligius
         // orig: R039+0x439E
         // BUG: the text (DARKLAND.SNT) "may improve edged weapons, hammers, maces, halberds, crossbows and handguns"; the code
@@ -917,7 +952,7 @@ public static class SaintBook
         new("R039+0x706C", [Heal(Endurance, 30), Heal(Strength, 30), Boost(Charisma, 8, 15), Boost(Perception, 12, 19), Boost(SpeakCommon, 25, 49),
             Boost(Riding, 20, 39)]),
         // 94 St.Matthew
-        new("R039+0x715A", [Boost(SpeakLatin, 15, 29), Boost(ReadWrite, 25, 49), Boost(Intelligence, 8, 15), BankersFavor]),
+        new("R039+0x715A", [Boost(SpeakLatin, 15, 29), Boost(ReadWrite, 25, 49), Boost(Intelligence, 8, 15), BankersFavor(20, 39)]),
         // 95 St.Maurice
         // orig: R039+0x7236
         // BUG: the text (DARKLAND.SNT) "may improve the quality of any edged weapons carried"; the code changes no quality.
@@ -930,7 +965,7 @@ public static class SaintBook
         //   in quality in combat (up to 99), read at the blow, the items never change. Decision: fix, in Fixed (the user's choice,
         //   2026-11-27, F-1 set 2).
         new("R039+0x72D4", [WeaponSkillsBy(20), Boost(Healing, 20, 39), Boost(Charisma, 12, 19), Standing(20, 40),
-            Either(b => b.FixMichaelArmsQuality, None, All(ForTheParty(DayProtections.MichaelWeaponQuality, 20), ForTheParty(DayProtections.MichaelArmourQuality, 20)))]),
+            Either(b => b.FixMichaelArmsQuality, None, ArmsQualityForTheParty(20))]),
         // 97 St.Milburga
         new("R039+0x73AA", [Boost(Healing, 20, 39), Boost(Charisma, 10, 19), TravelBlessing]),
         // 98 St.Moses the Black
@@ -991,7 +1026,7 @@ public static class SaintBook
         // BUG: the saints' charms never wear off: FirewallForAll, like SetCharm and AddCharm, sets the charm byte
         // (+0x41) and its strength (+0x10) with no event, and nothing takes them back.
         //   Fixed (FixPolycarpFireForADay): fire 90 for the party, about a day, no charm. Decision: fix, in Fixed (the user's choice, 2026-11-25, F-1 set 1b).
-        new("R039+0x80C2", [Either(b => b.FixPolycarpFireForADay, FirewallForAll, FireForTheParty(110, prayedFor: 90, others: 90))]),
+        new("R039+0x80C2", [Either(b => b.FixPolycarpFireForADay, FirewallForAll(90), FireForTheParty(110, prayedFor: 90, others: 90))]),
         // 111 St.Raphael
         new("R039+0x814A", [Heal(Endurance, 100), Heal(Strength, 100), Boost(Healing, 50, 139), Boost(Agility, 8, 15), Boost(Perception, 6, 11)]),
         // 112 St.Raymond Penafort

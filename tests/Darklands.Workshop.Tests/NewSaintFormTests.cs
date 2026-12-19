@@ -144,4 +144,72 @@ public sealed class NewSaintFormTests
             Directory.Delete(root, recursive: true);
         }
     }
+
+    /// <summary>
+    /// A new saint's help of its own (decision SAINTS-1) in the Workshop: the sample's St. Wayfarer has one; a new saint on saint 81 is given
+    /// its own help (its base's written out), a block added, one typed wrong refused with the check's words, blocks moved and removed,
+    /// the list filled from St. Agnes's help (her condition wrapped around it, SAINTS-Q7), the base taken away (its numbers written in,
+    /// SAINTS-Q6); saved and checked as the game checks it, the layer serves its help on St. Januarius's number.
+    /// </summary>
+    [Fact]
+    public async Task ANewSaintGetsHelpOfItsOwn()
+    {
+        if (GameFolder.Files is not { } files)
+        {
+            return;
+        }
+        var root = Directory.CreateTempSubdirectory("dl-saint-help-form").FullName;
+        var folder = Path.Combine(root, "wayside-shrine");
+        CopyFolder(SampleMod(), folder);
+        try
+        {
+            await WorkshopWindowTests.Session.Value.Dispatch(() =>
+            {
+                var window = new RecordsView(files.Root) { Width = 1500, Height = 1600 };
+                window.Show();
+                window.OpenMod(folder);
+                var project = window.Project!;
+                Assert.NotNull(Assert.Single(project.AddedSaints).Help);
+                window.ShowKind(RecordCatalogue.Kind("saint")!);
+                window.ShowRecord(Raphael);
+
+                Assert.Null(window.AddNewSaint("St. Pilgrim", Raphael));
+                var id = project.AddedSaints[1].Id;
+                Assert.Null(window.SetNewSaintOwnHelp(id, own: true));
+                Assert.Equal(SaintHelpText.Write(Darklands.Core.Rules.GameSaintHelp.Of(Raphael)), SaintHelpText.Write(project.AddedSaints[1].Help!));
+                Assert.Null(window.AddNewSaintBlock(id, "if"));
+                Assert.Equal(4, project.AddedSaints[1].Help!.Count);
+                Assert.Contains("most above least", window.SetNewSaintBlock(id, 0, """{ "raise": "Woodwise", "by": [20, 20] }"""), StringComparison.Ordinal);
+                Assert.Null(window.SetNewSaintBlock(id, 0, """{ "raise": "Woodwise", "by": [20, 30] }"""));
+                Assert.Null(window.MoveNewSaintBlock(id, 3, -1));
+                Assert.IsType<Darklands.Core.Rules.SaintHelpBlock.Condition>(project.AddedSaints[1].Help![2]);
+                Assert.Null(window.MoveNewSaintBlock(id, 2, 0));
+                Assert.Equal(3, project.AddedSaints[1].Help!.Count);
+                Assert.Null(window.StartNewSaintHelpFrom(id, Agnes));
+                Assert.Equal(Darklands.Core.Rules.HelpCondition.AbleWoman,
+                    Assert.IsType<Darklands.Core.Rules.SaintHelpBlock.Condition>(Assert.Single(project.AddedSaints[1].Help!)).If);
+                Assert.Null(window.SetNewSaintNoBase(id, noBase: true, Raphael));
+                var saint = project.AddedSaints[1];
+                Assert.False(saint.HasBase);
+                Assert.Equal(NewSaints.NumberFields.Count, saint.Numbers.Count);
+                // back to praying as its base is refused while it has none
+                Assert.NotNull(window.SetNewSaintOwnHelp(id, own: false));
+
+                window.Save();
+                Assert.True(project.SavedFilesMatch());
+                Assert.Empty(window.RunCheck());
+                var text = File.ReadAllText(Path.Combine(folder, "records", "saints.json"));
+                Assert.Contains("\"wayside-shrine:st-pilgrim\": { \"name\": \"St. Pilgrim\"", text, StringComparison.Ordinal);
+                Assert.Contains("{ \"if\": \"able-woman\", \"help\": [", text, StringComparison.Ordinal);
+                var number = project.Layered.NewRecordCode("saint", id)!.Value;
+                Assert.Equal(NewSaints.NoBase, project.Layered.World.SaintOrigin(number));
+                Assert.NotNull(project.Layered.World.SaintOwnHelp(number));
+                window.Close();
+            }, CancellationToken.None);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
 }

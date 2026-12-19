@@ -1,14 +1,23 @@
 {
-  // the shrine's own saint (release 1.3 step R5b): a patron of the roads, praying as saint 81 (a day of woods and riding skill and
-  //   the travel blessing); its own feast day and picture, and a little easier to reach than its base (less Virtue, less favor)
+  // the shrine's own saint (release 1.3 step R5b): a patron of the roads with help of its own (1.3 SAINTS-1), written in the game
+  //   saints' building blocks: Endurance and Woodwise for a day, and more out on the road, where he also spares the party an ambush
+  //   for a week; in a town his travel blessing instead. Its base, saint 81 (St. Julian), is now only where it started from and the
+  //   game saint a saved game records; its own feast day and picture, and a little easier to reach than its base (less Virtue, less favor)
   "wayside-shrine:travellers-patron": {
     "base": "saint:81",
     "name": "St. Wayfarer",
     "shortName": "Wayfarer",
-    "description": "A pilgrim's saint of the roads and the river fords, kind to all who travel far from home.",
+    "description": "A pilgrim's saint of the roads and the river fords. He lends endurance and woodcraft for a day, more to those already out on the open road, whom he also keeps from ambush; in a town he blesses the journey ahead.",
     "feastDay": 245,
     "background": 3,
     "minFavor": 25,
-    "minVirtue": 45
+    "minVirtue": 45,
+    "help": [
+      { "raise": "Endurance", "by": [4, 8] },
+      { "raise": "Woodwise", "by": [10, 20] },
+      { "if": "open-country",
+        "help": [ { "raise": "Endurance", "by": [2, 5] }, { "raise": "Woodwise", "by": [5, 10] }, { "sparedFromAmbush": 168 } ],
+        "else": [ { "travelBlessing": true } ] }
+    ]
   }
 }

@@ -1,12 +1,14 @@
 using System.Globalization;
 using Darklands.Content.Records;
 using Darklands.Core.Characters;
+using Darklands.Core.Rules;
 
 namespace Darklands.Workshop.RecordsPage;
 
 /// <summary>
-/// The Records page's mod: its new saints (release 1.3 R5b; docs/modding/DATA-MODS.md "New saints"). Each is on a game saint, its base,
-/// whose prayer it has: the mod gives its name, short name, description, picture and the numbers it changes.
+/// The Records page's mod: its new saints (release 1.3 R5b; docs/MODS.md "New saints"). Each prays as a game saint, its base, or has help
+/// of its own (decision SAINTS-1), a list of the game saints' building blocks, with the base then optional (a template); the mod gives its
+/// name, short name, description, picture and the numbers it changes (all five without a base, SAINTS-Q6).
 /// </summary>
 // Not in the original: the Workshop's Records page.
 internal sealed partial class RecordsProject
@@ -51,7 +53,72 @@ internal sealed partial class RecordsProject
     }
 
     /// <summary>Makes new saint <paramref name="id"/> a saint on game saint <paramref name="baseSaint"/> instead (its own numbers stay). Returns why it was refused, or null.</summary>
-    public string? SetNewSaintBase(string id, int baseSaint) => ChangeSaint(id, saint => saint with { Base = baseSaint });
+    public string? SetNewSaintBase(string id, int baseSaint) =>
+        ChangeSaint(id, saint => saint with { Base = baseSaint, HasBase = true }, $"base saint:{baseSaint.ToString(CultureInfo.InvariantCulture)}");
+
+    /// <summary>
+    /// Takes new saint <paramref name="id"/>'s base away (it must have help of its own): the numbers it did not set are written in from the
+    /// base it had, so it keeps the same feast day, favor, Virtue and chance (SAINTS-Q6: a saint without a base gives all five). Returns why
+    /// it was refused, or null.
+    /// </summary>
+    public string? RemoveNewSaintBase(string id) => ChangeSaint(id, saint =>
+    {
+        if (saint.Help is null)
+        {
+            throw new ArgumentException("a saint that prays as its base needs it: give it help of its own first");
+        }
+        var numbers = saint.Numbers.ToDictionary(n => n.Key, n => n.Value);
+        foreach (var field in NewSaints.NumberFields.Where(f => !numbers.ContainsKey(f)))
+        {
+            numbers[field] = BaseNumber(saint.Base, field);
+        }
+        return saint with { Base = NewSaints.NoBase, HasBase = false, Numbers = numbers };
+    }, "no base");
+
+    /// <summary>
+    /// Sets new saint <paramref name="id"/>'s help of its own to <paramref name="help"/>, or (null) back to praying as its base (it must
+    /// have one). Returns why it was refused (the check's words), or null.
+    /// </summary>
+    public string? SetNewSaintHelp(string id, IReadOnlyList<SaintHelpBlock>? help, string? label = null) => ChangeSaint(id, saint => help is null && !saint.HasBase
+        ? throw new ArgumentException("a saint without a base needs help of its own: pick a base first")
+        : saint with { Help = help is null ? null : [.. help] }, label ?? (help is null ? "prays as its base" : "help of its own"));
+
+    /// <summary>Fills new saint <paramref name="id"/>'s help with game saint <paramref name="gameSaint"/>'s, written out in blocks ("Start from a game saint's help").</summary>
+    public string? StartNewSaintHelpFrom(string id, int gameSaint) =>
+        SetNewSaintHelp(id, GameSaintHelp.Of(gameSaint), $"help started from saint:{gameSaint.ToString(CultureInfo.InvariantCulture)}");
+
+    /// <summary>
+    /// Changes the help of new saint <paramref name="id"/> to what <paramref name="change"/> makes of it (its base's written out when it
+    /// has none yet; SaintHelpEdits' functions), one step of the undo history called "&lt;name&gt;: <paramref name="label"/>". Returns
+    /// why it was refused (the check's words), or null.
+    /// </summary>
+    public string? EditNewSaintHelp(string id, string label, Func<IReadOnlyList<SaintHelpBlock>, IReadOnlyList<SaintHelpBlock>> change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        return ChangeSaint(id, saint => saint with { Help = [.. change(saint.Help ?? GameSaintHelp.Of(saint.Base))] }, label);
+    }
+
+    /// <summary>
+    /// The notes the game's check gives on the mod's new saints with help of their own, as their files are saved (an empty help, a saint
+    /// teaching itself, protections the Original rules give otherwise): each saint's id and the note. Notes, not refusals.
+    /// </summary>
+    public IReadOnlyList<(string Saint, string Note)> SavedSaintNotes() =>
+        [.. RecordPatchFiles.Read(Folder, Game, Id).NewSaints.Where(s => s.Help is not null).SelectMany(s => NewSaints.Notes(s).Select(n => (s.Id, n)))];
+
+    /// <summary>
+    /// Changes the help of new saint <paramref name="id"/> by <paramref name="change"/> (a copy of its list, the base's written out when it
+    /// has none yet). Returns why it was refused, or null.
+    /// </summary>
+    public string? ChangeNewSaintHelp(string id, Action<List<SaintHelpBlock>> change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        return ChangeSaint(id, saint =>
+        {
+            var help = (saint.Help ?? GameSaintHelp.Of(saint.Base)).ToList();
+            change(help);
+            return saint with { Help = help };
+        }, "help changed");
+    }
 
     /// <summary>
     /// Sets a text of new saint <paramref name="id"/>: its name, short name or description (empty: for the short name the name's first
@@ -66,7 +133,7 @@ internal sealed partial class RecordsProject
             NewSaints.ShortNameField => saint with { ShortName = words.Length == 0 ? null : words },
             NewSaints.DescriptionField => saint with { Description = words.Length == 0 ? null : words },
             _ => throw new ArgumentException($"a new saint has no text \"{field}\""),
-        });
+        }, field);
     }
 
     /// <summary>The game's number of <paramref name="field"/> for game saint <paramref name="baseSaint"/> (what a new saint on it takes when it sets none).</summary>
@@ -91,12 +158,13 @@ internal sealed partial class RecordsProject
     public string? SetNewSaintNumber(string id, string field, int? value) => ChangeSaint(id, saint =>
     {
         var numbers = saint.Numbers.Where(n => n.Key != field).ToDictionary(n => n.Key, n => n.Value);
-        if (value is { } set && set != BaseNumber(saint.Base, field))
+        // (a saint without a base keeps every number it sets, the base's value too: it has no base to fall back on)
+        if (value is { } set && (!saint.HasBase || set != BaseNumber(saint.Base, field)))
         {
             numbers[field] = set;
         }
         return saint with { Numbers = numbers };
-    });
+    }, value is { } v ? $"{field} {v.ToString(CultureInfo.InvariantCulture)}" : $"{field} back to the base's");
 
     /// <summary>Takes new saint <paramref name="id"/> out of the mod. False: the mod has none.</summary>
     public bool RemoveNewSaint(string id)
@@ -106,8 +174,9 @@ internal sealed partial class RecordsProject
         return removed;
     }
 
-    // changes one new saint through the check: refused, with the check's words, when the game would not take the result
-    private string? ChangeSaint(string id, Func<NewSaint, NewSaint> change)
+    // changes one new saint through the check: refused, with the check's words, when the game would not take the result; one step of
+    //   the undo history (WSUI-6), called "<the saint's name>: <label>"
+    private string? ChangeSaint(string id, Func<NewSaint, NewSaint> change, string label)
     {
         var at = _newSaints.FindIndex(s => s.Id == id);
         if (at < 0)
@@ -128,13 +197,18 @@ internal sealed partial class RecordsProject
             return problems[0].Message;
         }
         _newSaints[at] = changed;
-        Recorded($"{changed.Name}: changed");
+        Recorded($"{changed.Name}: {label}");
         return null;
     }
 
     // two lists of new saints are the same: each saint's id, base, texts and numbers (in any order)
     private static bool SameSaints(IReadOnlyList<NewSaint> read, IReadOnlyList<NewSaint> held) =>
         read.Count == held.Count && read.Zip(held).All(p => p.First.Id == p.Second.Id && p.First.Base == p.Second.Base && p.First.Name == p.Second.Name
+            && p.First.HasBase == p.Second.HasBase && SameHelp(p.First.Help, p.Second.Help)
             && p.First.ShortName == p.Second.ShortName && p.First.Description == p.Second.Description
             && p.First.Numbers.OrderBy(n => n.Key, StringComparer.Ordinal).SequenceEqual(p.Second.Numbers.OrderBy(n => n.Key, StringComparer.Ordinal)));
+
+    // two helps are the same when they write the same (the blocks' lists are compared by their text)
+    private static bool SameHelp(IReadOnlyList<SaintHelpBlock>? read, IReadOnlyList<SaintHelpBlock>? held) =>
+        read is null ? held is null : held is not null && SaintHelpText.Write(read) == SaintHelpText.Write(held);
 }

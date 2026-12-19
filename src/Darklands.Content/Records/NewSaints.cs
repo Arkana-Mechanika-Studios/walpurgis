@@ -7,19 +7,30 @@ using Darklands.Core.Characters;
 namespace Darklands.Content.Records;
 
 /// <summary>
-/// A saint a mod adds (release 1.3 step R5b; design note "R5b decisions"): one of the game's saints, its base, under the mod's own
-/// name, description and numbers. A prayer to it does what a prayer to the base does, under the base's own conditions (on saint 2, only
-/// a woman may pray); the mod sets the name, short name, description, feast day, least and most favor, least Virtue, base chance, and
-/// picks one of the prayer screen's pictures. What it does not set is the base's. It is named by an id of the mod's own,
-/// "wayside-shrine:travellers-patron", in the mod's saints.json.
+/// A saint a mod adds (release 1.3 step R5b; design note "R5b decisions"): under the mod's own name, description and numbers, either on
+/// one of the game's saints, its base, whose prayer it has under the base's own conditions (on saint 2, only with an able woman in the
+/// party), or with help of its own (decision SAINTS-1, <see cref="Help"/>), written in the game saints' building blocks; the base is
+/// then optional, a template. The mod sets the name, short name, description, feast day, least and most favor, least Virtue, base
+/// chance, and picks one of the prayer screen's pictures; what it does not set is the base's (a saint without a base sets the five
+/// numbers, decision SAINTS-Q6). It is named by an id of the mod's own, "wayside-shrine:travellers-patron", in the mod's saints.json.
 /// </summary>
 /// <param name="Id">The mod's id, a colon, and a name of lower-case letters, digits and "-".</param>
-/// <param name="Base">The game saint (0 to 135) whose prayer it has, and whose numbers it takes where it sets none.</param>
+/// <param name="Base">
+/// The game saint (0 to 135) whose prayer it has (without help of its own) and whose numbers it takes where it sets none; it is also
+/// the game saint a saved game records for it where the game keys something by a saint's number (a running fire protection). Without a
+/// base (<see cref="HasBase"/> false): St. Januarius, <see cref="NewSaints.NoBase"/>, whose prayer does nothing.
+/// </param>
 /// <param name="Name">Its name (the mod's text, <see cref="NewSaints.NameLength"/> letters at most).</param>
 /// <param name="Numbers">The numbers it sets, by field ("feastDay", "background", "minFavor" …); the others are the base's.</param>
 // Not in the original: the 1.3 mods' new saints.
 public sealed record NewSaint(string Id, int Base, string Name, IReadOnlyDictionary<string, int> Numbers)
 {
+    /// <summary>Whether the mod names its base (false: a saint with help of its own and no base, on <see cref="NewSaints.NoBase"/>).</summary>
+    public bool HasBase { get; init; } = true;
+
+    /// <summary>Its help of its own, in the game saints' building blocks (decision SAINTS-1); null: it prays as its base.</summary>
+    public IReadOnlyList<Core.Rules.SaintHelpBlock>? Help { get; init; }
+
     /// <summary>Its short name (the prayer screen's lists, the cards' options), <see cref="NewSaints.ShortNameLength"/> letters at most; null: the name's first letters.</summary>
     public string? ShortName { get; init; }
 
@@ -59,6 +70,12 @@ public static class NewSaints
     public const int FirstNumber = SaintTable.Count;
 
     /// <summary>
+    /// The game saint a new saint without a base is on (decision SAINTS-1): St. Januarius, whose prayer does nothing, so nothing of a
+    /// game saint's comes with it; a saved game records it where the game keys something by a saint's number (a running fire protection).
+    /// </summary>
+    public const int NoBase = 74;
+
+    /// <summary>
     /// How many new saints the played mods may add in all: a member's known saints are 20 bytes of bits (room for 160), and the bits
     /// past 159 are the next member's, so new saints are numbered 136 to 159.
     /// </summary>
@@ -74,7 +91,7 @@ public static class NewSaints
     public const int Pictures = 14;
 
     /// <summary>The fields of a new saint's record in a mod's file.</summary>
-    public const string BaseField = "base", NameField = "name", ShortNameField = "shortName", DescriptionField = "description",
+    public const string BaseField = "base", HelpField = "help", NameField = "name", ShortNameField = "shortName", DescriptionField = "description",
         FeastDayField = "feastDay", BackgroundField = "background", MinFavorField = "minFavor", MaxFavorField = "maxFavor",
         MinVirtueField = "minVirtue", BaseChanceField = "baseChance";
 
@@ -125,6 +142,7 @@ public static class NewSaints
         }
         var kind = RecordCatalogue.Kind("saint")!;
         int? baseSaint = null;
+        IReadOnlyList<Core.Rules.SaintHelpBlock>? help = null;
         string? name = null, shortName = null, description = null;
         var numbers = new Dictionary<string, int>();
         foreach (var field in record.Value.EnumerateObject())
@@ -137,6 +155,10 @@ public static class NewSaints
                     {
                         Problem(field.Name, baseProblem);
                     }
+                    break;
+                case HelpField:
+                    // its help of its own (SAINTS-1): the blocks, each checked; a problem names the block (help[2])
+                    help = SaintHelpText.Read(field.Value, modId, (where, message) => Problem(where, message));
                     break;
                 case NameField:
                     name = NewItems.Words(field.Value, NameLength, out var nameProblem);
@@ -176,7 +198,7 @@ public static class NewSaints
                 default:
                     if (!NumberFields.Contains(field.Name))
                     {
-                        Problem(field.Name, $"a new saint has no field \"{field.Name}\": base, name, shortName, description, "
+                        Problem(field.Name, $"a new saint has no field \"{field.Name}\": base, help, name, shortName, description, "
                             + string.Join(", ", NumberFields));
                     }
                     else if (RecordPatchFiles.FieldValue(kind, field, game, out var problem) is { } value)
@@ -190,9 +212,23 @@ public static class NewSaints
                     break;
             }
         }
-        if (!record.Value.TryGetProperty(BaseField, out _))
+        var hasHelp = record.Value.TryGetProperty(HelpField, out _);
+        var hasBase = record.Value.TryGetProperty(BaseField, out _);
+        if (!hasBase && !hasHelp)
         {
-            Problem("", "names no base: \"base\": \"saint:<number>\", the game saint whose prayer it has");
+            Problem("", "names no base and no help of its own: \"base\": \"saint:<number>\", the game saint whose prayer it has, or "
+                + "\"help\": [ … ], its own");
+        }
+        else if (!hasBase)
+        {
+            // a saint without a base sets how hard it is to reach (SAINTS-Q6): no hidden numbers
+            var missing = new[] { FeastDayField, MinFavorField, MaxFavorField, MinVirtueField, BaseChanceField }
+                .Where(f => !record.Value.TryGetProperty(f, out _)).ToList();
+            if (missing.Count > 0)
+            {
+                Problem("", $"has no base, so it gives its own {string.Join(", ", missing)}: a saint without a base sets its feast day, "
+                    + "least and most Divine Favor, least Virtue and base chance");
+            }
         }
         if (!record.Value.TryGetProperty(NameField, out _))
         {
@@ -202,7 +238,10 @@ public static class NewSaints
         {
             return null;
         }
-        var saint = new NewSaint(id, baseSaint!.Value, name!, numbers) { ShortName = shortName, Description = description };
+        var saint = new NewSaint(id, baseSaint ?? NoBase, name!, numbers)
+        {
+            ShortName = shortName, Description = description, HasBase = hasBase, Help = help,
+        };
         // its numbers as the game will read them (the base's where it sets none): a prayer's least favor is not above its most
         var info = saint.Info(game.Saints[saint.Base]);
         if (info.MinFavor > info.MaxFavor)
@@ -315,6 +354,35 @@ public static class NewSaints
     }
 
     /// <summary>
+    /// The notes the check gives on a new saint (not refusals): on its help of its own (<see cref="SaintHelpText.Notes"/>), or, praying
+    /// as its base, on its base (<see cref="BaseNotes"/>).
+    /// </summary>
+    public static IReadOnlyList<string> Notes(NewSaint saint)
+    {
+        ArgumentNullException.ThrowIfNull(saint);
+        return saint.Help is { } help ? SaintHelpText.Notes(help, saint.Id) : BaseNotes(saint.Base);
+    }
+
+    /// <summary>
+    /// What the check finds in the saints one mod's saints.json adds, taken together: a block that teaches a new saint of the mod names
+    /// one the file adds (a saint of another mod cannot be taught by a saint's help: its number is known only in play).
+    /// </summary>
+    internal static void CheckTaught(IReadOnlyList<NewSaint> saints, string file, List<RecordFinding> findings)
+    {
+        foreach (var saint in saints.Where(s => s.Help is not null))
+        {
+            foreach (var taught in SaintHelpText.Taught(saint.Help!).Where(t => !t.StartsWith("saint:", StringComparison.Ordinal)))
+            {
+                if (!saints.Any(s => s.Id == taught))
+                {
+                    findings.Add(new RecordFinding(file, $"{saint.Id} help", $"teaches \"{taught}\", which this file does not add: a saint's help "
+                        + "teaches a game saint or a new saint of its own mod"));
+                }
+            }
+        }
+    }
+
+    /// <summary>
     /// The notes the check gives on a new saint's base (not refusals): the prayers that teach a particular saint, the prayers that
     /// differ between the rule sets, and saint 2's condition.
     /// </summary>
@@ -333,13 +401,20 @@ public static class NewSaints
     //   Fixed rules' own), as the table stands in release 1.3
     internal static readonly HashSet<int> RulesDependent = [9, 20, 22, 35, 39, 41, 45, 47, 96, 99, 103, 104, 110, 123, 125];
 
-    /// <summary>A new saint's record as the Workshop writes it in the mod's saints.json: base, name, short name, description, then the numbers in record order.</summary>
+    /// <summary>
+    /// A new saint's record as the Workshop writes it in the mod's saints.json: base (when it has one), name, short name, description, the
+    /// numbers in record order, then its help of its own.
+    /// </summary>
     public static string Text(NewSaint saint)
     {
         ArgumentNullException.ThrowIfNull(saint);
         var text = new StringBuilder();
-        text.Append(Quoted(saint.Id)).Append(": { \"").Append(BaseField).Append("\": \"saint:").Append(saint.Base.ToString(CultureInfo.InvariantCulture))
-            .Append("\", \"").Append(NameField).Append("\": ").Append(Quoted(saint.Name));
+        text.Append(Quoted(saint.Id)).Append(": { ");
+        if (saint.HasBase)
+        {
+            text.Append('"').Append(BaseField).Append("\": \"saint:").Append(saint.Base.ToString(CultureInfo.InvariantCulture)).Append("\", ");
+        }
+        text.Append('"').Append(NameField).Append("\": ").Append(Quoted(saint.Name));
         if (saint.ShortName is { } shortName)
         {
             text.Append(", \"").Append(ShortNameField).Append("\": ").Append(Quoted(shortName));
@@ -351,6 +426,11 @@ public static class NewSaints
         foreach (var field in NumberFields.Where(saint.Numbers.ContainsKey))
         {
             text.Append(", \"").Append(field).Append("\": ").Append(saint.Numbers[field].ToString(CultureInfo.InvariantCulture));
+        }
+        if (saint.Help is { } help)
+        {
+            // its help last, one block a line under the record
+            text.Append(", \"").Append(HelpField).Append("\": ").Append(SaintHelpText.Write(help));
         }
         return text.Append(" }").ToString();
     }

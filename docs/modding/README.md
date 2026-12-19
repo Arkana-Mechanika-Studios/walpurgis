@@ -10,6 +10,7 @@ to them whenever you need every detail. How all of these become one mod format i
 * [AUDIO.md](AUDIO.md): for musicians and sound designers, replacing music and battle sounds.
 * [DATA-MODS.md](DATA-MODS.md): for writers, adding or changing cards (scenes with a text and choices).
 * [FIGURES.md](FIGURES.md): for artists, a mod's battle figures for an enemy type (its own new types or the game's).
+* [SAINT-HELP.md](SAINT-HELP.md): for writers, a new saint's help of its own, in the game saints' building blocks.
 * [LOCALISATION.md](../LOCALISATION.md): for translators, the game's text in another language, and fonts.
 
 ## The kinds of pack and mod

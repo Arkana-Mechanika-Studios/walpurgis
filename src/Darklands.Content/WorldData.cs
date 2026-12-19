@@ -73,6 +73,14 @@ public sealed class WorldData : IGameData
     public int SaintOrigin(int saint) =>
         saint - Records.NewSaints.FirstNumber is var k && k >= 0 && k < SaintBases.Count ? SaintBases[k] : saint;
 
+    /// <summary>The played mods' new saints' help of their own (decision SAINTS-1), compiled, by number from 136; null for one that prays as its base.</summary>
+    // Not in the original: the 1.3 mods' new saints with help of their own.
+    internal IReadOnlyList<Darklands.Core.Rules.SaintBook.Boon[]?> SaintHelps { get; init; } = [];
+
+    /// <inheritdoc/>
+    public Darklands.Core.Rules.SaintBook.Boon[]? SaintOwnHelp(int saint) =>
+        saint - Records.NewSaints.FirstNumber is var k && k >= 0 && k < SaintHelps.Count ? SaintHelps[k] : null;
+
     /// <summary>The bases of the played mods' new potions (release 1.3 step R5c), by the potion's item code; none without such a mod.</summary>
     // Not in the original: the 1.3 mods' new potions.
     internal IReadOnlyDictionary<int, int> PotionBases { get; init; } = new Dictionary<int, int>();

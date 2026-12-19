@@ -93,7 +93,7 @@ internal static class Tips
             return part.Key[4..] switch
             {
                 "item" => "The items this mod adds to the game: each one behaves like one of the game's items, under its own name and numbers.",
-                "saint" => "The saints this mod adds: each one prays like one of the game's saints, with its own name, feast day and numbers.",
+                "saint" => "The saints this mod adds: each one prays like one of the game's saints or has help of its own, with its own name, feast day and numbers.",
                 "enemy" => "The enemy types this mod adds: each one fights like one of the game's types, with its own name and numbers.",
                 "formula" => "The potions this mod adds: each one is brewed like one of the game's potions, with its own name and formulae.",
                 _ => $"The {part.Words.ToLowerInvariant()} this mod adds.",
@@ -134,6 +134,9 @@ internal static class Tips
         "cards" => "The battles of the mod's cards that fight this type, each with a button to play it.",
         "screen" => "The formula as the alchemy screen shows it, with the chance of an alchemist to brew it.",
         "prayer" => "The saint's feast day and the chance of a prayer, as the prayer screen shows them.",
+        "saint" => "The saint's name, words and prayer-screen picture, and the game saint it is on.",
+        "help" => "What a prayer to the saint gives when it is heard: as its base, or help of its own made of the game saints' blocks.",
+        "reach" => "Its feast day and the Divine Favor, Virtue and chance a prayer needs; without a base, all five are its own.",
         "all" => "Every field of the record, with its name in the mod's files, its range and when a change counts.",
         _ => $"Shows {heading.ToLowerInvariant()}.",
     };
@@ -200,6 +203,61 @@ internal static class Tips
 
     public const string StockChance = "The game's own chance that a shop stocks an item, by the city's size and the item's rarity (adjusted by its quality), "
         + "for a shop of quality 25. Raise the rarity to make it rarer.";
+
+    // ---- a new saint's page (its help of its own: SAINTS-1, SAINTS-Q6, SAINTS-Q7) ----
+
+    public const string SaintBase = "The game saint this one is on, its base. Praying as its base, a prayer to it does what a prayer to that saint does; "
+        + "with help of its own, the base is only where it started from and the saint a saved game records. The number is the saint's in the game's list.";
+
+    public const string SaintAsBase = "A prayer to this saint does what a prayer to its base does, under the base's own conditions. Its help of its own, "
+        + "if it had one, is taken out (Ctrl+Z puts it back).";
+
+    public const string SaintOwnHelp = "This saint has help of its own: a list of what the game's saints give, with your numbers. It starts as its base's "
+        + "help written out, to change.";
+
+    public const string SaintNoBase = "Without a base, the saint gives its own feast day, Divine Favor, Virtue and chance: all five are written in, starting "
+        + "from its base's. It needs help of its own. Untick to give it a base again (the one chosen on The saint).";
+
+    /// <summary>"Add help ▾": where it adds.</summary>
+    public static string HelpAdd(HelpBranch branch) => branch switch
+    {
+        HelpBranch.Then => "Adds a block at the end of what the condition gives when it holds. Choose what kind in the list that opens.",
+        HelpBranch.Else => "Adds a block at the end of what the condition gives otherwise. Choose what kind in the list that opens.",
+        _ => "Adds a block at the end of the saint's help, with the numbers a game saint uses. Choose what kind in the list that opens.",
+    };
+
+    /// <summary>A kind of block in "Add help ▾".</summary>
+    public static string HelpKind(string words) => $"Adds this block: {words.ToLowerInvariant()}, with typical numbers to change.";
+
+    public const string HelpUp = "Moves the block up. The blocks are given, and draw the game's dice, in the order of the list.";
+    public const string HelpDown = "Moves the block down. The blocks are given, and draw the game's dice, in the order of the list.";
+    public const string HelpRemove = "Takes the block out of the help (a condition with all it holds). Ctrl+Z puts it back.";
+    public const string HelpWrap = "Puts this block inside a new condition (if the member prayed for is a woman, to begin with), to give it only then, "
+        + "and something else otherwise.";
+
+    public const string HelpCondition = "What the condition asks, with the game's own tests. When it holds, the blocks under \"If\" are given; otherwise "
+        + "those under \"Otherwise\". A prayer said for the whole party counts as not a woman, as in the game.";
+
+    public const string HelpStartFromList = "A game saint whose help to start from. Its help is written out in blocks, the same as praying to it.";
+
+    /// <summary>"Start from St. X's help".</summary>
+    public static string HelpStartFrom(string saint) =>
+        $"Replaces this saint's help with {saint}'s, written out in blocks, to change from there. Ctrl+Z puts the help back as it was.";
+
+    public const string HelpChoiceTip = "Choose from the list. The help changes at once; Ctrl+Z takes it back.";
+
+    /// <summary>A number box of a block: what it is, its range, how to set it.</summary>
+    public static string HelpNumber((int Least, int Most)? limit, bool range) =>
+        (range ? "The game draws a number from the first to the second. " : "")
+        + (limit is { } l ? $"From {l.Least.ToString(System.Globalization.CultureInfo.InvariantCulture)} to {l.Most.ToString(System.Globalization.CultureInfo.InvariantCulture)}"
+            + (range ? ", the second above the first. " : ". ") : "")
+        + "Press Enter; a value the game would not take is refused, with the reason.";
+
+    public const string HelpCities = "The cities by number, as 3, 12 (the names show beside). Press Enter.";
+
+    /// <summary>One of the five numbers on "Who can reach it".</summary>
+    public static string SaintNumber(string label, string range, bool hasBase) =>
+        $"{label}: {range}. " + (hasBase ? "Empty: the base's. " : "Without a base the saint gives it. ") + "Press Enter.";
 
     // ---- the problems panel and the status bar ----
 
@@ -284,6 +342,11 @@ internal static class Tips
         ["New game at this place"] = "Saves the mod, then starts a new game standing at this place on the map.",
         ["Open the alchemy bench"] = "Saves the mod, then starts the game at the first member's alchemy bench, knowing the formula and carrying what it needs.",
         ["Pray at the church"] = "Saves the mod, then starts the game at a city's church with the first member praying to this saint.",
+        ["Pray to it"] = "Saves the mod, then starts the game at a city's church with the first member knowing this saint and praying to it: you choose the city.",
+        ["on its feast day"] = "Starts the Try on the saint's feast day, as the mod leaves it, where a prayer gives back half the Divine Favor in the Restored rules; unticked, on the day a Try starts on.",
+        // a new saint's help (SAINTS-1)
+        ["Prays as its base"] = SaintAsBase,
+        ["Help of its own"] = SaintOwnHelp,
         ["Brew it"] = "Saves the mod, then starts the game at the alchemy bench to brew this formula.",
         ["Write the templates"] = "Writes the game's own pictures of this type into the mod's folder, one per animation, to draw over. A picture already there is never overwritten.",
         // the new things

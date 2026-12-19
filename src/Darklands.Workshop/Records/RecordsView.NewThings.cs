@@ -96,10 +96,15 @@ internal sealed partial class RecordsView
             }
             return;
         }
+        if (thing == NewThing.Saints)
+        {
+            // a new saint's page has its own heading and tabs (SAINTS-1; the review's mock-up 04)
+            _detail.Content = NewSaintPage(project.AddedSaints.First(s => s.Id == id));
+            return;
+        }
         Control block = thing switch
         {
             NewThing.Items => NewItemBlock(project.AddedItems.First(i => i.Id == id)),
-            NewThing.Saints => NewSaintBlock(project.AddedSaints.First(s => s.Id == id)),
             NewThing.EnemyTypes => NewEnemyBlock(project.AddedEnemies.First(e => e.Id == id)),
             _ => NewPotionBlock(project.AddedPotions.First(p => p.Id == id)),
         };
@@ -119,7 +124,7 @@ internal sealed partial class RecordsView
             ShellUi.Explained(thing switch
             {
                 NewThing.Items => "A new item says what it is, its kind; a saved game holds the kind's plain game item in its place.",
-                NewThing.Saints => "A new saint is one of the game's saints, its base, under the mod's own name, words and numbers.",
+                NewThing.Saints => "A new saint prays as one of the game's saints, its base, or has help of its own made of the game saints' blocks.",
                 NewThing.EnemyTypes => "A new enemy type fights with the sheets of one of the game's types, its base, under the mod's own name and fields.",
                 _ => "A new potion is one of the game's potions, its base, with the mod's own name, formula and grades.",
             }, "A saved game holds the base, so the game loads without the mod; the mod's cards give, teach or fight the new thing by its id. "

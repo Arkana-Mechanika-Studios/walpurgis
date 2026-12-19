@@ -562,7 +562,12 @@ internal sealed class ModShell : UserControl
         {
             Records.ShowNewThing(id);
         }
-        if (place.Field is { } field && Records.Kind.Field(field) is { } f)
+        if (place.NewId is not null && place.Field is { } newField && RecordsView.NewTabOf(newField) is { } newTab)
+        {
+            // a new thing's own page: the tab its field is on (a new saint's help, SAINTS-1)
+            Records.ShowTab(newTab);
+        }
+        else if (place.Field is { } field && Records.Kind.Field(field) is { } f)
         {
             Records.ShowTab(FieldLabels.Of(Records.Kind, f).Tab);
         }

@@ -147,7 +147,7 @@
           "text": "The coin rings in the bowl. The old man holds out a gift for the road, but your packs are full to the brim, and he puts it back in his bag with a shrug.",
           "next": "previous"
         },
-        // the leader learns the shrine's own saint, St. Wayfarer (records/saints.json, a new saint on saint 81), once; after that the
+        // the leader learns the shrine's own saint, St. Wayfarer (records/saints.json, a new saint with help of its own), once; after that the
         //   candle is an hour's vigil
         { "id": "light", "if": { "not": { "knows": "wayside-shrine:travellers-patron" } }, "next": "saint", "otherwise": "vigil" },
         {

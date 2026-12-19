@@ -665,11 +665,12 @@ internal sealed partial class RecordsProject
             lines.Add(withGameValues ? $"new enemy type {NewEnemies.Text(enemy)}, a copy of {Game.Enemies.Types[enemy.Base].Name}"
                 : $"new enemy type {NewEnemies.Text(enemy)}");
         }
-        // the new saints: the mod's own record, and on the page the game saint whose prayer each has
+        // the new saints: the mod's own record, and on the page the game saint whose prayer each has, or its help of its own (SAINTS-1)
         foreach (var saint in _newSaints)
         {
-            lines.Add(withGameValues ? $"new saint {NewSaints.Text(saint)}, praying as {Game.World.Items.Saints[saint.Base].FullName}"
-                : $"new saint {NewSaints.Text(saint)}");
+            var help = saint.Help is null ? $"praying as {Game.World.Items.Saints[saint.Base].FullName}"
+                : saint.HasBase ? $"with help of its own, on {Game.World.Items.Saints[saint.Base].FullName}" : "with help of its own and no base";
+            lines.Add(withGameValues ? $"new saint {NewSaints.Text(saint)}, {help}" : $"new saint {NewSaints.Text(saint)}");
         }
         // the new potions: the mod's own record, and on the page the game potion whose effect each has
         foreach (var potion in _newPotions)

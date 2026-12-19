@@ -63,7 +63,7 @@ internal sealed record ProblemPlace(string Part, int? Record = null, string? New
         {
             if (newId is not null && ShellPart.NewKeyOf(kind.Word) is { } newPart)
             {
-                return new ProblemPlace(newPart, NewId: newId, Field: FieldIn(finding.Where, kind));
+                return new ProblemPlace(newPart, NewId: newId, Field: HelpIn(finding.Where) ?? FieldIn(finding.Where, kind));
             }
             return new ProblemPlace(ShellPart.KindKey(kind.Word), FirstNumber(finding.Where), Field: FieldIn(finding.Where, kind));
         }
@@ -84,6 +84,19 @@ internal sealed record ProblemPlace(string Part, int? Record = null, string? New
             end++;
         }
         return words[at..end];
+    }
+
+    /// <summary>
+    /// The part of a new saint's help a finding's "where" names (SAINTS-1): a block, as <c>help[2].else[0]</c>, or the help as a whole,
+    /// <c>help</c>; null when it names none. The saint's page marks the block, and the problems panel goes to its Help tab.
+    /// </summary>
+    public static string? HelpIn(string where)
+    {
+        if (Darklands.Workshop.RecordsPage.HelpPath.Parse(where) is { } path)
+        {
+            return path.ToString();
+        }
+        return where.EndsWith(" help", StringComparison.Ordinal) || where == "help" ? "help" : null;
     }
 
     // the first whole number of a finding's "where" (the record's number), or null

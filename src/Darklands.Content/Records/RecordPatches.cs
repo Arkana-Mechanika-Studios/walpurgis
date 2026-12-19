@@ -155,6 +155,11 @@ public static class RecordPatchFiles
                 continue;
             }
             ReadKind(Shown(name), text, kind, game, patches, findings, modId, newItems, newEnemies, newSaints, newPotions);
+            if (kind.Word == "saint")
+            {
+                // a new saint's help may teach another new saint of the mod (SAINTS-1): one the file adds
+                Records.NewSaints.CheckTaught(newSaints, Shown(name), findings);
+            }
         }
         return new(patches, findings, newItems) { NewEnemies = newEnemies, NewSaints = newSaints, NewPotions = newPotions };
     }

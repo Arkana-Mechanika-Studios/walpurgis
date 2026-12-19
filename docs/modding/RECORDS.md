@@ -191,8 +191,9 @@ and the game keeps its 66 formulae. A brew already started keeps the chance it w
 ## Saints
 
 The names from `DARKLAND.LST`, the descriptions from `DARKLAND.SNT`; the numbers are in the program itself, not in a file. A
-saved game keeps which saints each member knows, one bit each, with room for 160 (136 are used). What a prayer to a saint
-does is written in the program's code, not in a record.
+saved game keeps which saints each member knows, one bit each, with room for 160 (136 are used). What a prayer to a game saint
+does is written in the program's code, not in a record; a mod's own saint may have help of its own, made of the game saints'
+building blocks ([SAINT-HELP.md](SAINT-HELP.md)).
 
 | Name | Field | Range | A change takes effect |
 |------|-------|-------|-----------------------|
@@ -207,7 +208,8 @@ does is written in the program's code, not in a record.
 | `use` | Member chosen: a set of bits saying where the player picks the member a saint is prayed for. 1: when praying from the character sheet; 2: also when a card's saint pop-up asks (otherwise the leader). In the game's files St. Charity (20) has 3, every other saint 1; none has 2 | 1, 2 or 3 | at once |
 
 The limits stop at 99, the most a member's Divine Favor and Virtue can be, so a higher one could never be met. What a
-prayer does when it is heard is the program's code, the same for every saint's numbers.
+game saint's prayer does when it is heard is the program's code, the same for every saint's numbers; a new saint's help is
+written in blocks ([SAINT-HELP.md](SAINT-HELP.md), [MODS.md](../MODS.md#new-saints)).
 
 ```json
 // records/saints.json: a saint easier to reach

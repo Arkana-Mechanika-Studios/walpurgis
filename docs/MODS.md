@@ -648,35 +648,69 @@ to draw over. All of it is on [modding/FIGURES.md](modding/FIGURES.md).
 
 ### New saints
 
-A mod can add saints of its own, in its `records/saints.json` beside any changes to the game's saints. A new saint is on one
-of the game's saints, its **base**: a prayer to it does what a prayer to the base does, under the base's own conditions. The
-mod gives its name, short name, description, one of the prayer screen's pictures and its numbers. Its id is the mod's id, a
-colon and a name of lower-case letters, digits and `-`:
+A mod can add saints of its own, in its `records/saints.json` beside any changes to the game's saints. A new saint has its
+own name, short name, description, one of the prayer screen's pictures and its own numbers, and **its own help**: what it
+gives when a prayer reaches it, written as a list of what the game's own saints give (raise a skill for a day, heal,
+standing in a town, a protection, a gift ...). Or it simply helps as one of the game's saints does. Its id is the mod's id,
+a colon and a name of lower-case letters, digits and `-`:
 
 ```json
 // records/saints.json of the wayside shrine
 {
-  "wayside-shrine:travellers-patron": { "base": "saint:81", "name": "St. Wayfarer", "shortName": "Wayfarer",
-                                        "description": "Patron of those on the roads.", "feastDay": 200, "background": 3 }
+  "wayside-shrine:travellers-patron": {
+    "base": "saint:81", "name": "St. Wayfarer", "shortName": "Wayfarer", "description": "A pilgrim's saint of the roads ...",
+    "feastDay": 245, "background": 3, "minFavor": 25, "minVirtue": 45,
+    "help": [
+      { "raise": "Endurance", "by": [4, 8] },
+      { "raise": "Woodwise", "by": [10, 20] },
+      { "if": "open-country",
+        "help": [ { "raise": "Endurance", "by": [2, 5] }, { "raise": "Woodwise", "by": [5, 10] }, { "sparedFromAmbush": 168 } ],
+        "else": [ { "travelBlessing": true } ] }
+    ]
+  }
 }
 ```
 
+St. Wayfarer raises Endurance by 4 to 8 and Woodwise by 10 to 20 for a day; out in the open country he gives a little more of
+both and spares the party an ambush for a week, in a town he gives the travel blessing instead.
+
 | field | | |
 |---|---|---|
-| `base` | required | the game saint whose prayer it has, `saint:0` to `saint:135` |
 | `name` | required | 23 letters at most |
+| `help` | | its own help: a list of blocks (below); without it, the saint helps as its base |
+| `base` | required without `help` | a game saint, `saint:0` to `saint:135`: the saint it helps as (without `help`), or where it starts from (with `help`) |
 | `shortName` | | 12 letters at most (the prayer pop-up's line); without it, the name's first 12 letters |
 | `description` | | 348 letters at most, shown on the prayer screen; without it, none |
-| `background` | | the prayer screen's picture, 0 to 13, as the game's saints have them; without it, the base's |
-| `feastDay`, `minFavor`, `maxFavor`, `minVirtue`, `baseChance` | | as for a game saint ([RECORDS.md](modding/RECORDS.md#saints)); without them, the base's |
+| `background` | | the prayer screen's picture, 0 to 13, as the game's saints have them; without it, the base's (without a base, St. Januarius's) |
+| `feastDay`, `minFavor`, `maxFavor`, `minVirtue`, `baseChance` | required without `base` | as for a game saint ([RECORDS.md](modding/RECORDS.md#saints)); without them, the base's |
 
-* **The base's prayer.** What a prayer does, whom it may be said for, and its conditions are the base's: a saint on saint 2
-  still needs an able woman in the party, one on saint 27 or 30 teaches the other of the two, and one on a saint whose
-  prayer differs between the rules presets follows the preset as the base does. Two saints on one base share what the base
-  keeps running (a second prayer renews it, as praying to the base again would). The Workshop's Check notes each of these.
-  (A mod cannot set `use`: whom the prayer is for is the base's.)
+* **The prayer is the game's.** Whatever its help, a new saint is prayed to as a game saint is: on the prayer screen, with
+  the Divine Favor the member offers, and the game's chance from Virtue, favor and the saint's five numbers. Only what
+  happens when the prayer is heard is the saint's own.
+* **Its help, in blocks.** Each block is how one of the game's saints helps, run by the very code that does it for that
+  saint, which is checked against the 1992 game. That is why the list holds these blocks and no others: a help of another
+  sort would be new code, not the game's. The blocks are granted in the order written, and each draws the random numbers
+  that saint's draws, after the prayer's own.
+* **Conditions.** `{ "if": "<condition>", "help": [ ... ], "else": [ ... ] }` wraps any part of the help (`else` may be left
+  out). The conditions are the game's own: `woman` (the one prayed for is a woman, as for St. Agatha; a prayer said for the
+  whole party takes the `else`, as in the game), `able-woman` (an able woman in the party, as for St. Agnes) and
+  `open-country` (the party is not in a town or another place, the test the game's saints make before they give standing to
+  the nearest town). A condition cannot stand inside another.
+* **Without a base.** A saint with its own help may leave out `base`; it must then give its five numbers (feast day, least
+  and most Divine Favor, least Virtue, base chance), which decide how hard it is to reach. A saint with a base takes the
+  base's numbers where it gives none, and its own help replaces the base's entirely: none of the base's conditions come
+  with it (a saint on St. Agnes's number needs no able woman unless its help says `able-woman`).
+* **Why a saved game still names a game saint.** The `.SAV` is the 1992 game's file and holds only the game's 136 saints.
+  Where the game keys something that is running by a saint's number (the Fixed rules' fire protection, which a second
+  prayer to the same saint replaces), a new saint uses its base's number, or St. Januarius's (74, whose prayer does nothing)
+  without one. So two new saints on one base share one fire protection, as two prayers to one game saint do.
+* **A game saint's help.** Without `help`, the saint helps exactly as its base does, under the base's conditions (a saint
+  on saint 2 needs an able woman in the party, one on 27 or 30 teaches the other of the two, and one on a saint whose prayer
+  differs between the rules presets follows the preset as the base does). Inside a list, `{ "helpOf": "saint:N" }` gives
+  the whole help of game saint N, its quirks included. In the Workshop, *Start from St. X's help* writes any game
+  saint's help out in blocks, to change.
 * **Its own record.** The numbers it does not set are the base's as the game has them: another mod's change to the base
-  does not reach it.
+  does not reach it. (A mod cannot set `use`: whom the prayer is for is the base's, or chosen on the sheet without a base.)
 * **Its number.** The game numbers new saints from 136 on, in the played mods' load order. A character's known saints are
   160 bits, so all the played mods may add 24 saints; a mod whose saints would pass it is left out whole, with a line in the
   log.
@@ -684,18 +718,47 @@ colon and a name of lower-case letters, digits and `-`:
   `{ "knows": "wayside-shrine:travellers-patron" }`. A card may name another mod's new saint; the mod is then played only
   with that mod before it. An [expression](#expressions)'s `knows(m, saint:N)` takes the game's saints only: use the `knows`
   test for a new saint.
-* **Where it is known.** Only where the mods' cards teach it: the game's monasteries, hermits, libraries and new characters
-  never give one. A member who knows it finds it on the character sheet's Saints scroll after the game's saints, and prays to
-  it there, on the prayer screen as for a game saint. Without a mod that adds saints the scroll is as the game's.
+* **Where it is known.** Only where the mods' cards (or a saint's `teach`) teach it: the game's monasteries, hermits,
+  libraries and new characters never give one. A member who knows it finds it on the character sheet's Saints scroll after
+  the game's saints, and prays to it there, on the prayer screen as for a game saint. Without a mod that adds saints the
+  scroll is as the game's.
 * **Its name in other languages.** Name, short name and description are texts of the mod:
   `mod-<mod>-saint-<name>-name`, `-short` and `-desc` in the mod's translation; the Workshop's *Copy the cards' text keys* lists them.
-* **Saved games.** The `.SAV` never holds a new saint ([Saved games](#saved-games-of-a-modded-game)).
+* **Saved games.** The `.SAV` never holds a new saint ([Saved games](#saved-games-of-a-modded-game)). What a prayer did is
+  the game's own state, as a game saint leaves it: a day's raise is one of the game's timed events (taken back when the day
+  ends), healing and standing are numbers, a gift is an item in the pack, money is in the purse. A game saved after the
+  prayer and loaded without the mod plays on with those effects; only the member's knowledge of the new saint waits in the
+  companion file for the mod to come back.
 
-**In the Workshop.** With the mod open, the sidebar's **New in this mod › Saints** lists the mod's new saints (of 24); the
-page shows the one chosen with its name and id, its base picked by name, the notes on its base, its texts and numbers in boxes (empty: the
-base's, shown beside it), *Remove*, and *Pray at the church*, which starts the game at a city's church with the first member
-knowing the saint and praying to it, on its feast day if asked. *New saint…* at the top of the list shows the form that
-adds one, on the game's saint shown last.
+**The blocks.** [SAINT-HELP.md](modding/SAINT-HELP.md) lists every block with its fields, its limits and the game saints that
+use it: raising an attribute or skill for a time (`raise`, `raiseByVirtue`), lowering or halving one (`lower`, `halve`),
+`atLeast`, healing (`heal`, `healBy`), standing in a town (`standing`), with the bankers (`bankers`), the travel blessing
+(`travelBlessing`), sparing an ambush (`sparedFromAmbush`), the protections (`protect`), mending armour (`mendArmour`),
+a gift (`give`), alms (`alms`), Virtue for all (`virtueForAll`), a cost (`lose`), teaching a saint (`teach`), a
+condition (`if`) and a game saint's whole help (`helpOf`). A help holds 24 blocks at most, those inside conditions
+counted. The mod check refuses a block it does not know, a name or number out of its limits, and a saint without a base
+that leaves out one of its five numbers, each with the reason; it notes (without refusing) an empty help, a saint that
+teaches itself, and the protections the Original rules give differently or not at all.
+
+**In the Workshop.** With the mod open, the sidebar's **New in this mod › Saints** lists the mod's new saints (of 24);
+*New saint…* at the top of the list shows the form that adds one, on the game's saint shown last. The page of a saint has
+its name and id, *Remove*, *Pray to it* (it starts the game at a city's church with the first member knowing the saint and
+praying to it, on its feast day if asked) and four tabs:
+
+* *The saint*: its name, short name, description and picture in boxes, and its base picked by name, with the notes on
+  that base.
+* *Help*: *Prays as its base* (the base's help in words) or *Help of its own*. Its own help is a list of blocks, each a
+  sentence with its numbers and names in boxes and the limits the check allows beside them; a condition is a frame with
+  its *If* and its *Otherwise*, each with its own *Add*. ↑ and ↓ move a block, *If…* puts it in a condition, ✕ removes it;
+  *Add help ▾* adds a block of any kind with typical numbers, and *Start from St. X's help* writes a game saint's help out
+  in blocks. Beside the list, the help *Read as a player would*, and the check's notes. A number the check would refuse
+  is refused there, with its reason under the block.
+* *Who can reach it*: the five numbers (empty: the base's, shown beside them with the game's saints' range), and *No
+  base*, which a saint with help of its own may tick: the base's numbers are then written in, to change.
+* *All fields*: the record as `records/saints.json` writes it, read only.
+
+Every change is one step of *Undo*; *Check* marks a problem on the block or the number it concerns and lists it in the
+problems panel, whose click goes there.
 
 ### New potions
 
@@ -1237,7 +1300,7 @@ text and four options: give a groschen (only with a groschen in the purse; the p
 game's `item:58`, named by `$ItemName`), pray an hour (the shrine's bell rings, `sound/bell.wav`, made by
 `tools/samples/wayside_shrine_bell.py`; then a Religion test by the member best at it, at their Religion plus 15: on a
 pass the pilgrim blesses the party and the city's view of it may rise by 1 to 3), light a candle (shown only while someone in the party carries one: it is
-taken, and the leader learns the shrine's own saint, St. Wayfarer (`wayside-shrine:travellers-patron`, a [new saint](#new-saints) on saint 81), the first time; after that it is an
+taken, and the leader learns the shrine's own saint, St. Wayfarer (`wayside-shrine:travellers-patron`, a [new saint](#new-saints) with help of its own), the first time; after that it is an
 hour's vigil), or walk on (one time in three into robbers, part 4). Each leads to a short text, then back where the party came from (`"previous"`: card 2, the
 gate). A game saved on this card names card 2, the gate, in its saved game (`"savesAs": 2`).
 

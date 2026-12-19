@@ -35,7 +35,8 @@ the game is included.
     sounds;
   - change fields of the game's **items, cities, places, enemies, formulae and saints** (a price, a shop's wares, an
     enemy's strength), without writing a card;
-  - add **new items, enemy types, saints and potions**, give a card skill tests, standing and fame, keep its own state
+  - add **new items, enemy types, saints and potions** (a new saint may have help of its own, built from the game
+    saints' blocks with its own numbers and conditions), give a card skill tests, standing and fame, keep its own state
     (flags, counters, dates) in the saved game, and run **quests**; a new item says what it is (a trinket, a weapon of a
     category, armour …), a new weapon or armour fights with numbers of its own, and shops can sell new items, the same
     on every visit of a game, without changing the game's own stock;

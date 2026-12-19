@@ -490,11 +490,12 @@ has every field and rule; in the Workshop, the sidebar's **New in this mod › E
 ## New saints
 
 A mod can add saints of its own, in `records/saints.json` beside the game saints' changes: each is on one of the game's
-saints, its **base**. A prayer to it does what a prayer to the base does, under the base's own conditions; the mod gives its
-name, short name, description, one of the prayer screen's pictures and its numbers:
+saints, its **base**. A prayer to it does what a prayer to the base does, under the base's own conditions, unless it has
+**help of its own** (below); the mod gives its name, short name, description, one of the prayer screen's pictures and its
+numbers:
 
 ```json
-// records/saints.json of the wayside shrine: a patron of the roads, praying as saint 81
+// records/saints.json of the wayside shrine, shortened: a patron of the roads on saint 81 (its help of its own left out)
 {
   "wayside-shrine:travellers-patron": { "base": "saint:81", "name": "St. Wayfarer", "shortName": "Wayfarer",
                                         "description": "Patron of those on the roads.", "feastDay": 200, "background": 3 }
@@ -510,6 +511,10 @@ name, short name, description, one of the prayer screen's pictures and its numbe
   number (saint 2) still needs an able woman in the party. Two saints on one base share what the base keeps running (a
   second prayer renews it). The Check notes the bases whose prayer teaches another saint (27 and 30) and those whose prayer
   differs between the Original rules and the Fixed and Restored ones.
+* **Help of its own.** Its `help` is a list of the game saints' own building blocks with the mod's numbers (raise a skill
+  for a day, heal, standing, a protection, a gift ...), with conditions around any part (`{ "if": "open-country", "help":
+  [...], "else": [...] }`); [SAINT-HELP.md](SAINT-HELP.md) lists every block. A saint with help of its own may leave out
+  its base and give all five numbers instead.
 * **How many.** The game numbers new saints from 136 on, in the played mods' load order: 24 in all. A mod whose saints would
   pass it is left out whole, with a line in the log.
 * **Where it is known.** Only the mod's cards teach it (`"teachSaint": "wayside-shrine:travellers-patron"`) and test it
@@ -520,7 +525,8 @@ name, short name, description, one of the prayer screen's pictures and its numbe
   member does not know it; the game remembers it, and once the mod is back, the member knows it again.
 
 The example is the wayside shrine's St. Wayfarer, taught at the candle. [MODS.md](../MODS.md#new-saints) has every field and
-rule; in the Workshop, the sidebar's **New in this mod › Saints** lists the mod's new saints, with *Pray at the church* for each.
+rule; in the Workshop, the sidebar's **New in this mod › Saints** lists the mod's new saints, each with its help built
+block by block on its *Help* tab and *Pray to it*.
 
 ## New potions
 

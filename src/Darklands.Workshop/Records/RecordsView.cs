@@ -445,6 +445,10 @@ internal sealed partial class RecordsView : UserControl
         {
             return SavedGamesTry();
         }
+        if (ShownThing == NewThing.Saints && ShownNew is { } saint)
+        {
+            return NewSaintTryPanel(saint);
+        }
         if (Shown is not { } row || !_kind.CanPatch || ShownThing is not null)
         {
             return null;
@@ -1082,6 +1086,10 @@ internal sealed partial class RecordsView : UserControl
         }
         // the cards' items and saints, named from the player's files, and their notes (a take nothing guards, a translation's keys)
         messages.AddRange(project.CardNotes().Select(f => Problem(f, MessageLevel.Note, project.Id, "Note: ")));
+        // the notes on the new saints with help of their own (SAINTS-1: an empty help, a saint teaching itself, the protections the
+        //   Original rules give otherwise), each at its saint's Help, where the page marks it
+        messages.AddRange(project.SavedSaintNotes().Select(n => new ShellMessage($"Note: new saint {n.Saint}: {n.Note}.", MessageLevel.Note,
+            new ProblemPlace(ShellPart.NewKeyOf("saint")!, NewId: n.Saint, Field: NewSaints.HelpField), NewSaints.HelpField)));
         messages.Add(new ShellMessage($"  spec {spec}; kinds: {(kinds.Count > 0 ? string.Join(", ", kinds) : "none")}; {kind}; content hash {hash[..12]}…", MessageLevel.Listing));
         messages.AddRange(project.CardUses().Select(u => new ShellMessage("  " + u, MessageLevel.Listing)));
         var report = new ShellReport(messages, IsCheck: true);

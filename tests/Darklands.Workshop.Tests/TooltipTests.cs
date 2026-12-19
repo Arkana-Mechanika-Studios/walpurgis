@@ -61,6 +61,14 @@ public sealed class TooltipTests
                     Assert.Null(shell.Records.SetField("attributeStrength", "26"));
                     shell.Show("new:item");
                     Assert.Null(shell.Records.AddNewItem("Tip token", RecordsView.DefaultStandIn));
+                    // a new saint with help of its own and a condition, so the help editor's forms and buttons are searched (its tabs
+                    //   are all in the page, the hidden ones too)
+                    shell.Show("new:saint");
+                    Assert.Null(shell.Records.AddNewSaint("St. Tip", 81));
+                    var saint = shell.Project!.AddedSaints[0].Id;
+                    Assert.Null(shell.Records.SetNewSaintOwnHelp(saint, own: true));
+                    Assert.Null(shell.Records.AddNewSaintBlock(saint, "if"));
+                    Assert.Null(shell.Records.AddNewSaintBlock(saint, new HelpList(shell.Project.AddedSaints[0].Help!.Count - 1, HelpBranch.Else), "standing"));
                     shell.Check();
                     Avalonia.Threading.Dispatcher.UIThread.RunJobs();
                     EveryPart(shell, window, "mod", missing);

@@ -41,6 +41,14 @@ public interface IGameData
     int SaintOrigin(int saint) => saint;
 
     /// <summary>
+    /// The help of its own of a mod's new saint (decision SAINTS-1): its list of the game saints' building blocks, compiled to the
+    /// boons the game's saints are made of (<see cref="Rules.SaintBook.Compile"/>); null for a game saint and for a new saint that
+    /// prays as its base. A saint with help of its own has none of its base's conditions: its help is the list, granted in order.
+    /// </summary>
+    // Not in the original: the 1.3 mods' new saints.
+    Rules.SaintBook.Boon[]? SaintOwnHelp(int saint) => null;
+
+    /// <summary>
     /// The game potion whose effect item <paramref name="code"/> has: itself for a game item, its base for a mod's new potion (release 1.3
     /// step R5c). What drinking or throwing a potion does is its origin's.
     /// </summary>

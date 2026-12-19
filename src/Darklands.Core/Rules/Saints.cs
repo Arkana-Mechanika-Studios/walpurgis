@@ -79,8 +79,9 @@ public static class Saints
     public static int Chance(GameState s, int who, int saint, int favor)
     {
         var info = s.Data.Saint(saint);
-        // C: by origin, so a mod's new saint on saint 2 (release 1.3 step R5b) keeps its base's condition
-        if (s.Data.SaintOrigin(saint) == SaintTable.NeedsAWoman && PartyQueries.AbleWomen(s) == 0)
+        // C: by origin, so a mod's new saint on saint 2 (release 1.3 step R5b) keeps its base's condition; one with help of its own
+        //   (SAINTS-1) does not: its base is only a template, and its conditions are those its help is written with (SAINTS-Q7)
+        if (s.Data.SaintOrigin(saint) == SaintTable.NeedsAWoman && s.Data.SaintOwnHelp(saint) is null && PartyQueries.AbleWomen(s) == 0)
         {
             return 0;
         }

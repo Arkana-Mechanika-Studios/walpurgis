@@ -79,7 +79,7 @@ public sealed class GameData
         //   the game's 66, held here, not in the item list's formula names (which the game's cards count)
         NewPotions = Records.NewPotions.Place(Mods);
         ItemCopiesChanged = Patches.Where(p => p.Kind == "item" && p.Field is "type" or "weight").Select(p => p.Index).ToHashSet();
-        _world = new(() => DecodeWorld(files, FileBytes, [.. NewSaints.Select(n => n.Saint.Base)], NewPotions, NewItemRules()));
+        _world = new(() => DecodeWorld(files, FileBytes, NewSaints, NewPotions, NewItemRules()));
         // through the layer (step R4): a mod's formula numbers reach the alchemy screen and the brewing; without one, the file as it is;
         //   the new potions' formulae (step R5c) after the game's
         _formulas = new(() => [.. FormulaBook.Build(AlchemyDecoder.DecodeBytes(FileBytes("DARKLAND.ALC"), "DARKLAND.ALC"), World),
@@ -288,11 +288,22 @@ public sealed class GameData
     public string SaintDescription(int saint) => NewSaint(saint) is { } added ? added.Saint.Description ?? ""
         : _saintTexts.Value is { } texts && saint >= 0 && saint < texts.Descriptions.Count ? texts.Descriptions[saint].Text : "";
 
+    /// <summary>
+    /// A new saint's help of its own compiled to the game saints' boons (decision SAINTS-1), or null when it prays as its base: its fire
+    /// protection keyed by its base (St. Januarius without one); a saint it teaches by id is a game saint ("saint:27") or one of the
+    /// played new saints (the mod check has made sure its own mod adds it).
+    /// </summary>
+    private static Core.Rules.SaintBook.Boon[]? OwnHelp(NewSaint saint, IReadOnlyList<PlacedNewSaint> saints) => saint.Help is { } help
+        ? Core.Rules.SaintBook.Compile(help, saint.Base, id => id.StartsWith("saint:", StringComparison.Ordinal)
+            ? int.Parse(id.AsSpan(6), System.Globalization.CultureInfo.InvariantCulture)
+            : saints.First(n => n.Saint.Id == id).Number)
+        : null;
+
     /// <summary>Decodes the four world files, as the original's world-read reads them (see <see cref="WorldData"/>); <paramref name="read"/> gives a file's bytes with the mods' changes.</summary>
     // a missing DARKLAND.DSC gives empty descriptions: the divergence is registered at WorldData.Load, the world-read entry point
-    //   (<paramref name="saintBases"/>: the bases of the mods' new saints, by number from 136; step R5b)
+    //   (<paramref name="saints"/>: the mods' new saints, by number from 136, with their bases (step R5b) and their own help (SAINTS-1))
     //   (<paramref name="potions"/>: the mods' new potions, whose bases their effects and formulae lead to; step R5c)
-    private static WorldData DecodeWorld(GameFiles files, Func<string, byte[]> read, IReadOnlyList<int> saintBases,
+    private static WorldData DecodeWorld(GameFiles files, Func<string, byte[]> read, IReadOnlyList<PlacedNewSaint> saints,
         IReadOnlyList<PlacedNewPotion> potions, IReadOnlyDictionary<int, Core.Items.NewItemRules> newItemRules) => new(
         new DarklandCitiesDecoder().Decode(read("DARKLAND.CTY"), "DARKLAND.CTY"),
         new DarklandLocationsDecoder().Decode(read("DARKLAND.LOC"), "DARKLAND.LOC"),
@@ -304,7 +315,8 @@ public sealed class GameData
         new Lazy<Formats.Text.Strings.OriginalWords>(() => Formats.Text.Strings.OriginalWords.Load(files)),
         newItemRules)
     {
-        SaintBases = saintBases,
+        SaintBases = [.. saints.Select(n => n.Saint.Base)],
+        SaintHelps = [.. saints.Select(n => OwnHelp(n.Saint, saints))],
         PotionBases = potions.ToDictionary(p => p.Code, p => p.Potion.Base),
         FormulaPotions = [.. potions.Select(p => p.Code)],
     };

@@ -125,6 +125,17 @@ public sealed class ModSet
                     mod.Warn(warning);
                     Write(warning);
                 }
+                // what its author should know of a new saint's help of its own (SAINTS-1: an empty help, the protections the Original
+                //   rules do not give): notes, not refusals
+                foreach (var saint in files.NewSaints.Where(s => s.Help is not null))
+                {
+                    foreach (var note in NewSaints.Notes(saint))
+                    {
+                        var warning = $"{mod.Source.Id}: new saint {saint.Id}: {note}";
+                        mod.Warn(warning);
+                        Write(warning);
+                    }
+                }
             }
             // the kinds' words are reserved: a mod named "item" would make "item:42" mean two things (mod spec §5)
             if (RecordCatalogue.Kind(mod.Source.Id) is not null)
