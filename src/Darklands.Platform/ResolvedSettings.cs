@@ -208,6 +208,12 @@ public sealed class ResolvedSettings
     /// <summary>The SoundFont file for the audio pack's .mid files; null: look in the SOUNDFONT folder next to the program.</summary>
     public string? SoundFont { get; private init; }
 
+    /// <summary>The music's volume in percent, 0..100 (sound.musicVolume; output only, the game plays the same; default 100).</summary>
+    public int MusicVolume { get; private init; } = 100;
+
+    /// <summary>The sound effects' volume in percent, 0..100 (sound.effectsVolume; output only, the game plays the same; default 100).</summary>
+    public int EffectsVolume { get; private init; } = 100;
+
     /// <summary>The translation pack's folder; null: none (the original English text).</summary>
     public string? LanguagePack { get; private init; }
 
@@ -349,6 +355,8 @@ public sealed class ResolvedSettings
             Mt32Roms = FirstGiven(cli.Mt32Roms, "DARKLANDS_MT32_ROMS", file.Mt32Roms),
             AudioPack = FirstGiven(cli.AudioPack, "DARKLANDS_AUDIO_PACK", file.AudioPack),
             SoundFont = FirstGiven(cli.SoundFont, null, file.SoundFont),
+            MusicVolume = file.MusicVolume ?? 100,
+            EffectsVolume = file.EffectsVolume ?? 100,
             LanguagePack = FirstGiven(cli.LanguagePack, "DARKLANDS_LANGUAGE_PACK", file.LanguagePack),
             FontPack = FirstGiven(cli.FontPack, "DARKLANDS_FONT_PACK", file.FontPack),
             ConfigDrk = file.ConfigDrk,

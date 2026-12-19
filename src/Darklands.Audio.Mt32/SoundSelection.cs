@@ -5,9 +5,9 @@ namespace Darklands.Audio.Mt32;
 /// <summary>The drivers to run and, for the Roland driver, the MT-32 / CM-32L that plays their MIDI.</summary>
 public sealed record SelectedSound(SoundSetup Setup, IMidiSynth? Midi) : IDisposable
 {
-    /// <summary>Starts the drivers, rendering for <paramref name="output"/> (any host's PCM sink).</summary>
-    public SynthAudio Start(GameFiles files, IPcmOutput output, Action<AudioEvent>? traced = null) =>
-        new(files, output, Setup, Midi, traced);
+    /// <summary>Starts the drivers, rendering for <paramref name="output"/> (any host's PCM sink), at the player's <paramref name="volumes"/> (null: 100 %).</summary>
+    public SynthAudio Start(GameFiles files, IPcmOutput output, Action<AudioEvent>? traced = null, AudioVolumes? volumes = null) =>
+        new(files, output, Setup, Midi, traced, volumes);
 
     public void Dispose() => Midi?.Dispose();
 }

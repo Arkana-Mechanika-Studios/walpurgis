@@ -71,6 +71,8 @@ not meant for players.
 | `sound.mt32Roms` | `MT32_ROMS` next to the program | `--mt32-roms`; `DARKLANDS_MT32_ROMS` | MT-32 / CM-32L ROMs; without them the OPL3 FM drivers play instead, with a warning |
 | `sound.audioPack` | none | `--audio-pack <folder>`; `DARKLANDS_AUDIO_PACK` | a folder of replacement music and battle effects (an audio pack, [PACKS.md](PACKS.md)); not part of the original, the game plays the same |
 | `sound.soundFont` | `SOUNDFONT` folder next to the program | `--soundfont <file>` | the SoundFont (`.sf2`) that plays the audio pack's `.mid` files ([PACKS.md](PACKS.md)); a SoundFont named in the pack wins; none found: those cues are skipped |
+| `sound.musicVolume` | 100 | | the music's volume in percent, 0 (silent) to 100 (as the game plays it): the game's pieces and an audio pack's music (below); set on the settings screen (Alt-T, Sound volumes); not part of the original: only what is heard changes, the game plays the same |
+| `sound.effectsVolume` | 100 | | the sound effects' volume in percent, 0 to 100: the battle's sounds, the opening's sampled sounds and the ending's speech, an audio pack's effects and the mods' card sounds (below); set on the settings screen (Alt-T, Sound volumes); the game plays the same |
 | `sound.configDrk` | absent (commented out in the template) | | replaces CONFIG.DRK's words (below) |
 | `startup.banner` | true | `--no-banner` | the BANNER.DAT banner and the start-up checks |
 | `startup.intro` | true | `--no-intro` | the opening animation |
@@ -158,6 +160,20 @@ A folder of `.ogg` or `.wav` files named after the game's pieces of music and ba
 keep running underneath, muted while a replacement plays, so the game's timing does not change. Problems (a missing
 folder, an unknown name, a file that cannot be read) are reported on the console and the game's own sound plays there.
 The headless host takes the same key from `--settings`, the environment variable, or the step `audiopack:<folder>`.
+
+### `sound.musicVolume`, `sound.effectsVolume`
+
+The volumes of the music and of the sound effects, whole percentages from 0 to 100 (100 when left out; another value is
+reported and ignored). Music is what the game's towns-and-map sound driver plays: its pieces, on the FM chip or the
+MT-32. Sound effects are what its battle driver plays, and the Sound Blaster's sampled sounds: the opening's sounds and
+the ending's speech (the game's own Music option turns those off with the music, since they belong to its pieces; the
+volumes count them as the sounds they are). With an audio pack, a replaced piece and a card's music are music, a replaced
+battle effect and a mod card's sound are sound effects. The volumes change only what reaches the speakers: the drivers
+run, keep the game's timer and answer the game exactly as at 100 %, so the game, its timing, problem reports and replays
+are the same at any volume, and at 100 % the sound is the drivers' own to the last sample. They are set while playing on
+the settings screen (Alt-T, the row **Sound volumes**: [below](#the-settings-screen-in-the-game-sdl-host)) and heard as soon as the
+screen closes (the game and its sound stand still while it is open); the next start reads them from this file. The game's own Music and Sound effects options (on or off) are unchanged. With `sound.card`
+`none` (or `--no-audio`) nothing plays and the volumes are kept for later. The launcher's sound test plays at its own level.
 
 ### `sound.configDrk`
 
@@ -275,6 +291,7 @@ and a language pack translates its words (the Workshop lists them under the scre
 | Rules for this game | none (not a file setting) | the game being played, after one question: a copy of the game is kept in `SAVES\rules-copies`, the game is switched and saved again as a new file; not in a battle ([ORIGINAL-VS-FIXED.md](ORIGINAL-VS-FIXED.md#changing-the-rules-of-a-game-you-are-playing)) |
 | Rules for new games | `rules.preset` | for the next new game: a game being played keeps its rules until you switch it with the row above |
 | Language, Fonts | `text.languagePack`, `text.fontPack` | at the next start |
+| Sound volumes | `sound.musicVolume`, `sound.effectsVolume` | at once, heard as the screen closes: the row shows both ("80% / 100%") and opens a page of its own with a bar for **Music** and one for **Sound effects** ([above](#soundmusicvolume-soundeffectsvolume)) |
 | Sound card, Roland ROMs, Sound pack, SoundFont | `sound.card`, `sound.mt32Roms`, `sound.audioPack`, `sound.soundFont` | at the next start |
 | Clean drawing | `display.cleanDrawing` | at once |
 
@@ -283,6 +300,11 @@ the foot says when the row's change takes effect. Every change is written to the
 keys, keeping its comments, so the launcher and the game always agree. The packs offered are those of the `packs` folders
 (as on the launcher); a folder elsewhere is chosen on the launcher. A row the command line or an environment variable sets is
 shown but cannot change (its note says what sets it).
+
+On the row Sound volumes, Enter, → or a click opens its page: ↑/↓ choose Music or Sound effects, ←/→ move the volume by 5 %
+(it stops at 0 and 100), a click on a bar sets it there and the held button drags it; each change is written to the
+settings file and heard as soon as the screen closes. Esc, Enter or Back return to the rows; Alt-T closes the screen. With no sound (No sound, or
+`--no-audio`) the page says so, and the volumes are kept for when the game has sound.
 
 The screen is the first view of the view registry (the 1.2 grounds of the modular interface): its rows are a list slot and
 its Close button an area slot (`Darklands.Presentation.Views.SettingsLayout`), drawn and hit-tested from the same entries.

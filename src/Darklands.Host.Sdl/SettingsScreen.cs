@@ -6,10 +6,11 @@ namespace Darklands.Host.Sdl;
 
 /// <summary>
 /// The settings screen's host (1.2, S-1): carries out the model's changes on the window (the picture, its size, the full screen), finds
-/// the packs as the launcher does, and writes the settings file as the launcher does (docs/SETTINGS.md).
+/// the packs as the launcher does, and writes the settings file as the launcher does (docs/SETTINGS.md). The volumes go to the
+/// <paramref name="volumes"/> the game's sound and an audio pack's mixer play with, heard at once.
 /// </summary>
 // Not in the original: the 1.2 settings screen.
-internal sealed class SettingsScreen(SdlHost host, string? settingsPath, string gameFolder, Action<string> log) : ISettingsHost
+internal sealed class SettingsScreen(SdlHost host, string? settingsPath, string gameFolder, Action<string> log, Darklands.Audio.AudioVolumes? volumes = null) : ISettingsHost
 {
     /// <summary>The key that opens and closes it, as the Game menu shows it: Alt-T, in the original's way (its Alt glyph, 0x0F, and the letter).</summary>
     internal const string KeyLabel = "\x0fT";
@@ -21,6 +22,16 @@ internal sealed class SettingsScreen(SdlHost host, string? settingsPath, string 
     public void SetCurvature(bool on) => host.Curvature = on;
 
     public void SetMouseWheel(bool on) => host.MouseWheelArrows = on;
+
+    // the sound device's thread reads them at its next block (no sound: nothing to change, the file keeps them)
+    public void SetVolumes(int music, int effects)
+    {
+        if (volumes is not null)
+        {
+            volumes.Music = Darklands.Audio.AudioVolumes.Level(music);
+            volumes.Effects = Darklands.Audio.AudioVolumes.Level(effects);
+        }
+    }
 
     public (int Width, int Height)? UsableScreen => host.UsableScreen();
 

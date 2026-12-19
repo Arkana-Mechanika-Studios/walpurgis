@@ -166,6 +166,8 @@ public static class LanguagePackCheck
         // the settings screen's confirmation about a game's rules: a box that grows to its lines, up to the page (plan: the translator sees a
         //   text that does not fit before it ships)
         CheckConfirmation(pack, byId, Painter(3), Painter(1), findings);
+        // the notes of the row Sound volumes and its page (1.3): the page's foot has two lines for a note
+        CheckSettingsNotes(pack, byId, Painter(1), findings);
         // the pack's layouts themselves: moves, lines, fonts, widths past the room, off the screen, over another text
         var idOf = template.GroupBy(m => m.Key, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().Id, StringComparer.Ordinal);
         // a language pack's limits (LayoutProfile.LanguagePack: the room the text had, 16 px, 1-3 lines)
@@ -237,6 +239,34 @@ public static class LanguagePackCheck
             {
                 findings.Add(new Finding(Severity.Note, where, SettingsTexts.RulesQuestion, string.Create(CultureInfo.InvariantCulture,
                     $"the confirmation for switching a game's rules is too long for its box at the normal size: it is shown in the small font ({layout.Lines.Count} lines in {layout.Height} px)")));
+            }
+        }
+    }
+
+    // the settings screen's notes the pack check measures (the 1.3 volumes); their one-line texts are boxes (ColumnBoxes)
+    private static readonly string[] SettingsNotes = [SettingsTexts.VolumesNote, SettingsTexts.MusicNote, SettingsTexts.EffectsNote, SettingsTexts.NoSoundNote];
+
+    /// <summary>
+    /// The notes of the settings screen's row Sound volumes and its page, as the pack words them: wrapped as the screen wraps a note
+    /// (<see cref="SettingsWrap"/>, the menu bar's font, the note's width) into the two lines the page's foot has. A note that needs
+    /// more is an overflow: its last lines would not be shown.
+    /// </summary>
+    private static void CheckSettingsNotes(LanguagePack pack, IReadOnlyDictionary<string, TranslatorTemplate.Message> byId, TextPainter small, List<Finding> findings)
+    {
+        var note = SettingsLayout.Note;
+        foreach (var id in SettingsNotes)
+        {
+            var fluent = KeyMangling.ToFluentId(id);
+            if (!byId.TryGetValue(fluent, out var message) || !pack.Messages.Any(m => m.Message.Id == fluent))
+            {
+                continue;
+            }
+            var words = Darklands.Core.TextCodes.FromTags(pack.Localizer.Get(message.Key, new Dictionary<string, object?>(StringComparer.Ordinal)));
+            var lines = SettingsWrap.Lines(small, words, note.Width ?? 0);
+            if (lines.Count > note.Lines)
+            {
+                findings.Add(new Finding(Severity.Overflow, $"{SettingsLayout.Screen}: note", fluent, string.Create(CultureInfo.InvariantCulture,
+                    $"the note takes {lines.Count} lines at the page's foot, which shows {note.Lines}: the rest is not shown; shorten it")));
             }
         }
     }

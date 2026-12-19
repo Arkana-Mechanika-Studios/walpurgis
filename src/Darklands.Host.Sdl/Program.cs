@@ -458,9 +458,12 @@ static int Play(SdlHost host, ResolvedSettings settings, string folder, string v
     AudioPack? soundPack = null;
     // the mixer that plays it (developer mode's reload gives it the pack read again)
     PackMixer? soundMixer = null;
+    // the player's Music and Sound effects volumes (sound.musicVolume, sound.effectsVolume; decision AUDIO-2): one object shared by the
+    //   drivers and an audio pack's mixer; they scale the output only (read at the start, changed live by the settings screen's Sound volumes)
+    var volumes = AudioVolumes.FromPercent(settings.MusicVolume, settings.EffectsVolume);
     using var audioOutput = settings.NoAudio ? null : StartAudio(host, files, settings.SoundChoice, settings.Mt32Roms,
         [.. (settings.AudioPack is { } audioPack ? [audioPack] : Array.Empty<string>()), .. mods.SoundLayers], settings.SoundFont, settings.CommandLine, audioTrace,
-        mods.Played.Count > 0, (pack, mixer) => (soundPack, soundMixer) = (pack, mixer));
+        mods.Played.Count > 0, volumes, (pack, mixer) => (soundPack, soundMixer) = (pack, mixer));
     // rules.preset (docs/SETTINGS.md): the preset new games play with (Fixed by default). A recorded rule a saved game names that this
     //   program does not know is logged.
     Darklands.Core.OriginalBehaviour.ReportUnknown = Console.Error.WriteLine;
@@ -703,7 +706,7 @@ static int Play(SdlHost host, ResolvedSettings settings, string folder, string v
     game.Ui.ComfortInterface = settings.ComfortInterface;
     // the settings screen (1.2, docs/SETTINGS.md): Alt-T, and the Game menu's last line; a registry view the host
     //   runs with the game paused (its clock, its sound), every change written to the settings file
-    var settingsModel = new Darklands.Presentation.Views.SettingsModel(new SettingsScreen(host, settingsPath, folder, Console.WriteLine), game.Ui, rules => game.Behaviour = rules, settings,
+    var settingsModel = new Darklands.Presentation.Views.SettingsModel(new SettingsScreen(host, settingsPath, folder, Console.WriteLine, volumes), game.Ui, rules => game.Behaviour = rules, settings,
         fileSettings ?? new GameSettings(), fixedKeys ?? new Dictionary<string, string>());
     // the row "Rules for this game": the running game's rules, switched after a question (a copy is kept first)
     settingsModel.ThisGame = game.RulesOfThisGame;
@@ -784,8 +787,9 @@ static int Play(SdlHost host, ResolvedSettings settings, string folder, string v
 }
 
 // The game's sound (chosen by Darklands.Audio.Mt32.SoundSelection, as any host does) through an SDL audio device.
+// volumes: the player's Music and Sound effects volumes, given to the drivers and to the pack's mixer (the output only).
 static IDisposable? StartAudio(SdlHost host, GameFiles files, string? choice, string? romFolder, IReadOnlyList<string> audioPacks, string? soundFont,
-    IReadOnlyList<string> commandLine, TextWriter? trace, bool modsMayHaveMusic, Action<AudioPack, PackMixer> onPack)
+    IReadOnlyList<string> commandLine, TextWriter? trace, bool modsMayHaveMusic, AudioVolumes volumes, Action<AudioPack, PackMixer> onPack)
 {
     var output = SdlAudioOutput.TryOpen(out var error);
     // a registry view's true pause stops the sound device too (SdlHost.OpenView); set below once the device is open
@@ -828,7 +832,7 @@ static IDisposable? StartAudio(SdlHost host, GameFiles files, string? choice, st
         var reported = pack.Problems.Count;
         // the files that cannot be decoded are reported when the preload has tried them
         _ = pack.PreloadAsync(output.SampleRate).ContinueWith(_ => pack.Problems.Skip(reported).ToList().ForEach(p => Console.Error.WriteLine(p)), TaskScheduler.Default);
-        mixer = new PackMixer(pack, output.SampleRate);
+        mixer = new PackMixer(pack, output.SampleRate) { Volumes = volumes };
         onPack(pack, mixer);
     }
     else if (modsMayHaveMusic)
@@ -836,10 +840,10 @@ static IDisposable? StartAudio(SdlHost host, GameFiles files, string? choice, st
         // no audio pack, but a mod may name music for its cards: an empty pack carries it
         var pack = AudioPack.ForMods(soundFont);
         pack.Problems.ToList().ForEach(p => Console.Error.WriteLine(p));
-        mixer = new PackMixer(pack, output.SampleRate);
+        mixer = new PackMixer(pack, output.SampleRate) { Volumes = volumes };
         onPack(pack, mixer);
     }
-    var audio = sound.Start(files, mixer is null ? output : new PackOutput(output, mixer), traced);
+    var audio = sound.Start(files, mixer is null ? output : new PackOutput(output, mixer), traced, volumes);
     IAudio played = audio;
     if (mixer is not null)
     {

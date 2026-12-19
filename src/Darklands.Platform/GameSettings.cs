@@ -67,6 +67,15 @@ public sealed class GameSettings
     /// <summary>The SoundFont (.sf2 file) that plays the audio pack's .mid files. Null: the first .sf2 in the SOUNDFONT folder next to the program.</summary>
     public string? SoundFont { get; set; }
 
+    // Not in the original: the player's volumes (sound.musicVolume, sound.effectsVolume; decision AUDIO-2). They scale what reaches the
+    //   sound device only: the game, its timing and its replays are the same at any volume.
+
+    /// <summary>The music's volume in percent, 0..100 (null: 100).</summary>
+    public int? MusicVolume { get; set; }
+
+    /// <summary>The sound effects' volume in percent, 0..100 (null: 100).</summary>
+    public int? EffectsVolume { get; set; }
+
     /// <summary>The mods to play with (docs/MODS.md): mod folders, or names of folders in a mods folder. Null or empty: none (the game's own cards).</summary>
     public List<string>? Mods { get; set; }
 

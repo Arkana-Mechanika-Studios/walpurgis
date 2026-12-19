@@ -48,6 +48,13 @@ public sealed class PackMixer : IPcmSource
     private bool _paused;
     private float _sourceGain = 1f;
 
+    /// <summary>
+    /// The player's Music and Sound effects volumes (shared with the drivers' <see cref="SynthAudio.Volumes"/>): a piece's or a card's
+    /// replacement is music, a battle effect's replacement and a mod card's sound are sound effects. The game's sound under them
+    /// (<see cref="Source"/>) has its volumes applied by the drivers. At 100 % the mix is value for value what it is without them.
+    /// </summary>
+    public AudioVolumes Volumes { get; set; } = new();
+
     /// <param name="pack">The replacements.</param>
     /// <param name="sampleRate">The output's rate (the files are converted to it).</param>
     public PackMixer(AudioPack pack, int sampleRate)
@@ -169,7 +176,7 @@ public sealed class PackMixer : IPcmSource
             // a mod card's sound, once, over whatever plays (not a battle effect: the towns-and-map music goes on)
             if (_pack.ModSound(number) is { } path)
             {
-                _modSounds.Add(new Voice(_pack.ClipAsync(path, SampleRate), false, 1f));
+                _modSounds.Add(new Voice(_pack.ClipAsync(path, SampleRate), false, 1f, music: false));
             }
             return;
         }
@@ -186,7 +193,7 @@ public sealed class PackMixer : IPcmSource
             }
             if (_pack.Find(AudioKind.Effect, number) is { } effect)
             {
-                _effects.Add(Start(effect));
+                _effects.Add(Start(effect, music: false));
                 Replaced++;
             }
             return;
@@ -231,7 +238,7 @@ public sealed class PackMixer : IPcmSource
                 StopMusic(SwitchSeconds);
                 if (_pack.Find(AudioKind.Music, number) is { } piece)
                 {
-                    _music = Start(piece);
+                    _music = Start(piece, music: true);
                     _musicOwned = true;
                     Replaced++;
                 }
@@ -243,7 +250,7 @@ public sealed class PackMixer : IPcmSource
         }
     }
 
-    private Voice Start(AudioReplacement replacement) => new(_pack.ClipAsync(replacement, SampleRate), replacement.Loop, replacement.Volume);
+    private Voice Start(AudioReplacement replacement, bool music) => new(_pack.ClipAsync(replacement, SampleRate), replacement.Loop, replacement.Volume, music);
 
     /// <summary>A card is shown (<paramref name="card"/> -1: music is off, no card music).</summary>
     private void CarryCard(int card)
@@ -257,7 +264,7 @@ public sealed class PackMixer : IPcmSource
                 _musicOwned = false;
                 if (!_battle && _lastPiece != 0 && _pack.Find(AudioKind.Music, _lastPiece) is { } piece)
                 {
-                    _music = Start(piece);
+                    _music = Start(piece, music: true);
                     _musicOwned = true;
                 }
             }
@@ -269,7 +276,7 @@ public sealed class PackMixer : IPcmSource
         }
         StopMusic(SwitchSeconds);
         StopCard(SwitchSeconds);
-        _card = new Voice(_pack.ClipAsync(music.Path, SampleRate), music.Loop, music.Volume);
+        _card = new Voice(_pack.ClipAsync(music.Path, SampleRate), music.Loop, music.Volume, music: true);
         _cardPath = music.Path;
         _musicOwned = true;
         Replaced++;
@@ -319,19 +326,22 @@ public sealed class PackMixer : IPcmSource
         mix.Clear();
         if (!_paused)
         {
-            _music?.AddTo(mix);
-            _card?.AddTo(mix);
+            // each replacement at the player's volume of its kind (a fading voice keeps its kind); one level for the whole block
+            var volumes = Volumes;
+            float Level(Voice voice) => voice.Music ? volumes.Music : volumes.Effects;
+            _music?.AddTo(mix, Level(_music));
+            _card?.AddTo(mix, Level(_card));
             foreach (var voice in _effects)
             {
-                voice.AddTo(mix);
+                voice.AddTo(mix, Level(voice));
             }
             foreach (var voice in _fading)
             {
-                voice.AddTo(mix);
+                voice.AddTo(mix, Level(voice));
             }
             foreach (var voice in _modSounds)
             {
-                voice.AddTo(mix);
+                voice.AddTo(mix, Level(voice));
             }
         }
         if (_sourceGain == 1f && target == 1f && !mix.ContainsAnyExcept(0f))
@@ -349,9 +359,13 @@ public sealed class PackMixer : IPcmSource
         }
     }
 
-    /// <summary>A replacement playing: its clip (decoded on a worker thread), position, loop, volume and fade.</summary>
-    private sealed class Voice(Task<AudioClip?> clip, bool loop, float volume)
+    /// <summary>A replacement playing: its clip (decoded on a worker thread), position, loop, volume and fade; <paramref name="music"/>:
+    /// music (a piece, a card's music), else a sound effect (a battle effect, a mod card's sound), for the player's volumes.</summary>
+    private sealed class Voice(Task<AudioClip?> clip, bool loop, float volume, bool music)
     {
+        /// <summary>Music (else a sound effect): which of the player's volumes it plays at.</summary>
+        public bool Music { get; } = music;
+
         private int _position;
 
         public float Gain { get; private set; } = 1f;
@@ -364,7 +378,8 @@ public sealed class PackMixer : IPcmSource
 
         public bool Finished => Failed || (clip.IsCompleted && !loop && _position >= clip.Result!.Samples.Length);
 
-        public void AddTo(Span<float> mix)
+        /// <summary>Adds the next stretch of the clip to <paramref name="mix"/>, at its volume, its fade and the player's <paramref name="level"/>.</summary>
+        public void AddTo(Span<float> mix, float level)
         {
             // a clip still being decoded starts when it is ready (the game's sound stays muted meanwhile)
             if (!clip.IsCompletedSuccessfully || clip.Result is not { } decoded || decoded.Samples.Length == 0)
@@ -386,7 +401,7 @@ public sealed class PackMixer : IPcmSource
                 {
                     Gain = Math.Max(0, Gain - FadeStep);
                 }
-                mix[i] += samples[_position++] * volume * Gain;
+                mix[i] += samples[_position++] * volume * Gain * level;
             }
         }
     }

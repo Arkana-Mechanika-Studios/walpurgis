@@ -28,15 +28,18 @@ public sealed record SettingChoice(string Value, string Label);
 /// takes effect, and what fixes it (a command-line option or an environment variable: the row is shown but cannot change; null: free).
 /// </summary>
 /// <param name="Note">A note of its own to show instead of the one its <see cref="Applies"/> gives (the result of the last change, or why it cannot change now); null: the usual note.</param>
-public sealed record SettingRow(string Key, string Label, IReadOnlyList<SettingChoice> Choices, int Current, SettingApplies Applies, string? FixedBy = null, string? Note = null)
+/// <param name="Page">The rows of a page of its own that the row opens (Enter, →, a click), the row itself changing nothing; null: a row of values.</param>
+/// <param name="Level">A level (a volume): its choices go from the lowest to the highest, drawn as a bar; a step stops at either end instead of going round.</param>
+public sealed record SettingRow(string Key, string Label, IReadOnlyList<SettingChoice> Choices, int Current, SettingApplies Applies, string? FixedBy = null,
+    string? Note = null, IReadOnlyList<SettingRow>? Page = null, bool Level = false)
 {
     /// <summary>The current value's label ("" with no choices).</summary>
     public string ValueLabel => Choices.Count == 0 ? "" : Choices[Math.Clamp(Current, 0, Choices.Count - 1)].Label;
 
-    /// <summary>Whether the player can change it here: not fixed, and more than one choice.</summary>
-    public bool CanChange => FixedBy is null && Choices.Count > 1;
+    /// <summary>Whether the player can change it here: not fixed, not a page's opener, and more than one choice.</summary>
+    public bool CanChange => FixedBy is null && Page is null && Choices.Count > 1;
 
-    /// <summary>The choice <paramref name="step"/> places on (round), null when it cannot change.</summary>
+    /// <summary>The choice <paramref name="step"/> places on (round; a level stops at its ends), null when it cannot change or a level is at its end.</summary>
     public SettingChoice? Stepped(int step)
     {
         if (!CanChange)
@@ -44,6 +47,11 @@ public sealed record SettingRow(string Key, string Label, IReadOnlyList<SettingC
             return null;
         }
         var n = Choices.Count;
+        if (Level)
+        {
+            var to = Math.Clamp(Current + step, 0, n - 1);
+            return to == Current ? null : Choices[to];
+        }
         return Choices[(((Current + step) % n) + n) % n];
     }
 }
@@ -97,6 +105,19 @@ public static class SettingsTexts
     public const string AudioPack = "id:rw.settings.row.audio-pack";
     public const string SoundFont = "id:rw.settings.row.soundfont";
     public const string CleanDrawing = "id:rw.settings.row.clean-drawing";
+    /// <summary>The row that opens the volumes' page (decision AUDIO-2), and its value: "100% / 80%" (music, effects).</summary>
+    public const string Volumes = "id:rw.settings.row.volumes";
+    public const string VolumesValue = "id:rw.settings.volumes.value";
+    public const string VolumesNote = "id:rw.settings.volumes.note";
+    /// <summary>The volumes' page: its two rows, their notes, a level ("80%"), the note with no sound, its keys' line, its button.</summary>
+    public const string Music = "id:rw.settings.volumes.music";
+    public const string MusicNote = "id:rw.settings.volumes.music-note";
+    public const string Effects = "id:rw.settings.volumes.effects";
+    public const string EffectsNote = "id:rw.settings.volumes.effects-note";
+    public const string Level = "id:rw.settings.volumes.level";
+    public const string NoSoundNote = "id:rw.settings.volumes.no-sound";
+    public const string PageKeys = "id:rw.settings.volumes.keys";
+    public const string Back = "id:rw.settings.back";
     public const string On = "id:rw.settings.on";
     public const string Off = "id:rw.settings.off";
     public const string None = "id:rw.settings.none";
@@ -136,8 +157,8 @@ public static class SettingsLayout
 
     private const int Screen320 = 320;
 
-    /// <summary>The rows: a list from under the title, one row a setting.</summary>
-    public static SlotLayout Rows(int count) => new(X: PageX + 12, Y: 21, Width: PageWidth - 24, Kind: SlotKinds.List, Rows: count, RowHeight: 9);
+    /// <summary>The rows: a list from under the title, one row a setting (15 fit over the note: the 1.3 row Sound volumes made them 15).</summary>
+    public static SlotLayout Rows(int count) => new(X: PageX + 12, Y: 20, Width: PageWidth - 24, Kind: SlotKinds.List, Rows: count, RowHeight: 9);
 
     /// <summary>The Close button, at the page's foot on the right.</summary>
     public static SlotLayout Close { get; } = new(X: PageX + PageWidth - 12 - 44, Y: 181, Width: 44, Height: 11, Kind: SlotKinds.Area);
@@ -146,10 +167,29 @@ public static class SettingsLayout
     public static SlotLayout KeysLine { get; } = new(X: PageX + 12, Y: 171, Width: PageWidth - 24);
 
     /// <summary>The note on the row chosen (when its change takes effect, what fixes it), at the page's foot on the left.</summary>
-    public static SlotLayout Note { get; } = new(X: PageX + 12, Y: 154, Width: PageWidth - 24, Lines: 2);
+    public static SlotLayout Note { get; } = new(X: PageX + 12, Y: 156, Width: PageWidth - 24, Lines: 2);
 
     /// <summary>Where the values start in a row (the labels on its left).</summary>
     public const int ValueColumn = 112;
+
+    /// <summary>A level's bar (a volume), from the value column: its width and height in a row; its percentage is drawn after it.</summary>
+    public const int BarWidth = 84;
+
+    public const int BarHeight = 7;
+
+    /// <summary>
+    /// The choice of a level whose bar is under <paramref name="x"/> (a screen column): the nearest of <paramref name="count"/> choices
+    /// spread along the bar, the first at its left end; null when <paramref name="x"/> is off the bar.
+    /// </summary>
+    public static int? LevelAt(int x, int count)
+    {
+        var left = Rows(1).X!.Value + ValueColumn;
+        if (count < 2 || x < left - 2 || x > left + BarWidth + 2)
+        {
+            return null;
+        }
+        return (int)Math.Round(Math.Clamp(x - left, 0, BarWidth - 1) * (count - 1) / (double)(BarWidth - 1), MidpointRounding.AwayFromZero);
+    }
 }
 
 /// <summary>What the settings screen draws with: the game's fonts, the words (a language pack's when one is loaded), the card window's rope frame and the colours of its page.</summary>
@@ -245,6 +285,10 @@ public sealed class SettingsView(SettingsLook look, Func<IReadOnlyList<SettingRo
             Answer(asking, input);
             return ViewResult.Stay;
         }
+        if (OpenPage(all) is { } page)
+        {
+            return HandlePage(page, input);
+        }
         if (input.Key is { } key)
         {
             switch (key)
@@ -300,10 +344,103 @@ public sealed class SettingsView(SettingsLook look, Func<IReadOnlyList<SettingRo
 
     private MouseState _lastPointer;
 
+    // the page open over the rows (the key of the row that opened it; null: the rows themselves), and the row chosen on it
+    private string? _page;
+    private int _pageChosen;
+
+    /// <summary>The key of the row whose page is open (null: none, the screen's own rows are shown).</summary>
+    public string? OpenPageKey => _page;
+
+    /// <summary>The row chosen on the open page (0 the first).</summary>
+    public int PageChosen => _pageChosen;
+
+    // the open page's opener as the rows are now (null: no page open, or its row is gone)
+    private SettingRow? OpenPage(IReadOnlyList<SettingRow> all)
+    {
+        if (_page is null)
+        {
+            return null;
+        }
+        if (all.FirstOrDefault(r => r.Key == _page) is { Page.Count: > 0 } opener)
+        {
+            return opener;
+        }
+        _page = null;
+        return null;
+    }
+
+    // a page (the volumes): ↑ / ↓ choose a row, ← / → change it (a level stops at its ends), Esc or Enter (or Back) go back to the
+    // screen's rows, the key that opened the screen closes it; a click on a level's bar sets it there, and the pointer held on the bar
+    // drags it; a click on a label chooses the row
+    private ViewResult HandlePage(SettingRow opener, ViewInput input)
+    {
+        var page = opener.Page!;
+        _pageChosen = Math.Clamp(_pageChosen, 0, page.Count - 1);
+        if (input.Key is { } key)
+        {
+            switch (key)
+            {
+                case Keys.Escape:
+                case Keys.Enter:
+                    _page = null;
+                    break;
+                case Keys.Up:
+                    _pageChosen = (_pageChosen + page.Count - 1) % page.Count;
+                    break;
+                case Keys.Down:
+                    _pageChosen = (_pageChosen + 1) % page.Count;
+                    break;
+                case Keys.Left:
+                    Change(page[_pageChosen], -1);
+                    break;
+                case Keys.Right:
+                    Change(page[_pageChosen], 1);
+                    break;
+                default:
+                    if (key == closeKey)
+                    {
+                        return ViewResult.Close;
+                    }
+                    break;
+            }
+            return ViewResult.Stay;
+        }
+        var (x, y) = (input.Mouse.X, input.Mouse.Y);
+        var row = SettingsLayout.Rows(page.Count).RowAt(x, y);
+        var held = input.Mouse.Buttons.HasFlag(MouseButtons.Left);
+        if (input.Click && SettingsLayout.Close.Contains(x, y))
+        {
+            _page = null;
+        }
+        else if (row >= 0 && (input.Click || (held && row == _pageChosen && input.Mouse != _lastPointer)))
+        {
+            _pageChosen = row;
+            if (page[row] is { Level: true, CanChange: true } level && SettingsLayout.LevelAt(x, level.Choices.Count) is { } at && at != level.Current)
+            {
+                carryOut(new SettingChange(level.Key, level.Choices[at].Value));
+            }
+        }
+        else if (row >= 0 && !held && input.Mouse != _lastPointer)
+        {
+            _pageChosen = row;
+        }
+        _lastPointer = input.Mouse;
+        return ViewResult.Stay;
+    }
+
     private string W(string id) => look.Words(Core.GameText.Of(id));
 
     private void Change(SettingRow row, int step)
     {
+        // a page's opener opens its page forward (→, Enter, Space, a click); ← leaves it closed
+        if (row.Page is not null)
+        {
+            if (step > 0)
+            {
+                (_page, _pageChosen) = (row.Key, 0);
+            }
+            return;
+        }
         if (row.Stepped(step) is not { } choice)
         {
             return;
@@ -386,10 +523,13 @@ public sealed class SettingsView(SettingsLook look, Func<IReadOnlyList<SettingRo
             canvas.Draw(top, x0 + 7, 0, transparent: true);
             canvas.Draw(bottom, x0 + 7, 0xC2, transparent: true);
         }
-        var title = W(SettingsTexts.Title);
+        // a page open over the rows (the volumes) is drawn on the same parchment, its opener's label as its title
+        var opener = OpenPage(rows());
+        var title = opener?.Label ?? W(SettingsTexts.Title);
         look.Text.Draw(canvas, x0 + (SettingsLayout.PageWidth - look.Text.Measure(title)) / 2, 9, title, TitleInk);
-        var all = rows();
-        _chosen = Math.Clamp(_chosen, 0, Math.Max(0, all.Count - 1));
+        var all = opener?.Page ?? rows();
+        ref var chosenRow = ref (opener is null ? ref _chosen : ref _pageChosen);
+        chosenRow = Math.Clamp(chosenRow, 0, Math.Max(0, all.Count - 1));
         var list = SettingsLayout.Rows(all.Count);
         if (list.Rectangle is var (lx, ly, lw, _) && list.RowHeight is { } rowHeight)
         {
@@ -397,11 +537,16 @@ public sealed class SettingsView(SettingsLook look, Func<IReadOnlyList<SettingRo
             {
                 var row = all[i];
                 var y = ly + i * rowHeight;
-                var chosen = i == _chosen;
+                var chosen = i == chosenRow;
                 // the chosen row's label is always in the highlight colour (a fixed row too: its value stays grey, its note says why)
                 var ink = chosen ? ChosenInk : row.FixedBy is not null ? FixedInk : Ink;
                 var valueInk = row.FixedBy is not null ? FixedInk : chosen ? ChosenInk : ValueInk;
                 look.Text.Draw(canvas, lx, y + 1, row.Label, ink, lx + SettingsLayout.ValueColumn - 4);
+                if (row.Level)
+                {
+                    DrawLevel(canvas, lx + SettingsLayout.ValueColumn, y + 1, row, valueInk, lx + lw);
+                    continue;
+                }
                 var value = row.ValueLabel;
                 if (chosen && row.CanChange)
                 {
@@ -412,7 +557,7 @@ public sealed class SettingsView(SettingsLook look, Func<IReadOnlyList<SettingRo
         }
         if (all.Count > 0)
         {
-            DrawNote(canvas, all[_chosen]);
+            DrawNote(canvas, all[chosenRow], W(opener is null ? SettingsTexts.Keys : SettingsTexts.PageKeys));
         }
         if (SettingsLayout.Close.Rectangle is var (cx, cy, cw, ch))
         {
@@ -420,7 +565,8 @@ public sealed class SettingsView(SettingsLook look, Func<IReadOnlyList<SettingRo
             canvas.Fill(cx, cy, cw, ch, Parchment);
             canvas.Outline(cx, cy, cw - 1, ch - 1, 0x86);
             canvas.Outline(cx + 1, cy + 1, cw - 3, ch - 3, 0x82);
-            var close = W(SettingsTexts.Close);
+            // on a page the button goes back to the rows
+            var close = W(opener is null ? SettingsTexts.Close : SettingsTexts.Back);
             look.Small.Draw(canvas, cx + (cw - look.Small.Measure(close)) / 2, cy + (ch - look.Small.LineHeight) / 2 + 1, close, Ink);
         }
         // the question over the whole page, Close and the notes included: nothing else can be done while it waits
@@ -459,7 +605,7 @@ public sealed class SettingsView(SettingsLook look, Func<IReadOnlyList<SettingRo
     }
 
     // the note on the row chosen: its own (the result of the last change, or why it cannot change), when its change takes effect, or what fixes it; then the keys
-    private void DrawNote(Canvas canvas, SettingRow row)
+    private void DrawNote(Canvas canvas, SettingRow row, string keysLine)
     {
         var note = row.Note ?? (row.FixedBy is { } by
             ? look.Words(Core.GameText.Of(SettingsTexts.FixedBy, ("by", by)))
@@ -478,7 +624,23 @@ public sealed class SettingsView(SettingsLook look, Func<IReadOnlyList<SettingRo
             look.Small.Draw(canvas, x, y + i * (look.Small.LineHeight + 1), lines[i], NoteInk, x + width);
         }
         var keys = SettingsLayout.KeysLine;
-        look.Small.Draw(canvas, keys.X ?? 0, keys.Y ?? 0, W(SettingsTexts.Keys), NoteInk, (keys.X ?? 0) + (keys.Width ?? 0));
+        look.Small.Draw(canvas, keys.X ?? 0, keys.Y ?? 0, keysLine, NoteInk, (keys.X ?? 0) + (keys.Width ?? 0));
+    }
+
+    // a level (a volume): a bar framed as the page's buttons are (the rope's dark brown outside, its light brown a pixel in), filled
+    // from the left as far as the level goes in the rope's middle brown, then its percentage in the value's ink
+    private void DrawLevel(Canvas canvas, int x, int y, SettingRow row, byte ink, int right)
+    {
+        var (w, h) = (SettingsLayout.BarWidth, SettingsLayout.BarHeight);
+        canvas.Fill(x, y, w, h, Parchment);
+        canvas.Outline(x, y, w - 1, h - 1, 0x86);
+        var count = row.Choices.Count;
+        var filled = count < 2 ? 0 : (int)Math.Round((w - 4) * Math.Clamp(row.Current, 0, count - 1) / (double)(count - 1), MidpointRounding.AwayFromZero);
+        if (filled > 0)
+        {
+            canvas.Fill(x + 2, y + 2, filled, h - 4, 0x84);
+        }
+        look.Text.Draw(canvas, x + w + 6, y, row.ValueLabel, ink, right);
     }
 
     // the small font's lines no wider than width: at spaces and hyphens, and between Chinese or Japanese characters (SettingsWrap)

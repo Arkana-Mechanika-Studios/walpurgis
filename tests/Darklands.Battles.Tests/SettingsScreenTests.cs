@@ -84,7 +84,8 @@ public sealed class SettingsScreenTests
     [Fact]
     public void TheLayoutKeepsTheRowsNoteKeysAndButtonApartOnThePage()
     {
-        var rows = SettingsLayout.Rows(14).Rectangle!.Value;
+        // 15 rows: the 1.3 row Sound volumes with Rules for this game
+        var rows = SettingsLayout.Rows(15).Rectangle!.Value;
         var close = SettingsLayout.Close.Rectangle!.Value;
         var note = SettingsLayout.Note;
         var keys = SettingsLayout.KeysLine;
@@ -133,6 +134,8 @@ public sealed class SettingsScreenTests
 
         public void SetMouseWheel(bool on) => Done.Add("wheel " + on);
 
+        public void SetVolumes(int music, int effects) => Done.Add($"volumes {music} {effects}");
+
         public (int Width, int Height)? UsableScreen => (1600, 900);
 
         public (IReadOnlyList<string> Packs, IReadOnlyList<string> SoundFonts) Found() => (["packs/languages/de", "packs/fonts/hd-fonts", "packs/audio/remix"], ["SOUNDFONT/a.sf2"]);
@@ -167,10 +170,12 @@ public sealed class SettingsScreenTests
         }
         var rows = model.Rows();
         Assert.Equal(["display.filter", "display.window", "display.fullscreen", "display.crtCurvature", "interface.mode", "rules.preset", "text.languagePack",
-            "text.fontPack", "sound.card", "sound.mt32Roms", "sound.audioPack", "sound.soundFont", "display.cleanDrawing"], rows.Select(r => r.Key));
+            "text.fontPack", "sound.volumes", "sound.card", "sound.mt32Roms", "sound.audioPack", "sound.soundFont", "display.cleanDrawing"], rows.Select(r => r.Key));
         Assert.Equal(SettingApplies.NewGames, rows.Single(r => r.Key == "rules.preset").Applies);
-        Assert.All(rows.Where(r => r.Key.StartsWith("text.", StringComparison.Ordinal) || r.Key.StartsWith("sound.", StringComparison.Ordinal)),
+        // what is read at the start waits for the next start; the volumes (1.3) change at once
+        Assert.All(rows.Where(r => (r.Key.StartsWith("text.", StringComparison.Ordinal) || r.Key.StartsWith("sound.", StringComparison.Ordinal)) && r.Key != "sound.volumes"),
             r => Assert.Equal(SettingApplies.NextStart, r.Applies));
+        Assert.Equal(SettingApplies.AtOnce, rows.Single(r => r.Key == "sound.volumes").Applies);
         Assert.Equal("Picture", rows[0].Label);
         Assert.Equal("Fixed", rows.Single(r => r.Key == "rules.preset").ValueLabel);
         // the packs found, by kind, after None; the window sizes that fit the screen

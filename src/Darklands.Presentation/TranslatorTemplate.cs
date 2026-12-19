@@ -91,7 +91,8 @@ public static class TranslatorTemplate
         foreach (var id in OriginalMessageText.OwnIds.Order(StringComparer.Ordinal))
         {
             var english = OriginalMessageText.OwnWords(new Darklands.Core.GameText(id, new Placeholders()))!;
-            var comment = id + (byKey.GetValueOrDefault(id) is { } box ? " · " + BoxWords(box) : "");
+            var comment = id + (byKey.GetValueOrDefault(id) is { } box ? " · " + BoxWords(box) : "")
+                + (OriginalMessageText.OwnNote(id) is { } note ? " · " + note : "");
             var value = OriginalMessageText.OwnTemplate(id) ?? Escape(english, placeablesAsWritten: true);
             messages.Add(new Message("ui.ftl", KeyMangling.ToFluentId(id), id, value, [comment])
             {

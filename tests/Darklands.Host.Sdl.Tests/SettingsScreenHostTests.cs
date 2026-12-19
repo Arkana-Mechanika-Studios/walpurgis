@@ -62,6 +62,36 @@ public sealed class SettingsScreenHostTests
         }
     }
 
+    /// <summary>
+    /// The volumes (the row Sound volumes, decision AUDIO-2): set on the levels the game's sound plays with, heard at once, and written
+    /// into the settings file as whole numbers of percent that the next start reads; with no sound (no levels) only the file has them.
+    /// </summary>
+    [Fact]
+    public void VolumesAreHeardAtOnceAndWrittenForTheNextStart()
+    {
+        var folder = Directory.CreateTempSubdirectory("dk-settings-volumes").FullName;
+        try
+        {
+            var path = Path.Combine(folder, "walpurgis.settings.json");
+            var volumes = new Darklands.Audio.AudioVolumes();
+            var screen = new SettingsScreen(null!, path, folder, _ => { }, volumes);
+            screen.SetVolumes(40, 75);
+            Assert.Equal(0.4f, volumes.Music);
+            Assert.Equal(0.75f, volumes.Effects);
+            screen.Write(new Dictionary<string, JsonNode?> { ["sound.musicVolume"] = 40 });
+            screen.Write(new Dictionary<string, JsonNode?> { ["sound.effectsVolume"] = 75 });
+            var load = SettingsFile.Load(path);
+            Assert.Empty(load.Problems);
+            Assert.Equal(40, load.Settings.MusicVolume);
+            Assert.Equal(75, load.Settings.EffectsVolume);
+            new SettingsScreen(null!, path, folder, _ => { }).SetVolumes(0, 0);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
     [Fact]
     public void PacksAreToldApartAsTheGameReadsThem()
     {

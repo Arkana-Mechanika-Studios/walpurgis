@@ -36,6 +36,10 @@ public sealed class RulesOfThisGameTests
         {
         }
 
+        public void SetVolumes(int music, int effects)
+        {
+        }
+
         public (int Width, int Height)? UsableScreen => (1600, 900);
 
         public (IReadOnlyList<string> Packs, IReadOnlyList<string> SoundFonts) Found() => ([], []);

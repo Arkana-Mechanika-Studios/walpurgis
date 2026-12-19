@@ -144,6 +144,9 @@ do; **F8** the next problem; **Ctrl+S** saves.
 
 * **Glossary** keeps the terms you agree on (a saint's name, "Kloster", "groschen"…). When a text's English holds one,
   it is listed above your translation, marked if your words do not use it.
+* **The program's own texts** (the settings screen, Alt-T, and its notices) may have named placeholders, such as
+  `{ $percent }%` on the volumes' page: keep each one, and move it where your language puts it. The comment above the text
+  (and the editor's tooltip) says what it stands for.
 * **Variables** holds your language's own little words that change with a character, such as "his" and "her". The
   game's names and numbers (`$PlaceName`, `$Money1`) are filled in when the game shows the text: keep them.
 

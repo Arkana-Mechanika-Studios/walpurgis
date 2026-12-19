@@ -880,6 +880,9 @@ internal sealed class HeadlessSettings : Darklands.Presentation.Views.ISettingsH
 
     public void SetMouseWheel(bool on) => Console.WriteLine("settings: mouse wheel " + (on ? "on" : "off"));
 
+    // said only: the headless sound stays at its full level, so its recordings are the same whatever the volumes
+    public void SetVolumes(int music, int effects) => Console.WriteLine($"settings: volumes {music}% {effects}% (not applied here)");
+
     public (int Width, int Height)? UsableScreen => (1920, 1040);
 
     public (IReadOnlyList<string> Packs, IReadOnlyList<string> SoundFonts) Found() => ([], []);

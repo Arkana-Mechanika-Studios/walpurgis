@@ -134,6 +134,14 @@ Original included; only the testers' exact mode keeps them.
 
 ### The launcher and the program
 
+- **Music and Sound effects volumes**, as a player asked on the Discord: on the settings screen in the game (Alt-T, the
+  row Sound volumes), two bars from 0 to 100 %, saved with the settings. The game and its sound stand still while the
+  screen is open, so you hear the new volumes as it closes. Music is the game's pieces; sound effects are the battle's
+  sounds, the opening's sounds and the ending's speech (an audio pack's and the mods' sounds follow them too). They change
+  only what you hear: the game, its timing and its replays are the same, and at 100 % the sound is exactly as before.
+- **For translators:** the row Sound volumes and its page are translatable. Their texts have ids `id:rw.settings.row.volumes`,
+  `id:rw.settings.volumes.*` and `id:rw.settings.back`; `$music`, `$effects` and `$percent` are whole numbers from 0 to
+  100, written without the % sign. The pack check and the Workshop's width bar measure them too.
 - **The Advanced tab** has the **Mod pictures** row; the third tab is **Mods** (above).
 - **Problem reports and logs** are named `walpurgis-report-…zip` and `walpurgis-…log`; those of 1.2 are kept and pruned
   with them.

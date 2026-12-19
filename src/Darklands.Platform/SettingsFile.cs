@@ -309,6 +309,8 @@ public static class SettingsFile
                 case "mt32Roms": settings.Mt32Roms = FilePath(key, property.Value); break;
                 case "audioPack": settings.AudioPack = FilePath(key, property.Value); break;
                 case "soundFont": settings.SoundFont = FilePath(key, property.Value); break;
+                case "musicVolume": settings.MusicVolume = Percent(key, property.Value) ?? settings.MusicVolume; break;
+                case "effectsVolume": settings.EffectsVolume = Percent(key, property.Value) ?? settings.EffectsVolume; break;
                 case "configDrk": ConfigDrk(key, property.Value, settings); break;
                 default: Unknown(key); break;
             }
@@ -518,6 +520,21 @@ public static class SettingsFile
             }
         }
 
+        /// <summary>A volume: a whole number from 0 to 100 (percent); anything else is reported and ignored.</summary>
+        private int? Percent(string key, JsonElement value)
+        {
+            if (Integer(key, value) is not { } percent)
+            {
+                return null;
+            }
+            if (percent is < 0 or > 100)
+            {
+                problems.Add($"\"{key}\" must be a whole number from 0 to 100 (not {percent}); ignored");
+                return null;
+            }
+            return percent;
+        }
+
         private int? Integer(string key, JsonElement value)
         {
             if (value.ValueKind == JsonValueKind.Null)
@@ -651,6 +668,12 @@ public static class SettingsFile
             // pack's own pack.json wins. "": the first .sf2 in the SOUNDFONT folder next to the program. None found: the .mid cues are
             // skipped and the game's own music plays. Command line: --soundfont <file>.
             "soundFont": "",
+            // The volumes of the music and of the sound effects, in percent (0: silent, 100: as the game plays them). Music is the
+            // game's pieces; sound effects are the battle's sounds and the sampled sounds (the opening's, the ending's speech).
+            // An audio pack's pieces and card music are music, its battle effects and the mods' card sounds are effects. Only what
+            // is heard changes; the game plays the same. The game's settings screen sets them (Alt-T, Sound volumes). No command-line option.
+            "musicVolume": 100,
+            "effectsVolume": 100,
             // To replace values of CONFIG.DRK as if the file held them, remove the // before "configDrk" (any field may be left out).
             // card is the install program's number (0 AdLib, 1 Covox, 2 Sound Blaster, 3 SB Pro, 4 SB Pro 2, 5 PAS, 6 PAS 16,
             // 7 Roland, 127 speaker) or a name (adlib, sb, sbpro2, roland, speaker, none); it also picks the driver files

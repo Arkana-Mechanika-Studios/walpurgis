@@ -28,6 +28,9 @@ public interface ISettingsHost
     /// <summary>What kind of pack a folder holds.</summary>
     SettingsPackKind KindOf(string folder);
 
+    /// <summary>The music's and the sound effects' volumes, in percent (0..100), heard at once (the output only: the game plays the same).</summary>
+    void SetVolumes(int music, int effects);
+
     /// <summary>Writes the keys into the settings file (keeping its comments), or says why it cannot.</summary>
     void Write(IReadOnlyDictionary<string, JsonNode?> values);
 }
@@ -45,7 +48,8 @@ public enum SettingsPackKind
 /// The settings screen's model (1.2, S-1; design 3.2): the rows as the program runs now, and the changes carried out. A change that
 /// applies at once is made at once (the picture, the window, the Interface switch, clean drawing); the rules for new games are set for
 /// the next new game (a game being played keeps the rules it started with); what is read once at the start (packs, fonts, sound) waits
-/// for the next start. Every change goes to the settings file with the same keys as the launcher's (docs/SETTINGS.md), so the two
+/// for the next start. The volumes (the row Sound volumes and its page) change at once, heard as the screen closes (the game's sound stands
+/// still while it is open). Every change goes to the settings file with the same keys as the launcher's (docs/SETTINGS.md), so the two
 /// always agree. A row the command line or an environment variable fixes is shown fixed, as on the launcher.
 /// </summary>
 // Not in the original: the 1.2 settings screen.
@@ -72,6 +76,12 @@ public sealed class SettingsModel
     // the older keys input.mouseWheel / input.cardMenuKeys and their --no-* options: they can turn Comfort's wheel and card menu keys off
     private readonly bool _wheelAllowed;
     private readonly bool _cardKeysAllowed;
+
+    // the program runs with no sound (sound.card "none" at the start, or --no-audio): the volumes' page says so
+    private readonly bool _noSound;
+
+    // a volume's steps on its page, in percent (← / → move by one)
+    private const int VolumeStep = 5;
 
     // the values the rows show, by settings-file key (the window as "WxH")
     private readonly Dictionary<string, string> _values = new(StringComparer.Ordinal);
@@ -104,6 +114,7 @@ public sealed class SettingsModel
         _fixed = fixedKeys;
         _wheelAllowed = running.MouseWheelAllowed;
         _cardKeysAllowed = running.CardMenuKeysAllowed;
+        _noSound = running.NoAudio;
         var window = running.Window ?? DisplayLayout.WindowSize(null, null);
         _values["display.filter"] = PictureFilters.Name(running.Filter);
         _values["display.window"] = Size(window);
@@ -120,6 +131,9 @@ public sealed class SettingsModel
         _values["sound.mt32Roms"] = Fixed("sound.mt32Roms") ? running.Mt32Roms ?? "" : file.Mt32Roms ?? "";
         _values["sound.audioPack"] = Fixed("sound.audioPack") ? running.AudioPack ?? "" : file.AudioPack ?? "";
         _values["sound.soundFont"] = Fixed("sound.soundFont") ? running.SoundFont ?? "" : file.SoundFont ?? "";
+        // the volumes, as the program plays them now (no option fixes them; they change at once)
+        _values["sound.musicVolume"] = running.MusicVolume.ToString(CultureInfo.InvariantCulture);
+        _values["sound.effectsVolume"] = running.EffectsVolume.ToString(CultureInfo.InvariantCulture);
     }
 
     /// <summary>A view of the screen (a host runs it with the game paused); <paramref name="closeKey"/> closes it too (the key that opened it).</summary>
@@ -134,6 +148,10 @@ public sealed class SettingsModel
     private string W(string id) => _ui.Words(id);
 
     private static string OnOff(bool on) => on ? "on" : "off";
+
+    // a volume's value (a whole number of percent, 0..100), null when it is not one
+    private static int? Percent(string value) =>
+        int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var percent) && percent <= 100 ? percent : null;
 
     private static string Size((int Width, int Height) size) => string.Create(CultureInfo.InvariantCulture, $"{size.Width}x{size.Height}");
 
@@ -156,6 +174,7 @@ public sealed class SettingsModel
                 SettingApplies.NewGames),
             Row("text.languagePack", SettingsTexts.Language, Folders(found.Languages, "text.languagePack", W(SettingsTexts.None)), SettingApplies.NextStart),
             Row("text.fontPack", SettingsTexts.Fonts, Folders(found.Fonts, "text.fontPack", W(SettingsTexts.OriginalFonts)), SettingApplies.NextStart),
+            VolumesRow(),
             Row("sound.card", SettingsTexts.SoundCard, SoundCards.Select(c => (c.Value, c.Id is { } id ? W(id) : c.Label)), SettingApplies.NextStart),
             Row("sound.mt32Roms", SettingsTexts.Roms, Folders([], "sound.mt32Roms", W(SettingsTexts.Default)), SettingApplies.NextStart),
             Row("sound.audioPack", SettingsTexts.AudioPack, Folders(found.Audio, "sound.audioPack", W(SettingsTexts.None)), SettingApplies.NextStart),
@@ -193,6 +212,36 @@ public sealed class SettingsModel
         }
         // a refusal (a battle, a screen where saving is off) is told at once, as the note of the row; it still asks, so the player sees why
         yield return new SettingRow("game.rules", label, choices, current, SettingApplies.ThisGame, Note: note);
+    }
+
+    // "Sound volumes" (decision AUDIO-2): its value the two volumes; Enter opens its page, the Music and the Sound effects levels, which
+    //   change at once; with no sound the page's notes say so (the volumes are kept and written all the same)
+    private SettingRow VolumesRow()
+    {
+        var (music, effects) = (_values["sound.musicVolume"], _values["sound.effectsVolume"]);
+        var value = _ui.Words(Core.GameText.Of(SettingsTexts.VolumesValue, ("music", music), ("effects", effects)));
+        SettingRow Level(string key, string label, string note)
+        {
+            var choices = LevelChoices(_values[key]);
+            return new(key, W(label), choices, choices.FindIndex(c => c.Value == _values[key]), SettingApplies.AtOnce,
+                Note: W(_noSound ? SettingsTexts.NoSoundNote : note), Level: true);
+        }
+        return new SettingRow("sound.volumes", W(SettingsTexts.Volumes), [new SettingChoice("", value)], 0, SettingApplies.AtOnce,
+            Note: W(SettingsTexts.VolumesNote),
+            Page: [Level("sound.musicVolume", SettingsTexts.Music, SettingsTexts.MusicNote), Level("sound.effectsVolume", SettingsTexts.Effects, SettingsTexts.EffectsNote)]);
+    }
+
+    // a volume's choices: 0..100 % by VolumeStep, and the value now where the settings file has one off those steps (73 %), in its place
+    private List<SettingChoice> LevelChoices(string now)
+    {
+        var values = Enumerable.Range(0, (100 / VolumeStep) + 1).Select(i => i * VolumeStep).ToList();
+        if (int.TryParse(now, NumberStyles.None, CultureInfo.InvariantCulture, out var percent) && !values.Contains(percent))
+        {
+            values.Add(percent);
+            values.Sort();
+        }
+        return [.. values.Select(v => v.ToString(CultureInfo.InvariantCulture))
+            .Select(v => new SettingChoice(v, _ui.Words(Core.GameText.Of(SettingsTexts.Level, ("percent", v)))))];
     }
 
     private SettingRow Row(string key, string label, IEnumerable<(string Value, string Label)> choices, SettingApplies applies, string? fixedKey = null)
@@ -272,6 +321,11 @@ public sealed class SettingsModel
         {
             return;
         }
+        // a volume is a whole number of percent, 0..100: anything else changes nothing
+        if (change.Key is "sound.musicVolume" or "sound.effectsVolume" && Percent(change.Value) is null)
+        {
+            return;
+        }
         _values[change.Key] = change.Value;
         var on = change.Value == "on";
         var written = new Dictionary<string, JsonNode?>(StringComparer.Ordinal);
@@ -314,6 +368,12 @@ public sealed class SettingsModel
                 _ui.KeyboardCardMenus = comfort && _cardKeysAllowed;
                 _host.SetMouseWheel(comfort && _wheelAllowed);
                 written[change.Key] = change.Value;
+                break;
+            case "sound.musicVolume":
+            case "sound.effectsVolume":
+                // heard at once (the output only), and written as a whole number of percent
+                _host.SetVolumes(Percent(_values["sound.musicVolume"])!.Value, Percent(_values["sound.effectsVolume"])!.Value);
+                written[change.Key] = Percent(change.Value);
                 break;
             case "rules.preset":
                 // the next new game plays with it; a game being played keeps the rules it started with (DarklandsGame.PlayEach, RecordedRules)

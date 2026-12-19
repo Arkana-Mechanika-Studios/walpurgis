@@ -139,6 +139,18 @@ public sealed class OriginalMessageText(DarklandsExecutable exe)
         ["id:rw.settings.row.audio-pack"] = _ => "Sound pack",
         ["id:rw.settings.row.soundfont"] = _ => "SoundFont",
         ["id:rw.settings.row.clean-drawing"] = _ => "Clean drawing",
+        // the row "Sound volumes" and its page (decision AUDIO-2): the music's and the sound effects' volumes, in percent
+        ["id:rw.settings.row.volumes"] = _ => "Sound volumes",
+        ["id:rw.settings.volumes.value"] = t => $"{t.Word("music")}% / {t.Word("effects")}%",
+        ["id:rw.settings.volumes.note"] = _ => "Enter: the volumes of the music and of the sound effects.",
+        ["id:rw.settings.volumes.music"] = _ => "Music",
+        ["id:rw.settings.volumes.music-note"] = _ => "The game's pieces. Heard as the screen closes.",
+        ["id:rw.settings.volumes.effects"] = _ => "Sound effects",
+        ["id:rw.settings.volumes.effects-note"] = _ => "The battles' sounds, the opening's clips, the ending's speech. Heard as the screen closes.",
+        ["id:rw.settings.volumes.level"] = t => $"{t.Word("percent")}%",
+        ["id:rw.settings.volumes.no-sound"] = _ => "The game runs with no sound (No sound, or --no-audio). The volumes are kept for later.",
+        ["id:rw.settings.volumes.keys"] = _ => "Up/Down: row. Left/Right: volume. Esc: back.",
+        ["id:rw.settings.back"] = _ => "Back",
         ["id:rw.settings.on"] = _ => "On",
         ["id:rw.settings.off"] = _ => "Off",
         ["id:rw.settings.none"] = _ => "None",
@@ -187,6 +199,16 @@ public sealed class OriginalMessageText(DarklandsExecutable exe)
     /// <summary>The Fluent source the translator's template writes for one of the rewrite's own notices when its words choose a form by
     /// a variable (the money texts' plurals by <c>$count</c>); null when the template writes <see cref="OwnWords"/> as it is.</summary>
     public static string? OwnTemplate(string id) => OwnTemplates.GetValueOrDefault(id);
+
+    // what a translator needs to know of a text's placeholders, for the texts whose names alone do not say it (the template's comment)
+    private static readonly Dictionary<string, string> OwnNotes = new(StringComparer.Ordinal)
+    {
+        ["id:rw.settings.volumes.value"] = "the row Sound volumes' value: $music and $effects are the two volumes, whole numbers from 0 to 100 written without the % sign (keep a % or your language's own after them)",
+        ["id:rw.settings.volumes.level"] = "a volume after its bar: $percent is a whole number from 0 to 100 written without the % sign (keep a % or your language's own after it)",
+    };
+
+    /// <summary>A note for translators on a text's placeholders (null: none needed).</summary>
+    public static string? OwnNote(string id) => OwnNotes.GetValueOrDefault(id);
 
     /// <summary>The words of one of the rewrite's own notices (null for any other id): they need no EXE.</summary>
     public static string? OwnWords(GameText text) => text is not null && Own.TryGetValue(text.Id, out var own) ? own(text) : null;

@@ -62,7 +62,12 @@ public sealed class SynthAudio : IAudio, IPcmSource, IGameTimer
     private string? _sampleFile;
     private double _untilInterrupt;
     private double _position = 1;
-    private int _previousLeft, _previousRight, _currentLeft, _currentRight;
+    // the chip frames the output is interpolated between, with the player's volumes applied (whole numbers at 100 %)
+    private double _previousLeft, _previousRight, _currentLeft, _currentRight;
+    // the player's volumes as they are applied now (Gains): each follows its value in Volumes in a short ramp (no click when it is
+    //   moved while playing) and is exactly 1 at 100 %
+    private double _musicGain = 1;
+    private double _effectsGain = 1;
     private long _renderedFrames;
     private readonly TracedClient _traced;
     private char _context = 's';
@@ -108,10 +113,18 @@ public sealed class SynthAudio : IAudio, IPcmSource, IGameTimer
         _driver.Play(7);
     }
 
-    /// <summary>Starts playing on <paramref name="output"/>.</summary>
-    public SynthAudio(GameFiles files, IPcmOutput output, SoundSetup setup, IMidiSynth? midi = null, Action<AudioEvent>? traced = null)
+    /// <summary>Starts playing on <paramref name="output"/>, at the player's <paramref name="volumes"/> from the first frame (null: 100 %).</summary>
+    public SynthAudio(GameFiles files, IPcmOutput output, SoundSetup setup, IMidiSynth? midi = null, Action<AudioEvent>? traced = null,
+        AudioVolumes? volumes = null)
         : this(files, output.SampleRate, setup, midi, traced)
     {
+        if (volumes is not null)
+        {
+            // the towns-and-map driver plays first: its volume at once, with no ramp from 100 %
+            Volumes = volumes;
+            _musicGain = volumes.Music;
+            _effectsGain = volumes.Effects;
+        }
         _output = output;
         output.Start(this);
     }
@@ -125,6 +138,12 @@ public sealed class SynthAudio : IAudio, IPcmSource, IGameTimer
 
     /// <summary>Output volume, 0..1 (the drivers have none of their own).</summary>
     public float Volume { get; set; } = 1.0f;
+
+    /// <summary>
+    /// The player's Music and Sound effects volumes (see <see cref="AudioVolumes"/>): what the towns-and-map driver synthesises is
+    /// music, what the battle driver plays and every sample are sound effects. They scale the output only (see <see cref="Gains"/>).
+    /// </summary>
+    public AudioVolumes Volumes { get; set; } = new();
 
     /// <summary>The reason the drivers stopped, if one failed; silence follows.</summary>
     public string? Fault { get; private set; }
@@ -434,21 +453,55 @@ public sealed class SynthAudio : IAudio, IPcmSource, IGameTimer
         }
     }
 
-    private void NextChipFrame(out int left, out int right)
+    private void NextChipFrame(out double left, out double right)
     {
         _untilInterrupt -= 1.0 / Opl3.SampleRate;
         while (_untilInterrupt <= 0)
         {
             Interrupt();
         }
-        _chip.Generate(out left, out right);
-        var sample = _machine.Dsp.Next(Opl3.SampleRate) * SampleGain;
+        _chip.Generate(out var fmLeft, out var fmRight);
+        var samples = _machine.Dsp.Next(Opl3.SampleRate) * SampleGain;
         // the ISOUND drivers' PC speaker (silent for the other drivers, which leave port 61h alone)
-        sample += (int)(_machine.Speaker.Next(Opl3.SampleRate) * SpeakerGain);
+        var speaker = (int)(_machine.Speaker.Next(Opl3.SampleRate) * SpeakerGain);
         ServiceInterrupts();
-        left = left * FmGain + sample;
-        right = right * FmGain + sample;
+        // the player's volumes (after this frame's interrupt, which may have swapped the drivers): the FM chip and the speaker play
+        //   the loaded driver's kind, the Sound Blaster's samples are sound effects
+        var (driver, sampled) = Gains(Opl3.SampleRate);
+        left = (fmLeft * FmGain + speaker) * driver + samples * sampled;
+        right = (fmRight * FmGain + speaker) * driver + samples * sampled;
     }
+
+    /// <summary>
+    /// The player's volumes for one output frame at <paramref name="rate"/>: <c>Driver</c> for the synthesised sound of the driver
+    /// loaded now (the FM chip, the MT-32, the speaker), Music for the towns-and-map driver and Sound effects for the battle driver;
+    /// <c>Samples</c> for the Sound Blaster's samples, always Sound effects.
+    /// </summary>
+    /// <remarks>
+    /// <para>Only one driver is ever loaded, and each plays one kind: the towns-and-map driver the music numbers, the battle driver the
+    /// battle's sounds (the numbers 7..9, which the game's Music option allows in a battle, are never asked for there). The samples
+    /// are the battle driver's digitised effects and, on the towns-and-map driver, the opening's clips and the ending's speech (the
+    /// only samples it plays): sounds, not music, so they follow Sound effects (decision AUDIO-2; the game's own Music option
+    /// silences them with the music, since it stops the piece that plays them). A swap of drivers moves the synthesised sound's
+    /// volume from one kind to the other: what still sounds of the first driver then (an MT-32's reverberation after its notes were
+    /// stopped) takes the second's volume; the new driver plays at its own volume from its first frame.</para>
+    /// <para>Each volume reaches a new value in <see cref="GainRampSeconds"/>; at 100 % it is exactly 1, and while both are at 100 %
+    /// the output is the drivers' own, value for value. Nothing the drivers, the timer or the game read depends on them.</para>
+    /// </remarks>
+    private (double Driver, double Samples) Gains(double rate)
+    {
+        var volumes = Volumes;
+        var step = 1.0 / (GainRampSeconds * rate);
+        _musicGain = Toward(_musicGain, volumes.Music, step);
+        _effectsGain = Toward(_effectsGain, volumes.Effects, step);
+        return (_battle ? _effectsGain : _musicGain, _effectsGain);
+    }
+
+    private static double Toward(double gain, double target, double step) =>
+        gain == target ? gain : gain < target ? Math.Min(target, gain + step) : Math.Max(target, gain - step);
+
+    /// <summary>How long a change of volume takes to be heard whole (a step at once would click).</summary>
+    private const double GainRampSeconds = 0.01;
 
     /// <summary>The Roland driver: the synthesiser renders the stretch up to each timer interrupt, the Sound Blaster's samples are added.</summary>
     private void MixMidi(Span<short> output)
@@ -470,8 +523,11 @@ public sealed class SynthAudio : IAudio, IPcmSource, IGameTimer
             {
                 var sample = _machine.Dsp.Next(SampleRate) * SampleGain;
                 ServiceInterrupts();
-                span[2 * i] = Clip((span[2 * i] + sample) * Volume);
-                span[2 * i + 1] = Clip((span[2 * i + 1] + sample) * Volume);
+                // the MT-32 plays the loaded driver's kind (no swap within the stretch: swaps happen at the interrupts), the samples
+                //   are sound effects (Gains)
+                var (driver, sampled) = Gains(SampleRate);
+                span[2 * i] = Clip((span[2 * i] * driver + sample * sampled) * Volume);
+                span[2 * i + 1] = Clip((span[2 * i + 1] * driver + sample * sampled) * Volume);
             }
             _untilInterrupt -= (double)n / SampleRate;
             done += n;
