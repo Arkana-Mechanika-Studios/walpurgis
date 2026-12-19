@@ -66,6 +66,7 @@ internal sealed class ModShell : UserControl
         Records = new RecordsView(gameFolder) { ShowFileNames = settings.ShowFileNames };
         Records.Said += report => Heard(report, wholeMod: true);
         Records.ModChanged += ModChanged;
+        Records.Navigate += key => Show(key);
         _checkPill = new Border
         {
             CornerRadius = new CornerRadius(9),
@@ -426,8 +427,10 @@ internal sealed class ModShell : UserControl
     {
         if (_editor is null || _editor.Project != Project)
         {
-            _editor = new CardEditor.CardEditorView(Project!, _gameFolder, () => _settings.DeveloperMode);
+            _editor = new CardEditor.CardEditorView(Project!, _gameFolder, () => _settings.DeveloperMode, _settings);
             _editor.Changed += ModChanged;
+            // the "Open" links beside what a card picks: the thing's page (as a problem's place is gone to)
+            _editor.OpenPlace += place => GoTo(new ShellMessage("", MessageLevel.Note, place));
             // "Try from this page": the Records page's Try (saved, checked, then the game started on the scenario)
             _editor.Tryer = Records.StartTry;
             _editor.CopyFromGame += () =>

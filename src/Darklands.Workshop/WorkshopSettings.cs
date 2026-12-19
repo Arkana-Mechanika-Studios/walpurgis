@@ -34,6 +34,15 @@ internal sealed class WorkshopSettings
     public bool DeveloperMode { get; set; }
 
     /// <summary>
+    /// The card editor's first-time guide ("A card is one story event. Each box is a page …") was dismissed with "Got it": it is
+    /// shown above the board until then, and never again after.
+    /// </summary>
+    public bool CardGuideDismissed { get; set; }
+
+    /// <summary>The story map's own first-time guide ("The story map shows the whole mod …") was dismissed with "Got it".</summary>
+    public bool StoryMapGuideDismissed { get; set; }
+
+    /// <summary>
     /// The Workshop's own data folder: its settings, the card database and its unpacked engine (<c>cards</c>), the scenarios, the
     /// records' "try" folder and the test saves of the samples played from the start page. The program sets it as it starts
     /// (<see cref="WorkshopDataFolder.Decide"/>: <c>workshop-data</c> next to the program, else the per-user folder); until then,

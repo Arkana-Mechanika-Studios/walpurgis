@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using Darklands.Content;
+using Darklands.Core.Rules;
+using Darklands.Presentation;
 using Darklands.Simulation;
 
 namespace Darklands.Workshop.RecordsPage;
@@ -46,6 +48,81 @@ internal static class RecordsTry
         var cities = game.World.Cities.Cities.Count;
         return Enumerable.Range(0, cities).OrderByDescending(c => ShopsOf(game, c).Count).ThenBy(c => c).FirstOrDefault();
     }
+
+    /// <summary>
+    /// The mask each of <see cref="Shops"/> opens with when the Try visits it: the guild cards' (and the arms outfitter's), the ones the
+    /// game gives <c>Trading.Open</c>, so a shop's stock is the one the Try shows.
+    /// </summary>
+    private static uint TryMask(int shop) => shop switch { 5 => 0x083C0030, 6 => 0x800E, _ => 0x040000FF };
+
+    /// <summary>
+    /// The cities where the game's item <paramref name="code"/> (a mod's new item too: its number in <paramref name="game"/>) is on sale in
+    /// this Try's game, each with the first of <see cref="Shops"/> (its place in the list) that stocks it there, in city order.
+    /// </summary>
+    /// <remarks>
+    /// The stock is the one the game draws when a shop opens (<c>Trading.Stock</c>: the shop kind's mask, the chance table, the draws
+    /// seeded by the party seed and the city, and for a mod's new item the fixed answer of the party seed, city, shop kind and item id),
+    /// asked of the very state the Try starts from, so the answer is the Try's: the same party seed, the Quick Start party.
+    /// </remarks>
+    public static IReadOnlyList<(int City, int Shop)> SoldIn(GameData game, int code)
+    {
+        var state = StartAt.FromScenario(Shop(0, Shops[0], game, "")).NewState(game.World);
+        var sold = new List<(int City, int Shop)>();
+        for (var city = 0; city < game.World.Cities.Cities.Count; city++)
+        {
+            state.CurrentLocation = city;   // the city record follows (GameState.City); the stock draws are seeded again at each opening
+            for (var at = 0; at < Shops.Count; at++)
+            {
+                var open = Trading.Open(state, Shops[at].Shop, null, TryMask(Shops[at].Shop));
+                if (open.Quality > 0 && Trading.Stock(state, open).Codes.Contains(code))
+                {
+                    sold.Add((city, at));
+                    break;
+                }
+            }
+        }
+        return sold;
+    }
+
+    /// <summary>
+    /// The city a Try of item <paramref name="code"/> starts in: <paramref name="chosen"/> when one of its shops stocks the item (or when
+    /// no city does), else the first city of <paramref name="sold"/>, with the plain sentence that says so (null when nothing changed).
+    /// </summary>
+    public static (int City, int Shop, string? Said) Suggest(GameData game, IReadOnlyList<(int City, int Shop)> sold, int chosen, int shop)
+    {
+        if (sold.Count == 0 || sold.Any(c => c.City == chosen))
+        {
+            return (chosen, shop, null);
+        }
+        var (city, at) = sold[0];
+        return (city, Shops[at].Shop, $"{CityName(game, chosen)}'s shops don't have it in this game; starting in {CityName(game, city)}, where {ShopName(at)} sells it.");
+    }
+
+    /// <summary>
+    /// Why no city's shops have item <paramref name="code"/> in this game, in words pointing to what the modder can change: the item is
+    /// not traded, no Try shop deals in its kind, or its rarity is too high for the chance of every city size.
+    /// </summary>
+    public static string NoCityWords(GameData game, int code, bool isNew)
+    {
+        var item = game.World.ItemDefinitions[code];
+        if (item.CannotBeTraded)
+        {
+            return "No city's shops have it: the item is not traded" + (isNew ? " (see Trade, above)." : ".");
+        }
+        if (!Shops.Any(s => (item.Flags & TryMask(s.Shop)) != 0))
+        {
+            return "No city's shops have it: none of the shops this Try visits deals in this kind of item.";
+        }
+        return $"No city's shops have it in this game: its rarity ({(sbyte)item.Rarity}) is too high for every city size to stock it by chance. "
+            + "Lower its Rarity field to make it commoner" + (isNew ? ", or check the shop kinds and cities above." : ".");
+    }
+
+    /// <summary>The city's name as the game has it ("Augsburg"), or "city n".</summary>
+    public static string CityName(GameData game, int city) =>
+        game.World.Cities.Find(city) is { } c && c.ShortName.Length > 0 ? c.ShortName : $"city {city}";
+
+    /// <summary>The shop in words, without its note in brackets: "the armorer" for <c>Shops[at]</c>.</summary>
+    public static string ShopName(int at) => Shops[at].Words.Split(" (", 2)[0];
 
     /// <summary>A city by its name and number, as Try's words give it ("Köln (city 3)").</summary>
     public static string CityWords(GameData game, int city) =>

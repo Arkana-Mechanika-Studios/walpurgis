@@ -62,7 +62,8 @@ internal sealed partial class CardEditorView
         return box;
     }
 
-    // where the game shows the card: its lines and encounters, to change; the cards that lead to it; Add a line ▾, Met on the road
+    // where the player finds the card, in a sentence with "Change…" to open the editor of its lines on the game's menus and its encounters
+    //   on the road (each with its own Try); the cards that lead to it are said; Add a line ▾, Met on the road
     private Control WhereShown(ModCard card)
     {
         var story = _project.Story;
@@ -71,17 +72,18 @@ internal sealed partial class CardEditorView
         var others = ModCards.WhereShown(_project.Manifest(), _project.ModCardList, card.Number)
             .Where(s => s.StartsWith("Card ", StringComparison.Ordinal) || s.StartsWith("It replaces", StringComparison.Ordinal)).ToList();
         var count = lines.Count + encounters.Count + others.Count;
-        // nothing leads to it: open, to say so and offer the ways
+        // a card nothing leads to: open, to offer the ways
         var open = _whereOpen || count == 0;
-        var toggle = Small(open ? "Done" : "Change…", open ? "Folds the lines and encounters into one line, to give the graph more room." : "Shows the card's lines on the game's menus and its encounters on the road, to change them, add more or try them.", () =>
+        var toggle = Small(open ? "Done" : "Change…", open ? "Folds the lines and encounters away." : "Shows the card's lines on the game's menus and its encounters on the road, to change them, add more or try them.", () =>
         {
             _whereOpen = !open;
             Refresh();
         }, count > 0);
-        var said = open ? "" : ": " + ModCards.HowReached(_project.Manifest(), _project.ModCardList, card.Number);
-        var head = new DockPanel { Children = { Right(toggle), new TextBlock { Text = "Where the game shows it" + said, FontSize = 12.5, FontWeight = FontWeight.SemiBold, Foreground = B(WorkshopTheme.Muted), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center } } };
+        toggle.BorderBrush = B(WorkshopTheme.Line2);
+        toggle.BorderThickness = new Thickness(1);
+        toggle.HorizontalAlignment = HorizontalAlignment.Left;
         var body = new StackPanel { Spacing = 4 };
-        var all = new StackPanel { Spacing = 3, Children = { head } };
+        var all = new StackPanel { Spacing = 8, Children = { Words(CardWords.FoundSentence(_project.Manifest(), _project.ModCardList, card.Number), 12.5, count == 0 ? WorkshopTheme.Warn : WorkshopTheme.Muted), toggle } };
         if (!open)
         {
             return all;
@@ -103,10 +105,6 @@ internal sealed partial class CardEditorView
         {
             // what the ▶ Trys start with: the choices of "Try from this page" (rough spot S1 of the 1.3 tutorial)
             body.Children.Add(Words(TryChoicesWords(), 12.5, WorkshopTheme.Helper));
-        }
-        if (count == 0)
-        {
-            body.Children.Add(Words("Nothing leads to this card yet: the game never shows it. Give it a line on a menu, meet it on the road, or lead to it from another card.", 13, WorkshopTheme.Warn));
         }
         if (card.Number >= CardWords.FirstNewCard)
         {

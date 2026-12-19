@@ -37,18 +37,30 @@ public sealed class CardEditorViewTests
                     shell.OpenMod(folder);
                     shell.Show(ShellPart.CardsKey);
                     var editor = Assert.IsType<CardEditorView>(shell.Page);
+                    // the editor lands on the story map; a card shown leaves it
+                    Assert.True(editor.MapShown);
+                    editor.Show(366);
                     Assert.Equal(366, editor.CardShown);
-                    Assert.Equal("time", editor.PageShown);
+                    // the board of the card, nothing open, the first-time guide above it
+                    Assert.Null(editor.PageShown);
+                    Assert.True(editor.GuideShown);
                     // the example's cards as the game reads them: no problem
                     Assert.Empty(editor.Problems);
-                    Assert.Contains(Texts(window), t => t.StartsWith("Where the game shows it: a line at the city gate", StringComparison.Ordinal));
+                    // Card settings: where the player finds the card and what a saved game does (sentences in plain words)
+                    editor.ShowSettings(true);
+                    Assert.True(editor.SettingsShown);
+                    Assert.Contains("on the menu at the city gate", editor.FoundSentence, StringComparison.Ordinal);
+                    Assert.Equal("A game saved during this card reopens at the city gate by day, so it still loads without the mod.", editor.SavedGamesSentence);
+                    Assert.Contains(editor.SavedGamesSentence, Texts(window));
+                    Assert.Contains(Texts(window), t => t.StartsWith("▸ For experts: card number 366, inner name $Shrin00", StringComparison.Ordinal));
+                    // its lines on the gate's menu, their words in boxes to change
                     editor.ShowWhere(true);
                     var texts = Texts(window);
-                    Assert.Contains("In a saved game this card is recorded as card 2, the city gate by day, so a game saved here and loaded without the mod wakes at the city gate by day.", texts);
-                    // its line on the gate's menu, its words in a box to change (step 4)
                     Assert.Contains("...stop at the old pilgrim's shrine by the road.", texts);
                     Assert.Contains("A line on the menu of", texts);
-                    Assert.Contains("met on the road", texts);
+                    editor.CloseDrawer();
+                    Assert.Null(editor.PageShown);
+                    Assert.False(editor.SettingsShown);
 
                     // a page's text changed: one step of the history, the graph and the list follow, the file untouched until Save
                     editor.ShowPage("shrine");
@@ -86,7 +98,7 @@ public sealed class CardEditorViewTests
                     Assert.Equal(369, number);
                     Assert.Equal(number, editor.CardShown);
                     Assert.Empty(editor.Problems);
-                    Assert.Contains("nothing leads here yet", Texts(window));
+                    Assert.StartsWith("Nothing leads here yet", editor.FoundSentence, StringComparison.Ordinal);
                     Assert.Contains(Warning, Texts(window));
                     // a way to a page the card does not have is refused; one the game refuses is marked on the card and its page
                     Assert.NotNull(editor.Edit(c => CardEdits.SetTarget(c, 0, null, "next", new PageTarget(TargetKind.Page, "nowhere"))));
@@ -99,11 +111,6 @@ public sealed class CardEditorViewTests
                     Assert.Contains(editor.Problems, p => p.Card == 369 && p.Text.Contains("\"nowhere\"", StringComparison.Ordinal));
                     shell.Undo();
                     Assert.Empty(editor.Problems);
-                    // the modes of the middle column
-                    editor.ShowMode(CardEditorView.JsonMode);
-                    Assert.Contains(Texts(window), t => t.Contains("\"savesAs\": 12", StringComparison.Ordinal));
-                    editor.ShowMode(CardEditorView.TextsMode);
-                    Assert.Contains("Page “start” · text", Texts(window));
                     // the card taken out again: the mod.json saved is the one before the new card
                     Assert.Null(editor.RemoveCard());
                     shell.Save();
@@ -147,8 +154,8 @@ public sealed class CardEditorViewTests
                     // CARDS-1: the shrine's options as phrases: lists and boxes, not words alone
                     editor.ShowPage("shrine");
                     var texts = Texts(window);
-                    Assert.Contains("Shown only", texts);
-                    Assert.Contains("When chosen", texts);
+                    Assert.Contains(texts, t => t.StartsWith("Shown only", StringComparison.Ordinal));
+                    Assert.Contains(texts, t => t.StartsWith("When chosen", StringComparison.Ordinal));
                     Assert.Contains(window.GetVisualDescendants().OfType<ComboBox>(), c => c.SelectedItem as string == "groschen");
                     Assert.Contains("the party has at least", texts);
                     // the names of the items and saints come from the player's files and the mod
@@ -164,19 +171,18 @@ public sealed class CardEditorViewTests
                     // CARDS-3: a dot dragged to the map; a page from the palette dropped at a place, one step with its box
                     var card = project.ModCardOf(366)!;
                     var shrine = card.Page("shrine")!;
-                    var dot = new GraphDot(shrine.Index, 0, "next", "option 1", shrine.Options[0].Exits[0].Target);
-                    Assert.Null(editor.Link(dot, new PageTarget(TargetKind.Card, Card: 12)));
+                    var row = StoryBoard.Of(card, [366, 367]).Box("page:shrine")!.Rows[0];
+                    Assert.Null(editor.Link(row, new PageTarget(TargetKind.Card, Card: 12)));
                     Assert.Equal(new PageTarget(TargetKind.Card, Card: 12), project.ModCardOf(366)!.Page("shrine")!.Options[0].Exits.Single(e => e.Field == "next").Target);
-                    Assert.Contains(editor.EdgeTargets(card), e => e.Words == "inn");
-                    Assert.Null(editor.AddPage("battle", 3000, 900));
+                    Assert.Null(editor.AddPage("battle", 9000, 900));
                     var added = project.ModCardOf(366)!.Pages[^1];
                     Assert.Equal(added.Id, editor.PageShown);
-                    Assert.Equal((3000.0, 900.0), EditorLayout.Positions(project.Layout, 366)[PageGraph.PageKey(added.Id)]);
+                    Assert.Equal((9000.0, 900.0), EditorLayout.Positions(project.Layout, 366)[StoryBoard.PageKey(added.Id)]);
                     shell.Undo();
                     Assert.Equal(card.Pages.Count, project.ModCardOf(366)!.Pages.Count);
                     Assert.Empty(EditorLayout.Positions(project.Layout, 366));
                     // a dot dropped on empty space: a new page there, led to
-                    Assert.Null(editor.LinkToNewPage(dot with { Target = PageTarget.Previous }, 50, 1200));
+                    Assert.Null(editor.LinkToNewPage(row with { Target = PageTarget.Previous }, 50, 1200));
                     var made = project.ModCardOf(366)!.Pages[^1];
                     Assert.Equal(new PageTarget(TargetKind.Page, made.Id), project.ModCardOf(366)!.Page("shrine")!.Options[0].Exits.Single(e => e.Field == "next").Target);
                     // a box moved is kept beside the mod by Save, not packed

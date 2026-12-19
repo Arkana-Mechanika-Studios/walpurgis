@@ -1,9 +1,6 @@
 using System.Globalization;
-using System.Text.Json;
-using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Darklands.Cards;
@@ -14,70 +11,77 @@ using static Darklands.Workshop.CardsPage.CardsUi;
 namespace Darklands.Workshop.CardEditor;
 
 /// <summary>
-/// The card editor, the mod's Story › Cards (WORKSHOP-1 steps 1 and 2; the review's §4.4 and mock-up 06), in three columns: the
-/// mod's cards (each with how the party comes to it and its first words; New card, Copy from the game's cards), the card chosen
-/// (its name, picture, the card saved games record in its place said in a sentence, where the game shows it, and its pages as a
-/// graph, as all their texts, or as written in mod.json), and the form of the page chosen (its text with the $-words explained and
-/// the page drawn as the game draws it; its options; where each way leads, picked from a list or dragged in the graph; what it asks
-/// and does as phrases: CARDS-1 to CARDS-3), and "Try from this page" (step 4). Every change is one step of the mod's undo history
-/// (Ctrl+Z) and is written into mod.json by Save, the rest of the file kept as written; the boxes moved in the graph are kept
-/// beside it (EditorLayout). The game's own check of the cards runs as they change: its problems are marked on the card, the page
-/// and the graph.
+/// The card editor, the mod's Story › Cards, as a storyboard (CARDS-6). The board fills the work area: the mod's cards are tabs
+/// along the top (with "+ New card", "Card settings" and "Try this card"), each page of the card shown is a box with its whole text
+/// and a labelled row, with its own handle, for every way out, and an arrow from a handle to the box it leads to (<see cref="StoryBoardView"/>).
+/// A click on a box opens a drawer at the right to change that page (<see cref="PageDrawer"/>); "Card settings" opens the card's own
+/// choices there (<see cref="SettingsDrawer"/>); nothing selected, the board has the full width. A guide strip explains the board
+/// the first time. Every change is one step of the mod's undo history (Ctrl+Z) and is written into mod.json by Save, the rest of the
+/// file kept as written; the boxes moved are kept beside it (EditorLayout). The game's own check of the cards runs as they change:
+/// its problems are marked on the tab and on the page's box.
 /// </summary>
 // Not in the original: the Workshop's card editor.
 internal sealed partial class CardEditorView : UserControl
 {
     private readonly RecordsProject _project;
     private readonly Func<bool> _developer;
+    private readonly WorkshopSettings? _store;
     private readonly CardPreview _preview;
-    private readonly ContentControl _list = new();
-    private readonly ContentControl _middle = new();
-    // (its margin, not the scroll's padding: a padding left the form 36 wider than the column, its right edge cut)
+    private readonly ContentControl _tabs = new();
+    private readonly ContentControl _guide = new();
+    private readonly ContentControl _notice = new();
+    private readonly ContentControl _board = new();
+    private readonly Border _drawer = new();
+    private readonly ScrollViewer _drawerScroll = new() { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
+    // (its margin, not the scroll's padding: a padding left the form wider than the drawer, its right edge cut)
     private readonly ContentControl _form = new() { Margin = new Thickness(18, 16) };
+    private readonly Dictionary<int, BoardViewState> _views = [];
     private int? _card;
     private string? _page;
-    private string _mode = PagesMode;
+    private bool _settings;
     private string? _refused;
     private IReadOnlyList<CardProblem> _problems = [];
 
-    /// <summary>The middle column's ways to show a card: its graph of pages, all its texts, or as written in mod.json.</summary>
-    public const string PagesMode = "pages", TextsMode = "texts", JsonMode = "json";
+    /// <summary>The width of the drawer at the right of the board.</summary>
+    public const double DrawerWidth = 460;
 
     /// <summary>The editor of <paramref name="project"/>'s cards; <paramref name="developer"/> says whether developer mode is on.</summary>
-    public CardEditorView(RecordsProject project, string gameFolder, Func<bool> developer)
+    /// <param name="project">The mod.</param>
+    /// <param name="gameFolder">The game's folder (the page drawn as the game draws it).</param>
+    /// <param name="developer">Whether developer mode is on.</param>
+    /// <param name="settings">What the Workshop remembers (the first-time guide's "Got it"), or null (the tests).</param>
+    public CardEditorView(RecordsProject project, string gameFolder, Func<bool> developer, WorkshopSettings? settings = null)
     {
         _project = project;
         _developer = developer;
+        _store = settings;
         _preview = new CardPreview(gameFolder);
-        var left = new Border
+        _drawerScroll.Content = _form;
+        _drawer.Child = _drawerScroll;
+        _drawer.Width = DrawerWidth;
+        _drawer.Background = B(WorkshopTheme.Surface);
+        _drawer.BorderBrush = B(WorkshopTheme.Line2);
+        _drawer.BorderThickness = new Thickness(1, 0, 0, 0);
+        var work = new DockPanel();
+        DockPanel.SetDock(_drawer, Dock.Right);
+        work.Children.Add(_drawer);
+        work.Children.Add(_board);
+        var all = new DockPanel();
+        foreach (var strip in new Control[] { _tabs, _guide, _notice })
         {
-            Background = B(WorkshopTheme.Side),
-            BorderBrush = B(WorkshopTheme.Line),
-            BorderThickness = new Thickness(0, 0, 1, 0),
-            Child = _list,
-        };
-        var right = new Border
-        {
-            BorderBrush = B(WorkshopTheme.Line),
-            BorderThickness = new Thickness(1, 0, 0, 0),
-            Child = new ScrollViewer { Content = _form },
-        };
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("290,*,470") };
-        Grid.SetColumn(_middle, 1);
-        Grid.SetColumn(right, 2);
-        grid.Children.Add(left);
-        grid.Children.Add(_middle);
-        grid.Children.Add(right);
-        Content = grid;
+            DockPanel.SetDock(strip, Dock.Top);
+            all.Children.Add(strip);
+        }
+        all.Children.Add(work);
+        Content = all;
         _card = project.ModCardList.FirstOrDefault()?.Number;
-        _page = _card is int n ? project.ModCardOf(n)?.Pages.FirstOrDefault()?.Id : null;
         Refresh();
     }
 
     /// <summary>Raised after each change to the mod's cards (the shell's counts, marks and Undo follow).</summary>
     public event Action? Changed;
 
-    /// <summary>Raised by "Copy from the game's cards…" (the shell shows the game's cards with "Copy into my mod").</summary>
+    /// <summary>Raised by "Copy the shape of one of the game's cards…" (the shell shows the game's cards with "Copy into my mod").</summary>
     public event Action? CopyFromGame;
 
     /// <summary>The mod whose cards these are.</summary>
@@ -86,50 +90,98 @@ internal sealed partial class CardEditorView : UserControl
     /// <summary>The card shown, or null (the tests).</summary>
     internal int? CardShown => _card;
 
-    /// <summary>The page shown in the form, or null (the tests).</summary>
-    internal string? PageShown => _page;
+    /// <summary>The page open in the drawer, or null when none is (the tests).</summary>
+    internal string? PageShown => _settings || _picker ? null : _page;
 
-    /// <summary>The middle column's way of showing the card (the tests).</summary>
-    internal string Mode => _mode;
+    /// <summary>The drawer shows the card's settings (the tests).</summary>
+    internal bool SettingsShown => _settings;
 
-    /// <summary>The last edit refused, in words, or null (shown over the form).</summary>
+    /// <summary>The last edit refused, in words, or null (shown over the board).</summary>
     internal string? Refused => _refused;
 
     /// <summary>The game's check of the cards as they stand (the tests).</summary>
     internal IReadOnlyList<CardProblem> Problems => _problems;
 
-    /// <summary>The way being picked for, or null (the tests: the target picker is open).</summary>
+    /// <summary>The way being picked for, or null (the tests: the picker of a way's target is open).</summary>
     internal (int Page, int? Option, string Field)? Picking { get; private set; }
+
+    /// <summary>The first-time guide is shown over the board (the tests).</summary>
+    internal bool GuideShown => _store is { CardGuideDismissed: false };
 
     // ---- what the tests and the shell do ----
 
-    /// <summary>Shows card <paramref name="number"/> (its first page, or <paramref name="page"/>).</summary>
+    /// <summary>Shows card <paramref name="number"/>; with <paramref name="page"/>, that page open in the drawer too.</summary>
     internal void Show(int number, string? page = null)
     {
         if (_project.ModCardOf(number) is not { } card)
         {
             return;
         }
+        _map = false;
         _card = number;
-        _page = page is not null && card.Page(page) is not null ? page : card.Pages.FirstOrDefault()?.Id;
+        _page = page is not null && card.Page(page) is not null ? page : null;
+        _reveal = _page is not null;
+        _settings = false;
+        _picker = false;
         Picking = null;
         _refused = null;
         Refresh();
     }
 
-    /// <summary>Opens page <paramref name="id"/> of the card shown in the form.</summary>
+    /// <summary>Opens page <paramref name="id"/> of the card shown in the drawer.</summary>
     internal void ShowPage(string id)
     {
+        _map = false;
         _page = id;
+        _reveal = true;
+        _settings = false;
+        _picker = false;
         Picking = null;
         _refused = null;
         Refresh();
     }
 
-    /// <summary>Shows the card as its graph of pages, all its texts, or as written (<see cref="PagesMode"/> …).</summary>
-    internal void ShowMode(string mode)
+    /// <summary>Closes the drawer: the board has the full width again.</summary>
+    internal void CloseDrawer()
     {
-        _mode = mode;
+        _page = null;
+        _settings = false;
+        _picker = false;
+        _pickerFromSettings = false;
+        Picking = null;
+        Refresh();
+    }
+
+    /// <summary>Opens or closes the card's settings in the drawer.</summary>
+    internal void ShowSettings(bool open)
+    {
+        _map &= !open;
+        _settings = open;
+        _picker = false;
+        _pickerFromSettings = false;
+        if (open)
+        {
+            _page = null;
+        }
+        Picking = null;
+        Refresh();
+    }
+
+    /// <summary>Dismisses the first-time guide for good ("Got it": the Workshop remembers it in its own settings).</summary>
+    internal void DismissGuide()
+    {
+        if (_store is { } store)
+        {
+            if (_map)
+            {
+                store.StoryMapGuideDismissed = true;
+            }
+            else
+            {
+                store.CardGuideDismissed = true;
+            }
+            store.Save();
+        }
         Refresh();
     }
 
@@ -152,23 +204,24 @@ internal sealed partial class CardEditorView : UserControl
     }
 
     /// <summary>Applies an edit to the card shown (<see cref="CardEdits"/>): one step of the undo history. Returns why it was refused, or null.</summary>
-    internal string? Edit(Func<JsonObject, CardEdit> edit, bool quiet = false, Func<JsonObject, (string Box, double X, double Y)?>? place = null)
+    internal string? Edit(Func<System.Text.Json.Nodes.JsonObject, CardEdit> edit, bool quiet = false, Func<System.Text.Json.Nodes.JsonObject, (string Box, double X, double Y)?>? place = null)
     {
         if (_card is not int number)
         {
             return "No card is shown.";
         }
         var pageIndex = Current?.Page(_page ?? "")?.Index;
+        var pagesBefore = Current?.Pages.Count ?? 0;
         _refused = _project.EditCard(number, edit, place);
-        // a renamed or moved page stays the page shown
-        if (_refused is null && _project.ModCardOf(number) is { } card && (_page is null || card.Page(_page) is null))
+        // a renamed or moved page stays the page open; one taken out closes the drawer
+        if (_refused is null && _project.ModCardOf(number) is { } card && _page is not null && card.Page(_page) is null)
         {
-            _page = pageIndex is int i && i < card.Pages.Count ? card.Pages[i].Id : card.Pages.FirstOrDefault()?.Id;
+            _page = card.Pages.Count >= pagesBefore && pageIndex is int i && i < card.Pages.Count ? card.Pages[i].Id : null;
         }
         Changed?.Invoke();
         if (quiet && _refused is null)
         {
-            // a text typed: the form stays as it is (the box keeps the focus), the rest follows
+            // a text typed: the drawer stays as it is (the box keeps the focus), the rest follows
             RefreshAround();
         }
         else
@@ -192,7 +245,7 @@ internal sealed partial class CardEditorView : UserControl
     }
 
     /// <summary>Adds a copy of one of the game's cards (its shape, the copy-from view) and shows it; returns why it was refused, or null.</summary>
-    internal string? AddCopy(JsonObject card, string label)
+    internal string? AddCopy(System.Text.Json.Nodes.JsonObject card, string label)
     {
         var refused = _project.AddCard(card, label);
         Changed?.Invoke();
@@ -219,7 +272,8 @@ internal sealed partial class CardEditorView : UserControl
         if (_refused is null)
         {
             _card = _project.ModCardList.FirstOrDefault()?.Number;
-            _page = _card is int n ? _project.ModCardOf(n)?.Pages.FirstOrDefault()?.Id : null;
+            _page = null;
+            _settings = false;
         }
         Changed?.Invoke();
         Refresh();
@@ -231,7 +285,7 @@ internal sealed partial class CardEditorView : UserControl
     // the card shown, as the project holds it now
     private ModCard? Current => _card is int n ? _project.ModCardOf(n) : null;
 
-    /// <summary>Draws the three columns again for the cards as they stand (a change, an undo, a save).</summary>
+    /// <summary>Draws the board, the tabs and the drawer again for the cards as they stand (a change, an undo, a save).</summary>
     internal void Refresh()
     {
         if (Current is null)
@@ -239,349 +293,230 @@ internal sealed partial class CardEditorView : UserControl
             _card = _project.ModCardList.FirstOrDefault()?.Number;
             _page = null;
         }
-        if (Current is { } card && (_page is null || card.Page(_page) is null))
+        if (Current is { } card && _page is not null && card.Page(_page) is null)
         {
-            _page = card.Pages.FirstOrDefault()?.Id;
+            _page = null;
+        }
+        if (Current is null)
+        {
+            _settings = false;
         }
         _problems = _project.CheckCards();
         _names = _project.PhraseNames();
-        _list.Content = CardList();
-        _middle.Content = Middle();
-        _form.Content = PageForm();
+        RefreshAround();
+        _drawer.IsVisible = !_map && (_settings || _picker || _page is not null);
+        _form.Content = _map ? null : _picker ? PictureDrawer() : _settings ? SettingsDrawer() : _page is not null ? PageDrawer() : null;
     }
 
-    // the list and the middle again, the form as it is (a text being typed keeps its box)
+    // the tabs, the guide, the board: all but the drawer (a text being typed in it keeps its box)
     private void RefreshAround()
     {
         _problems = _project.CheckCards();
-        _list.Content = CardList();
-        _middle.Content = Middle();
-        RefreshPreview();
+        _tabs.Content = Tabs();
+        _guide.Content = Guide();
+        _notice.Content = Notice();
+        _board.Content = Current is not { } card ? NoCard() : _map ? MapBoard() : Board(card);
+        if (_drawer.IsVisible)
+        {
+            RefreshPreview();
+        }
     }
 
-    // the mod's cards: each with its number and name, how the party comes to it, its first words and its worst problem
-    private Control CardList()
+    private static Control NoCard() => new Border
     {
-        var manifest = _project.Manifest();
-        var cards = _project.ModCardList;
-        var rows = new StackPanel { Spacing = 2 };
-        foreach (var card in cards)
+        Margin = new Thickness(28),
+        Child = ShellUi.Explained("The mod has no cards yet.", "A card is one story event. Start one with “+ New card” above, or copy the shape of one of the game's."),
+    };
+
+    // ---- the tabs ----
+
+    // the mod's cards along the top (each with its plain title and number), + New card, and at the right Card settings and Try this card
+    private Control Tabs()
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+        if (_project.ModCardList.Count > 0)
         {
-            var shown = card.Number == _card;
-            var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-            head.Children.Add(new TextBlock { Text = "Card " + Num(card.Number), FontSize = 14, FontWeight = FontWeight.SemiBold });
-            head.Children.Add(new TextBlock { Text = _developer() ? $"0x{card.Number:X} · {card.Name}" : card.Name, FontSize = 12.5, Foreground = B(WorkshopTheme.Helper), VerticalAlignment = VerticalAlignment.Center });
+            row.Children.Add(MapTab());
+        }
+        foreach (var card in _project.ModCardList)
+        {
+            var shown = !_map && card.Number == _card;
+            var label = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7 };
+            if (TabThumb(card) is { } thumb)
+            {
+                label.Children.Add(thumb);
+            }
+            label.Children.Add(new TextBlock { Text = card.Display(34), FontSize = 13.5, FontWeight = shown ? FontWeight.SemiBold : FontWeight.Medium, Foreground = B(shown ? WorkshopTheme.Text : WorkshopTheme.Muted), VerticalAlignment = VerticalAlignment.Center });
+            label.Children.Add(new TextBlock { Text = _developer() ? $"0x{card.Number:X}" : (shown ? "card " : "") + Num(card.Number), FontSize = 12, Foreground = B(WorkshopTheme.Helper), VerticalAlignment = VerticalAlignment.Center });
             if (_problems.Any(p => p.Card == card.Number))
             {
-                head.Children.Add(ShellUi.LevelMark(MessageLevel.Mistake, 13));
+                label.Children.Add(ShellUi.LevelMark(MessageLevel.Mistake, 13));
             }
-            var row = new Button
+            var tab = new Button
             {
-                Background = shown ? B(WorkshopTheme.AccentSoft) : Brushes.Transparent,
-                BorderThickness = new Thickness(0),
-                CornerRadius = new CornerRadius(6),
-                Padding = new Thickness(10, 7),
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                Content = new StackPanel
-                {
-                    Spacing = 2,
-                    Children =
-                    {
-                        head,
-                        Words(ModCards.HowReached(manifest, cards, card.Number), 12.5, WorkshopTheme.Muted),
-                        new TextBlock { Text = card.Display(42), FontSize = 12.5, Foreground = B(card.Title is null ? WorkshopTheme.Helper : WorkshopTheme.Text), TextTrimming = TextTrimming.CharacterEllipsis },
-                    },
-                },
+                Content = label,
+                Background = shown ? B(WorkshopTheme.Raised) : Brushes.Transparent,
+                BorderBrush = shown ? B(WorkshopTheme.Line2) : Brushes.Transparent,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(7),
+                Padding = new Thickness(12, 6),
             };
             var number = card.Number;
-            row.Click += (_, _) => Show(number);
-            rows.Children.Add(Tips.Set(row, $"Shows card {Num(number)}: its pages as a graph, and the form of the page you pick."));
+            tab.Click += (_, _) => Show(number);
+            row.Children.Add(Tips.Set(tab, $"Shows card {Num(number)} as its storyboard: {ModCards.HowReached(_project.Manifest(), _project.ModCardList, number)}."));
         }
-        if (cards.Count == 0)
+        row.Children.Add(NewCardButton());
+        var tabs = new ScrollViewer { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = row };
+
+        var tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
+        if (Current is not null && !_map)
         {
-            rows.Children.Add(Words("The mod has no cards yet. A card is a story page the game shows: start a new one, or copy the shape of one of the game's.", 13, WorkshopTheme.Muted));
+            var settings = WorkshopTheme.Outline(new TextBlock { Text = "⚙ Card settings", FontSize = 14 });
+            settings.Padding = new Thickness(12, 5);
+            settings.Background = _settings ? B(WorkshopTheme.AccentSoft) : Brushes.Transparent;
+            settings.Click += (_, _) => ShowSettings(!_settings);
+            Tips.Set(settings, "The card as a whole, in plain words: its name in the list, its picture, where the player finds it, what a saved game does with it. Most mods never need to change these.");
+            var tryCard = WorkshopTheme.Outline(WorkshopTheme.IconText("play", "Try this card", 14));
+            tryCard.Padding = new Thickness(12, 5);
+            tryCard.Click += (_, _) => TryThisCard();
+            Tips.Set(tryCard, "Starts the game on this card, at its first page, with the mod's state, the place and what the party carries as you choose in the drawer.");
+            tools.Children.Add(settings);
+            tools.Children.Add(tryCard);
         }
-        var add = WorkshopTheme.Primary(WorkshopTheme.IconText("plus", "New card", 14));
-        add.Click += (_, _) => NewCard();
-        Tips.Set(add, $"Adds a new card to the mod, number {Num(_project.FreeCardNumber())}: the first number from 366 up that neither this mod nor the mods beside it use (the game's own cards are 0 to 365). It starts with one page that leads back where the party came from.");
-        var copy = WorkshopTheme.Outline(WorkshopTheme.IconText("cards", "Copy from the game's cards…", 14));
-        copy.Click += (_, _) => CopyFromGame?.Invoke();
-        Tips.Set(copy, "Shows the game's own cards, each in plain words, to copy the shape of one into the mod: its pages and options, with texts of your own to write. The game's texts are never copied.");
-        return new DockPanel
+        var bar = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(16, 9) };
+        bar.Children.Add(tabs);
+        Grid.SetColumn(tools, 1);
+        bar.Children.Add(tools);
+        return new Border { Background = B(WorkshopTheme.Surface), BorderBrush = B(WorkshopTheme.Line), BorderThickness = new Thickness(0, 0, 0, 1), Child = bar };
+    }
+
+    // "Story map": the tab that brings the map of the whole mod back
+    private Control MapTab()
+    {
+        var label = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7 };
+        label.Children.Add(new TextBlock { Text = "▦", FontSize = 14, Foreground = B(_map ? WorkshopTheme.Accent : WorkshopTheme.Muted), VerticalAlignment = VerticalAlignment.Center });
+        label.Children.Add(new TextBlock { Text = "Story map", FontSize = 13.5, FontWeight = _map ? FontWeight.SemiBold : FontWeight.Medium, Foreground = B(_map ? WorkshopTheme.Text : WorkshopTheme.Muted), VerticalAlignment = VerticalAlignment.Center });
+        var tab = new Button
         {
-            Margin = new Thickness(12, 14),
-            Children =
+            Content = label,
+            Background = _map ? B(WorkshopTheme.Raised) : Brushes.Transparent,
+            BorderBrush = _map ? B(WorkshopTheme.Line2) : Brushes.Transparent,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(7),
+            Padding = new Thickness(12, 6),
+        };
+        tab.Click += (_, _) => ShowMap();
+        return Tips.Set(tab, "All the mod's cards on one board: the ways into them, each card with its picture, and an arrow for every way from one card to another. Open a card from here to build its pages.");
+    }
+
+    // "+ New card ▾": a new, empty card, or the shape of one of the game's cards
+    private Control NewCardButton()
+    {
+        var button = AddMenuButton("New card", $"Adds a card to the mod, number {Num(_project.FreeCardNumber())} (the first number from 366 up that neither this mod nor the mods beside it use): a new, empty one, or one that copies the shape of a card of the game.",
+            [("", "new", "A new, empty card"), ("", "copy", "Copy the shape of one of the game's cards…")], kind =>
             {
-                Top(new StackPanel
+                if (kind == "new")
                 {
-                    Spacing = 8,
-                    Margin = new Thickness(0, 0, 0, 12),
-                    Children =
-                    {
-                        new TextBlock { Text = "Cards", FontSize = 20, FontWeight = FontWeight.SemiBold },
-                        Words($"The story pages the mod adds: {Num(cards.Count)} card{(cards.Count == 1 ? "" : "s")}.", 13, WorkshopTheme.Muted),
-                        add,
-                        copy,
-                    },
-                }),
-                new ScrollViewer { Content = rows },
-            },
+                    NewCard();
+                }
+                else
+                {
+                    CopyFromGame?.Invoke();
+                }
+            });
+        button.Padding = new Thickness(10, 4);
+        button.Margin = new Thickness(4, 0, 0, 0);
+        return button;
+    }
+
+    // "Try this card": the card's first page opens in the drawer with the Try's choices
+    private void TryThisCard()
+    {
+        if (Current is not { Pages.Count: > 0 } card)
+        {
+            return;
+        }
+        _page = card.Pages[0].Id;
+        _settings = false;
+        _trying = true;
+        Refresh();
+    }
+
+    // ---- the guide, the notice ----
+
+    // the first-time guide: one story event, pages as boxes, a line shows where a choice leads
+    private Control? Guide()
+    {
+        if (_store is null || (_map ? _store.StoryMapGuideDismissed : _store.CardGuideDismissed) || Current is null)
+        {
+            return null;
+        }
+        var words = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 13.5, VerticalAlignment = VerticalAlignment.Center };
+        if (_map)
+        {
+            words.Inlines!.AddRange(MapGuideWords());
+        }
+        else
+        {
+            words.Inlines!.Add(new Avalonia.Controls.Documents.Run("A card is one story event.") { FontWeight = FontWeight.SemiBold });
+            words.Inlines.Add(new Avalonia.Controls.Documents.Run(" Each box is a "));
+            words.Inlines.Add(new Avalonia.Controls.Documents.Run("page") { FontWeight = FontWeight.SemiBold });
+            words.Inlines.Add(new Avalonia.Controls.Documents.Run(": one screen the player sees. A line shows where a choice leads — drag from a choice's "));
+            words.Inlines.Add(new Avalonia.Controls.Documents.Run("●") { FontWeight = FontWeight.SemiBold });
+            words.Inlines.Add(new Avalonia.Controls.Documents.Run(" to another box to change it."));
+        }
+        var icon = new Border
+        {
+            Width = 20,
+            Height = 20,
+            CornerRadius = new CornerRadius(10),
+            Background = B(WorkshopTheme.Info),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = new TextBlock { Text = "i", FontSize = 12, FontWeight = FontWeight.Bold, Foreground = B(Color.Parse("#0d1622")), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
         };
+        var how = Small("Show me how", "Opens the card section of the modding guide in your web browser.", () =>
+            _ = TopLevel.GetTopLevel(this)?.Launcher.LaunchUriAsync(new Uri(Darklands.Platform.ProjectLinks.Repository + "/blob/master/docs/MODS.md#a-card")));
+        how.BorderBrush = B(WorkshopTheme.Line2);
+        how.BorderThickness = new Thickness(1);
+        var got = Small("Got it", "Hides this guide for good. The Workshop remembers it.", DismissGuide);
+        got.Background = B(WorkshopTheme.Raised);
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center, Children = { how, got } };
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Margin = new Thickness(16, 9) };
+        icon.Margin = new Thickness(0, 0, 12, 0);
+        grid.Children.Add(icon);
+        Grid.SetColumn(words, 1);
+        grid.Children.Add(words);
+        Grid.SetColumn(buttons, 2);
+        buttons.Margin = new Thickness(14, 0, 0, 0);
+        grid.Children.Add(buttons);
+        var tint = WorkshopTheme.Info;
+        return new Border { Background = B(Color.FromArgb(0x17, tint.R, tint.G, tint.B)), BorderBrush = B(Color.FromArgb(0x40, tint.R, tint.G, tint.B)), BorderThickness = new Thickness(0, 0, 0, 1), Child = grid };
     }
 
-    private static Control Top(Control control)
+    // what the last edit refused, and the card's own problems (those of a page are marked on its box and said in its drawer)
+    private Control? Notice()
     {
-        DockPanel.SetDock(control, Dock.Top);
-        return control;
+        var lines = new StackPanel { Spacing = 2, Margin = new Thickness(16, 6) };
+        if (_refused is { } refused)
+        {
+            lines.Children.Add(ProblemLine(refused, MessageLevel.Mistake));
+        }
+        if (Current is { } card && !_map)
+        {
+            foreach (var problem in _problems.Where(p => p.Card == card.Number && p.Page is null))
+            {
+                lines.Children.Add(ProblemLine(problem.Text, MessageLevel.Mistake));
+            }
+        }
+        if (Current is { } reached && !_map && CardWords.FoundSentence(_project.Manifest(), _project.ModCardList, reached.Number).StartsWith("Nothing leads", StringComparison.Ordinal))
+        {
+            lines.Children.Add(ProblemLine(NothingLeadsHere, MessageLevel.Warning));
+        }
+        return lines.Children.Count == 0 ? null : new Border { Background = B(Color.FromArgb(0x14, WorkshopTheme.Bad.R, WorkshopTheme.Bad.G, WorkshopTheme.Bad.B)), Child = lines };
     }
 
-    // the card chosen: its head (name, picture, saved games, where the game shows it, its problems), the switch, its pages
-    private Control Middle()
-    {
-        if (Current is not { } card)
-        {
-            return new Border
-            {
-                Margin = new Thickness(28),
-                Child = ShellUi.Explained("No card chosen.", "Pick a card at the left, or start a new one with New card."),
-            };
-        }
-        var head = new StackPanel { Spacing = 8, Margin = new Thickness(22, 16, 22, 10) };
-        var title = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-        title.Children.Add(new TextBlock { Text = "Card " + Num(card.Number), FontSize = 22, FontWeight = FontWeight.SemiBold });
-        if (card.Overrides)
-        {
-            title.Children.Add(ShellUi.Pill("replaces the game's card", WorkshopTheme.Warn));
-        }
-        var remove = WorkshopTheme.Ghost(WorkshopTheme.IconText("x", "Remove this card", 14));
-        remove.Click += (_, _) => RemoveCard();
-        Tips.Set(remove, "Takes this card out of the mod. Refused while a line at a place, an encounter or another card leads to it. Ctrl+Z puts it back.");
-        // the heading takes the room the button leaves, cut rather than drawn under it in a narrow window
-        title.ClipToBounds = true;
-        Grid.SetColumn(remove, 1);
-        remove.VerticalAlignment = VerticalAlignment.Center;
-        var titleRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { title, remove } };
-        head.Children.Add(titleRow);
-        head.Children.Add(TitleField(card));
-        head.Children.Add(CardFields(card));
-        head.Children.Add(Words(CardWords.SavesAsSentence(card.SavesAs), 13, WorkshopTheme.Muted));
-        // where the game shows it: its lines on the menus and its encounters, each to change here (step 4), and the cards that lead to it
-        head.Children.Add(WhereShown(card));
-        // the card's own problems (those of a page are on its box and in its form)
-        foreach (var problem in _problems.Where(p => p.Card == card.Number && p.Page is null))
-        {
-            head.Children.Add(ProblemLine(problem.Text, MessageLevel.Mistake));
-        }
-        head.Children.Add(ModeSwitch());
-        var body = _mode switch
-        {
-            TextsMode => TextsView(card),
-            JsonMode => JsonView(card),
-            _ => Graph(card),
-        };
-        var dock = new DockPanel();
-        DockPanel.SetDock(head, Dock.Top);
-        dock.Children.Add(head);
-        dock.Children.Add(new Border { Margin = new Thickness(22, 0, 22, 16), Child = body });
-        return dock;
-    }
-
-    private static Control Right(Control control)
-    {
-        DockPanel.SetDock(control, Dock.Right);
-        return control;
-    }
-
-    // the name, the picture and the card saved games record
-    private Control CardFields(ModCard card)
-    {
-        var name = new TextBox { Text = card.NameWritten ? card.Name : "", Watermark = card.Name, Width = 130, FontFamily = Mono };
-        ToolTip.SetTip(name, "The card's name in the game's texts and in saved games: 1 to 12 letters, digits or signs without spaces, none of the game's cards' names. Empty: " + card.Name + ". Press Enter.");
-        void Rename()
-        {
-            var text = name.Text?.Trim() ?? "";
-            if (text.Length > 0 && text != card.Name)
-            {
-                Edit(c => CardEdits.SetName(c, text));
-            }
-        }
-        name.KeyDown += (_, e) =>
-        {
-            if (e.Key == Avalonia.Input.Key.Enter)
-            {
-                Rename();
-            }
-        };
-        name.LostFocus += (_, _) => Rename();
-        return new WrapPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Children =
-            {
-                Field("Name", name, "The name the game files the card's texts under."),
-                Field("Picture", PictureChoice(card), "The picture behind the card's text: one of the game's, or one of the mod's own (Media › Pictures)."),
-                Field("Saved games record it as", SavesAsChoice(card), CardWords.SavesAsWhy),
-            },
-        };
-    }
-
-    private static Control Field(string label, Control value, string help) => new StackPanel
-    {
-        Spacing = 3,
-        Margin = new Thickness(0, 0, 18, 4),
-        Children =
-        {
-            new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { Label(label), ShellUi.HelpMark(help) } },
-            value,
-        },
-    };
-
-    // the card's picture: none, the mod's own pictures, or a game picture by its number
-    private Control PictureChoice(ModCard card)
-    {
-        var items = new List<(string Words, JsonNode? Value)> { ("none (a blank card)", null) };
-        var pictures = Path.Combine(_project.Folder, "pictures");
-        if (Directory.Exists(pictures))
-        {
-            foreach (var file in Directory.GetFiles(pictures, "*.png").Order(StringComparer.OrdinalIgnoreCase))
-            {
-                var name = Path.GetFileName(file);
-                items.Add(($"the mod's {name}", JsonValue.Create($"mod:{_project.Id}/pictures/{name}")));
-            }
-        }
-        var current = card.Json["picture"];
-        if (current is JsonValue v && v.TryGetValue<int>(out var number))
-        {
-            items.Add((GamePictureWords(number), JsonValue.Create(number)));
-        }
-        else if (current is not null && !items.Any(i => JsonNode.DeepEquals(i.Value, current)))
-        {
-            items.Add((CardWords.Plain(current), current.DeepClone()));
-        }
-        var box = new ComboBox { Width = 230, ItemsSource = items.Select(i => i.Words).ToList() };
-        box.SelectedIndex = Math.Max(0, items.FindIndex(i => JsonNode.DeepEquals(i.Value, current)));
-        ToolTip.SetTip(box, "The picture behind the card's text. A game picture by its number is set in the box beside; a picture of the mod is one of its pictures folder.");
-        box.SelectionChanged += (_, _) =>
-        {
-            if (box.SelectedIndex >= 0 && !JsonNode.DeepEquals(items[box.SelectedIndex].Value, current))
-            {
-                var chosen = items[box.SelectedIndex].Value;
-                Dispatch(() => Edit(c => CardEdits.SetPicture(c, chosen?.DeepClone())));
-            }
-        };
-        var game = new NumericUpDown { Minimum = 0, Maximum = PictureNames.All.Length - 1, Increment = 1, FormatString = "0", Width = 90, ShowButtonSpinner = false, Value = current is JsonValue g && g.TryGetValue<int>(out var n) ? n : null, Watermark = "number" };
-        ToolTip.SetTip(game, $"One of the game's pictures by its number, 0 to {Num(PictureNames.All.Length - 1)} (the cards' own numbers). Press Enter.");
-        game.KeyDown += (_, e) =>
-        {
-            if (e.Key == Avalonia.Input.Key.Enter && game.Value is decimal d && !JsonNode.DeepEquals(current, JsonValue.Create((int)d)))
-            {
-                Edit(c => CardEdits.SetPicture(c, JsonValue.Create((int)d)));
-            }
-        };
-        return new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { box, game } };
-    }
-
-    private string GamePictureWords(int number) => _developer() && number >= 0 && number < PictureNames.All.Length
-        ? $"the game's picture {Num(number)} ({PictureNames.All[number]})"
-        : $"the game's picture {Num(number)}";
-
-    // the card saved games record: the travel map, the places' cards, or any of the game's by number
-    private Control SavesAsChoice(ModCard card)
-    {
-        var known = CardWords.KnownGameCards.ToList();
-        if (card.SavesAs is int s && known.All(k => k.Card != s))
-        {
-            known.Add((s, CardWords.GameCard(s)));
-        }
-        var box = new ComboBox { Width = 250, ItemsSource = known.Select(k => $"{Num(k.Card)} · {k.Words}").ToList() };
-        box.SelectedIndex = known.FindIndex(k => k.Card == card.SavesAs);
-        ToolTip.SetTip(box, "The game's card a saved game names in this card's place. " + CardWords.SavesAsWhy);
-        box.SelectionChanged += (_, _) =>
-        {
-            if (box.SelectedIndex >= 0 && known[box.SelectedIndex].Card != card.SavesAs)
-            {
-                var chosen = known[box.SelectedIndex].Card;
-                Dispatch(() => Edit(c => CardEdits.SetSavesAs(c, chosen)));
-            }
-        };
-        var other = new NumericUpDown { Minimum = 0, Maximum = CardWords.FirstNewCard - 1, Increment = 1, FormatString = "0", Width = 90, ShowButtonSpinner = false, Watermark = "number" };
-        ToolTip.SetTip(other, "Any other of the game's cards by its number, 0 to 365 (not 98, the end of the game). Press Enter.");
-        other.KeyDown += (_, e) =>
-        {
-            if (e.Key == Avalonia.Input.Key.Enter && other.Value is decimal d)
-            {
-                Edit(c => CardEdits.SetSavesAs(c, (int)d));
-            }
-        };
-        return new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { box, other } };
-    }
-
-    // a choice made in a list: the change after the list has closed (it is drawn again by the change)
-    private static void Dispatch(Action action) => Avalonia.Threading.Dispatcher.UIThread.Post(action);
-
-    // Pages · Texts · As written
-    private Control ModeSwitch()
-    {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, Margin = new Thickness(0, 6, 0, 0) };
-        foreach (var (key, words, tip) in new[]
-        {
-            (PagesMode, "Pages", "Shows the card's pages as a graph: a box per page, a line per way it leads, with its words. Click a page to open it."),
-            (TextsMode, "Texts", "Shows every text of the card in order, its pages' and its options', to read them as a whole."),
-            (JsonMode, "As written", "Shows the card as it is written in mod.json (with the changes not saved yet), read only."),
-        })
-        {
-            var button = new ToggleButton
-            {
-                Content = words,
-                IsChecked = _mode == key,
-                Padding = new Thickness(12, 4),
-                CornerRadius = new CornerRadius(6),
-                Background = _mode == key ? B(WorkshopTheme.AccentSoft) : Brushes.Transparent,
-                BorderThickness = new Thickness(0),
-            };
-            var chosen = key;
-            button.Click += (_, _) => ShowMode(chosen);
-            row.Children.Add(Tips.Set(button, tip));
-        }
-        return row;
-    }
-
-    // every text of the card in order: each page's id, text and options
-    private Control TextsView(ModCard card)
-    {
-        var list = new StackPanel { Spacing = 12 };
-        foreach (var page in card.Pages)
-        {
-            var block = new StackPanel { Spacing = 3 };
-            block.Children.Add(new TextBlock { Text = $"Page “{page.Id}” · {CardWords.KindShort(page.Kind)}", FontSize = 13, FontWeight = FontWeight.SemiBold, Foreground = B(WorkshopTheme.Accent) });
-            if (page.Text is { } text)
-            {
-                block.Children.Add(Words(text, 13.5));
-            }
-            else
-            {
-                block.Children.Add(Words(CardWords.Question(page, _project.NameOf) is { Length: > 0 } q ? "(no text: " + q + ")" : "(no text)", 13, WorkshopTheme.Helper));
-            }
-            foreach (var option in page.Options)
-            {
-                block.Children.Add(Words($"  {Num(option.Index + 1)}. {option.Text}", 13.5));
-            }
-            list.Children.Add(block);
-        }
-        return new ScrollViewer { Content = list };
-    }
-
-    // the card as written in mod.json (the editor's changes in it), read only
-    private static Control JsonView(ModCard card) => new TextBox
-    {
-        Text = card.Json.ToJsonString(new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }),
-        IsReadOnly = true,
-        AcceptsReturn = true,
-        FontFamily = Mono,
-        FontSize = 12.5,
-        TextWrapping = TextWrapping.NoWrap,
-    };
+    /// <summary>The warning of a card nothing leads to (the game would never show it); "Where the player finds it" in the settings says the same with the way out.</summary>
+    internal const string NothingLeadsHere = "Nothing leads to this card yet: the game never shows it. Give it a line on a menu, meet it on the road, or lead to it from another card.";
 
     // ---- small pieces ----
 
@@ -597,4 +532,49 @@ internal sealed partial class CardEditorView : UserControl
     };
 
     private static string Num(int n) => n.ToString(CultureInfo.InvariantCulture);
+
+    private static string Capital(string words) => words.Length == 0 ? words : char.ToUpperInvariant(words[0]) + words[1..];
+
+    private static Control Top(Control control)
+    {
+        DockPanel.SetDock(control, Dock.Top);
+        return control;
+    }
+
+    private static Control Right(Control control)
+    {
+        DockPanel.SetDock(control, Dock.Right);
+        return control;
+    }
+
+    // a choice made in a list: the change after the list has closed (it is drawn again by the change)
+    private static void Dispatch(Action action) => Avalonia.Threading.Dispatcher.UIThread.Post(action);
+
+    // a small text button with its tip, greyed with the same tip when it cannot be used
+    private static Button Small(string words, string tip, Action click, bool enabled = true)
+    {
+        var button = WorkshopTheme.Ghost(new TextBlock { Text = words, FontSize = 13 });
+        button.Padding = new Thickness(8, 3);
+        button.IsEnabled = enabled;
+        button.Click += (_, _) => click();
+        return Tips.Set(button, tip);
+    }
+
+    // a part of the drawer: its heading (and a help mark), then its content
+    private static Control Section(string title, Control content, string? help = null)
+    {
+        var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { Label(title) } };
+        if (help is not null)
+        {
+            head.Children.Add(ShellUi.HelpMark(help));
+        }
+        return new StackPanel { Spacing = 5, Children = { head, content } };
+    }
+
+    // a control with room after it in a row of buttons
+    private static Control Spaced(Control control)
+    {
+        control.Margin = new Thickness(0, 0, 6, 4);
+        return control;
+    }
 }

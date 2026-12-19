@@ -65,6 +65,76 @@ internal sealed class CardPreview(string gameFolder)
         }
     }
 
+    /// <summary>Whether a game folder is there to draw the game's pictures from.</summary>
+    public bool HasGame => Renderer() is not null;
+
+    /// <summary>
+    /// The picture of a card as the game draws it (the whole 320x200 picture, scaled to <paramref name="width"/>): one of the game's
+    /// drawn from the player's own files, or the mod's own made as the game makes it; when the mod's file cannot be read, its
+    /// fallback. Null when there is none, or no game folder to draw from. Never throws.
+    /// </summary>
+    public ArgbImage? CardPicture(string folder, JsonObject card, int width)
+    {
+        try
+        {
+            var picture = card["picture"];
+            if (picture is JsonValue v && v.TryGetValue<string>(out var text) && text.StartsWith("mod:", StringComparison.Ordinal))
+            {
+                var file = Path.Combine(folder, "pictures", text[(text.LastIndexOf('/') + 1)..]);
+                var small = card["smallPicture"] is JsonValue s && s.TryGetValue<string>(out var hand) && hand.StartsWith("mod:", StringComparison.Ordinal)
+                    ? Path.Combine(folder, "pictures", hand[(hand.LastIndexOf('/') + 1)..]) : null;
+                return OwnPictureFile(file, small, width) ?? GamePicture(card["pictureFallback"], width);
+            }
+            return GamePicture(picture, width);
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException or PicDecodeException or ArgumentException or InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>One of the game's pictures, by its number or its file name (as mod.json writes it), scaled to <paramref name="width"/>.</summary>
+    public ArgbImage? GamePicture(JsonNode? picture, int width)
+    {
+        var name = picture switch
+        {
+            JsonValue v when v.TryGetValue<int>(out var n) => n >= 0 && n < Darklands.Cards.PictureNames.All.Length ? Darklands.Cards.PictureNames.All[n] : null,
+            JsonValue v when v.TryGetValue<string>(out var s) => s,
+            _ => null,
+        };
+        return name is null ? null : Renderer()?.Picture320(name, width);
+    }
+
+    /// <summary>A picture file of the mod (and its hand-made small version, if any) made 320x200 as the game makes it, scaled; null if unreadable.</summary>
+    public ArgbImage? OwnPictureFile(string path, string? smallPath, int width)
+    {
+        if (Renderer() is not { } renderer || !File.Exists(path))
+        {
+            return null;
+        }
+        var key = (path, smallPath, File.GetLastWriteTimeUtc(path), width);
+        if (_own.TryGetValue(key, out var known))
+        {
+            return known;
+        }
+        ArgbImage? image = null;
+        try
+        {
+            if (OwnPicture(new ModPicture(Path.GetFileName(path), path, smallPath, "", false)) is { } pic)
+            {
+                image = renderer.Picture320(pic, width);
+            }
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException or PicDecodeException or ArgumentException or InvalidOperationException)
+        {
+            image = null;
+        }
+        _own[key] = image;
+        return image;
+    }
+
+    private readonly Dictionary<(string, string?, DateTime, int), ArgbImage?> _own = [];
+
     // the game's renderer over the player's own files, or null without a game folder
     private CardRenderer? Renderer()
     {

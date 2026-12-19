@@ -138,7 +138,7 @@ internal sealed partial class RecordsProject
         // a page renamed keeps its place in the graph
         if (done.Renamed is { } renamed)
         {
-            _layout = EditorLayout.Renamed(_layout, number, PageGraph.PageKey(renamed.From), PageGraph.PageKey(renamed.To));
+            _layout = EditorLayout.Renamed(_layout, number, StoryBoard.PageKey(renamed.From), StoryBoard.PageKey(renamed.To));
         }
         if (place?.Invoke(card) is { } box)
         {
@@ -253,6 +253,19 @@ internal sealed partial class RecordsProject
             }
         }
         return new PhraseNames(items, saints, formulas, enemies, Rows("city"), StoryWays.State(_story), StoryWays.Quests(_story), sounds);
+    }
+
+    /// <summary>
+    /// The sound files of the mod a card may name as its <c>music</c> (<c>.ogg</c>, <c>.wav</c>, <c>.mid</c>), as the names mod.json writes
+    /// them (<c>mod:&lt;id&gt;/sound/&lt;file&gt;</c>) with the file's name, by name.
+    /// </summary>
+    public IReadOnlyList<HelpOption> MusicFiles()
+    {
+        var folder = Path.Combine(Folder, "sound");
+        return !Directory.Exists(folder) ? [] : [.. Directory.EnumerateFiles(folder)
+            .Where(f => Darklands.Simulation.Mods.ModFileNames.MusicExtensions.Contains(Path.GetExtension(f).ToLowerInvariant()))
+            .Order(StringComparer.OrdinalIgnoreCase)
+            .Select(f => new HelpOption($"mod:{Id}/sound/{Path.GetFileName(f)}", Path.GetFileName(f)))];
     }
 
     // the game's records of a kind, read once (none when the player's files cannot be read)

@@ -64,7 +64,7 @@ internal sealed partial class CardEditorView
     }
 
     // the controls of one piece: words, a list, a number box, two boxes for a range, a box of words
-    private static IEnumerable<Control> PieceControls(HelpPiece piece, Func<string, JsonNode?, string?> set)
+    private IEnumerable<Control> PieceControls(HelpPiece piece, Func<string, JsonNode?, string?> set)
     {
         switch (piece)
         {
@@ -84,6 +84,10 @@ internal sealed partial class CardEditorView
                     }
                 };
                 yield return list;
+                if (OpenLink(choice.Selected) is { } open)
+                {
+                    yield return open;
+                }
                 break;
             case HelpNumber number:
                 yield return NumberBox(number.Value, number.Limit, n => set(number.Field, JsonValue.Create(n)));

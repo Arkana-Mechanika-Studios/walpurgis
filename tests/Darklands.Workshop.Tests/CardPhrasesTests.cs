@@ -174,8 +174,13 @@ public sealed class CardPhrasesTests
     {
         var (folder, manifest, cards) = ExampleCards().First(e => e.Folder.EndsWith("wayside-shrine", StringComparison.Ordinal));
         var card = cards.First(c => ModCard.Of(c).Number == 366);
-        Assert.Null(ModCard.Of(card).Title);
-        Assert.Equal(ModCard.Of(card).FirstWords(30), ModCard.Of(card).Display(30));
+        // the example's card has a title for the tabs; a card without one shows the first words of its text
+        Assert.Equal("The shrine at the gate", ModCard.Of(card).Title);
+        var untitled = ModCard.Of(cards.First(c => ModCard.Of(c).Number == 367));
+        Assert.Equal("Robbers on the road", untitled.Title);
+        var bare = ModCard.Of(CardEdits.NewCard(380, 12));
+        Assert.Null(bare.Title);
+        Assert.Equal(bare.FirstWords(30), bare.Display(30));
         var titled = CardEdits.SetTitle(card, "  The shrine by the road  ");
         Assert.False(titled.IsRefused);
         Assert.Equal("The shrine by the road", ModCard.Of(titled.Card!).Title);
@@ -184,7 +189,7 @@ public sealed class CardPhrasesTests
         Assert.Empty(ModCards.Check(folder, "wayside-shrine", manifest, [.. cards.Where(c => c != card), titled.Card!]));
         // too long is refused; empty takes it out, the card as it was
         Assert.True(CardEdits.SetTitle(card, new string('a', CardEdits.LongestTitle + 1)).IsRefused);
-        Assert.True(JsonNode.DeepEquals(card, CardEdits.SetTitle(titled.Card!, "").Card));
+        Assert.Null(ModCard.Of(CardEdits.SetTitle(titled.Card!, "").Card!).Title);
     }
 
     [Fact]
@@ -198,15 +203,14 @@ public sealed class CardPhrasesTests
         Assert.True(EditorLayout.Positions(renamed, 366).ContainsKey("page:altar"));
         Assert.False(EditorLayout.Positions(renamed, 366).ContainsKey("page:shrine"));
         Assert.Empty(EditorLayout.Positions(EditorLayout.Cleared(renamed, 366), 366));
-        // the graph puts the box where it was put, and a line to a box placed above goes back up
+        // the board puts the box where it was put
         var (_, _, cards) = ExampleCards().First(e => e.Folder.EndsWith("wayside-shrine", StringComparison.Ordinal));
         var card = ModCard.Of(cards.First(c => ModCard.Of(c).Number == 366));
-        var graph = PageGraph.Of(card, [366, 367], null, new Dictionary<string, (double, double)> { ["page:shrine"] = (5, 0) });
+        var graph = StoryBoard.Of(card, [366, 367], null, new Dictionary<string, (double X, double Y)> { ["page:shrine"] = (5, 0) });
         var box = graph.Box("page:shrine")!;
         Assert.True(box.Placed);
         Assert.Equal((5.0, 0.0), (box.X, box.Y));
-        Assert.NotEmpty(box.Dots);
-        Assert.All(graph.Lines.Where(l => l.To == "page:shrine" && graph.Box(l.From)!.Y > 0), l => Assert.True(l.Back));
+        Assert.NotEmpty(box.Rows);
     }
 
     [Fact]
@@ -269,15 +273,15 @@ public sealed class CardPhrasesTests
     public void APageDroppedOnAnotherIsNudgedToFreeSpaceAndAFreePlaceIsKept()
     {
         var (_, _, cards) = ExampleCards().First(e => e.Folder.EndsWith("wayside-shrine", StringComparison.Ordinal));
-        var graph = PageGraph.Of(ModCard.Of(cards.First(c => ModCard.Of(c).Number == 366)), [366, 367]);
+        var graph = StoryBoard.Of(ModCard.Of(cards.First(c => ModCard.Of(c).Number == 366)), [366, 367]);
         var shrine = graph.Box("page:shrine")!;
         // dropped on the shrine's box: moved off every box
-        var (x, y) = PageGraph.FreeSpot(graph, "page:new", shrine.X + 10, shrine.Y + 10);
-        Assert.All(graph.Boxes, b => Assert.True(x + PageGraph.BoxWidth <= b.X || b.X + b.Width <= x || y + PageGraph.BoxHeight <= b.Y || b.Y + b.Height <= y, $"covers {b.Key}"));
+        var (x, y) = StoryBoard.FreeSpot(graph, "page:new", shrine.X + 10, shrine.Y + 10);
+        Assert.All(graph.Boxes, b => Assert.True(x + StoryBoard.BoxWidth <= b.X || b.X + b.Width <= x || y + StoryBoard.NewPageHeight <= b.Y || b.Y + b.Height <= y, $"covers {b.Key}"));
         // far from every box: where it was dropped; the page itself is not counted
-        var far = graph.Width + 500;
-        Assert.Equal((far, 0.0), PageGraph.FreeSpot(graph, "page:new", far, 0));
-        Assert.Equal((shrine.X, shrine.Y), PageGraph.FreeSpot(graph with { Boxes = [shrine] }, "page:shrine", shrine.X, shrine.Y));
+        var far = graph.Extent.Width + 500;
+        Assert.Equal((far, 0.0), StoryBoard.FreeSpot(graph, "page:new", far, 0));
+        Assert.Equal((shrine.X, shrine.Y), StoryBoard.FreeSpot(graph with { Boxes = [shrine] }, "page:shrine", shrine.X, shrine.Y));
     }
 
     [Fact]

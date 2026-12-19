@@ -310,6 +310,14 @@ internal sealed partial class RecordsView
         var carry = WorkshopTheme.Outline(new TextBlock { Text = "Carry it there" });
         carry.Click += (_, _) => TryNewItem(item.Id, cards[card.SelectedIndex], city.City);
         children.Add(Row(Words("Try: the first member carries it at", 12, WorkshopTheme.Muted), card, Words("of", 12, WorkshopTheme.Muted), city, carry));
+        // where shops sell it in this game (ROUGH-4): chips that set the city; a start in one of them when the chosen city's shops lack it
+        if (item.Shops is not null && item.NotTraded != true && project.Layered is { } layered && layered.NewItemCode(item.Id) is { } code)
+        {
+            var sold = RecordsTry.SoldIn(layered, code);
+            var (suggested, _, said) = RecordsTry.Suggest(layered, sold, city.City, 1);
+            city.City = suggested;
+            children.Add(SoldInLine(layered, code, true, sold, said, (c, _) => city.City = c));
+        }
 
         var stack = new StackPanel { Spacing = 6 };
         foreach (var child in children)

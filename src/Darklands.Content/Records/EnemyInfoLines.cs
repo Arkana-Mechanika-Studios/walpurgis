@@ -58,10 +58,19 @@ public static class EnemyInfoLines
         return lines;
     }
 
+    /// <summary>
+    /// The step of the grade words a skill falls on, as the screen takes it: the skill kept to 0..100, divided by 20 (0 the lowest word,
+    /// 5 at a skill of 100; the seventh word is never reached by a skill).
+    /// </summary>
+    public static int Step(int skill) => Math.Clamp(Math.Clamp(skill, 0, 100) / 20, 0, 6);
+
+    /// <summary>The skills that give the same word as <paramref name="skill"/>: its band of 20 (the last is 100 alone).</summary>
+    public static (int From, int To) Band(int skill) => Step(skill) is var k && k >= 5 ? (100, 100) : (k * 20, k * 20 + 19);
+
     /// <summary>The grade word of a skill as the screen gives it: skill / 20, kept to the seven words (0..6).</summary>
     public static string Grade(DarklandsExecutable exe, int skill)
     {
-        var k = Math.Clamp(Math.Clamp(skill, 0, 100) / 20, 0, 6);
+        var k = Step(skill);
         var table = exe.DataSegment(GradeWords, 14);
         return exe.String(table[2 * k] | table[2 * k + 1] << 8);
     }

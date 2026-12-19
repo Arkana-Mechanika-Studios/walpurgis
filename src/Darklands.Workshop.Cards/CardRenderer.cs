@@ -137,6 +137,37 @@ public sealed class CardRenderer(GameFiles files)
         return result;
     }
 
+    /// <summary>
+    /// The whole 320x200 picture <paramref name="picture"/> of the game, scaled down to <paramref name="width"/> (the card editor's
+    /// tiles and picker); null without the picture. Kept for the next call.
+    /// </summary>
+    public ArgbImage? Picture320(string picture, int width)
+    {
+        var key = $"{picture}@{width}";
+        if (_thumbs.TryGetValue(key, out var known))
+        {
+            return known;
+        }
+        ArgbImage? result = null;
+        if (HasPicture(picture))
+        {
+            try
+            {
+                result = Picture320(_assets.Picture(picture), width);
+            }
+            catch (Exception e) when (e is IOException or InvalidDataException or Content.Formats.Graphics.PicDecodeException)
+            {
+                result = null;
+            }
+        }
+        _thumbs[key] = result;
+        return result;
+    }
+
+    /// <summary>A picture (one of the game's, or a mod's made 320x200 as the game makes it) whole, scaled down to <paramref name="width"/>.</summary>
+    public ArgbImage Picture320(Content.Formats.Graphics.Pic picture, int width) =>
+        Scale(Screen320(picture), width, Math.Max(1, width * Screen.Height / Screen.Width));
+
     private TextPainter Painter() => _painter ??= new TextPainter(_assets.Font(3));
 
     private void Frame(Canvas canvas)

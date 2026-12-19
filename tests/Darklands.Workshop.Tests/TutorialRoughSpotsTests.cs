@@ -143,7 +143,14 @@ public sealed class TutorialRoughSpotsTests
         Assert.Equal("Speak Latin", FieldLabels.Of(enemy, enemy.Field("skillSpeakLatin")!).Label);
         Assert.Equal("Read and write", FieldLabels.Of(enemy, enemy.Field("skillReadWrite")!).Label);
         // the E screen said as it is: armour and weapons, not the strength and skills
-        Assert.Contains("armour and weapons", RecordsView.EScreenWords, StringComparison.Ordinal);
+        if (GameFolder.Files is { } files)
+        {
+            var said = RecordsView.EScreenWords(Darklands.Content.Formats.Exe.DarklandsExecutable.Load(files));
+            Assert.Contains("armour and weapons", said, StringComparison.Ordinal);
+            Assert.Contains("edged-weapons skill", said, StringComparison.Ordinal);
+            Assert.Contains("0-19 ", said, StringComparison.Ordinal);
+            Assert.Contains("Change the enemy's edged or bows skill", said, StringComparison.Ordinal);
+        }
         Assert.DoesNotContain("sheet", RecordsTry.Battle(7, 1, 3, "m").Notes[0], StringComparison.Ordinal);
         // the mods folder's README names the launcher's Mods tab
         var folder = new DirectoryInfo(AppContext.BaseDirectory);
@@ -314,6 +321,7 @@ public sealed class TutorialRoughSpotsTests
                     var scenarios = new List<GameScenario>();
                     editor.Tryer = make => { scenarios.Add(make()); return "The game starts: a test."; };
                     editor.Show(366);
+                    editor.ShowSettings(true);
                     editor.ShowWhere(true);
                     // nothing picked: the sentence says the line may not show
                     Assert.Contains(Words(window), w => w.Contains("with none of the mod's values, quests or items", StringComparison.Ordinal));

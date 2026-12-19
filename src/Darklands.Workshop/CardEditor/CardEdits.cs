@@ -89,6 +89,52 @@ internal static class CardEdits
         });
     }
 
+    /// <summary>
+    /// The card's music (<c>music</c>): a sound file of the mod (<c>mod:&lt;id&gt;/sound/&lt;file&gt;</c>) that plays while the card is shown, in
+    /// place of the game's piece; null takes it away (the game's own music plays). The game reads only the mod's own files here.
+    /// </summary>
+    public static CardEdit SetMusic(JsonObject card, string? music)
+    {
+        return Changed(card, $"Music of card {Number(card)}", c =>
+        {
+            if (string.IsNullOrEmpty(music))
+            {
+                c.Remove("music");
+            }
+            else
+            {
+                c["music"] = music;
+            }
+        });
+    }
+
+    /// <summary>
+    /// The game's picture shown when the mod's own picture cannot be read (<c>pictureFallback</c>), by its number; null takes it away.
+    /// Only a card with a picture of the mod's own has one.
+    /// </summary>
+    public static CardEdit SetPictureFallback(JsonObject card, int? fallback)
+    {
+        if (card["picture"] is not JsonValue v || !v.TryGetValue<string>(out var name) || !name.StartsWith("mod:", StringComparison.Ordinal))
+        {
+            return CardEdit.No("Only a picture of the mod's own has a picture to show when it is missing.");
+        }
+        if (fallback is int n && (n < 0 || n >= Darklands.Cards.PictureNames.All.Length))
+        {
+            return CardEdit.No($"The game has no picture {n}: they are numbered 0 to {Darklands.Cards.PictureNames.All.Length - 1}.");
+        }
+        return Changed(card, $"Missing-picture fallback of card {Number(card)}", c =>
+        {
+            if (fallback is int number)
+            {
+                c["pictureFallback"] = number;
+            }
+            else
+            {
+                c.Remove("pictureFallback");
+            }
+        });
+    }
+
     /// <summary>The game's card a saved game names in this card's place (0 to 365, not the end of the game).</summary>
     public static CardEdit SetSavesAs(JsonObject card, int savesAs)
     {
@@ -430,6 +476,22 @@ internal static class CardEdits
             return CardEdit.No(by < 0 ? "The page is already the first." : "The page is already the last.");
         }
         return Changed(card, $"Moved page “{IdOf(card, page)}” {(by < 0 ? "up" : "down")}", c => Move(PagesOf(c), page, to));
+    }
+
+    /// <summary>
+    /// Makes a page the card's first, the one the party is shown first (the board's green Start marker moves to it). The pages before
+    /// it each move one place down; no way out of any page changes.
+    /// </summary>
+    public static CardEdit MakeFirst(JsonObject card, int page)
+    {
+        var count = PagesOf(card)?.Count ?? 0;
+        if (page < 0 || page >= count)
+        {
+            return CardEdit.No("The card has no such page.");
+        }
+        return page == 0
+            ? CardEdit.No("The card already starts at this page.")
+            : Changed(card, $"Card now starts at page “{IdOf(card, page)}”", c => Move(PagesOf(c), page, 0));
     }
 
     // ---- options ----

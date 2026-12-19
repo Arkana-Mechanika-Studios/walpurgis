@@ -389,8 +389,11 @@ A record names an **enemy type** (`enemy:7`) and changes the sheets of the kind 
 
 **In the Workshop.** Under *Changes to the game*, *Enemy types*: the tabs *Fighting numbers* and *Weapons and armour* hold
 the fields; *The sheet in battle* shows the enemy's sheet as the battle's information screen (E) draws it, the game's beside the mod's, the types that share its kind, and a choice of *every variant* or one.
-That screen is the game's own: it shows the enemy's armour and weapons, each with the game's word for how good it is, but
-not its strength, skills or other numbers, which show in how it fights. *Check* warns when two types of one kind are given
+That screen is the game's own: it shows the enemy's armour and weapons, each with the game's word for how good the fighter is
+with it, but not its strength or other numbers, which show in how it fights. The word grades the enemy's edged-weapons skill (its
+bows skill after a missile weapon), one step for every 20 skill points (the lowest word at 0-19, the top one at 100); it is not the
+quality of the gear or your party's skill, and on Expert difficulty the game shows no word. To see it move, change the enemy's edged or
+bows skill; the page shows the band of the sheet's skills. In a battle the band's group bonus can lift a fighter one step above its sheet. *Check* warns when two types of one kind are given
 different values for the same field: they write the same sheets, so only the last in the file plays.
 Weapons and armour are picked by name from your game's items. *Try in the game* → *Fight a band* starts the game with the
 mod in a battle on the road against a band of that enemy, the same band each time; press E there to see their armour and

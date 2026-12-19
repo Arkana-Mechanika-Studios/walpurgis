@@ -56,9 +56,10 @@
     {
       // A new card, reached from the gate (the line above); "previous" leads back to it. A game saved here names card 2 (the
       // gate) in its .SAV, so the original game can load it.
-      // Its picture is the mod's own (pictures/shrine.png, 1586x992, art: Arkana Mechanika Studios): the game
+      // Its picture is the mod's own (pictures/shrine.png, 1280x800, art: Arkana Mechanika Studios): the game
       // makes its 320x200 picture from it. Without the file, the card shows the game's picture 4 (a city gate) instead.
       "number": 366,
+      "title": "The shrine at the gate",
       "name": "$Shrin00",
       "savesAs": 2,
       "picture": "mod:wayside-shrine/pictures/shrine.png",
@@ -269,6 +270,7 @@
       // fought inside the card, as the game's road ambushes are, and the card goes on at the page of its result. A game saved
       // here names card 2 (the gate) in its .SAV. Its picture is the game's own road ambush (145).
       "number": 367,
+      "title": "Robbers on the road",
       "name": "$Robbr00",
       "savesAs": 2,
       "picture": 145,
@@ -336,6 +338,7 @@
       // then back in the open country. A game saved here names card 12 (the map) in its .SAV. It never counts toward the
       // pilgrimage and never leads to the robbers. Its picture is the game's own pilgrims on the road (155).
       "number": 368,
+      "title": "Pilgrim met on the road",
       "name": "$PilgR00",
       "savesAs": 12,
       "picture": 155,

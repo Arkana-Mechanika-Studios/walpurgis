@@ -160,6 +160,11 @@ internal static class FieldLabels
     public static (string Help, string Details) Help(RecordKind kind, RecordField field)
     {
         var help = field.Note.Length > 0 ? char.ToUpperInvariant(field.Note[0]) + field.Note[1..] + "." : Of(kind, field).Label + ".";
+        // the two skills the battle's E screen grades (ROUGH-3): said where they are changed
+        if (kind.Word is "enemy" or "enemy-template" && field.Name is "skillEdgedWeapons" or "skillBows")
+        {
+            help += $" The word after the enemy's {(field.Name == "skillBows" ? "missile" : "hand")} weapon on the battle's E screen grades it, one step for every 20 points.";
+        }
         var details = $"{field.Name} · {field.Range}" + (When(field.Effect) is { Length: > 0 } when ? " · " + when : "");
         return (help, details);
     }

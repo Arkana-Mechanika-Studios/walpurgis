@@ -66,8 +66,26 @@ internal sealed partial class RecordsView
     /// What the battle's E screen shows of an enemy, in words (rough spot 9 of the 1.3 dry run: the Try said "E shows the enemy's
     /// sheet", and a beginner looked there for the strength and skills changed). The screen is the game's own, unchanged.
     /// </summary>
-    internal const string EScreenWords = "In the battle, E shows the enemy's armour and weapons, each with the game's word for how good it is, as the "
-        + "game's own screen does: its strength, skills and other numbers are not on it; they show in how it fights.";
+    internal static string EScreenWords(DarklandsExecutable exe) =>
+        "In the battle, E shows the enemy's armour and weapons, each with the game's word for how good this fighter is with it. The word grades "
+        + "its edged-weapons skill (its bows skill after a missile weapon), one step for every 20 points: "
+        + string.Join(", ", Enumerable.Range(0, 6).Select(k => $"{EnemyInfoLines.Band(k * 20).From}"
+            + (k == 5 ? "" : $"-{EnemyInfoLines.Band(k * 20).To}") + $" {EnemyInfoLines.Grade(exe, k * 20)}"))
+        + ". It is not the quality of the gear or your party's skill, and the game shows no word on Expert difficulty. "
+        + "Change the enemy's edged or bows skill to see the word move; its strength and other numbers show in how it fights.";
+
+    /// <summary>
+    /// A line under the sheet: the edged and bows skills of the sheet shown, each with its band and the word it gives (the small
+    /// indicator of what the E screen will grade). The sheet's skills: in a battle the band's group bonus can lift a fighter one step.
+    /// </summary>
+    internal string SkillBandLine(int type, int variant, bool withMod)
+    {
+        var data = withMod && Project is { } project ? project.Layered : _data.Original;
+        var sheets = EnemySheets.Of(data.FileBytes("DARKLAND.ENM"), type);
+        var sheet = data.Enemies.Templates[sheets[Math.Clamp(variant, 1, sheets.Count) - 1]];
+        string Part(string what, int skill) => $"{what} skill {skill}: {EnemyInfoLines.Band(skill).From}-{EnemyInfoLines.Band(skill).To} band, \"{EnemyInfoLines.Grade(Exe, skill)}\"";
+        return $"{Part("edged", sheet.Skills[0])}; {Part("bows", sheet.Skills[5])}";
+    }
 
     private Control EnemyPanel(int type)
     {
@@ -111,7 +129,7 @@ internal sealed partial class RecordsView
 
         // the sheet as the battle's information screen draws it (E in a battle), the game's and the mod's; what it shows and does not
         //   (rough spot 9 of the 1.3 dry run: a beginner looked there for the strength and skills changed)
-        body.Children.Add(Words(EScreenWords, 12.5, WorkshopTheme.Helper));
+        body.Children.Add(Words(EScreenWords(Exe), 12.5, WorkshopTheme.Helper));
         var shownChooser = new ComboBox
         {
             ItemsSource = Enumerable.Range(1, variants).Select(v => $"variant {v}").ToList(),
@@ -157,6 +175,7 @@ internal sealed partial class RecordsView
         body.Children.Add(Rule());
         body.Children.Add(Row(Words("The sheet as the battle's information screen (E) draws it, for", 12.5), shownChooser));
         body.Children.Add(grid);
+        body.Children.Add(Words("The words grade: " + SkillBandLine(type, _shownVariant, Project is not null), 12, WorkshopTheme.Muted));
         body.Children.Add(Words("In a battle each fighter carries one of the hand weapons listed. A kind whose sheet has bonus dice adds them to the "
             + "band's strength, endurance and weapon skills, so there the screen can show a higher grade than the sheet's. The words are your game's own.",
             11.5, WorkshopTheme.Faint));
@@ -230,7 +249,7 @@ internal sealed partial class RecordsView
             Children =
             {
                 Words("Starts the game with the mod (saved first) in a battle on the road against a band of this enemy, the same band each time. "
-                    + EScreenWords + " Its saved games go to the Workshop's own folder.", 11.5, WorkshopTheme.Muted),
+                    + EScreenWords(Exe) + " Its saved games go to the Workshop's own folder.", 11.5, WorkshopTheme.Muted),
                 Row(quality, count, fight),
             },
         };

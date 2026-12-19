@@ -1339,7 +1339,7 @@ mod "The wayside shrine" 1.3.0 (wayside-shrine): would be played
 `docs/mods/wayside-shrine/mod.json` (in a release: the Workshop's `Workshop/examples/example-mod-wayside-shrine`) adds one small encounter, written for this
 guide. Sometimes, before a city's gate by day, an old pilgrim keeps a shrine by the road.
 
-**1. A new card.** Card 366 shows the mod's own picture of the shrine by the road (`pictures/shrine.png`, 1586x992,
+**1. A new card.** Card 366 shows the mod's own picture of the shrine by the road (`pictures/shrine.png`, 1280x800,
 painted for this guide, art: Arkana Mechanika Studios; the city gate's picture, 4, if it cannot be shown), a
 text and four options: give a groschen (only with a groschen in the purse; the pilgrim gives a candle in return, the
 game's `item:58`, named by `$ItemName`), pray an hour (the shrine's bell rings, `sound/bell.wav`, made by

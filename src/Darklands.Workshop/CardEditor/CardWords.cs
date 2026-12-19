@@ -154,11 +154,86 @@ internal static partial class CardWords
         _ => exit.Field,
     };
 
+    /// <summary>
+    /// A way out as the drawer says it, as the words before the place it leads to: "Leads to" (a choice), "Then goes to", "If passed,
+    /// goes to", "If the packs are full, goes to" …
+    /// </summary>
+    /// <param name="exit">The way (its key and which option it belongs to).</param>
+    /// <param name="kind">The kind of page it is a way of.</param>
+    public static string Leads(PageExit exit, PageKind kind) => (exit.Field, exit.Option is not null) switch
+    {
+        ("next", true) => "Leads to",
+        ("otherwise", true) => "If the test fails, leads to",
+        ("ifNoRoom", _) => "If the packs are full, goes to",
+        ("next", false) => kind switch
+        {
+            PageKind.Chance => "By chance, goes to",
+            PageKind.Condition or PageKind.PreviousCard => "If yes, goes to",
+            PageKind.Test => "If passed, goes to",
+            _ => "Then goes to",
+        },
+        ("otherwise", false) => kind switch
+        {
+            PageKind.Test => "If failed, goes to",
+            PageKind.Chance => "Otherwise, goes to",
+            _ => "If no, goes to",
+        },
+        ("won", _) => "If won, goes to",
+        ("fled", _) => "If the party fled, goes to",
+        ("beaten", _) => "If beaten, goes to",
+        ("surrendered", _) => "If the party gave up, goes to",
+        _ => exit.Field + " goes to",
+    };
+
+    /// <summary>
+    /// What a saved game does with the card, in the card settings' words: "A game saved during this card reopens at the city gate by
+    /// day, so it still loads without the mod."
+    /// </summary>
+    public static string SavedGamesSentence(int? savesAs) => savesAs is not { } n
+        ? "This card names no place for saved games to reopen at: the game refuses a new card without one."
+        : $"A game saved during this card reopens at {GameCard(n)}, so it still loads without the mod.";
+
+    /// <summary>
+    /// Where the player finds the card, in the card settings' words: "A line on the menu at the city gate, by day." Several ways are
+    /// joined; none says nothing leads there yet.
+    /// </summary>
+    /// <param name="manifest">The mod.json as the editor holds it (its "attachments" and "encounters").</param>
+    /// <param name="cards">The mod's cards as the editor holds them.</param>
+    /// <param name="number">The card.</param>
+    public static string FoundSentence(JsonObject? manifest, IReadOnlyList<ModCard> cards, int number)
+    {
+        var ways = new List<string>();
+        if (cards.FirstOrDefault(c => c.Number == number) is { Overrides: true })
+        {
+            ways.Add($"it replaces the game's card {N(number)}, wherever the game shows that card");
+        }
+        bool Is(JsonNode? value) => value is JsonValue v && v.TryGetValue<int>(out var n) && n == number;
+        // lines at the same place and time are said once with their count
+        var lines = (manifest?["attachments"] as JsonArray ?? []).OfType<JsonObject>().Where(a => Is(a["card"]))
+            .Select(a => $"on the menu at {WayWords(Plain(a["at"]))}{Plain(a["when"]) switch { "day" => ", by day", "night" => ", by night", _ => "" }}")
+            .GroupBy(w => w);
+        foreach (var line in lines)
+        {
+            ways.Add(line.Count() == 1 ? $"a line {line.Key}" : $"{N(line.Count())} lines {line.Key}");
+        }
+        if ((manifest?["encounters"] as JsonArray ?? []).OfType<JsonObject>().Any(e => Is(e["card"])))
+        {
+            ways.Add("the party meets it on the road");
+        }
+        foreach (var other in cards.Where(c => c.Number != number && c.Pages.Any(p => p.AllExits.Any(x => x.Target.Kind == TargetKind.Card && x.Target.Card == number))))
+        {
+            ways.Add($"card {N(other.Number)} leads here");
+        }
+        return ways.Count == 0
+            ? "Nothing leads here yet: the game never shows this card. Give it a line on a menu, meet it on the road, or lead to it from another card."
+            : char.ToUpperInvariant(ways[0][0]) + string.Join("; ", ways)[1..] + ".";
+    }
+
     /// <summary>What a kind of page does, in a sentence.</summary>
     public static string Kind(PageKind kind) => kind switch
     {
         PageKind.Text => "A page of text: the player reads it, then the card goes on.",
-        PageKind.Options => "A page of text with options: the player picks one, and each leads somewhere.",
+        PageKind.Options => "A page of text with choices: the player picks one, and each leads somewhere.",
         PageKind.Chance => "A roll of the dice, no text: it goes one way by chance, else the other.",
         PageKind.PreviousCard => "A check of where the party came from, no text: one way if the card before was one of a list, else the other.",
         PageKind.Condition => "A condition, no text: one way if it holds, else the other.",
@@ -210,6 +285,43 @@ internal static partial class CardWords
                 return "";
             default:
                 return "if " + Plain(condition);
+        }
+    }
+
+    /// <summary>
+    /// A condition in the fewest words, for the grey note after a choice on the board ("has 1 groschen", "carries Candle",
+    /// "not “blessed”"): the same facts as <see cref="Condition"/>, without its "if" and "needs".
+    /// </summary>
+    public static string ConditionShort(JsonNode? condition, Names? names = null)
+    {
+        switch (condition)
+        {
+            case JsonValue v when v.TryGetValue<string>(out var expression):
+                return Expression(expression);
+            case JsonObject o:
+                var parts = new List<string>();
+                foreach (var (key, value) in o)
+                {
+                    var part = key switch
+                    {
+                        "florins" or "groschen" or "pfennigs" => $"has {Amount(value)} {key}",
+                        "has" => $"{(o["who"] is null ? "the leader" : Who(o["who"], "the leader"))} carries {Name(value, names)}",
+                        "knows" => $"{(o["who"] is null ? "the leader" : Who(o["who"], "the leader"))} knows {Name(value, names)}",
+                        "state" => $"“{Plain(value)}”",
+                        "not" => "not " + ConditionShort(value, names),
+                        "who" or "//" => "",
+                        _ => $"{key} {Plain(value)}",
+                    };
+                    if (part.Length > 0)
+                    {
+                        parts.Add(part);
+                    }
+                }
+                return string.Join(" and ", parts);
+            case null:
+                return "";
+            default:
+                return Plain(condition);
         }
     }
 

@@ -177,49 +177,127 @@ public sealed class CardEditorModelTests
     }
 
     [Fact]
-    public void TheGraphHasABoxPerPageAndWayOutAndALinePerWayLabelledInWords()
+    public void TheBoardHasABoxPerPageAndARowPerWayOutAndOnlyPagesOfTheCardAreLinks()
     {
-        var graph = PageGraph.Of(SampleCard(), [370, 371]);
-        Assert.Equal(5, graph.Boxes.Count(b => b.Page >= 0));
-        // the ways out: "walk on" and "drink" go back (one box, two lines into it), "coin" to the map
-        Assert.Equal(2, graph.Boxes.Count(b => b.Kind == BoxKind.Exit));
-        Assert.Equal("→ the map", graph.Box("exit:card:12")!.Title);
-        Assert.Equal(2, graph.Lines.Count(l => l.To == "exit:previous"));
-        // the first page at the top, each page below the pages that lead to it
-        var start = graph.Box("page:start")!;
-        var well = graph.Box("page:well")!;
-        var drink = graph.Box("page:drink")!;
-        Assert.True(start.Layer < well.Layer && well.Layer < drink.Layer);
-        Assert.Contains(graph.Lines, l => l.From == "page:well" && l.To == "page:drink" && l.Words == "option 1");
-        Assert.Contains(graph.Lines, l => l.From == "page:start" && l.To == "page:again" && l.Words == "if so");
-        Assert.Contains(graph.Lines, l => l.From == "page:start" && l.To == "page:well" && l.Words == "otherwise");
-        // "again" leads on to "well", drawn below it; nothing in this card leads back up
-        Assert.Contains(graph.Lines, l => l.From == "page:again" && l.To == "page:well" && l.Words == "goes on" && !l.Back);
-        Assert.True(graph.Box("page:again")!.Layer < well.Layer);
-        // a card whose last page leads back to its first: that line goes back up
-        var loop = ModCard.Of(CardEdits.SetTarget(CardEdits.AddPage(CardEdits.NewCard(380, 12), 0, false).Card!, 1, null, "next", new PageTarget(TargetKind.Page, "start")).Card!);
-        var looped = PageGraph.Of(CardEdits.SetTarget(loop.Json, 0, null, "next", new PageTarget(TargetKind.Page, "page2")).Card! is var j ? ModCard.Of(j) : loop);
-        Assert.Contains(looped.Lines, l => l.From == "page:page2" && l.To == "page:start" && l.Back);
-        // no two boxes overlap
-        foreach (var a in graph.Boxes)
+        var board = StoryBoard.Of(SampleCard(), [370, 371]);
+        Assert.Equal(["page:start", "page:well", "page:drink", "page:coin", "page:again"], board.Boxes.Select(b => b.Key));
+        // the kinds and their tags
+        Assert.Equal([BoardKind.If, BoardKind.Choices, BoardKind.Text, BoardKind.Text, BoardKind.Text], board.Boxes.Select(b => b.Kind));
+        Assert.Equal("Choices", board.Box("page:well")!.Tag);
+        // an "If" has its Yes and No rows; a text page its "Then"; the choices one row each
+        Assert.Equal(["Yes", "No"], board.Box("page:start")!.Rows.Select(r => r.Label));
+        Assert.Equal(["Then"], board.Box("page:again")!.Rows.Select(r => r.Label));
+        var well = board.Box("page:well")!;
+        Assert.Equal(["...drink from it.", "...throw in a coin.", "...walk on."], well.Rows.Select(r => r.Label));
+        // the whole text, and a choice's condition in short grey words
+        Assert.Equal("A stone well stands by the road.\nWhat will you do?", well.Text);
+        Assert.Equal("has 1 pfennigs", well.Rows[1].Condition);
+        Assert.Null(well.Rows[0].Condition);
+        // links go between boxes of the card: from the row, to the box
+        var links = board.Links().Select(l => (l.From.Key, l.Row.Label, l.To.Key)).ToList();
+        Assert.Contains(("page:start", "Yes", "page:again"), links);
+        Assert.Contains(("page:start", "No", "page:well"), links);
+        Assert.Contains(("page:well", "...drink from it.", "page:drink"), links);
+        Assert.Contains(("page:again", "Then", "page:well"), links);
+        // the ways out of the card are not links: each is a pill in its row
+        Assert.Equal(5, links.Count);
+        Assert.Equal("⟲ back where the party came from", well.Rows[2].Pill);
+        Assert.Null(well.Rows[2].LinkTo);
+        Assert.Equal("→ the travel map", board.Box("page:coin")!.Rows.Single().Pill);
+        var arriving = StoryBoard.Of(SampleCard(), [370, 371], null, null, null, new Arrival("the city gate", "the city gate"));
+        Assert.Equal("⟲ back to the city gate", arriving.Box("page:drink")!.Rows.Single().Pill);
+        // the first page is where the card starts
+        Assert.True(board.Boxes[0].IsStart);
+        Assert.False(board.Boxes[1].IsStart);
+    }
+
+    [Fact]
+    public void ABoardPutsEachPageInAColumnRightOfThePagesThatLeadToItAndNoBoxesOverlap()
+    {
+        var board = StoryBoard.Of(SampleCard(), [370, 371]);
+        var start = board.Box("page:start")!;
+        var well = board.Box("page:well")!;
+        var drink = board.Box("page:drink")!;
+        Assert.True(start.X < well.X && well.X < drink.X);
+        foreach (var a in board.Boxes)
         {
-            Assert.DoesNotContain(graph.Boxes, b => b != a && Math.Abs(a.X - b.X) < PageGraph.BoxWidth && Math.Abs(a.Y - b.Y) < PageGraph.BoxHeight);
+            Assert.DoesNotContain(board.Boxes, b => b != a && a.X < b.X + b.Width && b.X < a.X + a.Width && a.Y < b.Y + b.Height && b.Y < a.Y + a.Height);
+        }
+        // a box the modder moved stays where it was put
+        var placed = StoryBoard.Of(SampleCard(), [370], null, new Dictionary<string, (double X, double Y)> { ["page:well"] = (900, 300) });
+        Assert.Equal((900.0, 300.0), (placed.Box("page:well")!.X, placed.Box("page:well")!.Y));
+        Assert.True(placed.Box("page:well")!.Placed);
+        Assert.False(placed.Box("page:start")!.Placed);
+    }
+
+    [Fact]
+    public void ABattleShowsAllFourWaysAndTheOnesNotWrittenAreMarkedAsTheGameTakingBeaten()
+    {
+        // every battle of the example mods
+        foreach (var folder in ExampleFolders())
+        {
+            foreach (var cardJson in ModCards.Read(folder))
+            {
+                var example = ModCard.Of(cardJson);
+                foreach (var box in StoryBoard.Of(example).Boxes.Where(b => b.Kind == BoardKind.Battle))
+                {
+                    Assert.Equal(["Won", "Fled", "Beaten", "Gave up"], box.Rows.Select(r => r.Label));
+                    Assert.All(box.Rows.Where(r => r.Implied), r => Assert.Equal("same as Beaten", r.Pill));
+                }
+            }
         }
     }
 
     [Fact]
-    public void EveryExampleCardHasAGraphWithEveryPage()
+    public void ARowThatLeadsToAPageTheCardLacksOrNowhereIsMarkedBroken()
+    {
+        var card = SampleCard();
+        // (written by hand: the editor itself never writes a way that leads nowhere)
+        var json = (System.Text.Json.Nodes.JsonObject)card.Json.DeepClone();
+        ((System.Text.Json.Nodes.JsonObject)json["pages"]![card.Page("drink")!.Index]!).Remove("next");
+        var broken = ModCard.Of(json);
+        var row = StoryBoard.Of(broken, [370]).Box("page:drink")!.Rows.Single();
+        Assert.True(row.Broken);
+        Assert.Equal("nowhere yet", row.Pill);
+        Assert.Null(row.LinkTo);
+    }
+
+    [Fact]
+    public void TheBoardOfEveryExampleCardHasEveryPageAndEveryLinkLeadsToABox()
     {
         foreach (var folder in ExampleFolders())
         {
             foreach (var json in ModCards.Read(folder))
             {
                 var card = ModCard.Of(json);
-                var graph = PageGraph.Of(card);
-                Assert.All(card.Pages, p => Assert.NotNull(graph.Box(PageGraph.PageKey(p.Id))));
-                Assert.DoesNotContain(graph.Boxes, b => b.Kind == BoxKind.Missing);
+                var board = StoryBoard.Of(card);
+                Assert.All(card.Pages, p => Assert.NotNull(board.Box(StoryBoard.PageKey(p.Id))));
+                Assert.All(board.Boxes.SelectMany(b => b.Rows).Where(r => r.LinkTo is not null), r => Assert.NotNull(board.Box(r.LinkTo!)));
+                Assert.All(board.Boxes.SelectMany(b => b.Rows), r => Assert.True(r.LinkTo is not null || r.Pill is not null, "a row neither links nor says where it goes"));
             }
         }
+    }
+
+    [Fact]
+    public void APageTitleIsItsIdInWordsAndTheWordsOfAnExitAreShortAndPlain()
+    {
+        Assert.Equal("No room", StoryBoard.TitleOf("no-room"));
+        Assert.Equal("Badge seen", StoryBoard.TitleOf("badge_seen"));
+        Assert.Equal("Leads to", CardWords.Leads(new PageExit("next", 0, new PageTarget(TargetKind.Page, "x")), PageKind.Options));
+        Assert.Equal("Then goes to", CardWords.Leads(new PageExit("next", null, new PageTarget(TargetKind.Page, "x")), PageKind.Text));
+        Assert.Equal("has 1 groschen", CardWords.ConditionShort(JsonNode.Parse("""{ "groschen": 1 }""")));
+    }
+
+    [Fact]
+    public void ThePageTheCardStartsAtCanBeMadeTheFirstOneAndNothingElseChanges()
+    {
+        var card = SampleCard();
+        var made = CardEdits.MakeFirst(card.Json, card.Page("well")!.Index);
+        Assert.Null(made.Refused);
+        var after = ModCard.Of(made.Card!);
+        Assert.Equal(["well", "start", "drink", "coin", "again"], after.Pages.Select(p => p.Id));
+        Assert.True(CardEdits.MakeFirst(card.Json, 0).IsRefused);
+        Assert.True(CardEdits.MakeFirst(card.Json, 99).IsRefused);
     }
 
     // ---- the edits ----

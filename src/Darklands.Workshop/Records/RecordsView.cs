@@ -87,6 +87,12 @@ internal sealed partial class RecordsView : UserControl
     /// <summary>Raised when the mod changes: a field, a new thing, its saved state (the shell's counts, marks and header follow).</summary>
     internal event Action? ModChanged;
 
+    /// <summary>
+    /// The page asks the shell to show another part (by its key, "new:item"): a link of the page leads there (the empty "Changed" list's
+    /// link to the mod's new records).
+    /// </summary>
+    internal event Action<string>? Navigate;
+
     /// <summary>The kind shown (the tests).</summary>
     internal RecordKind Kind => _kind;
 
@@ -341,7 +347,7 @@ internal sealed partial class RecordsView : UserControl
         }
         if (_records.SelectedIndex < 0 || _records.SelectedIndex >= Listed.Count)
         {
-            _detail.Content = new StackPanel { Children = { About(), None(_onlyChanged ? "The mod changes none of these records yet: All lists them all." : "No record matches the search.") } };
+            _detail.Content = new StackPanel { Children = { About(), _onlyChanged && (_search.Text ?? "").Trim().Length == 0 ? NoChangesPanel() : None(_onlyChanged ? "The mod changes none of these records that match the search: All lists them all." : "No record matches the search.") } };
             return;
         }
         var row = Listed[_records.SelectedIndex];
@@ -902,6 +908,8 @@ internal sealed partial class RecordsView : UserControl
 
     // the city and the shop last chosen in Try (kept while the page shows other records; null: the proposed ones)
     private int? _tryCity;
+    // the sentence that said why a Try of an item (its number) started in the city the "Sold in" line proposed; kept while that city stays chosen
+    private (int Item, int City, string Words)? _tryProposal;
     private int _tryShop = 1;
 
     // try the mod in the game: a city's shop, or arriving in it (the city shown, or chosen for an item). The cities are named; the
@@ -911,6 +919,17 @@ internal sealed partial class RecordsView : UserControl
         var game = Project!.Layered;
         var cities = RecordCatalogue.Kind("city")!.Rows(_data);
         var chosen = _kind.Word == "city" ? index : _tryCity ?? RecordsTry.ShopCity(game);
+        // an item's page: the cities whose shops stock it in this game, and a start in one of them when the chosen city does not (ROUGH-4)
+        var sold = _kind.Word == "item" ? RecordsTry.SoldIn(game, index) : null;
+        string? said = null;
+        if (sold is not null)
+        {
+            var (suggested, shopNumber, words) = RecordsTry.Suggest(game, sold, chosen, RecordsTry.Shops[_tryShop].Shop);
+            _tryProposal = words is null ? _tryProposal : (index, suggested, words);
+            (chosen, said) = (suggested, _tryProposal is { } p && p.Item == index && p.City == suggested ? p.Words : null);
+            _tryShop = RecordsTry.Shops.ToList().FindIndex(s => s.Shop == shopNumber);
+            _tryCity = chosen;
+        }
         var city = CityChoice(cities, chosen);
         city.IsEnabled = _kind.Word != "city";
         var shop = new ComboBox { MinWidth = 220 };
@@ -929,6 +948,7 @@ internal sealed partial class RecordsView : UserControl
             if (city.SelectedIndex >= 0 && _kind.Word != "city")
             {
                 _tryCity = city.City;
+                _tryProposal = _tryProposal is { } p && p.City == city.City ? p : null;
                 Shops();
             }
         };
@@ -965,6 +985,16 @@ internal sealed partial class RecordsView : UserControl
                 new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { city, shop, visit, arrive } },
             },
         };
+        if (sold is not null)
+        {
+            // a chip sets the city and the shop that sells it there; the city box's change re-lists the shops, then the shop is chosen
+            body.Children.Add(SoldInLine(game, index, false, sold, said, (c, shopNumber) =>
+            {
+                _tryShop = RecordsTry.Shops.ToList().FindIndex(s => s.Shop == shopNumber);
+                city.City = c;
+                shop.SelectedIndex = Math.Max(0, offered.FindIndex(s => s.Shop == shopNumber));
+            }));
+        }
         return Panel("Try in the game", body);
     }
 
