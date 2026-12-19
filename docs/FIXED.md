@@ -403,6 +403,26 @@ Under **To see it**, each entry says how you notice it in play.
   **To see it:** in play, in the four cases above.
 
   *Rules:* Fixed, Restored. *Since:* 1.2.0. *Register:* [B-d8f504](faithfulness/ORIGINAL_BUGS.md).
+- **Party creation handed out free starting kits.** In the menu where you put the party together (Create a Character, Add
+  to the Party ...), a click on a member's figure opens their character sheet. In the 1992 game you could give that member's
+  starting kit to another member there, delete the member from the party and add them again: they came back with their whole
+  kit, and the other member kept what they had been given. Repeated, it filled the party with free weapons and armour before
+  the adventure began.
+
+  **Now:** on the party creation menu the sheet still opens to look at a member, ready and unready items, read saints and
+  formulas, but giving items to another member (the keys 1 to 5, with or without Shift, or dragging an item onto a member)
+  does nothing there. Once you choose Begin the Adventure, giving works as always.
+
+  **To see it:** on party creation, add two characters, click the first one's figure, open the Pack and press Shift and 2:
+  the item stays.
+
+  *Rules:* Fixed, Restored. *Since:* 1.3.0. *Register:* [B-87c6c1](faithfulness/ORIGINAL_BUGS.md).
+
+  | | Before (Original, the 1992 game; 2x) | Now (Fixed; 2x) |
+  |---|---|---|
+  | Gretchen's Pack after Shift and 2 on each line | ![Gretchen's Pack is empty: her kit went to Gunther](screenshots/fixed/creation-no-gives/before-gives.png) | ![Gretchen's Pack still holds her short sword, plate armour and chainmail](screenshots/fixed/creation-no-gives/after-gives.png) |
+  | Gretchen deleted and added again, then Gunther's Pack | ![Gunther holds his own kit and Gretchen's](screenshots/fixed/creation-no-gives/before-receiver.png) | ![Gunther holds only his own kit](screenshots/fixed/creation-no-gives/after-receiver.png) |
+  | Gretchen's Pack after she was added again | ![Gretchen has her whole kit again](screenshots/fixed/creation-no-gives/before-readded.png) | |
 
 ## Potions and saints
 

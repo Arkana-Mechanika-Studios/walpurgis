@@ -139,3 +139,4 @@ bit,id
 137,fix.battle.encounters-party-floor
 138,fix.battle.wave-party-floor
 139,fix.battle.group-move-after-exit
+140,fix.creation.no-gives

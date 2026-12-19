@@ -43,6 +43,52 @@ public sealed class CreationRosterTests
         Assert.Equal('A', r.Member(0)!.ShieldLetter);
     }
 
+    /// <summary>
+    /// The creation menu's gear trick (reported on Discord, 2026-12-19): a made character joins the party, its starting kit is
+    /// given to another member on the member sheet, it leaves (D) and joins again (A), and it has its kit again. Every round adds
+    /// a full kit to the other member. The menu reads the slot's copy from charactr.tmp on each add (R037+0x0444 case A), and the
+    /// sheet's gives change only the slots' copies, so the file's record keeps the kit. The roster and the gives stay so in every
+    /// rule set (this is the Original rules' trick); the Fixed and Restored rules end it on the sheet, which gives nothing on the
+    /// menu (OriginalBehaviour.FixNoGivesAtCreation, Darklands.Battles.Tests.CreationSheetGivesTests).
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AMadeCharacterGetsItsKitBackEachTimeItRejoins(bool dataSafe)
+    {
+        var r = New();
+        var made = new Character { Name = "Made" };
+        made.Pack.Add(new ItemStack(0x2C, 0, 10, 1, 1));
+        made.Pack.Add(new ItemStack(0x30, 0, 10, 3, 1));
+        r.Add(made);
+        var giver = r.Characters.Count - 1;
+        Assert.Equal(0, r.AddToParty(giver, "F01"));
+        Assert.Equal(1, r.AddToParty(0, "F01"));
+        var receiver = r.Member(1)!;
+        // a give joins a stack of the same item, so the items are counted, not the stacks
+        int Held(int code) => receiver.Pack.Where(i => i.Code == code).Sum(i => i.Count);
+        var (firstKit, secondKit) = (Held(0x2C), Held(0x30));
+
+        // the member sheet works on the menu's slots as the party (CharacterCreationScreen.MemberSheet)
+        var s = TestGame.Create();
+        s.Behaviour = dataSafe ? OriginalBehaviour.DataSafe : OriginalBehaviour.Faithful;
+        for (var round = 1; round <= 3; round++)
+        {
+            s.Party = r.ToParty(1)!;
+            while (s.Party.Slot(0).Pack.Stacks > 0)
+            {
+                Rules.PackRules.GiveStack(s, 0, 1, 0);           // Shift + give to member 2, as the sheet does
+            }
+            Assert.Equal(0, r.Member(0)!.Pack.Stacks);
+            Assert.Equal(firstKit + round, Held(0x2C));
+            Assert.Equal(secondKit + 3 * round, Held(0x30));
+
+            Assert.True(r.DropFromParty(giver));
+            Assert.Equal(0, r.AddToParty(giver, "F01"));
+            Assert.Equal(2, r.Member(0)!.Pack.Stacks);          // the kit again, from the file's record
+        }
+    }
+
     [Fact]
     public void AddingToThePartyRecomputesTheEncumbrance()
     {

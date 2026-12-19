@@ -899,6 +899,16 @@ public sealed class OriginalBehaviour
     // Not in the original: the Fixed rules, battle Q30 (the user's choice, 2026-12-15); B-d94fc5
     public bool FixGroupMoveAfterExit { get => _on[RuleTable.FixGroupMoveAfterExit]; set => _on[RuleTable.FixGroupMoveAfterExit] = value; }
 
+    /// <summary>
+    /// The "Create a new party" menu's gear trick: its member sheet gives items as in a game, but "Add to the Party" takes the
+    /// character's record afresh, so a kit given away comes back each time its owner is deleted from the party and added again.
+    /// Fixed: the menu's sheet gives nothing (1..5, Shift, a drag onto a member's row do nothing, as a give to an empty member);
+    /// viewing, readying, dropping, drinking, praying and the formulas work as always, and after Begin the Adventure the sheet gives
+    /// as before.
+    /// </summary>
+    // Not in the original: the Fixed rules, GEAR-1 and GEAR-2 (the user's choice, 2026-12-19); SheetSession.GivingBarred
+    public bool FixNoGivesAtCreation { get => _on[RuleTable.FixNoGivesAtCreation]; set => _on[RuleTable.FixNoGivesAtCreation] = value; }
+
     /// <summary>St. Patrick adds armour against every blow for good; fixed: +2 against missiles for about a day.</summary>
     // Not in the original: the Fixed rule set, F-1 set 1b (the user's choice, 2026-11-25); B-a19878
     public bool FixPatrickMissileArmour { get => _on[RuleTable.FixPatrickMissileArmour]; set => _on[RuleTable.FixPatrickMissileArmour] = value; }

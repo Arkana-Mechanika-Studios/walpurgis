@@ -384,6 +384,8 @@ public sealed class CharacterCreationScreen
             var formulas = GameData.For(_ui.Assets.Files).Formulas;
             _sheet = new CharacterSheetScreen(_ui, _panel, formulas, _world.Items.Saints.Select(s => s.FullName).ToList(), new AlchemyScreen(_ui, _panel, formulas));
             _sheet.PartySize = () => 0;
+            // the gear trick (fix.creation.no-gives): in the Fixed and Restored rules the menu's sheet gives nothing
+            _sheet.CreationMenu = Behaviour;
             _sheet.ShowSaint = (member, saint) => new SaintPrayerScreen(_ui, _panel) { InBattle = () => false }
                 .Pray(_sheetState!, member, saint, Core.Rules.PrayerMode.ForMember, Core.Rules.SaintEffects.Instance);
         }

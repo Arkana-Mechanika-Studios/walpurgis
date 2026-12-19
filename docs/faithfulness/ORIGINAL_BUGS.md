@@ -11,18 +11,18 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 
 | area | bugs | with a fix flag | without |
 |---|---|---|---|
-| rules | 105 | 50 | 55 |
+| rules | 106 | 51 | 55 |
 | cards | 90 | 28 | 62 |
 | events | 9 | 7 | 2 |
 | travel | 4 | 0 | 4 |
 | battles | 69 | 60 | 9 |
 | persistence | 2 | 2 | 0 |
 | screens/presentation | 21 | 16 | 5 |
-| total | 300 | 163 | 137 |
+| total | 301 | 164 | 137 |
 
-## Core logic (279)
+## Core logic (280)
 
-### rules (105)
+### rules (106)
 
 - **B-126118** `bug`, no fix flag - `src/Darklands.Core/Characters/Creation/CharacterCreation.cs:295` `CharacterCreation.Back`  
   original: `R037+0x4664` (18C8:0004, draft)  
@@ -366,6 +366,9 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 - **B-abb9be** `bug`, no fix flag - `src/Darklands.Simulation/BarterSession.cs:102` `BarterSession.Purchase`  
   original: `R032+0x0F60` (1462:0F60, draft)  
   why: a click lights any of the four shop rows (R032+0x0000: DS:8832 = (y - 0x55) >> 3), also one past a shorter list's end; P then buys DS:86A2[row], the code an earlier, longer listing of this run of the game left there (item 0 before any), at this shop's price and quality (local/batch/c2stale/barter_probe.py: with 1 item listed and row 3, R032+0x0F60 prices, rates and adds DS:86A2[3]).
+- **B-87c6c1** `bug`, flag `FixNoGivesAtCreation` - `src/Darklands.Simulation/SheetSession.cs:63` `SheetSession.GivingBarred`  
+  original: `R031+0x0124` (1462:0124, draft), `R031+0x10AE` (1462:10AE, draft), `R031+0x1E42` (1462:1E42, draft)  
+  why: OriginalBehaviour.FixNoGivesAtCreation - the "Create a new party" menu's sheet (R037+0x01C0, member-sheet-screen R031+0x0124) gives as in a game, but its gives change only the slots' copies: "Add to the Party" (R037+0x0444 case A) reads the character's record from charactr.tmp again, so a made character whose kit was given away, deleted from the party (D) and added again (A) has its kit back, every round (CreationRoster.AddToParty). Fixed (gameplay, the user's choice, GEAR-1 and GEAR-2, 2026-12-19): no gives on the creation menu's sheet; after Begin the Adventure the sheet gives as always. Original keeps the trick.
 
 ### cards (90)
 
@@ -983,7 +986,7 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
   original: `R036+0x0082` (1462:0082, draft), `R036+0x082C` (1462:082C, draft)  
   why: a stay left by a click on an empty party row (R036+0x059F returns at once) skips the clean-up and leaves them at 2: Save Game and Load Saved Game stay off (Alt-S / Alt-L do nothing, the menu items grey) until a screen that sets them to 1 is left (a character sheet R031+0x08F6, the inn's roster, barter); seen in the original at the inn and in a camp (vis10 comm-inn-save, comm-camp-save); kept (not data-damaging: no save is lost or changed). Fixed (FixCampEmptyRowCleanUp): that way out ends the stay as the others do (the clean-up runs). Decision: fix, in Fixed (the user's choice, 2026-11-25, F-1 set 1).
   decision: fix: in Fixed (the user's choice, 2026-11-25, F-1 set 1)
-- **B-bdb8b5** `bug`, flag `FixCreationFigurePreview` - `src/Darklands.Presentation/CharacterCreationScreen.cs:642` `CharacterCreationScreen.ShowFigureAfterChange`  
+- **B-bdb8b5** `bug`, flag `FixCreationFigurePreview` - `src/Darklands.Presentation/CharacterCreationScreen.cs:644` `CharacterCreationScreen.ShowFigureAfterChange`  
   original: `R037+0x0444` (1462:0444, draft)  
   why: OriginalBehaviour.FixCreationFigurePreview - party creation's figure (PICS\XXXSMALL.PIC at 0x0C, 0xA4) is drawn by the arrow keys only (R037+0x0444 cases 0x4800/0x4B00/0x4D00/0x5000: copy back (0x0A, 0xA5), then the slot's figure): R037+0x0000's click on the list moves only the highlight, D (R037+0x0EF1) and K (R037+0x126B, R037+0x4048) redraw only the party row and the list, so the figure of the character highlighted before (or just taken out of the party) stays until the next arrow (GitHub issue 17, senner007). Fixed (an evident display fix, every player game): the highlighted character's figure, or none. Faithful keeps it.
 - **B-d55c17** `bug`, flag `FixSheetDropFigure` - `src/Darklands.Presentation/CharacterSheetScreen.cs:790` `CharacterSheetScreen.HandleKey`  

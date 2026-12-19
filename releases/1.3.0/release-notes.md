@@ -83,8 +83,8 @@ the game is included.
 
 ### Fixed: what changed
 
-Fixed now mends **91 places** where the 1992 game does not do what its own texts, the manual or the clue book say: **19
-more** than in 1.2 (20 bugs: one of them mends two), in **18 new entries** of [the list of fixes](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/FIXED.md).
+Fixed now mends **92 places** where the 1992 game does not do what its own texts, the manual or the clue book say: **20
+more** than in 1.2 (21 bugs: one of them mends two), in **19 new entries** of [the list of fixes](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/FIXED.md).
 Each entry says what the 1992 game does, why that is wrong, what happens now and where
 to see it. Original keeps the 1992 behaviour for all of these.
 
@@ -104,6 +104,11 @@ to see it. Original keeps the 1992 behaviour for all of these.
 
 **Potions and saints (1 new entry)**
 - Strongedge and Great Power no longer blunt a sharp weapon: the potion's penetration adds to the weapon's.
+
+**Party creation (1 new entry)**
+- No more free starting kits: on the party creation menu the character sheet no longer gives items to another member, so a
+  member can no longer give their kit away, leave the party and come back with it again. After Begin the Adventure giving
+  works as always.
 
 ### In every rule set: saved games and the program
 

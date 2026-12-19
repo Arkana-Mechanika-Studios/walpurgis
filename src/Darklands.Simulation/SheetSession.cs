@@ -48,6 +48,25 @@ public sealed class SheetSession
 
     public Character Member => _state.Party.Slot(Who);
 
+    /// <summary>
+    /// The player's rules when the sheet is opened from the "Create a new party" menu, null when it is opened in a game. The menu's
+    /// sheet works on a game of its own (CharacterCreationScreen.SheetState), so the player's rules are given here; only
+    /// <see cref="OriginalBehaviour.FixNoGivesAtCreation"/> is read from them.
+    /// </summary>
+    public OriginalBehaviour? CreationMenu { get; set; }
+
+    /// <summary>
+    /// True when the sheet gives nothing: on the creation menu with <see cref="OriginalBehaviour.FixNoGivesAtCreation"/> on. A give
+    /// (1..5, Shift, a drag onto a member's row) then does nothing, as a give to an empty member; viewing, readying, dropping,
+    /// drinking, praying and the formulas work as always.
+    /// </summary>
+    // BUG: OriginalBehaviour.FixNoGivesAtCreation - the "Create a new party" menu's sheet (R037+0x01C0, member-sheet-screen R031+0x0124)
+    //   gives as in a game, but its gives change only the slots' copies: "Add to the Party" (R037+0x0444 case A) reads the character's
+    //   record from charactr.tmp again, so a made character whose kit was given away, deleted from the party (D) and added again (A)
+    //   has its kit back, every round (CreationRoster.AddToParty). Fixed (gameplay, the user's choice, GEAR-1 and GEAR-2, 2026-12-19):
+    //   no gives on the creation menu's sheet; after Begin the Adventure the sheet gives as always. Original keeps the trick.
+    private bool GivingBarred => CreationMenu is { FixNoGivesAtCreation: true };
+
     /// <summary>The lit line of the box under the cursor, as an index into its list.</summary>
     public int Index => _top[Cursor, Who] + _selected[Cursor, Who];
 
@@ -281,7 +300,10 @@ public sealed class SheetSession
         return true;
     }
 
-    /// <summary>1..5 (or a Ctrl-F's fall-through) with the pack open: the lit line's item (Shift: the stack) given; false when nothing is given.</summary>
+    /// <summary>
+    /// 1..5 (or a Ctrl-F's fall-through) with the pack open: the lit line's item (Shift: the stack) given; false when nothing is given
+    /// (also on the creation menu when its sheet gives nothing, <see cref="GivingBarred"/>).
+    /// </summary>
     // orig: R031+0x10AE the 1..5 case
     public bool Give(int key, bool stack)
     {
@@ -295,7 +317,7 @@ public sealed class SheetSession
         //   hand-over-one / hand-over-stack(who, −1) add the item to the leader, member 0 (give-item-record-form's −1, R031+0x4850), and take it from the
         //   member even when member 0's pack is full (the item is lost). That history (a Throw list of 19 lines, the menu bar's
         //   geometry) is the same not-modelled UI memory as DS:9C53 elsewhere (SaintBook, TacticalBattle.Dungeon): not reproduced.
-        if (to < 0)
+        if (to < 0 || GivingBarred)
         {
             return false;
         }
@@ -317,11 +339,14 @@ public sealed class SheetSession
         return true;
     }
 
-    /// <summary>A list line dragged onto member <paramref name="to"/>'s row of the panel: given (Shift: the stack); false for an empty or away member.</summary>
+    /// <summary>
+    /// A list line dragged onto member <paramref name="to"/>'s row of the panel: given (Shift: the stack); false for an empty or away
+    /// member, and on the creation menu when its sheet gives nothing (<see cref="GivingBarred"/>).
+    /// </summary>
     // orig: R031+0x1E42, the drop on the party panel
     public bool GiveTo(int to, int index, bool stack)
     {
-        if (_state.Party.Slot(to).Status is CharacterStatus.Empty or CharacterStatus.Away)
+        if (GivingBarred || _state.Party.Slot(to).Status is CharacterStatus.Empty or CharacterStatus.Away)
         {
             return false;
         }
