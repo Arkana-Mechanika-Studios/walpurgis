@@ -21,8 +21,8 @@ internal sealed partial class RecordsView
         var body = new StackPanel { Spacing = 10 };
         if (read.Encounters.Count == 0 && read.Notes.Count == 0)
         {
-            body.Children.Add(Words("The mod has no encounters. An entry of \"encounters\" in mod.json makes one of its new cards met on the travel map "
-                + "(docs/MODS.md, \"Encounters\").", 12, WorkshopTheme.Muted));
+            body.Children.Add(Words(NoEncountersWords, 12, WorkshopTheme.Muted));
+            body.Children.Add(AddWayButton("Meet a card on the road…", "Makes one of the mod's cards met on the travel map."));
             return Panel("Encounters on the road", body);
         }
         body.Children.Add(Words("How often the party meets something stays the game's own; an encounter adds to what may be met. Its weight counts entries "
@@ -46,9 +46,10 @@ internal sealed partial class RecordsView
         }
         foreach (var note in read.Notes)
         {
-            body.Children.Add(Words(note, 11.5, WorkshopTheme.Bad));
+            body.Children.Add(Words(PlainNotes.Of(note), 11.5, WorkshopTheme.Bad));
         }
         body.Children.Add(Row(Words("Try near", 12.5), city));
+        body.Children.Add(AddWayButton("Meet a card on the road…", "Makes one more of the mod's cards met on the travel map."));
         return Panel("Encounters on the road", body);
     }
 

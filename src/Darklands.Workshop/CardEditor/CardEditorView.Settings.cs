@@ -24,6 +24,9 @@ internal sealed partial class CardEditorView
     /// <summary>The sentence under "Saved games" for the card shown (the tests).</summary>
     internal string? SavedGamesSentence => Current is { } card ? CardWords.SavedGamesSentence(card.SavesAs) : null;
 
+    /// <summary>The line under "Saved games" saying why the place is the one it is (the tests).</summary>
+    internal string? SavesFollowWords => Current is { } card ? StoryWays.SavesFollowWords(_project.Story, card.Number, card.SavesAs) : null;
+
     /// <summary>The sentence under "Where the player finds it" for the card shown (the tests).</summary>
     internal string? FoundSentence => Current is { } card ? CardWords.FoundSentence(_project.Manifest(), _project.ModCardList, card.Number) : null;
 
@@ -168,6 +171,8 @@ internal sealed partial class CardEditorView
     private Control SavesBlock(ModCard card)
     {
         var panel = new StackPanel { Spacing = 8, Children = { Words(CardWords.SavedGamesSentence(card.SavesAs), 12.5, WorkshopTheme.Muted) } };
+        // why the place is the one it is: it follows the card's way in (trip 6), or was picked by hand
+        panel.Children.Add(Words(SavesFollowWords ?? "", 12, WorkshopTheme.Helper));
         var change = Small(_savesOpen ? "Done" : "Change…", "Picks the game's card a saved game reopens at when it was saved during this card, so a game saved here still loads in the game without the mod. " + CardWords.SavesAsWhy, () =>
         {
             _savesOpen = !_savesOpen;

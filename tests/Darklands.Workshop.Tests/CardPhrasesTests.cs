@@ -144,6 +144,12 @@ public sealed class CardPhrasesTests
         {
             var added = CardPhrases.AddEffect(effects, key, Names);
             Assert.Null(added.Refused);
+            if (key is "giveItem" or "takeItem")
+            {
+                // an item starts unchosen (the check says so, trip 7): the modder's choice, here the game's first item
+                added = CardPhrases.ChangeEffect(added.Value, CardPhrases.Rows(added.Value)[^1], key, "item:1", Names);
+                Assert.Null(added.Refused);
+            }
             var rows = CardPhrases.Rows(added.Value);
             Assert.NotEmpty(CardPhrases.EffectPieces(added.Value, rows[^1], Names));
             var withOne = CardEdits.SetPart(card, shrine.Index, null, "do", added.Value, "test");

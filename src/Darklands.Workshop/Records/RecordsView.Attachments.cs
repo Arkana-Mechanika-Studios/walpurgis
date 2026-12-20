@@ -19,8 +19,8 @@ internal sealed partial class RecordsView
         var body = new StackPanel { Spacing = 10 };
         if (read.Attachments.Count == 0 && read.Notes.Count == 0)
         {
-            body.Children.Add(Words("The mod adds no line to the game's menus. An entry of \"attachments\" in mod.json adds one at the city gate, the "
-                + "city square, the main street, the inn, the church or a village's square (docs/MODS.md, \"Attachments\").", 12, WorkshopTheme.Muted));
+            body.Children.Add(Words(NoLinesWords, 12, WorkshopTheme.Muted));
+            body.Children.Add(AddWayButton("Add a line…", "Adds a line to one of the game's menus that leads to one of the mod's cards."));
             return Panel("Lines on the game's menus", body);
         }
         body.Children.Add(Words("Each line comes after the card's own lines; at most 3 mods' lines fit on one card. Choosing it moves on to the mod's "
@@ -54,9 +54,10 @@ internal sealed partial class RecordsView
         }
         foreach (var note in read.Notes)
         {
-            body.Children.Add(Words(note, 11.5, WorkshopTheme.Bad));
+            body.Children.Add(Words(PlainNotes.Of(note), 11.5, WorkshopTheme.Bad));
         }
         body.Children.Add(Row(Words("Try in", 12.5), city));
+        body.Children.Add(AddWayButton("Add a line…", "Adds one more line to one of the game's menus that leads to one of the mod's cards."));
         return Panel("Lines on the game's menus", body);
     }
 

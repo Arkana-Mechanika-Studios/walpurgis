@@ -199,7 +199,7 @@ internal static class ModCardCheck
                     {
                         if (!option.Condition.Tests.OfType<CardTest.Has>().Any(h => h.Code == take.Code))
                         {
-                            notes.Add(new RecordFinding(ModFolders.ManifestName, $"{where}, option {i + 1}",
+                            notes.Add(new RecordFinding(ModFolders.ManifestName, $"{where}, choice {i + 1}",
                                 $"takes {Item(take.Code)} but no \"has\" in its \"if\" asks for it: it can be chosen without the item, and nothing is taken"));
                         }
                     }
@@ -547,7 +547,7 @@ internal static class ModCardCheck
                 yield return (where, page.Effects, page.If ?? CardCondition.None, page.Test);
                 foreach (var (option, i) in page.Options.Select((o, i) => (o, i)))
                 {
-                    yield return ($"{where}, option {i + 1}", option.Effects, option.Condition, option.Test);
+                    yield return ($"{where}, choice {i + 1}", option.Effects, option.Condition, option.Test);
                 }
             }
         }

@@ -85,7 +85,7 @@ internal sealed partial class RecordsProject
     /// Puts an edit of the story parts in place (<see cref="StoryWays"/>): one step of the history, under the edit's label. Returns
     /// why it was refused (nothing changes), or null.
     /// </summary>
-    public string? EditStory(Func<JsonObject, StoryEdit> edit)
+    public string? EditStory(Func<JsonObject, StoryEdit> edit, int? followCard = null)
     {
         var done = edit(_story);
         if (done.Story is not { } story)
@@ -93,6 +93,13 @@ internal sealed partial class RecordsProject
             return done.Refused;
         }
         _story = story;
+        // the card's saved-game place follows its way in in the same step (trip 6: a card reached from the gate saved as the map)
+        if (followCard is int number && _cards.FindIndex(c => ModCard.Of(c).Number == number) is >= 0 and var at
+            && StoryWays.SavesAsFollowing(_story, number, ModCard.Of(_cards[at]).SavesAs) is int follows
+            && CardEdits.SetSavesAs(_cards[at], follows).Card is { } followed)
+        {
+            _cards[at] = followed;
+        }
         Recorded(done.Label);
         return null;
     }
@@ -223,6 +230,15 @@ internal sealed partial class RecordsProject
             return null;
         }
     }
+
+    /// <summary>The texts of the mod's cards and lines still holding the editor's placeholder words (Check lists them, Pack asks about them).</summary>
+    public IReadOnlyList<PlaceholderFound> PlaceholdersLeft() => Placeholders.In(ModCardList, _story);
+
+    /// <summary>The pages whose title cannot be a text key (a space or a sign), so their text cannot be translated (Check says each).</summary>
+    public IReadOnlyList<PlaceholderFound> UnsafeTitles() => Placeholders.UnsafeTitles(ModCardList);
+
+    /// <summary>The "Give an item" and "Take an item" effects of the mod's cards with no item chosen yet (Check names them).</summary>
+    public IReadOnlyList<PlaceholderFound> UnchosenItems() => Placeholders.UnchosenItems(ModCardList);
 
     /// <summary>The game's check of the cards as the editor holds them (each problem with its card and page).</summary>
     public IReadOnlyList<CardProblem> CheckCards() => ModCards.Check(Folder, Id, Manifest(), _cards);

@@ -252,7 +252,7 @@ internal sealed class ScenarioWindow : Window
         var program = WorkshopApp.GameProgram;
         if (StartProcessForTests is null && !File.Exists(program))
         {
-            _status.Text = $"The game's program is not beside the Workshop ({program}).";
+            _status.Text = $"The game's program was looked for at {program} and is not there: it belongs in the game's folder, the one the Workshop folder is in.";
             return false;
         }
         // a game older than the Workshop needs refuses --scenario and quits without a word: said here instead, as the Start page

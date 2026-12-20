@@ -27,6 +27,13 @@ internal sealed partial class CardEditorView
     /// <summary>The choice <paramref name="option"/> of the page shown is open (the tests).</summary>
     internal bool ChoiceOpen(string page, int option) => _openChoices.Contains(ChoiceKey(page, option));
 
+    /// <summary>Opens choice <paramref name="option"/> of page <paramref name="page"/> in the drawer, as a click on its header does (the tests and the guide's pictures).</summary>
+    internal void OpenChoice(string page, int option)
+    {
+        _openChoices.Add(ChoiceKey(page, option));
+        ShowPage(page);
+    }
+
     private static string ChoiceKey(string page, int option) => page + ":" + Num(option);
 
     // the drawer of the page shown
@@ -148,6 +155,9 @@ internal sealed partial class CardEditorView
         return new DockPanel { Children = { Right(close), title } };
     }
 
+    // what "Make it safe" does now (set while the title typed is one a text key cannot hold)
+    private Action? _makeSafe;
+
     // the page's name: the title of its box, and the word the ways that lead here and the translations use
     private Control NameField(ModPage page)
     {
@@ -169,7 +179,37 @@ internal sealed partial class CardEditorView
             }
         };
         box.LostFocus += (_, _) => Rename();
-        return Section("Title (for you only)", box, "The page's name in the card, shown as the title of its box. Only the Workshop shows it to you; the player never sees it. Letters, digits, - and _.");
+        // as you type: a space or a sign a translation's key cannot hold is said at once, with the title it can be (one click)
+        var hint = new TextBlock { FontSize = 12, Foreground = B(WorkshopTheme.Warn), TextWrapping = TextWrapping.Wrap };
+        var safe = Small("Make it safe", "Replaces the title with the nearest one a translation can use: letters, digits, - and _.", () => { });
+        var hintRow = new StackPanel { Spacing = 4, IsVisible = false, Children = { hint, safe } };
+        void Warn()
+        {
+            var typed = (box.Text ?? "").Trim();
+            var unsafeTitle = typed.Length > 0 && !CardEdits.ValidId(typed);
+            hintRow.IsVisible = unsafeTitle;
+            if (unsafeTitle && _card is int number && _project.CardJson.FirstOrDefault(c => ModCard.Of(c).Number == number) is { } json)
+            {
+                var made = CardEdits.SafeId(json, typed);
+                hint.Text = $"A space or a sign like this one cannot be translated: a translation's keys are made from the title. “{made}” can.";
+                safe.Content = new TextBlock { Text = $"Make it safe: {made}" };
+                _makeSafe = () =>
+                {
+                    box.Text = made;
+                    Rename();
+                };
+            }
+        }
+        safe.Click += (_, _) => _makeSafe?.Invoke();
+        box.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == TextBox.TextProperty)
+            {
+                Warn();
+            }
+        };
+        Warn();
+        return Section("Title (for you only)", new StackPanel { Spacing = 4, Children = { box, hintRow } }, "The page's name in the card, shown as the title of its box. Only the Workshop shows it to you; the player never sees it. Letters, digits, - and _.");
     }
 
     // the page drawn as the game draws it (filled by RefreshPreview)

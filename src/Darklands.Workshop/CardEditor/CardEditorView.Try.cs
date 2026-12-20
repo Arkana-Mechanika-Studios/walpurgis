@@ -39,12 +39,65 @@ internal sealed partial class CardEditorView
     /// <summary>The Try panel is open (the tests).</summary>
     internal bool Trying => _trying;
 
-    /// <summary>The page's Try, for the toolbar's "Try in the game ▾" on the card editor, or null when no page is shown.</summary>
-    /// <summary>A page is shown, so the toolbar's "Try in the game ▾" has its Try.</summary>
-    internal bool HasTry => Current is { } card && _page is not null && card.Page(_page) is not null;
+    /// <summary>
+    /// The toolbar's "Try in the game ▾" has a Try here: on a card's board, the page open (else the card's first page); on the story map,
+    /// a card of the modder's choice (trip 12: it was greyed on the map and until a page was open).
+    /// </summary>
+    internal bool HasTry => _map ? _project.ModCardList.Any(c => c.Pages.Count > 0) : TryTarget() is not null;
 
+    /// <summary>
+    /// Why the toolbar's Try is greyed here, in a sentence for its tip (the mod has no card to try yet), or null when it is not.
+    /// </summary>
+    internal string? TryWhyNot => HasTry ? null
+        : "The mod has no card to try yet: press New card on this page, and Try starts the game on it, where you choose.";
+
+    /// <summary>The page's Try, for the toolbar's "Try in the game ▾" on the card editor, or null when none applies.</summary>
     internal Control? TryContent() =>
-        Current is { } card && _page is not null && card.Page(_page) is { } page ? TryPanel(card, page) : null;
+        _map ? MapTry() : TryTarget() is { } target ? TryPanel(target.Card, target.Page) : null;
+
+    // the card and page the Try starts on from a card's board: the page open in the drawer, else the card's first page
+    private (ModCard Card, ModPage Page)? TryTarget() =>
+        Current is { } card && (_page is not null ? card.Page(_page) : card.Pages.FirstOrDefault()) is { } page ? (card, page) : null;
+
+    // the card the toolbar's Try starts on the story map (kept while the editor is open)
+    private int? _mapTryCard;
+
+    // the Try of the story map: a card chosen from a list, then that card's Try panel at its first page
+    private Control? MapTry()
+    {
+        var cards = _project.ModCardList.Where(c => c.Pages.Count > 0).ToList();
+        if (cards.Count == 0)
+        {
+            return null;
+        }
+        if (cards.All(c => c.Number != _mapTryCard))
+        {
+            _mapTryCard = cards[0].Number;
+        }
+        var holder = new ContentControl();
+        void Fill()
+        {
+            var card = cards.First(c => c.Number == _mapTryCard);
+            holder.Content = TryPanel(card, card.Pages[0]);
+        }
+        var list = new ComboBox
+        {
+            ItemsSource = cards.Select(c => $"{c.Display(40)} (card {Num(c.Number)})").ToList(),
+            SelectedIndex = cards.FindIndex(c => c.Number == _mapTryCard),
+            MinWidth = 260,
+        };
+        ToolTip.SetTip(list, "The card the Try starts the game on, at its first page. Open a card to try it from another page.");
+        list.SelectionChanged += (_, _) =>
+        {
+            if (list.SelectedIndex >= 0)
+            {
+                _mapTryCard = cards[list.SelectedIndex].Number;
+                Fill();
+            }
+        };
+        Fill();
+        return new StackPanel { Spacing = 10, Children = { TryRow("Try the card", list), holder } };
+    }
 
     /// <summary>Opens or closes the Try panel (the tests).</summary>
     internal void ShowTry(bool open)
@@ -365,13 +418,15 @@ internal sealed partial class CardEditorView
             chip.Margin = new Thickness(0, 0, 4, 4);
             row.Children.Add(chip);
         }
-        var list = new ComboBox { ItemsSource = options.Select(o => o.Words).ToList(), MinWidth = 180, MaxDropDownHeight = 420, PlaceholderText = verb == "Give" ? "an item…" : "a saint…" };
+        // the list is searchable and starts with the mod's own things (trip 7); the button adds what was chosen in it
+        var chosen = "";
+        var list = new SearchPick(options, "", verb == "Give" ? "Choose an item…" : "Choose a saint…", value => chosen = value);
         ToolTip.SetTip(list, tip);
         var add = Small(verb, tip, () =>
         {
-            if (list.SelectedIndex >= 0 && !picked.Contains(options[list.SelectedIndex].Value))
+            if (chosen.Length > 0 && !picked.Contains(chosen))
             {
-                picked.Add(options[list.SelectedIndex].Value);
+                picked.Add(chosen);
                 Refresh();
             }
         });

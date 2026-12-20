@@ -27,7 +27,7 @@ internal sealed partial class RecordsProject
     public (NewSaint? Saint, string? Refused) AddNewSaint(string name, int baseSaint)
     {
         name = name.Trim();
-        var plain = new string([.. name.ToLowerInvariant().Select(ch => char.IsAsciiLetterLower(ch) || char.IsAsciiDigit(ch) ? ch : '-')]);
+        var plain = new string([.. name.ToLowerInvariant().Where(ch => ch is not ('\'' or '’')).Select(ch => char.IsAsciiLetterLower(ch) || char.IsAsciiDigit(ch) ? ch : '-')]);
         plain = string.Join('-', plain.Split('-', StringSplitOptions.RemoveEmptyEntries));
         if (plain.Length == 0 || !char.IsAsciiLetterLower(plain[0]))
         {

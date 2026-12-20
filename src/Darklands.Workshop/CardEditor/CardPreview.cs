@@ -50,7 +50,7 @@ internal sealed class CardPreview(string gameFolder)
             //   options of one text, each for its own case, looked like a mistake)
             if (page?.Options.Count(o => !o.Condition.IsNone) is > 0 and var conditional)
             {
-                words += $" Every option is shown here; in the game an option whose condition fails is left out, or greyed when only the money is lacking ({conditional} of them have a condition).";
+                words += $" Every choice is shown here; in the game a choice whose condition fails is left out, or greyed when only the money is lacking ({conditional} of them have a condition).";
             }
             if (card.PictureFile is { } own && OwnPicture(own) is { } small)
             {

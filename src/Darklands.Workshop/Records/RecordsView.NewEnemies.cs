@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Darklands.Content.Records;
+using Darklands.Workshop.Shell;
 using static Darklands.Workshop.CardsPage.CardsUi;
 
 namespace Darklands.Workshop.RecordsPage;
@@ -186,6 +187,7 @@ internal sealed partial class RecordsView
             var box = new TextBox { Text = own?.ToString(CultureInfo.InvariantCulture) ?? "", Width = 100, Padding = new Thickness(6, 2), Watermark = field.Spot!.Show(standing) };
             ToolTip.SetTip(box, "Press Enter; empty: " + (everySheet is null ? "the base's" : "the value of every sheet"));
             var last = box.Text;
+            var cue = EnterCue.Attach(box, () => last);
             void Apply()
             {
                 if (box.Text == last)
@@ -201,6 +203,7 @@ internal sealed partial class RecordsView
                 last = box.Text;
                 why.Text = "";
                 box.BorderBrush = B(WorkshopTheme.Accent);
+                cue();
             }
             box.AddHandler(KeyDownEvent, (_, e) =>
             {

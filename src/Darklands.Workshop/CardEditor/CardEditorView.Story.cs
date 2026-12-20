@@ -110,7 +110,7 @@ internal sealed partial class CardEditorView
         {
             var places = WayIn.All.Select(w => (Group: "", Key: w.Name, Words: Capital(CardWords.WayWords(w.Name)))).ToList();
             var addLine = AddMenuButton("A line on a menu", "Adds a line to one of the game's menus (the city gate, the inn …) that leads to this card.", places,
-                at => EditStory(s => StoryWays.AddLine(s, card.Number, at)));
+                at => AddLine(card.Number, at));
             var addEncounter = Small("+ Met on the road", "Makes the party meet this card on the travel map (on roads by day, weight 1, to change).",
                 () => EditStory(s => StoryWays.AddEncounter(s, card.Number)));
             body.Children.Add(new WrapPanel { Orientation = Orientation.Horizontal, Children = { Spaced(addLine), Spaced(addEncounter) } });
@@ -119,9 +119,15 @@ internal sealed partial class CardEditorView
     }
 
     // an edit of the mod's lines, encounters, state or quests: one step of the history
+    /// <summary>Adds a line on the game's menu <paramref name="at"/> that leads to card <paramref name="card"/>: the button's own path, so the card's saved-game place follows it.</summary>
+    private string? AddLine(int card, string at) => EditStory(s => StoryWays.AddLine(s, card, at));
+
+    /// <summary>What the "A line on a menu" button does for the open card (the tests).</summary>
+    internal string? AddLineForTests(string at) => AddLine(Current!.Number, at);
+
     private string? EditStory(Func<JsonObject, StoryEdit> edit)
     {
-        _refused = _project.EditStory(edit);
+        _refused = _project.EditStory(edit, Current?.Number);
         Changed?.Invoke();
         Refresh();
         return _refused;

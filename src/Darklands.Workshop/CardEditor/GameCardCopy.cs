@@ -52,7 +52,7 @@ internal static class GameCardCopy
                     led += to is null ? 0 : 1;
                     options.Add(new JsonObject
                     {
-                        ["text"] = "...option " + N(i + 1) + OptionWords,
+                        ["text"] = "...choice " + N(i + 1) + OptionWords,
                         ["next"] = to is int t ? t : "previous",
                     });
                 }
@@ -80,8 +80,8 @@ internal static class GameCardCopy
         }
         copy["pages"] = pages;
         var said = $"Copied the shape of the game's card {N(card.Number)} into card {N(number)}: {N(pages.Count)} page{(pages.Count == 1 ? "" : "s")}"
-            + (menus > 0 ? " and their options" : "") + ", each with words of yours to write (the game's own words are not copied)."
-            + (led > 0 ? $" {N(led)} option{(led == 1 ? " leads" : "s lead")} where the game's does." : menus > 0 ? " Choose where each option leads: they lead back where the party came from for now." : "")
+            + (menus > 0 ? " and their choices" : "") + ", each with words of yours to write (the game's own words are not copied)."
+            + (led > 0 ? $" {N(led)} choice{(led == 1 ? " leads" : "s lead")} where the game's does." : menus > 0 ? " Choose where each choice leads: they lead back where the party came from for now." : "")
             + (blocks.Count > 1 ? " The pages lead back where the party came from: link them as your card needs." : "");
         return (copy, said);
     }
@@ -95,7 +95,8 @@ internal static class GameCardCopy
 
     /// <summary>A text still the copy's placeholder (the editor asks for words of the modder's own).</summary>
     public static bool IsPlaceholder(string? text) =>
-        text is not null && (text.StartsWith(PageWords, StringComparison.Ordinal) || text.StartsWith("...option ", StringComparison.Ordinal) && text.EndsWith(OptionWords, StringComparison.Ordinal));
+        text is not null && (text.StartsWith(PageWords, StringComparison.Ordinal) || (text.StartsWith("...choice ", StringComparison.Ordinal) || text.StartsWith("...option ", StringComparison.Ordinal)) && text.EndsWith(OptionWords, StringComparison.Ordinal)
+            || text == CardEdits.OlderPlaceholderOption);
 
     private static string N(int n) => n.ToString(CultureInfo.InvariantCulture);
 }

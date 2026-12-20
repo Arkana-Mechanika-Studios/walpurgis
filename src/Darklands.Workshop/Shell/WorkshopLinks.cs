@@ -1,0 +1,25 @@
+namespace Darklands.Workshop.Shell;
+
+/// <summary>
+/// The web pages the Workshop's help buttons open ("Modding guide" in the … menu, the card editor's "Show me how"). They point at the
+/// Workshop guide (docs/workshop, written for the storyboard editor), not at docs/MODS.md, which is the format's reference and
+/// describes the older editor. Kept in one place so a page that moves is changed once.
+/// </summary>
+// Not in the original: the Workshop's help links.
+internal static class WorkshopLinks
+{
+    /// <summary>The Workshop guide's front page, as published on the repository's master branch.</summary>
+    public const string Guide = Darklands.Platform.ProjectLinks.Repository + "/blob/master/docs/workshop/README.md";
+
+    /// <summary>The guide's chapter on a card's storyboard (what the card editor's "Show me how" opens).</summary>
+    public const string StoryboardGuide = Darklands.Platform.ProjectLinks.Repository + "/blob/master/docs/workshop/05-storyboard.md";
+
+    /// <summary>The guide's chapter on the Story map (what the map's own help opens).</summary>
+    public const string StoryMapGuide = Darklands.Platform.ProjectLinks.Repository + "/blob/master/docs/workshop/04-story-map.md";
+
+    /// <summary>The format's reference for a mod's encounters on the road, which the road page's help opens.</summary>
+    public const string EncountersReference = Darklands.Platform.ProjectLinks.Repository + "/blob/master/docs/MODS.md#encounters";
+
+    /// <summary>The format's reference for a mod's lines on the game's menus (attachments).</summary>
+    public const string LinesReference = Darklands.Platform.ProjectLinks.Repository + "/blob/master/docs/MODS.md#attachments";
+}

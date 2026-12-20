@@ -30,7 +30,10 @@ internal static class CardEdits
     public const string PlaceholderText = "Write what the party sees here.";
 
     /// <summary>The words a new option starts with.</summary>
-    public const string PlaceholderOption = "...write the option here.";
+    public const string PlaceholderOption = "...write the choice here.";
+
+    /// <summary>The words a new choice started with before the Workshop said "choice" everywhere: still a placeholder wherever a mod holds it.</summary>
+    public const string OlderPlaceholderOption = "...write the option here.";
 
     /// <summary>The most options a page may have (the game reads 1 to 20).</summary>
     public const int MostOptions = 20;
@@ -194,7 +197,7 @@ internal static class CardEdits
     {
         if (PageOf(card, page) is null || option is int o && OptionOf(card, page, o) is null)
         {
-            return CardEdit.No("The card has no such page or option.");
+            return CardEdit.No("The card has no such page or choice.");
         }
         return Changed(card, label, c =>
         {
@@ -218,9 +221,9 @@ internal static class CardEdits
     {
         if (OptionOf(card, page, option) is null)
         {
-            return CardEdit.No("The page has no such option.");
+            return CardEdit.No("The page has no such choice.");
         }
-        var label = $"{(on ? "Test added to" : "Test taken out of")} option {(option + 1).ToString(CultureInfo.InvariantCulture)} of page “{IdOf(card, page)}”";
+        var label = $"{(on ? "Test added to" : "Test taken out of")} choice {(option + 1).ToString(CultureInfo.InvariantCulture)} of page “{IdOf(card, page)}”";
         return Changed(card, label, c =>
         {
             var o = (JsonObject)((JsonArray)PagesOf(c)[page]!["options"]!)[option]!;
@@ -267,7 +270,7 @@ internal static class CardEdits
     public static readonly IReadOnlyList<(string Kind, string Words, string Tip)> PageKinds =
     [
         ("text", "Text", "A page of text: the player reads it, then the card goes on."),
-        ("options", "Options", "A page of text with options to pick from."),
+        ("options", "Choices", "A page of text with choices to pick from."),
         ("if", "If…", "A page that asks a condition, no text: one way if it holds, else the other."),
         ("chance", "Chance", "A roll of the dice, no text: one way by chance, else the other."),
         ("test", "Test", "A skill or attribute test, no text: one way if it passes, else the other."),
@@ -306,9 +309,9 @@ internal static class CardEdits
         var count = (PageOf(card, page)?["options"] as JsonArray)?.Count ?? 0;
         if (option < 0 || option >= count || to < 0 || to >= count || to == option)
         {
-            return CardEdit.No("The option is already there.");
+            return CardEdit.No("The choice is already there.");
         }
-        return Changed(card, $"Moved option {(option + 1).ToString(CultureInfo.InvariantCulture)} of page “{IdOf(card, page)}” to place {(to + 1).ToString(CultureInfo.InvariantCulture)}",
+        return Changed(card, $"Moved choice {(option + 1).ToString(CultureInfo.InvariantCulture)} of page “{IdOf(card, page)}” to place {(to + 1).ToString(CultureInfo.InvariantCulture)}",
             c => Move((JsonArray)PagesOf(c)[page]!["options"]!, option, to));
     }
 
@@ -322,7 +325,7 @@ internal static class CardEdits
         }
         if (PageOf(card, page) is not { } p || !(p.ContainsKey("text") || !Asks(p)))
         {
-            return CardEdit.No("Only a page of text or with options has a text.");
+            return CardEdit.No("Only a page of text or with choices has a text.");
         }
         return Changed(card, $"Text of page “{IdOf(card, page)}”", c => PagesOf(c)[page]!["text"] = text);
     }
@@ -374,6 +377,31 @@ internal static class CardEdits
         });
     }
 
+    /// <summary>
+    /// The nearest id a page title can have so it can be translated: each run of signs a key cannot hold (a space, an apostrophe …)
+    /// becomes one -, lower case, at most 40 characters, and one the card does not have yet (-2, -3 … added when it does).
+    /// </summary>
+    /// <param name="card">The card the page is in.</param>
+    /// <param name="title">The title as typed (“No room”).</param>
+    public static string SafeId(JsonObject card, string title)
+    {
+        var made = new System.Text.StringBuilder();
+        foreach (var ch in title.Replace("'", "").Replace("’", ""))
+        {
+            made.Append(char.IsAsciiLetterOrDigit(ch) || ch is '_' ? char.ToLowerInvariant(ch) : '-');
+        }
+        var id = string.Join('-', made.ToString().Split('-', StringSplitOptions.RemoveEmptyEntries));
+        id = id.Length == 0 ? "page" : id.Length > 40 ? id[..40].TrimEnd('-') : id;
+        var free = id;
+        var pages = ModCard.Of(card);
+        for (var n = 2; pages.Page(free) is not null || free is "previous" or "original"; n++)
+        {
+            var tail = "-" + n.ToString(CultureInfo.InvariantCulture);
+            free = (id.Length + tail.Length > 40 ? id[..(40 - tail.Length)] : id) + tail;
+        }
+        return free;
+    }
+
     /// <summary>A page id the game and the translations read: letters, digits, - and _.</summary>
     public static bool ValidId(string id) => id.Length is > 0 and <= 40 && id.All(ch => char.IsAsciiLetterOrDigit(ch) || ch is '-' or '_');
 
@@ -390,7 +418,7 @@ internal static class CardEdits
         var holder = option is int o ? (p["options"] as JsonArray)?.ElementAtOrDefault(o) as JsonObject : p;
         if (holder is null)
         {
-            return CardEdit.No("The page has no such option.");
+            return CardEdit.No("The page has no such choice.");
         }
         if (!(option is null ? ModCard.PageExitFields : ModCard.OptionExitFields).Contains(field))
         {
@@ -413,7 +441,7 @@ internal static class CardEdits
         {
             return CardEdit.No($"The game has no card {target.Card.ToString(CultureInfo.InvariantCulture)} to lead to (docs/modding/CARD-NUMBERS.md lists them).");
         }
-        var where = option is int n ? $"option {(n + 1).ToString(CultureInfo.InvariantCulture)} of page “{IdOf(card, page)}”" : $"page “{IdOf(card, page)}”";
+        var where = option is int n ? $"choice {(n + 1).ToString(CultureInfo.InvariantCulture)} of page “{IdOf(card, page)}”" : $"page “{IdOf(card, page)}”";
         return Changed(card, $"Where {where} leads ({field})", c =>
         {
             var to = option is int i ? (JsonObject)((JsonArray)PagesOf(c)[page]!["options"]!)[i]! : (JsonObject)PagesOf(c)[page]!;
@@ -504,13 +532,13 @@ internal static class CardEdits
     {
         if (PageOf(card, page) is not { } p || Asks(p))
         {
-            return CardEdit.No("Only a page of text or with options has options.");
+            return CardEdit.No("Only a page of text or with choices has choices.");
         }
         if (p["options"] is JsonArray { Count: >= MostOptions })
         {
-            return CardEdit.No($"A page has at most {MostOptions} options.");
+            return CardEdit.No($"A page has at most {MostOptions} choices.");
         }
-        return Changed(card, $"Added an option to page “{IdOf(card, page)}”", c =>
+        return Changed(card, $"Added a choice to page “{IdOf(card, page)}”", c =>
         {
             var to = (JsonObject)PagesOf(c)[page]!;
             if (to["options"] is not JsonArray options)
@@ -536,7 +564,7 @@ internal static class CardEdits
     {
         if (text.Contains('\n', StringComparison.Ordinal))
         {
-            return CardEdit.No("An option is one line: no line breaks.");
+            return CardEdit.No("A choice is one line: no line breaks.");
         }
         if (TextProblem(text) is { } problem)
         {
@@ -544,9 +572,9 @@ internal static class CardEdits
         }
         if (OptionOf(card, page, option) is null)
         {
-            return CardEdit.No("The page has no such option.");
+            return CardEdit.No("The page has no such choice.");
         }
-        return Changed(card, $"Option {(option + 1).ToString(CultureInfo.InvariantCulture)} of page “{IdOf(card, page)}”",
+        return Changed(card, $"Choice {(option + 1).ToString(CultureInfo.InvariantCulture)} of page “{IdOf(card, page)}”",
             c => ((JsonObject)((JsonArray)PagesOf(c)[page]!["options"]!)[option]!)["text"] = text);
     }
 
@@ -558,14 +586,14 @@ internal static class CardEdits
     {
         if (PageOf(card, page)?["options"] is not JsonArray options || option < 0 || option >= options.Count)
         {
-            return CardEdit.No("The page has no such option.");
+            return CardEdit.No("The page has no such choice.");
         }
         var left = options.Where((_, i) => i != option).OfType<JsonObject>().ToList();
         if (left.Count > 0 && left.All(o => o.ContainsKey("if")))
         {
-            return CardEdit.No("Every option left would have an “if”: keep at least one the party can always choose.");
+            return CardEdit.No("Every choice left would have an “if”: keep at least one the party can always choose.");
         }
-        return Changed(card, $"Removed option {(option + 1).ToString(CultureInfo.InvariantCulture)} of page “{IdOf(card, page)}”", c =>
+        return Changed(card, $"Removed choice {(option + 1).ToString(CultureInfo.InvariantCulture)} of page “{IdOf(card, page)}”", c =>
         {
             var to = (JsonObject)PagesOf(c)[page]!;
             var list = (JsonArray)to["options"]!;
@@ -586,9 +614,9 @@ internal static class CardEdits
         var to = option + by;
         if (option < 0 || option >= count || to < 0 || to >= count)
         {
-            return CardEdit.No(by < 0 ? "The option is already the first." : "The option is already the last.");
+            return CardEdit.No(by < 0 ? "The choice is already the first." : "The choice is already the last.");
         }
-        return Changed(card, $"Moved option {(option + 1).ToString(CultureInfo.InvariantCulture)} of page “{IdOf(card, page)}” {(by < 0 ? "up" : "down")}",
+        return Changed(card, $"Moved choice {(option + 1).ToString(CultureInfo.InvariantCulture)} of page “{IdOf(card, page)}” {(by < 0 ? "up" : "down")}",
             c => Move((JsonArray)PagesOf(c)[page]!["options"]!, option, to));
     }
 

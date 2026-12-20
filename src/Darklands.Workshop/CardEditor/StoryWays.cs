@@ -49,6 +49,54 @@ internal static class StoryWays
     private static List<(int, JsonObject)> Of(JsonObject story, string key, int card) =>
         [.. (story[key] as JsonArray ?? []).Select((e, i) => (i, e as JsonObject)).Where(p => p.Item2 is not null && CardPhrases.Int(p.Item2["card"]) == card).Select(p => (p.i, p.Item2!))];
 
+    /// <summary>The words a new line on a game's menu starts with, until the modder writes theirs (Check names a line still holding them).</summary>
+    public const string PlaceholderLine = "...write the line here.";
+
+    /// <summary>
+    /// The card a saved game should record for card <paramref name="card"/> once its ways in are as <paramref name="story"/> says, or
+    /// null to leave it as it is (trip 6 of the guide's writer: a card reached from the city gate was saved as the travel map, so a game
+    /// saved there and loaded without the mod woke on the map). The way in the player finds the card by decides it: its first line on a
+    /// menu gives that place's card (by night, the night card), an encounter on the road gives the map. Only a place still at the
+    /// editor's default (the map, or a place's card) follows; a card the modder pointed elsewhere, or reached both ways, stays.
+    /// </summary>
+    public static int? SavesAsFollowing(JsonObject story, int card, int? current)
+    {
+        var lines = Lines(story, card);
+        var meetsOnRoad = Encounters(story, card).Count > 0;
+        var atDefault = current is null || current == CardWords.TravelMap || WayIn.All.Any(w => w.DayCard == current || w.NightCard == current);
+        var reachedBothWaysOrNeither = (lines.Count > 0) == meetsOnRoad;
+        if (!atDefault || reachedBothWaysOrNeither)
+        {
+            // pointed elsewhere by the modder, reached both ways, or not reached by either: leave it
+            return null;
+        }
+        if (meetsOnRoad)
+        {
+            return CardWords.TravelMap;
+        }
+        var first = lines[0].Line;
+        var way = WayIn.All.FirstOrDefault(w => w.Name == CardPhrases.Str(first["at"]));
+        int? wanted = way is null ? null : CardPhrases.Str(first["when"]) == "night" && way.NightCard is { } night ? night : way.DayCard;
+        return wanted == current ? null : wanted;
+    }
+
+    /// <summary>
+    /// What the card settings say under "Saved games" about why the place is the one it is, in one sentence: it follows the card's line
+    /// on a menu (the place the player came from) or its encounter (the map), or is the modder's own pick, or the card is not reached yet.
+    /// </summary>
+    public static string SavesFollowWords(JsonObject story, int card, int? savesAs)
+    {
+        if (SavesAsFollowing(story, card, savesAs) is not null || Lines(story, card).Count == 0 && Encounters(story, card).Count == 0)
+        {
+            return "Once the card has a line on a menu or an encounter, this follows it: the place the player came from.";
+        }
+        var way = Lines(story, card) is [var (_, line), ..] ? WayIn.All.FirstOrDefault(w => w.Name == CardPhrases.Str(line["at"])) : null;
+        var cameFrom = way is { } w && (w.DayCard == savesAs || w.NightCard == savesAs);
+        return cameFrom ? $"It follows the card's way in: the player comes from {CardWords.WayWords(way!.Name)}. Pick another place with Change… if you want."
+            : savesAs == CardWords.TravelMap && Encounters(story, card).Count > 0 ? "It follows the card's way in: the party is met on the travel map. Pick another place with Change… if you want."
+            : "This place was picked by hand and stays when the card's ways in change.";
+    }
+
     /// <summary>A line added at a way in (<c>cityGate</c> …) that leads to card <paramref name="card"/>, its words a placeholder to write.</summary>
     public static StoryEdit AddLine(JsonObject story, int card, string at)
     {
@@ -61,7 +109,7 @@ internal static class StoryWays
             return StoryEdit.No("Only a new card of the mod (366 and up) can be reached by a line of its own.");
         }
         return Changed(story, $"Line added at {CardWords.WayWords(at)} to card {N(card)}", s =>
-            List(s, "attachments").Add(new JsonObject { ["at"] = at, ["when"] = "day", ["card"] = card, ["text"] = "...write the line here." }));
+            List(s, "attachments").Add(new JsonObject { ["at"] = at, ["when"] = "day", ["card"] = card, ["text"] = PlaceholderLine }));
     }
 
     /// <summary>One field of line <paramref name="index"/> set: its way in, its time (<c>day</c>, <c>night</c>, <c>any</c>), its words.</summary>
@@ -256,11 +304,93 @@ internal static class StoryWays
             }
             quests[id] = new JsonObject
             {
-                ["title"] = "Write the quest's title.",
-                ["journal"] = new JsonObject { ["start"] = "Write what the journal says when the quest starts." },
+                ["title"] = PlaceholderQuestTitle,
+                ["journal"] = new JsonObject { ["start"] = PlaceholderJournal },
             };
         });
     }
+
+    /// <summary>A new quest's title until its maker writes one (Check and Pack say so while it stays).</summary>
+    public const string PlaceholderQuestTitle = "Write the quest's title.";
+
+    /// <summary>A new journal entry's words until its maker writes them.</summary>
+    public const string PlaceholderJournal = "Write what the journal says at this step.";
+
+    /// <summary>The first journal entry's words, written when a quest is made (kept as the older text, still a placeholder).</summary>
+    public const string PlaceholderJournalStart = "Write what the journal says when the quest starts.";
+
+    /// <summary>One journal entry of a quest: its name (what the cards move the journal on to) and the words the player's journal shows.</summary>
+    public sealed record JournalEntry(string Name, string Text);
+
+    /// <summary>A quest with its title and journal in full, as the Quests and state page edits them.</summary>
+    public sealed record QuestDetail(string Id, string Title, IReadOnlyList<JournalEntry> Entries);
+
+    /// <summary>The quests the mod declares with their titles and journal entries' words, in the file's order.</summary>
+    public static IReadOnlyList<QuestDetail> QuestDetails(JsonObject story) =>
+        [.. (story["quests"] as JsonObject ?? []).Select(q => new QuestDetail(q.Key, CardPhrases.Str(q.Value?["title"]) ?? "",
+            [.. (q.Value?["journal"] as JsonObject ?? []).Select(e => new JournalEntry(e.Key, CardPhrases.Str(e.Value) ?? ""))]))];
+
+    /// <summary>Whether <paramref name="text"/> is one of the words a new quest and its journal start with.</summary>
+    public static bool IsPlaceholderQuestText(string? text) =>
+        text is PlaceholderQuestTitle or PlaceholderJournal or PlaceholderJournalStart;
+
+    /// <summary>Quest <paramref name="id"/>'s title set to <paramref name="title"/> (one line, not empty).</summary>
+    public static StoryEdit SetQuestTitle(JsonObject story, string id, string title)
+    {
+        title = title.Trim();
+        if (title.Length == 0 || title.Contains('\n'))
+        {
+            return StoryEdit.No("A quest's title is a line of words: not empty, no line breaks.");
+        }
+        if (QuestOf(story, id) is null)
+        {
+            return StoryEdit.No($"The mod has no quest “{id}”.");
+        }
+        return Changed(story, $"Title of quest “{id}”", s => QuestOf(s, id)!["title"] = title);
+    }
+
+    /// <summary>The words of journal entry <paramref name="entry"/> of quest <paramref name="id"/> set to <paramref name="text"/> (not empty).</summary>
+    public static StoryEdit SetJournalText(JsonObject story, string id, string entry, string text)
+    {
+        text = text.Trim();
+        if (text.Length == 0)
+        {
+            return StoryEdit.No("A journal entry has words: write what the player's journal shows.");
+        }
+        if ((QuestOf(story, id)?["journal"] as JsonObject)?.ContainsKey(entry) != true)
+        {
+            return StoryEdit.No($"The quest “{id}” has no journal entry “{entry}”.");
+        }
+        return Changed(story, $"Journal entry “{entry}” of quest “{id}”", s => ((JsonObject)QuestOf(s, id)!["journal"]!)[entry] = text);
+    }
+
+    /// <summary>A journal entry added at the end of quest <paramref name="id"/> (named step2, step3 …), with the words still to write.</summary>
+    public static StoryEdit AddJournalEntry(JsonObject story, string id)
+    {
+        if (QuestOf(story, id) is not { } quest)
+        {
+            return StoryEdit.No($"The mod has no quest “{id}”.");
+        }
+        var journal = quest["journal"] as JsonObject ?? [];
+        var number = journal.Count + 1;
+        while (journal.ContainsKey("step" + N(number)))
+        {
+            number++;
+        }
+        var name = "step" + N(number);
+        return Changed(story, $"Journal entry “{name}” added to quest “{id}”", s =>
+        {
+            var q = QuestOf(s, id)!;
+            if (q["journal"] is not JsonObject list)
+            {
+                list = [];
+                q["journal"] = list;
+            }
+            list[name] = PlaceholderJournal;
+        });
+    }
+
+    private static JsonObject? QuestOf(JsonObject story, string id) => (story["quests"] as JsonObject)?[id] as JsonObject;
 
     /// <summary>The values the mod declares, as the phrases name them.</summary>
     public static IReadOnlyList<StateName> State(JsonObject story) =>

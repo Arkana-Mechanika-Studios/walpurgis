@@ -285,7 +285,7 @@ internal sealed class MediaView : UserControl
                 {
                     Words(_kind == MediaKind.Pictures
                         ? "Open a mod (Open mod…) to see its pictures as the game will show them, import new ones and check them. A card names its picture in mod.json as \"picture\": \"mod:<id>/pictures/<file>.png\"; 1280x800 (four times 320x200) is the advised size, and the party column covers its left 240 pixels (60 of 320)."
-                        : "Open a mod (Open mod…) to see its music and sounds, import new ones and check them. A card names its music in mod.json as \"music\": \"mod:<id>/sound/<file>.ogg\", and a page or option plays a sound once with \"do\": { \"sound\": \"mod:<id>/sound/<file>.ogg\" }.",
+                        : "Open a mod (Open mod…) to see its music and sounds, import new ones and check them. A card names its music in mod.json as \"music\": \"mod:<id>/sound/<file>.ogg\", and a page or choice plays a sound once with \"do\": { \"sound\": \"mod:<id>/sound/<file>.ogg\" }.",
                         12.5, WorkshopTheme.Muted),
                 },
             };
@@ -387,7 +387,7 @@ internal sealed class MediaView : UserControl
         page.Children.Add(CopyLine(music, "As a card's music (it plays while the card shows):"));
         if (ModFileNames.SoundExtensions.Contains(Path.GetExtension(sound.Path).ToLowerInvariant()))
         {
-            page.Children.Add(CopyLine(effect, "Once, when a page shows or an option is chosen (in its \"do\"):"));
+            page.Children.Add(CopyLine(effect, "Once, when a page shows or a choice is picked (in its \"do\"):"));
         }
         page.Children.Add(Findings(media.CheckSound(sound)));
         return page;

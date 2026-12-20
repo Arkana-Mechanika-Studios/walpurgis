@@ -156,7 +156,7 @@ public sealed class ModCardCheckTests
             var mod = ModFolder.From(ModFolders.Read(folder));
             Assert.Empty(mod.Problems);
             var notes = ModCardCheck.Notes(mod, "test-mod", folder).Select(n => n.ToString()).ToList();
-            Assert.Contains(notes, n => n.Contains("card 366, page \"p\", option 1: takes item:58 but no \"has\"", StringComparison.Ordinal));
+            Assert.Contains(notes, n => n.Contains("card 366, page \"p\", choice 1: takes item:58 but no \"has\"", StringComparison.Ordinal));
             Assert.Contains(notes, n => n.Contains("page \"two words\"", StringComparison.Ordinal) && n.Contains("cannot be translated", StringComparison.Ordinal));
             // a fame loss follows the original's bug under the Original preset; a chance that never changes is kept in 1..99
             Assert.Contains(notes, n => n.Contains("page \"two words\": a fame loss uses the game's fame-cost rule: under the Original preset it follows the original's bug", StringComparison.Ordinal));
@@ -196,20 +196,20 @@ public sealed class ModCardCheckTests
                 Assert.Empty(window.RunCheck());
                 // the ids with their names from the player's files (only shown: the mod holds the numbers)
                 var item = GameData.For(files).World.Items.Items[58].Name;
-                Assert.Contains(window.Status, l => l.Contains($"option 1: gives item:58 ({item}) to leader", StringComparison.Ordinal));
-                Assert.Contains(window.Status, l => l.Contains($"option 4: asks whether anyone has item:58 ({item})", StringComparison.Ordinal));
+                Assert.Contains(window.Status, l => l.Contains($"choice 1: gives item:58 ({item}) to leader", StringComparison.Ordinal));
+                Assert.Contains(window.Status, l => l.Contains($"choice 4: asks whether anyone has item:58 ({item})", StringComparison.Ordinal));
                 // the shrine's own saint (1.3 R5b), named by its id and the mod's name for it
                 Assert.Contains(window.Status, l => l.Contains("page \"saint\": teaches wayside-shrine:travellers-patron (St. Wayfarer) to leader", StringComparison.Ordinal));
                 Assert.Contains(window.Status, l => l.Contains("page \"light\": the opposite: asks whether leader knows wayside-shrine:travellers-patron (St. Wayfarer)", StringComparison.Ordinal));
                 // the blessing (1.3 V2 + V3): the prayer's Religion test and the standing it raises
-                Assert.Contains(window.Status, l => l.Contains("option 2: tests Religion (best:Religion), chance skill(chosen, Religion) + 15, practised", StringComparison.Ordinal));
+                Assert.Contains(window.Status, l => l.Contains("choice 2: tests Religion (best:Religion), chance skill(chosen, Religion) + 15, practised", StringComparison.Ordinal));
                 Assert.Contains(window.Status, l => l.Contains("page \"blessed\": standing +1 to +3 at here (the place shown; on the road the nearest city)", StringComparison.Ordinal));
                 // its state (1.3 V4): the values it declares, where cards set and read them
                 Assert.Contains(window.Status, l => l.Contains("state: visits (a counter)", StringComparison.Ordinal));
                 Assert.Contains(window.Status, l => l.Contains("state: blessed (a flag per place)", StringComparison.Ordinal));
                 Assert.Contains(window.Status, l => l.Contains("page \"visit\": asks \"state.visits >= 1\"", StringComparison.Ordinal));
                 Assert.Contains(window.Status, l => l.Contains("page \"shrine\": sets state.visits to state.visits + 1", StringComparison.Ordinal));
-                Assert.Contains(window.Status, l => l.Contains("option 2: the opposite: asks \"state.blessed\"", StringComparison.Ordinal));
+                Assert.Contains(window.Status, l => l.Contains("choice 2: the opposite: asks \"state.blessed\"", StringComparison.Ordinal));
                 Assert.Contains(window.Status, l => l.Contains("page \"blessed\": sets state.blessed to true at here (the place shown; on the road the nearest city) for 30 day(s)", StringComparison.Ordinal));
                 // the robbers' battle (1.3 V5): the band named from the player's files, where each result leads, and who comes back
                 //   (the robbers: the mod's own enemy type, 1.3 R5a, named by its id and the mod's name)

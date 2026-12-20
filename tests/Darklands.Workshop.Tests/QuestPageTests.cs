@@ -81,6 +81,8 @@ public sealed class QuestPageTests
                 Assert.True(window.StateShown);
                 var words = Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(window).OfType<Avalonia.Controls.TextBlock>()
                     .Select(t => t.Text ?? "").ToList();
+                // a quest's title and journal words are in boxes now (edited on the page)
+                words.AddRange(Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(window).OfType<Avalonia.Controls.TextBox>().Select(t => t.Text ?? ""));
                 // the quest as declared: its title, its entries, and the card lines that start, move and end it
                 Assert.Contains("A pilgrimage to three shrines", words);
                 Assert.Contains("You have prayed at one of the three shrines. Two remain.", words);

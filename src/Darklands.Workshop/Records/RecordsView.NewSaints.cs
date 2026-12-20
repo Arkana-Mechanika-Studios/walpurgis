@@ -688,6 +688,7 @@ internal sealed partial class RecordsView
         var box = new TextBox { Text = text, Width = 60, Padding = new Thickness(6, 3), FontSize = 13.5, HorizontalContentAlignment = HorizontalAlignment.Center };
         Tips.Set(box, tip);
         var last = text;
+        var cue = EnterCue.Attach(box, () => last);
         void Apply()
         {
             if (box.Text == last)
@@ -700,6 +701,7 @@ internal sealed partial class RecordsView
                 return;
             }
             last = box.Text;
+            cue();
         }
         box.AddHandler(KeyDownEvent, (_, e) =>
         {

@@ -261,7 +261,7 @@ public sealed class CardEditorViewTests
         }
         Assert.All(model.Pages, p => Assert.True(GameCardCopy.IsPlaceholder(p.Text)));
         Assert.Contains("the game's own words are not copied", said, StringComparison.Ordinal);
-        Assert.Contains("1 option leads where the game's does", said, StringComparison.Ordinal);
+        Assert.Contains("1 choice leads where the game's does", said, StringComparison.Ordinal);
         // the copy is a card the game reads
         var folder = Directory.CreateTempSubdirectory("dl-copy").FullName;
         try

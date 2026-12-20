@@ -2,6 +2,7 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Darklands.Content;
 using Darklands.Content.Records;
 using Darklands.Core.Rules;
 using Darklands.Workshop.Shell;
@@ -147,6 +148,13 @@ internal sealed partial class RecordsView
 
     /// <summary>Saves the mod, checks it, and starts the game with the first member carrying a new item (the tests and Try). Returns what happened.</summary>
     internal string TryNewItem(string id, int card, int city) => Try(() => RecordsTry.NewItem(id, card, city, Project!.Id));
+
+    /// <summary>
+    /// Saves the mod, checks it, and starts the game inside the shop that sells new item <paramref name="id"/> in city <paramref name="city"/>
+    /// (<paramref name="shop"/>: its number in <see cref="RecordsTry.Shops"/>' shop table), the first member carrying one too (the tests and Try).
+    /// </summary>
+    internal string TryNewItemInShop(string id, int city, int shop) =>
+        Try(() => RecordsTry.NewItemInShop(id, city, RecordsTry.Shops.First(s => s.Shop == shop), Project!.Layered, Project.Id));
 
     /// <summary>Saves the mod, checks it, and opens the game's load screen on the Try's saved games, with the mod or without it (the tests and Try).</summary>
     internal string TrySavedGames(bool withMod)
@@ -294,30 +302,7 @@ internal sealed partial class RecordsView
         children.Add(ShopsBlock(item, why));
         children.Add(why);
 
-        // Try: carrying it at a city's gate, or at one of the mod's cards
-        var cities = RecordCatalogue.Kind("city")!.Rows(_data);
-        var city = CityChoice(cities);
-        ToolTip.SetTip(city, "The city whose gate (or the mod's card in it) the Try starts at.");
-        var cards = new List<int> { RecordsTry.CityGate };
-        cards.AddRange(project.Declared().Cards.Where(n => n != RecordsTry.CityGate));
-        var card = new ComboBox
-        {
-            ItemsSource = cards.Select(n => n == RecordsTry.CityGate ? "the city gate" : $"the mod's card {n.ToString(CultureInfo.InvariantCulture)}").ToList(),
-            SelectedIndex = 0,
-            MinWidth = 160,
-        };
-        ToolTip.SetTip(card, "Where the Try starts: the city's gate, or one of the mod's cards.");
-        var carry = WorkshopTheme.Outline(new TextBlock { Text = "Carry it there" });
-        carry.Click += (_, _) => TryNewItem(item.Id, cards[card.SelectedIndex], city.City);
-        children.Add(Row(Words("Try: the first member carries it at", 12, WorkshopTheme.Muted), card, Words("of", 12, WorkshopTheme.Muted), city, carry));
-        // where shops sell it in this game (ROUGH-4): chips that set the city; a start in one of them when the chosen city's shops lack it
-        if (item.Shops is not null && item.NotTraded != true && project.Layered is { } layered && layered.NewItemCode(item.Id) is { } code)
-        {
-            var sold = RecordsTry.SoldIn(layered, code);
-            var (suggested, _, said) = RecordsTry.Suggest(layered, sold, city.City, 1);
-            city.City = suggested;
-            children.Add(SoldInLine(layered, code, true, sold, said, (c, _) => city.City = c));
-        }
+        children.Add(NewItemTry(item));
 
         var stack = new StackPanel { Spacing = 6 };
         foreach (var child in children)
@@ -332,6 +317,85 @@ internal sealed partial class RecordsView
             Padding = new Thickness(10, 8),
             Child = stack,
         };
+    }
+
+    /// <summary>
+    /// The Try of a new item: carry it to the shop that sells it, the city's gate or one of the mod's cards, with the chips of the cities
+    /// whose shops sell it. The item's block shows it, and so does the toolbar's "Try in the game" while the item is shown (trip 12: the
+    /// toolbar's Try lacked "Carry it there").
+    /// </summary>
+    private Control NewItemTry(NewItem item)
+    {
+        var project = Project!;
+        var children = new List<Control>();
+        // Try: carrying it at a city's gate, or at one of the mod's cards
+        var cities = RecordCatalogue.Kind("city")!.Rows(_data);
+        var city = CityChoice(cities);
+        ToolTip.SetTip(city, "The city whose gate (or the mod's card in it) the Try starts at.");
+        // where shops sell it in this game (ROUGH-4), when it is sold at all
+        GameData? layered = null;
+        IReadOnlyList<(int City, int Shop)> sold = [];
+        string? said = null;
+        if (item.Shops is not null && item.NotTraded != true && project.Layered is { } withMod && withMod.NewItemCode(item.Id) is { } code)
+        {
+            layered = withMod;
+            sold = RecordsTry.SoldIn(withMod, code);
+            (var suggested, _, said) = RecordsTry.Suggest(withMod, sold, city.City, 1);
+            city.City = suggested;
+        }
+        // where the Try starts: the shop that sells it (when one does), the city's gate, or one of the mod's cards (trip 11)
+        var starts = new List<(string Words, int? Card)>();
+        if (sold.Count > 0)
+        {
+            starts.Add(("the shop that sells it", null));
+        }
+        starts.Add(("the city gate", RecordsTry.CityGate));
+        starts.AddRange(project.Declared().Cards.Where(n => n != RecordsTry.CityGate).Select(n => ($"the mod's card {n.ToString(CultureInfo.InvariantCulture)}", (int?)n)));
+        var card = new ComboBox { ItemsSource = starts.Select(s => s.Words).ToList(), SelectedIndex = 0, MinWidth = 160 };
+        ToolTip.SetTip(card, "Where the Try starts: the shop that sells the item (when a city's shop does), the city's gate, or one of the mod's cards.");
+        var carry = WorkshopTheme.Outline(new TextBlock());
+        // what the button will do, said on it: the shop it opens in, or the place it starts at
+        (int City, int Shop)? ShopStart() => starts[Math.Max(0, card.SelectedIndex)].Card is null && sold.Count > 0
+            ? sold.Cast<(int City, int Shop)?>().FirstOrDefault(s => s!.Value.City == city.City) ?? sold[0] : null;
+        void ShowStart()
+        {
+            var words = ShopStart() is { } shopStart && layered is not null
+                ? $"Carry it to {RecordsTry.ShopName(shopStart.Shop)} of {RecordsTry.CityName(layered, shopStart.City)}"
+                : $"Carry it to the {(starts[Math.Max(0, card.SelectedIndex)].Card == RecordsTry.CityGate ? "gate" : "card")} of {RecordsTry.CityName(project.Layered, city.City)}";
+            ((TextBlock)carry.Content!).Text = words;
+            Tips.Set(carry, ShopStart() is null ? "Saves the mod, then starts the game with the first member carrying this item, at the place chosen."
+                : "Saves the mod, then starts the game inside the shop that sells this item in the city chosen, the first member carrying one too. If the city's shops do not sell it, the first city that does is used.");
+        }
+        card.SelectionChanged += (_, _) => ShowStart();
+        city.SelectionChanged += (_, _) => ShowStart();
+        carry.Click += (_, _) =>
+        {
+            if (ShopStart() is { } at)
+            {
+                TryNewItemInShop(item.Id, at.City, at.Shop);
+            }
+            else
+            {
+                TryNewItem(item.Id, starts[Math.Max(0, card.SelectedIndex)].Card ?? RecordsTry.CityGate, city.City);
+            }
+        };
+        ShowStart();
+        children.Add(Row(Words("Try: the first member carries it at", 12, WorkshopTheme.Muted), card, Words("of", 12, WorkshopTheme.Muted), city, carry));
+        // the chips only choose the city: nothing starts until the button is pressed (trip 11)
+        if (layered is not null && item.Shops is not null && layered.NewItemCode(item.Id) is { } soldCode)
+        {
+            children.Add(SoldInLine(layered, soldCode, true, sold, said, (c, _) => city.City = c));
+            if (sold.Count > 0)
+            {
+                children.Add(Words("A city only chooses where the Try starts; press the button above to start it.", 11.5, WorkshopTheme.Muted));
+            }
+        }
+        var stack = new StackPanel { Spacing = 6 };
+        foreach (var child in children)
+        {
+            stack.Children.Add(child);
+        }
+        return stack;
     }
 
     // a weapon's fighting numbers (KINDS-Q2, design §3.4): Start from a game weapon of its kind, the eight boxes with their ranges, the
@@ -441,7 +505,7 @@ internal sealed partial class RecordsView
         foreach (var (shopKind, words, _, _) in ShopKinds.All)
         {
             var deals = dealing.Contains(shopKind);
-            var box = new CheckBox { Content = shopKind, IsChecked = offer.At.Contains(shopKind), IsEnabled = deals, Margin = new Thickness(0, 0, 12, 0) };
+            var box = new CheckBox { Content = ShopLabel(shopKind), IsChecked = offer.At.Contains(shopKind), IsEnabled = deals, Margin = new Thickness(0, 0, 12, 0) };
             Tips.Set(box, Tips.ShopKind(shopKind, words, deals, what));
             box.IsCheckedChanged += (_, _) =>
             {
@@ -456,6 +520,11 @@ internal sealed partial class RecordsView
             boxes.Children.Add(box);
         }
         body.Children.Add(boxes);
+        // "by chance" ticks every kind of shop that deals in the item when it is chosen: said, so the ticks are not a surprise (trip 10)
+        if (dealing.Count > 0 && dealing.All(offer.At.Contains) && offer.At.All(dealing.Contains))
+        {
+            body.Children.Add(Words(AllTickedWords, 11.5, WorkshopTheme.Muted));
+        }
         var cities = NumberBox(item.Id, RecordsProject.ShopsCitiesField, "Only in these cities",
             string.Join(", ", offer.Cities.Select(c => c.ToString(CultureInfo.InvariantCulture))), "every city", Tips.ShopCities, why);
         var cityNames = RecordCatalogue.Kind("city")!.Rows(_data);
@@ -472,6 +541,32 @@ internal sealed partial class RecordsView
         }
         return Section("Shops", body);
     }
+
+    /// <summary>What is said under the shop kinds while every kind that deals in the item is ticked (as choosing a way to sell it ticks them).</summary>
+    internal const string AllTickedWords = "Every kind of shop that deals in this kind of item is ticked for you. Untick the ones that should not sell it.";
+
+    /// <summary>
+    /// A kind of shop in plain words, as the Shops tick boxes label it ("Artificers' guild" for <c>artificer</c>): the ids the file
+    /// writes (<c>arms-outfitter</c>) stay in the file and in the tips.
+    /// </summary>
+    internal static string ShopLabel(string kind) => kind switch
+    {
+        "blacksmith" => "Blacksmiths' guild, village smithy",
+        "swordsmith" => "Swordsmiths' guild",
+        "armourer" => "Armourers' guild",
+        "bowyer" => "Bowyers' guild",
+        "artificer" => "Artificers' guild",
+        "clothmaker" => "Clothmakers' guild",
+        "merchant" => "Marketplace merchants",
+        "arms-outfitter" => "Arms outfitter",
+        "foreign-trader" => "Foreign traders",
+        "pawnshop" => "Pawnshop",
+        "stable" => "Stables",
+        "castle" => "Castle armoury",
+        "monastery" => "Monastery",
+        "caravan" => "Road caravans",
+        _ => kind,
+    };
 
     // a titled part of an item's block
     private static Control Section(string title, Control body) => new StackPanel
@@ -504,6 +599,7 @@ internal sealed partial class RecordsView
         var box = new TextBox { Text = text ?? "", Width = 200, Padding = new Thickness(6, 3), Watermark = watermark };
         ToolTip.SetTip(box, tip);
         var last = box.Text;
+        var cue = EnterCue.Attach(box, () => last);
         void Apply()
         {
             if (box.Text == last)
@@ -519,6 +615,7 @@ internal sealed partial class RecordsView
             last = box.Text;
             why.Text = "";
             box.BorderBrush = B(WorkshopTheme.Accent);
+            cue();
         }
         box.AddHandler(KeyDownEvent, (_, e) =>
         {

@@ -292,6 +292,8 @@ internal sealed partial class CardEditorView : UserControl
         {
             _card = _project.ModCardList.FirstOrDefault()?.Number;
             _page = null;
+            // a mod with no card shows the story map, empty, with its big "New card" (trip 3 of the guide's writer)
+            _map |= _card is null;
         }
         if (Current is { } card && _page is not null && card.Page(_page) is null)
         {
@@ -315,18 +317,38 @@ internal sealed partial class CardEditorView : UserControl
         _tabs.Content = Tabs();
         _guide.Content = Guide();
         _notice.Content = Notice();
-        _board.Content = Current is not { } card ? NoCard() : _map ? MapBoard() : Board(card);
+        _board.Content = _map ? (_project.ModCardList.Count == 0 ? EmptyMap() : MapBoard()) : Current is not { } card ? EmptyMap() : Board(card);
         if (_drawer.IsVisible)
         {
             RefreshPreview();
         }
     }
 
-    private static Control NoCard() => new Border
+    /// <summary>The one line of guide on the empty story map of a mod with no card.</summary>
+    internal const string EmptyMapWords = "The mod has no card yet. A card is one story event: press New card to start one, or copy the shape of one of the game's.";
+
+    // the story map of a mod with no card: the empty board, and in the middle one line of guide and a big "New card" (a new, empty card
+    //   opens at once as its storyboard; "Copy the shape…" shows the game's cards)
+    /// <summary>The guide chapter "Show me how" opens now: the Story map's while the map is shown, else the card storyboard's.</summary>
+    internal string GuideChapter => _map ? WorkshopLinks.StoryMapGuide : WorkshopLinks.StoryboardGuide;
+
+    private Control EmptyMap()
     {
-        Margin = new Thickness(28),
-        Child = ShellUi.Explained("The mod has no cards yet.", "A card is one story event. Start one with “+ New card” above, or copy the shape of one of the game's."),
-    };
+        var button = NewCardButton();
+        button.Padding = new Thickness(26, 12);
+        button.FontSize = 18;
+        button.HorizontalAlignment = HorizontalAlignment.Center;
+        button.Margin = new Thickness(0, 14, 0, 0);
+        var centre = new StackPanel
+        {
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            MaxWidth = 460,
+            Children = { Words(EmptyMapWords, 15, WorkshopTheme.Muted), button },
+        };
+        var map = new StoryBoardView(MapOf(), null, new Dictionary<string, MessageLevel>(), new MapActions(this), _mapView, map: true);
+        return new Grid { Children = { map, centre } };
+    }
 
     // ---- the tabs ----
 
@@ -334,10 +356,7 @@ internal sealed partial class CardEditorView : UserControl
     private Control Tabs()
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-        if (_project.ModCardList.Count > 0)
-        {
-            row.Children.Add(MapTab());
-        }
+        row.Children.Add(MapTab());
         foreach (var card in _project.ModCardList)
         {
             var shown = !_map && card.Number == _card;
@@ -410,7 +429,7 @@ internal sealed partial class CardEditorView : UserControl
     }
 
     // "+ New card ▾": a new, empty card, or the shape of one of the game's cards
-    private Control NewCardButton()
+    private Button NewCardButton()
     {
         var button = AddMenuButton("New card", $"Adds a card to the mod, number {Num(_project.FreeCardNumber())} (the first number from 366 up that neither this mod nor the mods beside it use): a new, empty one, or one that copies the shape of a card of the game.",
             [("", "new", "A new, empty card"), ("", "copy", "Copy the shape of one of the game's cards…")], kind =>
@@ -474,8 +493,8 @@ internal sealed partial class CardEditorView : UserControl
             VerticalAlignment = VerticalAlignment.Center,
             Child = new TextBlock { Text = "i", FontSize = 12, FontWeight = FontWeight.Bold, Foreground = B(Color.Parse("#0d1622")), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
         };
-        var how = Small("Show me how", "Opens the card section of the modding guide in your web browser.", () =>
-            _ = TopLevel.GetTopLevel(this)?.Launcher.LaunchUriAsync(new Uri(Darklands.Platform.ProjectLinks.Repository + "/blob/master/docs/MODS.md#a-card")));
+        var how = Small("Show me how", "Opens the Workshop guide's chapter on what you are looking at (the Story map, or a card's storyboard) in your web browser.", () =>
+            _ = TopLevel.GetTopLevel(this)?.Launcher.LaunchUriAsync(new Uri(GuideChapter)));
         how.BorderBrush = B(WorkshopTheme.Line2);
         how.BorderThickness = new Thickness(1);
         var got = Small("Got it", "Hides this guide for good. The Workshop remembers it.", DismissGuide);

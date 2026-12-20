@@ -137,8 +137,8 @@ internal static partial class CardWords
     public static string Exit(PageExit exit, PageKind kind) => (exit.Field, exit.Option) switch
     {
         ("ifNoRoom", _) => "packs full",
-        ("next", int o) => $"option {N(o + 1)}",
-        ("otherwise", int o) => $"option {N(o + 1)} fails",
+        ("next", int o) => $"choice {N(o + 1)}",
+        ("otherwise", int o) => $"choice {N(o + 1)} fails",
         ("next", null) => kind switch
         {
             PageKind.Chance => "by chance",
@@ -245,7 +245,7 @@ internal static partial class CardWords
     public static string KindShort(PageKind kind) => kind switch
     {
         PageKind.Text => "text",
-        PageKind.Options => "options",
+        PageKind.Options => "choices",
         PageKind.Chance => "chance",
         PageKind.PreviousCard => "where from",
         PageKind.Condition => "if",

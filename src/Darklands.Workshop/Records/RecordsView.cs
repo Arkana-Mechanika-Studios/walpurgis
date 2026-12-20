@@ -449,7 +449,10 @@ internal sealed partial class RecordsView : UserControl
         }
         if (ShownThing == NewThing.Items)
         {
-            return SavedGamesTry();
+            // the item shown: the page's own "Carry it to …", then the saved games' Try (trip 12)
+            return ShownNew is { } shownItem && Project.AddedItems.FirstOrDefault(i => i.Id == shownItem) is { } carried
+                ? new StackPanel { Spacing = 12, Children = { Panel($"Carry {carried.Name}", NewItemTry(carried)), SavedGamesTry() } }
+                : SavedGamesTry();
         }
         if (ShownThing == NewThing.Saints && ShownNew is { } saint)
         {
@@ -768,6 +771,7 @@ internal sealed partial class RecordsView : UserControl
                 beside.Children.Add(Words(Short(problem.Text), 13, ShellMessage.ColourOf(problem.Level)));
             }
         }
+        var cue = EnterCue.Attach(box, () => spot.Show(project.Value(_kind, index, field) ?? game));
         void Apply()
         {
             if (box.Text == spot.Show(project.Value(_kind, index, field) ?? game))
@@ -785,6 +789,7 @@ internal sealed partial class RecordsView : UserControl
             box.Text = spot.Show(now ?? game);
             why.IsVisible = false;
             Draw(now);
+            cue();
         }
         Draw(mod);
         box.AddHandler(KeyDownEvent, (_, e) =>
@@ -1107,6 +1112,8 @@ internal sealed partial class RecordsView : UserControl
         // a mod that holds nothing yet is not told what it lacks: the Overview says to add something first
         var empty = ModContents.HoldsNothing(project);
         var findings = project.Check().Where(f => !(empty && f.Message == RecordsProject.HoldsNothing)).ToList();
+        // texts still the editor's placeholders: the game plays them as they are, so each is a warning with a jump to it (trip 5)
+        var placeholders = project.PlaceholdersLeft();
         var messages = new List<ShellMessage>();
         var unsaved = project.Dirty;
         if (unsaved)
@@ -1121,9 +1128,11 @@ internal sealed partial class RecordsView : UserControl
         messages.Add(findings.Count == 0
             ? empty ? new ShellMessage("The mod holds nothing yet: the game leaves it out until it has a card or changes a record (the Overview says how).", MessageLevel.Quiet)
             : unsaved ? new ShellMessage("The files as last saved pass the game's check; the changes not saved yet are not in them and were not checked.", MessageLevel.Quiet)
+                : placeholders.Count > 0 ? new ShellMessage($"The check of the files as saved found no mistake, but {placeholders.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)} text(s) are still the editor's placeholders: write your own before you share the mod.", MessageLevel.Quiet)
                 : new ShellMessage("The check of the files as saved found nothing: the game plays the mod.", MessageLevel.Done)
             : new ShellMessage($"The check of the files as saved found {findings.Count} mistake(s): the game would not play the mod.", MessageLevel.Quiet));
         messages.AddRange(findings.Select(f => Problem(f, MessageLevel.Mistake, project.Id)));
+        messages.AddRange(placeholders.Concat(project.UnchosenItems()).Concat(project.UnsafeTitles()).Select(p => new ShellMessage("Warning: " + p.Words, MessageLevel.Warning, p.Place)));
         // the mod's own pictures and sounds (the Pictures and Sounds pages check them the same way)
         var (media, notes) = project.CheckMedia();
         if (media.Count > 0)
@@ -1137,13 +1146,15 @@ internal sealed partial class RecordsView : UserControl
         var (spec, kinds, kind, hash, warnings) = project.Describe();
         foreach (var warning in warnings.Where(w => !empty || !AboutWhatItLacks(w)))
         {
-            var words = warning.StartsWith(project.Id + ": ", StringComparison.Ordinal) ? warning[(project.Id.Length + 2)..] : warning;
+            var words = PlainNotes.Of(warning.StartsWith(project.Id + ": ", StringComparison.Ordinal) ? warning[(project.Id.Length + 2)..] : warning);
             messages.Add(new ShellMessage("Note: " + words, MessageLevel.Note, new ProblemPlace(ShellPart.OverviewKey), ModFolders.ManifestName));
         }
         // enemy types of one kind given different values for one field: only one can play (rough spot 8 of the 1.3 dry run)
         messages.AddRange(project.SharedKindClashes().Select(f => Problem(f, MessageLevel.Warning, project.Id, "Warning: ")));
         // the cards' items and saints, named from the player's files, and their notes (a take nothing guards, a translation's keys)
-        messages.AddRange(project.CardNotes().Select(f => Problem(f, MessageLevel.Note, project.Id, "Note: ")));
+        // (the page ids a text key cannot hold are told above, with a jump to the page and the safe title)
+        messages.AddRange(project.CardNotes().Where(f => !f.Message.Contains("its id holds a sign a text key cannot", StringComparison.Ordinal))
+            .Select(f => Problem(f, MessageLevel.Note, project.Id, "Note: ")));
         // the notes on the new saints with help of their own (SAINTS-1: an empty help, a saint teaching itself, the protections the
         //   Original rules give otherwise), each at its saint's Help, where the page marks it
         messages.AddRange(project.SavedSaintNotes().Select(n => new ShellMessage($"Note: new saint {n.Saint}: {n.Note}.", MessageLevel.Note,

@@ -344,6 +344,8 @@ A card runs its pages one after another until one leads to another card. A page 
 
 ### Options
 
+(The Workshop calls an option a *choice*, as the player sees it; in `mod.json` it stays `"options"`.)
+
 ```json
 { "text": "...drop a groschen into the bowl.", "if": { "groschen": 1 }, "do": { "groschen": -1 }, "next": "gift" }
 ```

@@ -71,6 +71,15 @@ internal sealed partial class CardEditorView
             case HelpWords words:
                 yield return new TextBlock { Text = words.Text, FontSize = 13.5 };
                 break;
+            case HelpChoice { Options.Count: > LongList } longChoice:
+                // a long list (the game's items, saints, enemy types): searchable, the mod's own first, nothing chosen for the modder
+                yield return new SearchPick(longChoice.Options, longChoice.Selected, PromptFor(longChoice.Field),
+                    value => Dispatch(() => set(longChoice.Field, JsonValue.Create(value))));
+                if (OpenLink(longChoice.Selected) is { } openLong)
+                {
+                    yield return openLong;
+                }
+                break;
             case HelpChoice choice:
                 var list = new ComboBox { ItemsSource = choice.Options.Select(o => o.Words).ToList(), MaxDropDownHeight = 420, MinWidth = 70, FontSize = 13, Padding = new Thickness(8, 2) };
                 list.SelectedIndex = choice.Options.ToList().FindIndex(o => o.Value == choice.Selected);
@@ -134,12 +143,24 @@ internal sealed partial class CardEditorView
         }
     }
 
+    /// <summary>A list longer than this many names is picked from in a searchable panel (<see cref="SearchPick"/>), not a plain drop-down.</summary>
+    internal const int LongList = 30;
+
+    // what a long list's button says while nothing is picked, by the field it fills ("giveItem" → "Choose an item…")
+    private static string PromptFor(string field) =>
+        field.Contains("item", StringComparison.OrdinalIgnoreCase) ? "Choose an item…"
+        : field.Contains("saint", StringComparison.OrdinalIgnoreCase) ? "Choose a saint…"
+        : field.Contains("formula", StringComparison.OrdinalIgnoreCase) ? "Choose a formula…"
+        : field.Contains("enemy", StringComparison.OrdinalIgnoreCase) ? "Choose an enemy type…"
+        : "Choose…";
+
     // a box for a whole number, its limits in its tip: kept on Enter or on leaving it, red while what it holds was refused
     private static TextBox NumberBox(int value, (int Least, int Most)? limit, Func<int, string?> apply)
     {
         var box = new TextBox { Text = Num(value), Width = 58, Padding = new Thickness(6, 3), FontSize = 13.5, HorizontalContentAlignment = HorizontalAlignment.Center };
         ToolTip.SetTip(box, limit is { } l ? $"A whole number, {Num(l.Least)} to {Num(l.Most)}. Press Enter." : "A whole number. Press Enter.");
         var last = box.Text;
+        var cue = EnterCue.Attach(box, () => last);
         void Apply()
         {
             if (box.Text == last)
@@ -152,6 +173,7 @@ internal sealed partial class CardEditorView
                 return;
             }
             last = box.Text;
+            cue();
         }
         box.AddHandler(KeyDownEvent, (_, e) =>
         {
@@ -180,9 +202,9 @@ internal sealed partial class CardEditorView
 
     // ---- where a phrase is: a page, or an option of it ----
 
-    // the words of a holder for the history's labels: "page “shrine”", "option 2 of page “shrine”"
+    // the words of a holder for the history's labels: "page “shrine”", "choice 2 of page “shrine”"
     private static string HolderWords(ModPage page, int? option) =>
-        option is int o ? $"option {Num(o + 1)} of page “{page.Id}”" : $"page “{page.Id}”";
+        option is int o ? $"choice {Num(o + 1)} of page “{page.Id}”" : $"page “{page.Id}”";
 
     // the JSON of a page's key, or of one of its options'
     private static JsonNode? PartOf(ModPage page, int? option, string key) => option is int o ? page.Options.ElementAtOrDefault(o)?.Json[key] : page.Json[key];
@@ -211,7 +233,7 @@ internal sealed partial class CardEditorView
         option is null,
         option is null
             ? "Adds a condition: the page goes one way when every one holds, else the other."
-            : "Adds a condition: the option is shown only while every one holds.");
+            : "Adds a condition: the choice is shown only while every one holds.");
 
     /// <summary>
     /// The phrases of a condition (an option's "Shown only if", an if page's question): each clause a sentence with ✕, then "Add a
@@ -243,7 +265,7 @@ internal sealed partial class CardEditorView
         }
         if (holder.Condition is JsonValue v && v.TryGetValue<string>(out _) && clauses.Any(c => CardPhrases.Str(c["kind"]) == "money"))
         {
-            list.Children.Add(Words("Written as a formula: an option the party cannot pay for is left out, not shown greyed.", 12, WorkshopTheme.Helper));
+            list.Children.Add(Words("Written as a formula: a choice the party cannot pay for is left out, not shown greyed.", 12, WorkshopTheme.Helper));
         }
         list.Children.Add(AddConditionButton(holder, shown.Count == 0 ? "Add a condition" : "And…"));
         return list;
@@ -316,7 +338,7 @@ internal sealed partial class CardEditorView
         var kinds = CardPhrases.EffectKinds.ToList();
         kinds.Add(("The mod's state", "~newValue", "A new value of the mod's state…"));
         kinds.Add(("Quests", "~newQuest", "A new quest of the mod…"));
-        return AddMenuButton("Add an effect", "Adds something the page or option does: money, time, items, the members, saints, standing, the mod's state, quests, a sound.", kinds, key =>
+        return AddMenuButton("Add an effect", "Adds something the page or choice does: money, time, items, the members, saints, standing, the mod's state, quests, a sound.", kinds, key =>
         {
             if (key is "~newValue" or "~newQuest")
             {

@@ -29,7 +29,7 @@ internal sealed partial class RecordsProject
     public (NewPotion? Potion, string? Refused) AddNewPotion(string name, int basePotion)
     {
         name = name.Trim();
-        var plain = new string([.. name.ToLowerInvariant().Where(ch => ch != '\'').Select(ch => char.IsAsciiLetterLower(ch) || char.IsAsciiDigit(ch) ? ch : '-')]);
+        var plain = new string([.. name.ToLowerInvariant().Where(ch => ch is not ('\'' or '’')).Select(ch => char.IsAsciiLetterLower(ch) || char.IsAsciiDigit(ch) ? ch : '-')]);
         plain = string.Join('-', plain.Split('-', StringSplitOptions.RemoveEmptyEntries));
         if (plain.Length == 0 || !char.IsAsciiLetterLower(plain[0]))
         {

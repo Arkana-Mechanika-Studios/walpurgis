@@ -24,6 +24,13 @@ internal static class EditorLayout
     /// <summary>The file's name in the mod's folder.</summary>
     public const string FileName = "workshop-layout.json";
 
+    /// <summary>
+    /// The files the Workshop itself writes into a mod's folder, that the game does not read: the Check does not name them as unknown
+    /// and Pack leaves them out (the box positions only matter on the modder's own screen; another modder who opens the mod gets the
+    /// editor's own layout, which is the choice of 2026-12-19).
+    /// </summary>
+    public static readonly IReadOnlyList<string> OwnFiles = [FileName];
+
     /// <summary>What the file says of itself, for a modder who opens it.</summary>
     public const string About = "The Walpurgis Workshop's own file: where its card editor draws the boxes of each card's pages. "
         + "The game never reads it, and Pack to share leaves it out of the mod's package.";

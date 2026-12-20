@@ -19,6 +19,9 @@ internal sealed record ShellPart(string Key, string Group, string Words, string 
     public const string CardsKey = "cards";
     public const string StateKey = "state";
     public const string RoadKey = "road";
+
+    /// <summary>The road part's one title, in the sidebar, the problems panel, the page's heading and the guide (the newcomers' trip 4: it was named three ways).</summary>
+    public const string RoadTitle = "On the road, at gates";
     public const string PicturesKey = "pictures";
     public const string SoundsKey = "sounds";
 
@@ -72,7 +75,7 @@ internal sealed record ShellPart(string Key, string Group, string Words, string 
             // the cards as the card editor holds them, marked while changed and not saved
             new(CardsKey, StoryGroup, "Cards", "cards", N(project.ModCardList.Count), project.CardsChanged),
             new(StateKey, StoryGroup, "Quests and state", "book", c.Quests + c.Values == 0 ? "" : $"{c.Quests} · {c.Values}"),
-            new(RoadKey, StoryGroup, "On the road, at gates", "road", N(c.Encounters)),
+            new(RoadKey, StoryGroup, RoadTitle, "road", N(c.Encounters)),
         };
         parts.AddRange(NewThings.Select(n => new ShellPart("new:" + n.Word, NewGroup, n.Words, n.Icon, N(n.Thing switch
         {

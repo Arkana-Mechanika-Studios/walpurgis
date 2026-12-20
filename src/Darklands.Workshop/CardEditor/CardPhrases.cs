@@ -130,7 +130,7 @@ internal static class CardPhrases
     /// <summary>The kinds of clause "Add a condition ▾" offers, in words.</summary>
     public static readonly IReadOnlyList<(string Kind, string Words)> ClauseKinds =
     [
-        ("money", "The party has an amount of money (else the option is greyed)"),
+        ("money", "The party has an amount of money (else the choice is greyed)"),
         ("compare", "A number compares: the party's money, fame, a skill, the hour, a value of the mod …"),
         ("has", "A member carries an item"),
         ("knows", "A member knows a saint"),
@@ -584,7 +584,8 @@ internal static class CardPhrases
             "days" => new JsonObject { ["days"] = 1 },
             "until" => new JsonObject { ["until"] = 6 },
             "sound" when names.Sounds.Count > 0 => new JsonObject { ["sound"] = names.Sounds[0].Value },
-            "giveItem" or "takeItem" when names.Items.Count > 0 => new JsonObject { [key] = names.Items[0].Value },
+            // no item chosen for the modder: the sentence says "Choose an item…" until one is, and Check reports it (trip 7)
+            "giveItem" or "takeItem" => new JsonObject { [key] = "" },
             "loseItems" => new JsonObject { ["loseItems"] = "leader" },
             "keepItems" => new JsonObject { ["keepItems"] = "leader", ["percent"] = 50 },
             "teachSaint" when names.Saints.Count > 0 => new JsonObject { ["teachSaint"] = names.Saints[0].Value },
@@ -624,7 +625,7 @@ internal static class CardPhrases
         var objects = Objects(effects).Select(o => (JsonObject)o.DeepClone()).ToList();
         if (objects.Count >= 20)
         {
-            return PhraseChange.No("A page or an option does at most 20 things.");
+            return PhraseChange.No("A page or a choice does at most 20 things.");
         }
         objects.Add(added);
         return new PhraseChange(Pack(objects), null);

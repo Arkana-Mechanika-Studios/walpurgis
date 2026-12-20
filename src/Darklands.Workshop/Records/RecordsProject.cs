@@ -333,7 +333,7 @@ internal sealed partial class RecordsProject
     private (NewItem? Item, string? Refused) AddNewItem(string name, int standIn, ItemKind? kind)
     {
         name = name.Trim();
-        var plain = new string([.. name.ToLowerInvariant().Select(ch => char.IsAsciiLetterLower(ch) || char.IsAsciiDigit(ch) ? ch : '-')]);
+        var plain = new string([.. name.ToLowerInvariant().Where(ch => ch is not ('\'' or '’')).Select(ch => char.IsAsciiLetterLower(ch) || char.IsAsciiDigit(ch) ? ch : '-')]);
         plain = string.Join('-', plain.Split('-', StringSplitOptions.RemoveEmptyEntries));
         if (plain.Length == 0 || !char.IsAsciiLetterLower(plain[0]))
         {
@@ -577,7 +577,9 @@ internal sealed partial class RecordsProject
     public (int Spec, IReadOnlyList<string> Kinds, string Class, string Hash, IReadOnlyList<string> Warnings) Describe()
     {
         var mod = ModFolder.From(ModFolders.Read(Folder));
-        return (mod.Info.Spec, mod.Kinds, mod.IsGameplay ? "gameplay" : "cosmetic", ModLimits.ContentHash(Folder), mod.Warnings);
+        // the game's check does not know the Workshop's own files (the card editor's layout) and says so; that is not news to a modder
+        var warnings = mod.Warnings.Where(w => !CardEditor.EditorLayout.OwnFiles.Any(name => w.StartsWith($"{Id}: {name} is not a file or folder the game knows", StringComparison.Ordinal))).ToList();
+        return (mod.Info.Spec, mod.Kinds, mod.IsGameplay ? "gameplay" : "cosmetic", ModLimits.ContentHash(Folder), warnings);
     }
 
     /// <summary>
@@ -736,7 +738,7 @@ internal sealed partial class RecordsProject
         Directory.CreateDirectory(into);
         var files = Directory.EnumerateFiles(Folder, "*", SearchOption.AllDirectories)
             .Select(f => (Full: f, Name: Path.GetRelativePath(Folder, f).Replace('\\', '/')))
-            .Where(f => f.Name is not "CONTENTS.sha256" and not CardEditor.EditorLayout.FileName && !string.Equals(Path.GetFullPath(f.Full), Path.GetFullPath(zip), StringComparison.OrdinalIgnoreCase))
+            .Where(f => f.Name is not "CONTENTS.sha256" && !CardEditor.EditorLayout.OwnFiles.Contains(f.Name) && !string.Equals(Path.GetFullPath(f.Full), Path.GetFullPath(zip), StringComparison.OrdinalIgnoreCase))
             .OrderBy(f => f.Name, StringComparer.Ordinal)
             .ToList();
         var entries = files.Select(f => (f.Name, Bytes: File.ReadAllBytes(f.Full))).ToList();

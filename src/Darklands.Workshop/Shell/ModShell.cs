@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Layout;
+using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Darklands.Content.Records;
@@ -44,6 +45,7 @@ internal sealed class ModShell : UserControl
     private readonly Button _pack = WorkshopTheme.Primary(WorkshopTheme.IconText("package", "Pack to share…", 15));
     private readonly Button _more = WorkshopTheme.Ghost(WorkshopIcons.Make("more", 16), Tips.More);
     private readonly Control _toolbar;
+    private readonly ContentControl _dialog = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
     private IReadOnlyList<ShellMessage> _found = [];
     private IReadOnlyList<string> _listing = [];
     private bool _checked;
@@ -67,6 +69,7 @@ internal sealed class ModShell : UserControl
         Records.Said += report => Heard(report, wholeMod: true);
         Records.ModChanged += ModChanged;
         Records.Navigate += key => Show(key);
+        Records.OpenCardSettings += OpenCardSettings;
         _checkPill = new Border
         {
             CornerRadius = new CornerRadius(9),
@@ -159,7 +162,9 @@ internal sealed class ModShell : UserControl
         root.Children.Add(status);
         root.Children.Add(_problems);
         root.Children.Add(body);
-        return root;
+        // the dialog layer over everything (Pack's questions and result)
+        _dialog.IsVisible = false;
+        return new Grid { Children = { root, _dialog } };
     }
 
     // the header: the emblem, the program's name and one Beta mark (WSUI-8); the breadcrumb, the unsaved pill; the toolbar at the right
@@ -212,7 +217,7 @@ internal sealed class ModShell : UserControl
         _save.Click += (_, _) => Save();
         _undo.Click += (_, _) => Undo();
         _check.Click += (_, _) => Check();
-        _pack.Click += (_, _) => Pack();
+        _pack.Click += (_, _) => Pack(ask: true);
         _more.Click += (_, _) => MoreMenu().ShowAt(_more);
         _try.Click += (_, _) => ShowTry();
         Control Line() => new Border { Width = 1, Height = 24, Background = B(WorkshopTheme.Line2), Margin = new Thickness(8, 0), VerticalAlignment = VerticalAlignment.Center };
@@ -422,6 +427,18 @@ internal sealed class ModShell : UserControl
         return (true, said + " It is open in Story › Cards.");
     }
 
+    // "Add a line…" on the road page: the card editor on the card chosen, its settings open at "Where the player finds it"
+    private void OpenCardSettings(int card)
+    {
+        Show(ShellPart.CardsKey);
+        if (_editor is { } editor && Project?.ModCardOf(card) is not null)
+        {
+            editor.Show(card);
+            editor.ShowWhere(true);
+            editor.ShowSettings(true);
+        }
+    }
+
     // the card editor of the mod open (made again for another mod)
     private CardEditor.CardEditorView ModCardEditor()
     {
@@ -491,7 +508,7 @@ internal sealed class ModShell : UserControl
         Tips.Set(_save, Tips.Save(mod, Project?.Dirty == true));
         Tips.Set(_undo, Tips.Undo(mod, Project?.UndoLabel));
         Tips.Set(_check, Tips.Check(mod));
-        Tips.Set(_try, Tips.Try(mod, pageHasTry));
+        Tips.Set(_try, Tips.Try(mod, pageHasTry, _editor is not null && _page.Content == _editor ? _editor.TryWhyNot : null));
         Tips.Set(_pack, Tips.Pack(mod));
         // when Check last ran, and whether the mod changed since (WSUI-13)
         _problems.ShowCheckTime(Project?.CheckedAt, Project?.ChangedSinceCheck == true);
@@ -571,6 +588,9 @@ internal sealed class ModShell : UserControl
         Refresh();
     }
 
+    /// <summary>Goes to where a problem is, as a click on it in the problems panel does (the tests).</summary>
+    internal void GoToProblem(ShellMessage problem) => GoTo(problem);
+
     // a problem clicked: its part, its record or new thing, the tab of its field
     private void GoTo(ShellMessage problem)
     {
@@ -582,6 +602,12 @@ internal sealed class ModShell : UserControl
         if (place.Part == ShellPart.CardsKey && place.Record is { } card && _editor is { } editor)
         {
             // the card editor: the card and the page named
+            if (place.Field == Darklands.Workshop.CardEditor.Placeholders.WhereField)
+            {
+                // a line on a menu still a placeholder: the card's settings, at where the player finds it
+                OpenCardSettings(card);
+                return;
+            }
             editor.Show(card, place.Field);
             return;
         }
@@ -673,17 +699,123 @@ internal sealed class ModShell : UserControl
         return found;
     }
 
-    /// <summary>Packs the mod beside its folder (Pack to share…); returns the zip, or null when the check refused it.</summary>
-    internal string? Pack()
+    /// <summary>
+    /// Packs the mod beside its folder (Pack to share…); returns the zip, or null when the check refused it. With
+    /// <paramref name="ask"/> (the button), a mod whose texts are still the editor's placeholders is not packed at once: a dialog
+    /// asks first (null returned; <see cref="PackAnyway"/> packs). A zip made is told in a dialog: its path and "Show in folder".
+    /// </summary>
+    internal string? Pack(bool ask = false)
     {
         if (Project is not { } project)
         {
             return null;
         }
         Records.Save();
+        if (ask && project.PlaceholdersLeft() is { Count: > 0 } left)
+        {
+            AskAboutPlaceholders(left);
+            return null;
+        }
+        return PackNow(project);
+    }
+
+    /// <summary>Packs although texts are still placeholders (the dialog's "Pack anyway", and the tests).</summary>
+    internal string? PackAnyway() => Project is { } project ? PackNow(project) : null;
+
+    // packs, and tells the result in a dialog (a refused pack is told in the problems and the status bar, as before)
+    private string? PackNow(RecordsPage.RecordsProject project)
+    {
+        CloseDialog();
         var zip = Records.PackTo(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(project.Folder))!);
         RefreshPage();
+        if (zip is not null)
+        {
+            ShowPackedDialog(zip);
+        }
         return zip;
+    }
+
+    // ---- the dialog layer ----
+
+    /// <summary>The dialog over the shell is open (the tests).</summary>
+    internal bool DialogShown => _dialog.IsVisible;
+
+    /// <summary>The texts the dialog over the shell says (the tests), empty when none is open.</summary>
+    internal IReadOnlyList<string> DialogTexts => _dialog.Content is Control dialog && _dialog.IsVisible ? ShellDialog.Texts(dialog) : [];
+
+    /// <summary>The buttons of the dialog over the shell, by their words (the tests and the screenshots).</summary>
+    internal IReadOnlyList<Button> DialogButtons => _dialog.Content is Control dialog && _dialog.IsVisible ? [.. dialog.GetLogicalDescendants().OfType<Button>()] : [];
+
+    /// <summary>Closes the dialog over the shell.</summary>
+    internal void CloseDialog()
+    {
+        _dialog.IsVisible = false;
+        _dialog.Content = null;
+    }
+
+    private void OpenDialog(Control dialog)
+    {
+        _dialog.Content = dialog;
+        _dialog.IsVisible = true;
+    }
+
+    private static Button DialogButton(string words, string tip, Action click, bool main = false)
+    {
+        var button = main ? WorkshopTheme.Primary(new TextBlock { Text = words }) : WorkshopTheme.Outline(new TextBlock { Text = words });
+        button.Click += (_, _) => click();
+        return Tips.Set(button, tip);
+    }
+
+    // "Some texts are still placeholders": what they are (the first few), then Show me / Pack anyway / Cancel
+    private void AskAboutPlaceholders(IReadOnlyList<CardEditor.PlaceholderFound> left)
+    {
+        const int Shown = 6;
+        var body = new StackPanel { Spacing = 4 };
+        body.Children.Add(Words($"{left.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)} text(s) of the mod are still the words the editor put there to be replaced, and players would read them:", 13.5));
+        foreach (var one in left.Take(Shown))
+        {
+            body.Children.Add(Words("• " + one.Words, 12.5, WorkshopTheme.Muted));
+        }
+        if (left.Count > Shown)
+        {
+            body.Children.Add(Words($"… and {(left.Count - Shown).ToString(System.Globalization.CultureInfo.InvariantCulture)} more.", 12.5, WorkshopTheme.Muted));
+        }
+        OpenDialog(ShellDialog.Make("Some texts are still placeholders", body,
+            DialogButton("Show me", "Closes this and runs Check: each of these texts is listed in the problems panel, and a click goes to it.", () =>
+            {
+                CloseDialog();
+                Check();
+            }, main: true),
+            DialogButton("Pack anyway", "Packs the mod as it is, placeholder words and all.", () => PackAnyway()),
+            DialogButton("Cancel", "Closes this without packing.", CloseDialog)));
+    }
+
+    // "Packed": the zip's path (to select and copy) and "Show in folder"
+    private void ShowPackedDialog(string zip)
+    {
+        var size = new FileInfo(zip).Length;
+        var path = new TextBox { Text = zip, IsReadOnly = true, FontFamily = Mono, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, MinHeight = 58 };
+        var body = new StackPanel
+        {
+            Spacing = 8,
+            Children =
+            {
+                Words($"The mod is in one zip file ({(size < 1024 * 1024 ? $"{Math.Max(1, size / 1024)} KB" : $"{size / (1024.0 * 1024):0.#} MB")}), ready to give to other players:", 13.5),
+                path,
+            },
+        };
+        OpenDialog(ShellDialog.Make("Packed", body,
+            DialogButton("Show in folder", "Opens the folder the zip is in.", () => ShowInFolder(zip), main: true),
+            DialogButton("Close", "Closes this.", CloseDialog)));
+    }
+
+    // opens the folder holding a file (the file manager of the player's system)
+    private void ShowInFolder(string file)
+    {
+        if (Path.GetDirectoryName(file) is { } folder && TopLevel.GetTopLevel(this)?.Launcher is { } launcher)
+        {
+            _ = launcher.LaunchDirectoryInfoAsync(new DirectoryInfo(folder));
+        }
     }
 
     // the page shown drawn again for the mod as it stands (the Overview's lists, a media page's files)
@@ -700,6 +832,10 @@ internal sealed class ModShell : UserControl
         else if (_page.Content is CardEditor.CardEditorView editor)
         {
             editor.Refresh();
+        }
+        else if (_page.Content == Records)
+        {
+            Records.Redraw();
         }
         Refresh();
     }
@@ -750,7 +886,7 @@ internal sealed class ModShell : UserControl
         menu.Items.Add(Tips.Set(developer, Tips.MenuDeveloper));
         menu.Items.Add(new Separator());
         menu.Items.Add(Item("The game's cards as a map", "cards", () => _page.Content = GameCards(), Tips.MenuGameCards));
-        menu.Items.Add(Item("Modding guide", "book", () => _ = TopLevel.GetTopLevel(this)?.Launcher.LaunchUriAsync(new Uri(Darklands.Platform.ProjectLinks.Repository + "/blob/master/docs/MODS.md")), Tips.MenuGuide));
+        menu.Items.Add(Item("Modding guide", "book", () => _ = TopLevel.GetTopLevel(this)?.Launcher.LaunchUriAsync(new Uri(WorkshopLinks.Guide)), Tips.MenuGuide));
         menu.Items.Add(Item("Report a problem…", "alert", () => ReportProblem?.Invoke(), Tips.MenuReport));
         menu.Items.Add(Item("Back to the start page", "chevron-right", () => Leave?.Invoke(), Tips.MenuStart));
         return menu;

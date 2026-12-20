@@ -149,7 +149,7 @@ internal sealed class CopyFromPage
         foreach (var block in blocks)
         {
             var one = new StackPanel { Spacing = 3 };
-            one.Children.Add(new TextBlock { Text = $"Text block {N(block.Index)}" + (block.Options.Count > 0 ? $" · {N(block.Options.Count)} options" : ""), FontSize = 12.5, FontWeight = FontWeight.SemiBold, Foreground = B(WorkshopTheme.Accent) });
+            one.Children.Add(new TextBlock { Text = $"Text block {N(block.Index)}" + (block.Options.Count > 0 ? $" · {N(block.Options.Count)} choices" : ""), FontSize = 12.5, FontWeight = FontWeight.SemiBold, Foreground = B(WorkshopTheme.Accent) });
             one.Children.Add(Words(block.Text, 13.5));
             foreach (var (option, i) in block.Options.Select((o, i) => (o, i)))
             {
@@ -188,11 +188,11 @@ internal sealed class CopyFromPage
         copy.Click += (_, _) => Copy();
         Tips.Set(copy, CopyInto is null
             ? "Copies this card's shape into a mod. Open or make a mod first."
-            : "Adds a new card to the mod with this card's shape: a page per text block, its options, its picture, saved games recording it as this card. The game's words are not copied: you write your own.");
+            : "Adds a new card to the mod with this card's shape: a page per text block, its choices, its picture, saved games recording it as this card. The game's words are not copied: you write your own.");
         var box = new StackPanel { Spacing = 6 };
         box.Children.Add(copy);
-        box.Children.Add(Words("The copy takes the card's shape: a page for each of its text blocks, its options, its picture, and saved games record it as this card. Its texts "
-            + "are not copied: every page and option starts with words for you to replace. They stay the game's, read from your own game folder, and are shown here only.", 13, WorkshopTheme.Muted));
+        box.Children.Add(Words("The copy takes the card's shape: a page for each of its text blocks, its choices, its picture, and saved games record it as this card. Its texts "
+            + "are not copied: every page and choice starts with words for you to replace. They stay the game's, read from your own game folder, and are shown here only.", 13, WorkshopTheme.Muted));
         if (Said is { } said)
         {
             box.Children.Add(Words(said, 13, WorkshopTheme.Ok));

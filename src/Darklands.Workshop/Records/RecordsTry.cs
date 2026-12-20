@@ -340,6 +340,19 @@ internal static class RecordsTry
     };
 
     /// <summary>
+    /// The scenario of a visit to the shop <paramref name="shop"/> of city <paramref name="city"/> that sells the mod's new item
+    /// <paramref name="id"/> (trip 11 of the guide's writer: "Carry it there" started at the gate, not in the shop the chips named): the
+    /// shop opens as <see cref="Shop"/> does, and the first member carries the item, named by its id.
+    /// </summary>
+    public static GameScenario NewItemInShop(string id, int city, (int Shop, int Card, string Words) shop, GameData game, string mod) =>
+        Shop(city, shop, game, mod) with
+        {
+            Title = $"{shop.Words} of {CityWords(game, city)}, carrying the new item {id}, with the mod {mod}",
+            Items = [new ScenarioItem { NewItem = id }],
+            Notes = ["Started by the Workshop's Records page (Try): the shop that sells the mod's new item; the first member carries one too."],
+        };
+
+    /// <summary>
     /// The scenario of the Try's saved games (release 1.3 R5): the game opens at its load screen on the Try folder's saves, with the mod
     /// or without it, so a save that holds a new item can be loaded both ways (without the mod, the stand-in is in its place).
     /// </summary>
@@ -409,7 +422,7 @@ internal static class RecordsTry
         var program = WorkshopApp.GameProgram;
         if (StartProcessForTests is null && !File.Exists(program))
         {
-            return $"The game's program is not beside the Workshop ({program}).";
+            return $"The game's program was looked for at {program} and is not there: it belongs in the game's folder, the one the Workshop folder is in.";
         }
         if (StartProcessForTests is null && WorkshopApp.OlderGame() is { } older)
         {

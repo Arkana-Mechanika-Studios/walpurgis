@@ -74,7 +74,7 @@ internal sealed class NewModDialog : Window
                 new TextBlock { Text = "New mod", FontSize = 15, FontWeight = FontWeight.SemiBold },
                 Label("Name"),
                 _name,
-                Hint("The mod's name as players see it in the launcher's Mods tab. The toolbar's About changes it later."),
+                Hint("The mod's name as players see it in the launcher's Mods tab. You can change it later: … menu › About this mod, or on the Overview."),
                 Label("Id (the name of the mod's folder)"),
                 _id,
                 Hint("3 to 40 lowercase letters, digits or '-': proposed from the name. Cards and saved games know the mod by it: keep it once the mod is shared."),
@@ -127,7 +127,7 @@ internal sealed class NewModDialog : Window
     /// </summary>
     public static string IdFrom(string name)
     {
-        var plain = new string([.. name.Trim().ToLowerInvariant().Select(ch => char.IsAsciiLetterLower(ch) || char.IsAsciiDigit(ch) ? ch : '-')]);
+        var plain = new string([.. name.Trim().ToLowerInvariant().Where(ch => ch is not ('\'' or '’')).Select(ch => char.IsAsciiLetterLower(ch) || char.IsAsciiDigit(ch) ? ch : '-')]);
         plain = string.Join('-', plain.Split('-', StringSplitOptions.RemoveEmptyEntries));
         return plain.Length <= 40 ? plain : plain[..40].TrimEnd('-');
     }

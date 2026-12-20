@@ -554,11 +554,36 @@ internal sealed class StoryBoardView : UserControl
         }
         else
         {
+            Avalonia.Threading.Dispatcher.UIThread.Post(ClearTile, Avalonia.Threading.DispatcherPriority.Loaded);
             if (_reveal)
             {
                 Avalonia.Threading.Dispatcher.UIThread.Post(Reveal, Avalonia.Threading.DispatcherPriority.Loaded);
             }
             DrawMini();
+        }
+    }
+
+    // the least move to the right (moved up or down by <moveY>) that keeps every box at the height of the picture tile off it;
+    //   negative infinity when none is at that height
+    private double TileFloor(double moveY)
+    {
+        if (PinnedArea is not { } tile)
+        {
+            return double.NegativeInfinity;
+        }
+        var band = BoxesInFrame().Values.Where(r => r.Top + moveY < tile.Bottom && r.Bottom + moveY > 0).ToList();
+        return band.Count == 0 ? double.NegativeInfinity : tile.Right + 8 - band.Min(r => r.Left);
+    }
+
+    // a board shown with its view kept (the card was looked at before, or its saved layout puts a box where the tile is): the view
+    //   is moved right once, just enough that no box is under the tile
+    private void ClearTile()
+    {
+        if (TileFloor(0) is var shift and > 0)
+        {
+            _view.Offset += new Vector(shift, 0);
+            _view.Set = true;
+            ApplyView();
         }
     }
 
@@ -574,9 +599,12 @@ internal sealed class StoryBoardView : UserControl
         var (vw, vh) = (_frame.Bounds.Width, _frame.Bounds.Height - 70);
         var (left, top) = (at.X * _view.Scale + _view.Offset.X, at.Y * _view.Scale + _view.Offset.Y);
         var (right, bottom) = (left + size.Width * _view.Scale, top + size.Height * _view.Scale);
-        var move = new Vector(
-            left < 20 ? 20 - left : right > vw - 140 ? Math.Max(20 - left, vw - 140 - right) : 0,
-            top < 60 ? 60 - top : bottom > vh - 20 ? Math.Max(60 - top, vh - 20 - bottom) : 0);
+        var moveY = top < 60 ? 60 - top : bottom > vh - 20 ? Math.Max(60 - top, vh - 20 - bottom) : 0;
+        var moveX = left < 20 ? 20 - left : right > vw - 140 ? Math.Max(20 - left, vw - 140 - right) : 0;
+        // no box at the height of the picture tile goes under it: the tile is pinned over the board, so a box moved under it is hidden
+        //   (a new card's first page was, when another page was brought into view and the whole board moved left)
+        moveX = Math.Max(moveX, TileFloor(moveY));
+        var move = new Vector(moveX, moveY);
         if (move != default)
         {
             _view.Offset += move;
@@ -613,6 +641,15 @@ internal sealed class StoryBoardView : UserControl
         _view.Set = true;
         ApplyView();
     }
+
+    /// <summary>Every box as drawn now, in the board frame's pixels (the view's zoom and move applied), by its key (the tests).</summary>
+    internal IReadOnlyDictionary<string, Rect> BoxesInFrame() => _boxes.ToDictionary(
+        b => b.Key,
+        b => new Rect(_at[b.Key].X * _view.Scale + _view.Offset.X, _at[b.Key].Y * _view.Scale + _view.Offset.Y,
+            (b.Value.Bounds.Width > 0 ? b.Value.Bounds.Width : b.Value.Width) * _view.Scale, (b.Value.Bounds.Height > 0 ? b.Value.Bounds.Height : _layout.Box(b.Key)!.Height) * _view.Scale));
+
+    /// <summary>The space the card's picture tile takes over the board's top left, in the board frame's pixels, or null when there is no tile.</summary>
+    internal Rect? PinnedArea => _pinned is null ? null : new Rect(0, 0, Inset, 14 + CardEditorView.TileWidth * 5 / 8 + 12);
 
     // the room the boxes take, as drawn
     private (double Width, double Height) Extent()

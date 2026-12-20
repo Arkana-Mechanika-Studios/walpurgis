@@ -19,7 +19,7 @@ internal sealed partial class CardEditorView
     private readonly BoardViewState _mapView = new();
 
     /// <summary>The story map is shown (the tests), not a card's storyboard.</summary>
-    internal bool MapShown => _map && Current is not null;
+    internal bool MapShown => _map;
 
     /// <summary>The first-time guide of the story map is shown over it (the tests).</summary>
     internal bool MapGuideShown => _store is { StoryMapGuideDismissed: false };

@@ -6,6 +6,8 @@ using Avalonia.Media;
 using Darklands.Content.Records;
 using Darklands.Simulation;
 using Darklands.Simulation.Mods;
+using Darklands.Workshop.CardEditor;
+using Darklands.Workshop.Shell;
 using static Darklands.Workshop.CardsPage.CardsUi;
 
 namespace Darklands.Workshop.RecordsPage;
@@ -34,6 +36,7 @@ internal sealed partial class RecordsView
             return;
         }
         StateShown = true;
+        _redraw = ShowModState;
         _listColumn.IsVisible = false;
         var (state, quests, cards) = project.Declared();
         var page = new StackPanel();
@@ -43,7 +46,7 @@ internal sealed partial class RecordsView
         page.Children.Add(Rule());
         var uses = project.CardUses();
         var notes = project.CardNotes();
-        page.Children.Add(QuestsPanel(quests, uses, notes));
+        page.Children.Add(QuestsPanel(project, quests, uses, notes));
         page.Children.Add(ValuesPanel(state, uses, notes));
         page.Children.Add(EncountersPanel(project.Encounters()));
         page.Children.Add(AttachmentsPanel(project.Attachments()));
@@ -66,36 +69,61 @@ internal sealed partial class RecordsView
             return;
         }
         StateShown = true;
+        _redraw = ShowRoad;
         _listColumn.IsVisible = false;
         _detail.Content = new StackPanel
         {
             Children =
             {
-                new TextBlock { Text = "On the road and at gates", FontSize = 24, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 0, 4) },
+                new TextBlock { Text = Shell.ShellPart.RoadTitle, FontSize = 24, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 0, 4) },
                 Shell.ShellUi.Explained("Where the mod's cards come up: met on the road, and at the gates of the game's places.",
-                    "The encounters and attachments are declared in the mod's cards folder (docs/modding/CARDS.md); this page reads them as the game does."),
+                    "This page lists them as the game reads them. You add one in the card editor: open the card, then Card settings › Where the player finds it."),
+                GuideLinks(),
                 EncountersPanel(project.Encounters()),
                 AttachmentsPanel(project.Attachments()),
             },
         };
     }
 
-    // each quest: its title and id, its journal entries in order, the card lines that start, move or end it, and the check's notes
-    private static Control QuestsPanel(IReadOnlyList<QuestDeclaration> quests, IReadOnlyList<string> uses, IReadOnlyList<RecordFinding> notes)
+    // what the state or road page being shown draws it again with (after an undo or a redo changed what it shows)
+    private Action? _redraw;
+
+    /// <summary>Draws the Quests and state page, or the road page, again as the mod stands (after an undo or a redo).</summary>
+    internal void Redraw()
     {
-        var body = new StackPanel { Spacing = 10 };
+        if (StateShown)
+        {
+            _redraw?.Invoke();
+        }
+    }
+
+    // each quest: its title and journal as the mod holds them (edited here: Enter or leaving the box keeps it, one step of the history),
+    //   the card lines that start, move or end it as saved, and the check's notes
+    private Control QuestsPanel(RecordsProject project, IReadOnlyList<QuestDeclaration> saved, IReadOnlyList<string> uses, IReadOnlyList<RecordFinding> notes)
+    {
+        var body = new StackPanel { Spacing = 12 };
+        var quests = StoryWays.QuestDetails(project.Story);
+        var why = new TextBlock { FontSize = 12, Foreground = B(WorkshopTheme.Bad), TextWrapping = TextWrapping.Wrap, IsVisible = false };
         if (quests.Count == 0)
         {
-            body.Children.Add(None("The mod declares no quests. A quest is declared in mod.json's \"quests\", with a title and named journal entries (docs/MODS.md \"Quests\")."));
+            body.Children.Add(None("The mod has no quests. Make one in the card editor: add an effect “Move a quest's journal on”, then “A new quest…”. Its title and journal are written here."));
         }
         foreach (var quest in quests)
         {
-            var one = new StackPanel { Spacing = 3 };
-            one.Children.Add(Row(Words(quest.Title, 14), Code(quest.Id)));
+            var one = new StackPanel { Spacing = 4 };
+            var title = QuestBox(quest.Title, "The quest's title, as the player's journal heads it. Press Enter to keep it.", 420, why,
+                text => project.EditStory(s => StoryWays.SetQuestTitle(s, quest.Id, text)), quest.Title);
+            one.Children.Add(Row(Words("Title", 12.5, WorkshopTheme.Muted), title, Code(quest.Id)));
             foreach (var entry in quest.Entries)
             {
-                one.Children.Add(Field(entry.Name, Words(entry.Text, 12)));
+                var text = QuestBox(entry.Text, "What the player's journal says at this step. Press Enter to keep it.", 560, why,
+                    value => project.EditStory(s => StoryWays.SetJournalText(s, quest.Id, entry.Name, value)), entry.Text);
+                one.Children.Add(Row(Words(entry.Name, 12, WorkshopTheme.Muted), text));
             }
+            var add = WorkshopTheme.Ghost(new TextBlock { Text = "+ Add a journal entry" });
+            Tips.Set(add, "Adds a step to the journal, named step2, step3 …; a card's “Move a quest's journal on” chooses it by that name.");
+            add.Click += (_, _) => Change(project.EditStory(s => StoryWays.AddJournalEntry(s, quest.Id)), why);
+            one.Children.Add(add);
             var marker = $"quest \"{quest.Id}\"";
             foreach (var line in uses.Where(u => u.Contains(marker, StringComparison.Ordinal) && !u.StartsWith("quest:", StringComparison.Ordinal)))
             {
@@ -107,7 +135,49 @@ internal sealed partial class RecordsView
             }
             body.Children.Add(one);
         }
+        body.Children.Add(why);
         return Panel("Quests", body, $"{quests.Count} quest(s)");
+    }
+
+    // a box for a quest's title or a journal entry: applied on Enter or leaving it; a refusal is said under the quests in red
+    private TextBox QuestBox(string text, string tip, double width, TextBlock why, Func<string, string?> apply, string kept)
+    {
+        var box = new TextBox { Text = text, Width = width, Padding = new Thickness(6, 3), TextWrapping = TextWrapping.Wrap, AcceptsReturn = false };
+        ToolTip.SetTip(box, tip);
+        // a placeholder is shown as one: amber, until the maker writes the words
+        box.Foreground = B(StoryWays.IsPlaceholderQuestText(text) ? WorkshopTheme.Warn : WorkshopTheme.Text);
+        var cue = EnterCue.Attach(box, () => kept);
+        void Apply()
+        {
+            if (box.Text == kept)
+            {
+                return;
+            }
+            Change(apply(box.Text ?? ""), why);
+        }
+        _ = cue;
+        box.AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (e.Key == Avalonia.Input.Key.Enter)
+            {
+                Apply();
+                e.Handled = true;
+            }
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        box.LostFocus += (_, _) => Apply();
+        return box;
+    }
+
+    // after a quest edit: a refusal is said in red; a change tells the shell (the undo, the dirty mark) and draws the page again
+    private void Change(string? refused, TextBlock why)
+    {
+        why.Text = refused ?? "";
+        why.IsVisible = refused is not null;
+        if (refused is null)
+        {
+            ModHasChanged();
+            ShowModState();
+        }
     }
 
     // each declared value: its name, kind and scope, and the check's notes on it
