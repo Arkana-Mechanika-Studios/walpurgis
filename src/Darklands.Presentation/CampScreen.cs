@@ -463,7 +463,7 @@ public sealed class CampScreen(GameUi ui, PartyPanel panel, IReadOnlyList<Formul
             }
             var color = _chosenMember == i ? ChosenColor : PartyColor;
             var y = i * 0x12 + 0x30;
-            ui.Text.Draw(ui.Canvas, 0x49, y, ui.Format("exe:DS:3FE7", m.ShortName), color);  // "%s..."
+            ui.Text.Draw(ui.Canvas, 0x49, y, ui.Format("exe:DS:3FE7", ui.MemberShortName(m)), color);  // "%s..."
             var activity = (int)_stay.Activity[i];
             var detail = ui.CampDetail(_stay.Detail[i]);
             var text = activity == 6 ? ui.Format(ActivityTexts[activity], detail) : ui.Format(ActivityTexts[activity], _stay.Gain[i], detail);

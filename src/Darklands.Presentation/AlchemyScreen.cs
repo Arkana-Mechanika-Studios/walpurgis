@@ -324,7 +324,7 @@ public sealed class AlchemyScreen(GameUi ui, PartyPanel panel, IReadOnlyList<For
         canvas.CopyFrom(_back, 0x3C, 0, 0x104, 200);
         var canAddBatch = _bench.CheckMayAddBatch(f);
         // "%s's Formula - making %d batches." (DS:32AA), "%d + %dps + %dint + %dalch - %dmn = %d%% success." (DS:32CC)
-        ScreenDrawing.Wrapped(ui, ui.Format("exe:DS:32AA", m.ShortName, b.Count), 0xEA, 0x49, 0x0D, HeadingColor);
+        ScreenDrawing.Wrapped(ui, ui.Format("exe:DS:32AA", ui.MemberShortName(m), b.Count), 0xEA, 0x49, 0x0D, HeadingColor);
         ScreenDrawing.Wrapped(ui, ui.Format("exe:DS:32CC", Brewing.BaseChance(b.Count), _state.Party.PhilosophersStone, m[Attribute.Intelligence],
             m[Skill.Alchemy], f.MysticNumber, _bench.Chance(b)), 0xEA, 0x49, 0x15, HeadingColor);
         // the menu's far strings (290E pointer table 1DC3): "More batches", "Fewer batches", "Different formula", "Satisfied with this"

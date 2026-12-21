@@ -21,6 +21,9 @@ namespace Darklands.Presentation;
 //   vis10 sessions comm-inn (alts2) and D-b797f7 (comment): the original's screen has no pointer; tests: ScreenInputTests
 // DIVERGENCE: with GameOptions.CleanDrawing (the Fixed and Classic + comfort presets) the region is put back as it was saved: no strip of
 //   the box is left and colour-5 pixels stay 5.
+// DIVERGENCE: a name box (Ask's letters) with a translation pack on and GameUi.TypedNames (the player's game) also takes the letters
+//   outside ASCII the fonts can draw (a Cyrillic name), through the host's text input (Keys.Typed; GitHub issue 20). Without a pack, or
+//   with the switch off (the headless, oracle and test hosts), it takes ' '..'~' as the original's.
 public sealed class TextInputBox(GameUi ui)
 {
     private const int X = 0x6E;
@@ -32,7 +35,10 @@ public sealed class TextInputBox(GameUi ui)
     /// <summary>The rectangle the box saves and puts back (0xA0 x 0x32 at (0x6E, 0x50)).</summary>
     public static (int X, int Y, int Width, int Height) Area => (X, Y, 0xA0, Height);
 
-    public string Ask(string prompt, int maxLength, string text = "")
+    /// <summary>Shows the box and takes a text of at most <paramref name="maxLength"/> letters; Esc gives "".</summary>
+    /// <param name="letters">A name box: with a translation pack on and <see cref="GameUi.TypedNames"/>, letters outside ASCII the fonts
+    /// can draw are taken too (<see cref="GameUi.TakesTypedLetters"/>); the save's comment and the cards' boxes keep ASCII.</param>
+    public string Ask(string prompt, int maxLength, string text = "", bool letters = false)
     {
         // host comfort (GameUi.SelectionList, the mouse wheel's ↑ / ↓): none in the text box
         using var wheel = ui.UseSelectionList(null);
@@ -41,7 +47,7 @@ public sealed class TextInputBox(GameUi ui)
         string answer;
         try
         {
-            answer = AskWithoutPointer(prompt, maxLength, text);
+            answer = AskWithoutPointer(prompt, maxLength, text, letters && ui.TakesTypedLetters);
         }
         finally
         {
@@ -51,7 +57,25 @@ public sealed class TextInputBox(GameUi ui)
         return answer;
     }
 
-    private string AskWithoutPointer(string prompt, int maxLength, string text)
+    private string AskWithoutPointer(string prompt, int maxLength, string text, bool typing)
+    {
+        if (!typing)
+        {
+            return AskTyping(prompt, maxLength, text, typing);
+        }
+        // the host's text input on while the box waits (IInput.UnicodeTyping), off again however it ends
+        ui.HostTyping(true);
+        try
+        {
+            return AskTyping(prompt, maxLength, text, typing);
+        }
+        finally
+        {
+            ui.HostTyping(false);
+        }
+    }
+
+    private string AskTyping(string prompt, int maxLength, string text, bool typing)
     {
         var canvas = ui.Canvas;
         var clean = ui.Options.CleanDrawing;
@@ -99,6 +123,11 @@ public sealed class TextInputBox(GameUi ui)
                 {
                     buffer.Append(c);
                 }
+                else if (typing && Keys.IsTyped(key) && Typable(Keys.TypedCharacter(key)))
+                {
+                    // Not in the original: a typed letter outside ASCII (GitHub issue 20)
+                    buffer.Append(Keys.TypedCharacter(key));
+                }
                 Draw();
             }
         }
@@ -113,4 +142,7 @@ public sealed class TextInputBox(GameUi ui)
         }
         return buffer.ToString();
     }
+
+    /// <summary>A typed letter the box takes: a letter (no symbol, no control) the fonts can draw (GameUi.CanDraw).</summary>
+    private bool Typable(char c) => char.IsLetter(c) && ui.CanDraw(c.ToString());
 }

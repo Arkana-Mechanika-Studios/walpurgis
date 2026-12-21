@@ -57,6 +57,66 @@ public sealed class SdlKeyLayoutTests
         Assert.Equal(0x4A00, SdlKeyMap.ToGameKey(86, 0x40000056, 0x0100, 0));
     }
 
+    // (SDL scancode, the event's key in a non-Latin or accented layout, the layout's key with Shift, Shift held, Alt held, the game key)
+    // simulated SDL key events (GitHub issue 20): the system's layout is not changed
+    public static TheoryData<int, int, int, bool, bool, int> NonLatinPresses() => new()
+    {
+        // Russian ЙЦУКЕН: the US 'A' key gives 'ф', the 'Q' key 'й', the 'C' key 'с'; the game gets the US letter of the place
+        { 4, 'ф', 'Ф', false, false, 0x1E61 },     // a
+        { 4, 'ф', 'Ф', true, false, 0x1E41 },      // A
+        { 20, 'й', 'Й', false, false, 0x1071 },    // q
+        { 6, 'с', 'С', false, false, 0x2E63 },     // c
+        { 6, 'с', 'С', false, true, 0x2E00 },      // Alt-C: the Alt key carries no character
+        { 16, 'ь', 'Ь', false, true, 0x3200 },     // Alt-M
+        // Greek: the 'S' key gives 'σ'
+        { 22, 'σ', 'Σ', false, false, 0x1F73 },
+        // French AZERTY's digit row: 'é' on the US '2' key gives '2' with or without Shift (it gave nothing)
+        { 31, 'é', '2', true, false, 0x0332 },
+        { 31, 'é', '2', false, false, 0x0332 },
+        { 39, 'à', '0', true, false, 0x0B30 },
+    };
+
+    [Theory]
+    [MemberData(nameof(NonLatinPresses))]
+    public void ANonLatinKeyGivesTheUsLetterOrDigitOfItsPlace(int scancode, int key, int shifted, bool shift, bool alt, int expected)
+    {
+        var mod = (shift ? Shift : 0) | (alt ? 0x0100 : 0);
+        Assert.Equal(expected, SdlKeyMap.ToGameKey(scancode, key, mod, shift ? shifted : 0));
+    }
+
+    [Fact]
+    public void WhileTheNameBoxTakesTypedLettersTheyComeAsTextNotAsUsLetters()
+    {
+        // Russian 'ф' on the 'A' key: no BIOS key (its letter comes as SDL's text), with or without Shift
+        Assert.Equal(Keys.None, SdlKeyMap.ToGameKey(4, 'ф', 0, 0, unicodeTyping: true));
+        Assert.Equal(Keys.None, SdlKeyMap.ToGameKey(4, 'ф', Shift, 'Ф', unicodeTyping: true));
+        // the box's own keys and a Latin layout's letters stay BIOS words: Enter, Backspace, 'a'
+        Assert.Equal(Keys.Enter, SdlKeyMap.ToGameKey(40, 0x0D, 0, 0, unicodeTyping: true));
+        Assert.Equal(Keys.Backspace, SdlKeyMap.ToGameKey(42, 0x08, 0, 0, unicodeTyping: true));
+        Assert.Equal(0x1E61, SdlKeyMap.ToGameKey(4, 'a', 0, 0, unicodeTyping: true));
+        // Alt with a Cyrillic key is still the hot key of its place
+        Assert.Equal(0x2E00, SdlKeyMap.ToGameKey(6, 'с', 0x0100, 0, unicodeTyping: true));
+        // without the box: the US letter, as everywhere
+        Assert.Equal(0x1E61, SdlKeyMap.ToGameKey(4, 'ф', 0, 0, unicodeTyping: false));
+        // SDL's text: each letter outside ASCII a typed key, ASCII none (its key gave it)
+        Assert.Equal([Keys.Typed('Ф'), Keys.Typed('ё')], SdlKeyMap.TypedKeys("Фaё"));
+        Assert.Empty(SdlKeyMap.TypedKeys("abc"));
+        // a typed key is no character of the BIOS's: never a hot key elsewhere
+        Assert.True(Keys.IsTyped(Keys.Typed('ф')));
+        Assert.Equal('ф', Keys.TypedCharacter(Keys.Typed('ф')));
+        Assert.Equal('\0', Keys.CharacterOf(Keys.Typed('ф')));
+        Assert.False(Keys.IsTyped(Keys.Enter));
+    }
+
+    [Fact]
+    public void ANonLatinKeyThatIsNeitherLetterNorDigitGivesNothing()
+    {
+        // the Russian layout's 'х' on the US '[' key (scancode 47): no US letter or digit there, so no key, as before
+        Assert.Equal(Keys.None, SdlKeyMap.ToGameKey(47, 'х', 0, 0));
+        // a Latin layout's own keys are unchanged: US 'z' (scancode 29)
+        Assert.Equal(0x2C7A, SdlKeyMap.ToGameKey(29, 'z', 0, 0));
+    }
+
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern IntPtr LoadKeyboardLayout(string id, uint flags);
 

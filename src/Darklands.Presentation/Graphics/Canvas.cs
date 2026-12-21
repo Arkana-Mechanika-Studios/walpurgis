@@ -166,6 +166,24 @@ public sealed class Canvas(Screen screen)
     public void Draw(IndexedImage image, int x, int y, bool transparent = false) =>
         Copy(image.Pixels, default, default, ScreenOwners.IdOf(image.AssetName, image.Width, image.Height), image.Width, image.Height, x, y, transparent);
 
+    /// <summary>
+    /// Copies the whole of another page (a screen's back window) onto the screen: its pixels, and with them its owners and texels, so
+    /// what the page shows stays what it was drawn as. The pixels are exactly those <see cref="Draw(ReadOnlySpan{byte}, int, int, int, int, bool)"/>
+    /// of the page's pixels would write.
+    /// </summary>
+    /// <remarks>
+    /// Not in the original (the 1992 game copies its back window's pixels; there are no owners there): a page's labels drawn in a font
+    /// pack's TrueType font carry their <see cref="TextGlyphs"/> ids in the texels, and only glyphs whose ids reach the screen are drawn
+    /// again at the window's resolution (issue 20: the party creation menu's labels stayed blocky 1x pixels); a picture pack's
+    /// replacement of the page's pictures needs their owners in the same way. Without a pack no texel or owner is read, so the frame
+    /// and the window are what a pixels-only copy gives.
+    /// </remarks>
+    public void CopyPage(Canvas page)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        Copy(page._pixels, page._owners, page._texels, 0, Width, Height, 0, 0, transparent: false);
+    }
+
     /// <summary>Draws raw pixels; they have no owner.</summary>
     public void Draw(ReadOnlySpan<byte> pixels, int width, int height, int x, int y, bool transparent = false) =>
         Copy(pixels, default, default, 0, width, height, x, y, transparent);

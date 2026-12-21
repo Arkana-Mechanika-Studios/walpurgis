@@ -346,7 +346,7 @@ public sealed class ItemStoreScreen(BuySellPage page, GameState state, IGameScre
         page.MenuText(1, Words(PutLine), BuySellPage.Ink);
         DrawMenuTail(FullDrawing.Another, FullDrawing.Leave);
         page.Text(0x6B, 0x45, Words(FullDrawing.Cache), BuySellPage.Ink);
-        page.Text(0x77, 0x83, page.Ui.Format(FullDrawing.Has, Party.Slot(Member).ShortName), BuySellPage.Ink);
+        page.Text(0x77, 0x83, page.Ui.Format(FullDrawing.Has, page.Ui.MemberShortName(Party.Slot(Member))), BuySellPage.Ink);
         var pack = PackOf(Member);
         for (var i = 0; i < page.LowerRows && i < pack.Count; i++)
         {
@@ -373,7 +373,7 @@ public sealed class ItemStoreScreen(BuySellPage page, GameState state, IGameScre
         DrawMenuTail(RedrawTexts.Another, RedrawTexts.Leave);
         // C: the redraw prints this heading at x 0x57, the first drawing at 0x6B.
         page.Text(0x57, 0x45, Words(RedrawTexts.Cache), BuySellPage.Ink);
-        page.Text(0x77, 0x83, page.Ui.Format(RedrawTexts.Has, Party.Slot(Member).ShortName), BuySellPage.Ink);
+        page.Text(0x77, 0x83, page.Ui.Format(RedrawTexts.Has, page.Ui.MemberShortName(Party.Slot(Member))), BuySellPage.Ink);
         var pack = PackOf(Member);
         for (var i = 0; i < page.LowerRows && i < pack.Count; i++)
         {
@@ -427,7 +427,7 @@ public sealed class ItemStoreScreen(BuySellPage page, GameState state, IGameScre
     private string PurseLine(string format)
     {
         var purse = Party.Purse;
-        return page.Ui.Format(format, Party.Slot(Party.LeaderIndex).ShortName, purse.Florins, purse.Groschen, purse.Pfennigs);
+        return page.Ui.Format(format, page.Ui.MemberShortName(Party.Slot(Party.LeaderIndex)), purse.Florins, purse.Groschen, purse.Pfennigs);
     }
 
     // C: the store's qual and cnt are signed chars printed with %d (a count of 200 prints −56).

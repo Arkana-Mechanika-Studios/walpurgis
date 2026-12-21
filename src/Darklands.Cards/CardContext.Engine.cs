@@ -214,7 +214,7 @@ public sealed partial class CardContext
                     : PopupLineKind.NotUsable;
                 lines[j] = new PopupLine(kind, entry, !saints && has == 1 ? CountItems(i, entry) : -1);
             }
-            members.Add(new PopupMember(member.Status, member.ShortName, lines));
+            members.Add(new PopupMember(member.Status, MemberNameShown(member, shortName: true), lines));
         }
         return new PopupModel(saints, members);
     }

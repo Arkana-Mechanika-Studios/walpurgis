@@ -111,8 +111,41 @@ character sheet, the stores, barter and loot, alchemy, party information, the ca
 and its place notes, and the names cards
 put into their texts (`$cityChurch`, `$PlaceName`, `$LocName`, `$ItemName` ...). The rules and the saved games keep the
 original's names: a saved game written with a pack is the same as one written without. Names a save holds as text (a
-place's, a battle's enemies) are translated while they are still the data file's; the party's names, which the player
-typed, are never translated.
+place's, a battle's enemies) are translated while they are still the data file's; the names the player typed are never
+translated, and the four Quickstart members' are translated while they are still the English ones ([Party names and
+typing](#party-names-and-typing)).
+
+## Party names and typing
+
+**The Quickstart names** (since 1.3.0-rc2, GitHub issue 20). The four ready-made members' full and short names are in the
+template's `exe.ftl` under their EXE keys (`exe:DS:0E50` the first member's full name, `exe:DS:0E61` her short name, then
+`0E68` / `0E77`, `0E7F` / `0E8B`, `0E90` / `0EA2`). Their records keep the English names, which the saved games hold; while a
+member's record still holds the English full name, every screen and card text shows the pack's words for it, and the same for the
+short name (each by its own key). Without a pack, or for a key the pack leaves out, the record's name is shown. One rule draws a
+member's name everywhere (`MemberNames`, through `GameUi.MemberName` and the cards' `$ChosenFirstName`, `$LeaderName` ...): the party
+panel, the battle's panel, messages and Orders menu, the character sheet, the creation screen and the generator, the inn's roster,
+the camp, alchemy, the stores, barter and loot, the prayer screen and the card option pop-ups.
+
+**Typed names are never translated**, even one equal to a Quickstart name, as long as the game knows the player typed it: the
+generator marks a name typed with a pack on, and the save's companion file keeps the mark. A game that cannot know (a party made
+without a pack, a save written by the 1992 game or by an older Walpurgis) shows a typed name equal to a Quickstart member's in the
+pack's words, as it shows that member's.
+
+**Typing a name in your language.** With a translation pack on, the character generator's two name boxes take the letters of your
+keyboard layout that the pack's fonts can draw (slots 1 and 3): Cyrillic, Greek, accented Latin letters. The game shows the name as
+typed wherever it shows a member's name. The saved game itself holds a Latin **stand-in**: the name transliterated (Иван Петров is
+saved as `Ivan Petrov`; ж zh, х kh, ц ts, ч ch, ш sh, щ shch, ю yu, я ya, the hard and soft signs left out; an accent the game's
+font lacks dropped; anything else `?`), cut to the original name box's 23 letters (9 for the short name). The name as typed goes into
+the save's companion file ([SAVES.md](SAVES.md#modded-games-the-companion-file)), and comes back when the game is loaded, as long as
+the record still holds its stand-in. So the 1992 game, an older Walpurgis and the game without your pack load the save and show the
+Latin name; a save the 1992 game wrote again shows its own names. Without a pack the boxes take ' ' to '~', as the original's; the
+save's comment and the cards' text boxes always do. Only the player's game does this: the headless host (unless its step
+`typednames`, with `typed:<text>` for the letters), the oracles and the tests keep the original's boxes.
+
+**Hot keys with any keyboard layout.** The game's hot keys are the English letters and digits of its menus. With a layout whose
+keys give other letters (Russian, Greek), a letter or digit key now gives the English letter or digit of its place on a US keyboard
+(the Russian 'ф' key is A, Alt with 'с' is Alt-C), so the menus answer whatever layout is on, with or without a pack. Keys whose
+place has no letter or digit give nothing, as before. AZERTY's digit row gives its digits with or without Shift.
 
 **Descriptions** (since 1.1.3) are in `tables.ftl` too: a saint's (`snt:saint/<n>.desc`, DARKLAND.SNT) on the prayer
 screen, a formula's (`alc:<n>.desc`, DARKLAND.ALC) in the alchemy screen's book and on the formula page, and a city's
@@ -319,6 +352,13 @@ the template's `ui.ftl`): each coin (`$count`, a number, chooses the plural; `$a
 the joins of two and of three parts. Until the pack translates them the game writes the amount in English. The editor
 says so beside a translated text that uses `$Money` while they are not translated yet ("fills in an amount from texts
 you haven't translated yet"), with **Show them**; a note, not an error.
+
+**A pack that translates card texts must translate the money words too.** They are Walpurgis' own texts, not the game's,
+so a translation of the original game's files does not have them: write them yourself in `text/<language>/ui.ftl`, in the
+shape of [`docs/language-samples/sample-ru/text/ru/ui.ftl`](language-samples/sample-ru/text/ru/ui.ftl) (the five ids, each coin
+with its plural forms by `$count`, `$amount` in each form, the two joins with `$a`, `$b`, `$c`). Without them a Russian card says
+"2 groschen" in the middle of its Russian sentence. `--check-language-pack` warns about it: a pack that translates card texts
+using `$Money` but not every `id-rw-money-*` gets a note starting "warning:" that names the words missing.
 
 **Fonts and the launcher.** A language pack whose letters the original fonts lack and that brings no font of its own plays with the **HD fonts**: choosing it in the launcher turns the Fonts row to HD fonts by itself, with a line saying why ("Russian needs letters the original fonts don't have: HD fonts are on"); set Fonts back to None and the line warns that those letters show as '?'. The game started with `--language-pack` alone does the same, and says so in its log. To play one from the game's launcher, copy its
 folder into the game's `packs/languages` and choose it in the **Language pack** row.
@@ -665,6 +705,10 @@ Garamond for the card window.
 * **With a translation.** A font pack combines with a translation pack: the translation's own fonts win for their slots, and
   the font pack's fill the rest.
 * **Without a pack.** The game draws as the original does.
+* **A drop shadow.** A TrueType slot can ask for a soft shadow under its letters, a little down and to the right (`"shadow": true` in its
+  `slotN.json`: `{ "ttf": "MyFont.ttf", "size": 8, "shadow": true }`), for text over varied pictures. The player's `text.shadow` ([SETTINGS.md](SETTINGS.md); the launcher's
+  **Text shadow** row, Advanced tab) wins over it: On for every TrueType slot, Off for none. Text the game already draws with a shadow of its
+  own gets none, and the game's 320x200 picture never changes. The packs that come with the program ask for none.
 
 ```
 pack.json            { "name": "HD fonts", "fonts": true }

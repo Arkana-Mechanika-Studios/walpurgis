@@ -90,6 +90,9 @@ public sealed class PartyPanel(GameAssets assets)
     {
         var page = new Canvas(new Darklands.Platform.Screen());
         canvas.Screen.Pixels.CopyTo(page.Screen.Pixels, 0);
+        // the screen's owners and texels too, so what shows through the rows' pictures comes back as it was drawn (a font pack's
+        //   letters, a picture pack's pictures; not in the original, no pixel changes: issue 20)
+        canvas.Screen.CopyOwnershipTo(page.Screen);
         for (var i = 0; i < Party.MaxMembers; i++)
         {
             DrawRow(page, party, i);
@@ -119,7 +122,7 @@ public sealed class PartyPanel(GameAssets assets)
         var dim = _ui?.CurrentOrderMode is { On: true } order && order.Member != i;
         var color = dim || member.Status is CharacterStatus.Dead or CharacterStatus.Away ? Palette.Grey
             : party.LeaderIndex == i ? (byte)0x0E : Palette.White;
-        _text.Draw(canvas, 4, y + 1, member.ShortName, color);
+        _text.Draw(canvas, 4, y + 1, _ui?.MemberShortName(member) ?? member.ShortName, color);
         // C: the window colour set for the name stays for everything member-gauge-bars draws after it: the "+" marks and the values are in the name's colour (yellow for the leader).
         // orig: member-gauge-bars: a member of status 5 shows the text "???? ???? ????" centred in a 28-pixel column at (0x16, row + 9) in colour 7 instead of the bars
         if (member.Status == CharacterStatus.Away)

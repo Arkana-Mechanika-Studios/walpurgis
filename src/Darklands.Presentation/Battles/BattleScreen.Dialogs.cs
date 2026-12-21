@@ -18,7 +18,7 @@ public sealed partial class BattleScreen
     // orig: R022+0x04E4 matched: sprintf(buf, "%Fs%s%Fs", 286B:0212, name, 286B:0222); root 0000:24BC(buf, 0x96) (root 0000:24BC, a wait
     // on the timer that nothing shortens)
     // C: fight-character-sheet comes here (its test of the floor byte 0x9D) before it holds the clock (inc DS:07D3): the clock runs in the wait
-    private void CannotView(int member) => ShowMessage(_owner.CannotView(_battle!.Battle[member].Member?.Name ?? ""), 0x96);
+    private void CannotView(int member) => ShowMessage(_owner.CannotView(_battle!.Battle[member].Member is { } who ? _ui.MemberName(who) : ""), 0x96);
 
     /// <summary>F1..F5 or a click on a portrait: the member's character sheet over the battle (only for an able member still on the field).</summary>
     // orig: fight-character-sheet R022+0x0000 (1EF8:0000) draft

@@ -457,7 +457,8 @@ public sealed class PartyRosterScreen
             _ui.Text.DrawCoded(_back, 0x48, y, _data.Texts[text], BackLabelColor);
         }
         DrawList(_back, callerWord);
-        Screen.Draw(_back.Screen.Pixels, Canvas.Width, Canvas.Height, 0, 0);
+        // (with its owners and texels: a font pack's labels on the back window are drawn again at the window's resolution, issue 20)
+        Screen.CopyPage(_back);
         for (var i = 0; i < Party.MaxMembers; i++)
         {
             if (_state.Party.Slot(i).OccupiesSlot)
@@ -489,8 +490,8 @@ public sealed class PartyRosterScreen
                 _ui.Text.Draw(on, 200, y, "+", NameShadow);
                 _ui.Text.Draw(on, 199, y - 1, "+", NameColor);
             }
-            _ui.Text.Draw(on, 0xD0, y - 1, row.Record.Name, NameShadow);
-            _ui.Text.Draw(on, 0xCF, y - 2, row.Record.Name, NameColor);
+            _ui.Text.Draw(on, 0xD0, y - 1, _ui.MemberName(row.Record), NameShadow);
+            _ui.Text.Draw(on, 0xCF, y - 2, _ui.MemberName(row.Record), NameColor);
         }
         on.Recolor(NameRow(Menu.Selected), NameColor, Highlight);
     }

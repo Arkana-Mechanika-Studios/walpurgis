@@ -108,7 +108,7 @@ public sealed partial class BattleScreen
     public void Message(int text, int ticks, int member)
     {
         var c = _battle!.Battle[member];
-        ShowMessage((c.Member?.Name ?? "") + _ui.Name(DsKey(text), _assets.Executable.String(text)), ticks);
+        ShowMessage((c.Member is { } who ? _ui.MemberName(who) : "") + _ui.Name(DsKey(text), _assets.Executable.String(text)), ticks);
     }
 
     /// <summary>notice-display: the box over the battle for <paramref name="ticks"/> timer ticks, the battle's loop waiting meanwhile; then the box is gone.</summary>

@@ -25,7 +25,7 @@ public sealed class HdTextPointerTests
     }
 
     // the HD fonts pack as the program ships it (Darklands.Host.Sdl.csproj): docs/hd-fonts-pack with the fonts the repository has
-    private static string HdFontsPack()
+    internal static string HdFontsPack()
     {
         var root = RepoRoot();
         var folder = Path.Combine(Path.GetTempPath(), "dl-hdfonts-" + Guid.NewGuid().ToString("N"));

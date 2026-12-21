@@ -256,7 +256,8 @@ public sealed class SaveFolder(string path)
         var active = Mods?.Active ?? [];
         ModdedSaves.MarkUsed(state, active);
         var companion = FindIgnoringCase(folder, ModdedSaves.CompanionOf(name));
-        if (ModdedSaves.ModsUsed(state).Count > 0 || ModdedSaves.HasJournal(state))
+        // DIVERGENCE: no original: likewise for the names the player typed with a translation pack on (TypedNameSaves; GitHub issue 20)
+        if (ModdedSaves.ModsUsed(state).Count > 0 || ModdedSaves.HasOwnRecords(state))
         {
             File.WriteAllText(companion ?? System.IO.Path.Combine(folder, ModdedSaves.CompanionOf(name)), ModdedSaves.Write(state, sav, name, cards, active, Mods?.Records, Mods?.State, stoodIn, knownSaints,
                 knownFormulae, brews));

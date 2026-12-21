@@ -326,7 +326,7 @@ public sealed class LootScreen
         _page.MenuText(1, Words(PutLine), BuySellPage.Faded);
         DrawMenuTail();
         _page.Text(0x6B, 0x45, Words(FullDrawing.Loot), BuySellPage.Ink);
-        _page.Text(0x77, 0x83, _page.Ui.Format(FullDrawing.Has, Party.Slot(Member).ShortName), BuySellPage.Ink);
+        _page.Text(0x77, 0x83, _page.Ui.Format(FullDrawing.Has, _page.Ui.MemberShortName(Party.Slot(Member))), BuySellPage.Ink);
         var pack = PackOf(Member);
         for (var i = 0; i < _page.LowerRows && i < pack.Count; i++)
         {
@@ -355,7 +355,7 @@ public sealed class LootScreen
         DrawMenuTail();
         // C: the redraw prints this heading at x 0x57, the first drawing at 0x6B.
         _page.Text(0x57, 0x45, Words(RedrawTexts.Loot), BuySellPage.Ink);
-        _page.Text(0x77, 0x83, _page.Ui.Format(RedrawTexts.Has, Party.Slot(Member).ShortName), BuySellPage.Ink);
+        _page.Text(0x77, 0x83, _page.Ui.Format(RedrawTexts.Has, _page.Ui.MemberShortName(Party.Slot(Member))), BuySellPage.Ink);
         var pack = PackOf(Member);
         for (var i = _s.PackTop; i < _s.PackTop + _page.LowerRows && i < pack.Count; i++)
         {

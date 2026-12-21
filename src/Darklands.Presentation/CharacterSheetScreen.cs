@@ -1386,7 +1386,7 @@ public sealed partial class CharacterSheetScreen(GameUi ui, PartyPanel panel, IR
         {
             case 0:
                 c.CopyFrom(BackPage, b.X, b.Y, b.W, b.H);
-                t.Draw(c, b.X + 5, 3, m.Name, TextColor);
+                t.Draw(c, b.X + 5, 3, ui.MemberName(m), TextColor);
                 t.Draw(c, b.X + 0x82, b.Y + 3, ui.Words(_state.Party.LeaderIndex == _s.Who ? "exe:DS:2DD1" : "exe:DS:2DD8"), TextColor);
                 break;
             case 1:

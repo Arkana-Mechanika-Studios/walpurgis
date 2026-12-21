@@ -527,7 +527,8 @@ public sealed class CharacterCreationScreen
             _labelled.Restore(_back.Save(0, 0, Canvas.Width, Canvas.Height));
             _greyed.Clear();
         }
-        Screen.Draw(_back.Screen.Pixels, Canvas.Width, Canvas.Height, 0, 0);
+        // (with its owners and texels: a font pack's labels on the back window are drawn again at the window's resolution, issue 20)
+        Screen.CopyPage(_back);
         DrawList();
         for (var i = 0; i < Party.MaxMembers; i++)
         {
@@ -559,8 +560,8 @@ public sealed class CharacterCreationScreen
                 _ui.Text.Draw(Screen, 0xC7, i * 8 + 0x18, "+", NameShadow);
                 _ui.Text.Draw(Screen, 0xC6, i * 8 + 0x17, "+", NameColor);
             }
-            _ui.Text.Draw(Screen, 0xCD, i * 8 + 0x17, _roster.Characters[i].Name, NameShadow);
-            _ui.Text.Draw(Screen, 0xCC, i * 8 + 0x16, _roster.Characters[i].Name, NameColor);
+            _ui.Text.Draw(Screen, 0xCD, i * 8 + 0x17, _ui.MemberName(_roster.Characters[i]), NameShadow);
+            _ui.Text.Draw(Screen, 0xCC, i * 8 + 0x16, _ui.MemberName(_roster.Characters[i]), NameColor);
         }
         if (count <= Shared.Selected)
         {
@@ -704,12 +705,17 @@ public sealed class CharacterCreationScreen
             }
             _greyed[key] = greyed;
             // the button's stripe: the label's pixels (where the labelled picture differs from the plain one) greyed, or as drawn
+            //   (the stripe is put back from the labelled page with its owners and texels, then the label's pixels recoloured: a font
+            //   pack's label keeps its glyph ids, so the window draws it again at its resolution, in grey; issue 20)
+            _back.Restore(_labelled.Save(0x43, y - 4, 0x82, 0x0E));
             for (var j = y - 4; j < y - 4 + 0x0E; j++)
             {
                 for (var i = 0x43; i < 0x43 + 0x82; i++)
                 {
-                    var label = _labelled[i, j];
-                    _back[i, j] = greyed && label != _plain[i, j] ? GreyedColor : label;
+                    if (greyed && _labelled[i, j] != _plain[i, j])
+                    {
+                        _back.Repaint(i, j, GreyedColor);
+                    }
                 }
             }
             CopyBack(0x43, y - 4, 0x82, 0x0E);

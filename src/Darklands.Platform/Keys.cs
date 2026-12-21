@@ -94,8 +94,25 @@ public static class Keys
         };
     }
 
-    /// <summary>The character of a key code, or '\0' for keys without one.</summary>
-    public static char CharacterOf(int key) => (char)(key & 0xFF);
+    /// <summary>
+    /// The first code past the BIOS's 16-bit words: a letter the host's text input gave that no BIOS word holds (a Cyrillic letter typed
+    /// into the name box with a translation pack) is the key <c>TypedBase + its UTF-16 code</c> (<see cref="Typed"/>). Only the name box
+    /// reads it; anywhere else it is no key the game knows (<see cref="CharacterOf"/> gives '\0').
+    /// </summary>
+    // Not in the original: the 1.3 translations' typed names (GitHub issue 20). The BIOS never gives such a word, so no original key changes.
+    public const int TypedBase = 0x10000;
+
+    /// <summary>The key of a letter typed through the host's text input (<see cref="TypedBase"/>).</summary>
+    public static int Typed(char c) => TypedBase + c;
+
+    /// <summary>Whether <paramref name="key"/> is a letter typed through the host's text input (<see cref="Typed"/>).</summary>
+    public static bool IsTyped(int key) => key >= TypedBase && key < TypedBase + 0x10000;
+
+    /// <summary>The letter of a typed key (<see cref="Typed"/>).</summary>
+    public static char TypedCharacter(int key) => (char)(key - TypedBase);
+
+    /// <summary>The character of a key code, or '\0' for keys without one (and for a typed letter, <see cref="Typed"/>).</summary>
+    public static char CharacterOf(int key) => key >= TypedBase ? '\0' : (char)(key & 0xFF);
 
     public static bool IsLetter(int key, char letter) => char.ToLowerInvariant(CharacterOf(key)) == char.ToLowerInvariant(letter);
 }

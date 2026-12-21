@@ -15,6 +15,9 @@ namespace Darklands.Rendering;
 /// A text's shadow (the same text drawn first a pixel away, as the saved-games list's and the party screen's lines: see
 /// <see cref="ShadowOf"/>) is drawn as a light emboss: a quarter of a game pixel from the text (at least one output pixel) and half
 /// as strong; the frame's own shadow, a whole game pixel away, read at the output's resolution as a second, blurred copy of the text.
+/// A drop shadow (<see cref="DropShadow"/>, off by default: the player's <c>text.shadow</c> setting, or a font slot's <c>"shadow": true</c>)
+/// puts a soft dark copy of each letter a third of a game pixel down and to the right, under every letter, so the text reads better
+/// over a varied picture. Off, the layer draws exactly what it drew without it.
 /// </summary>
 // Not in the original: the 1.1 font packs. It reads the frame only.
 public sealed class TextLayer
@@ -22,6 +25,12 @@ public sealed class TextLayer
     private RgbaImage? _image;
     private long _signature;
     private readonly List<(int At, uint Colour)> _erase = [];
+
+    /// <summary>
+    /// The drop shadow under the letters (the player's <c>text.shadow</c>): true for every scalable font's text, false for none, null
+    /// (the default) as each font's slot asks (<see cref="IScalableFont.DropShadow"/>; the slots of the packs we ship do not).
+    /// </summary>
+    public bool? DropShadow { get; set; }
 
     /// <summary>
     /// Takes the glyphs the last <see cref="Item"/> drew out of a 320x200 picture of the frame: each 1x pixel gets the background the
@@ -42,6 +51,11 @@ public sealed class TextLayer
         ArgumentNullException.ThrowIfNull(screen);
         var glyphs = new Dictionary<int, List<int>>();
         var signature = 17L * 31 + output.Width * 7919 + output.Height;
+        if (DropShadow is { } shadowSet)
+        {
+            // a change of the setting draws the layer again (null, the default, adds nothing: the signature is as it was)
+            signature = signature * 31 + (shadowSet ? 2 : 3);
+        }
         for (var i = 0; i < screen.Texels.Length; i++)
         {
             var texel = screen.Texels[i];
@@ -108,6 +122,20 @@ public sealed class TextLayer
                 drawn.TryAdd(shown, key);
             }
         }
+        // the drop shadow (off unless the player's text.shadow or a font's slot asks for it): every shadow first, under all the letters
+        byte[]? shade = null;
+        foreach (var (texel, pixels) in glyphs)
+        {
+            if (TextGlyphs.Of(texel) is { } g && WantsDropShadow(screen, g, texel, pixels, drawn) && !pixels.All(at => Covered(screen, at)))
+            {
+                shade ??= new byte[image.Width * image.Height];
+                AddDropShadow(shade, image.Width, image.Height, g, sx, sy);
+            }
+        }
+        if (shade is not null)
+        {
+            DrawDropShadows(image, screen, shade, sx, sy);
+        }
         foreach (var (texel, pixels) in glyphs.OrderByDescending(g => g.Key))
         {
             if (TextGlyphs.Of(texel) is { } g && !pixels.All(at => Covered(screen, at) || Unseen(screen, g, at)))
@@ -171,30 +199,7 @@ public sealed class TextLayer
         //   (a pixel an odd step away is of a dither's other phase: the next one along, of the cell's phase, is taken when it is of a
         //   near colour, so a dithered background keeps its pattern instead of a flat patch of one of its two colours beside the
         //   letters; a border or another colour there is not taken)
-        uint Paper(int cx, int cy)
-        {
-            if (mine.Contains(cy * Screen.Width + cx) && !Covered(screen, cy * Screen.Width + cx) && Unseen(screen, g, cy * Screen.Width + cx))
-            {
-                return Colour(cy * Screen.Width + cx);
-            }
-            bool Free(int x, int y) => (uint)x < Screen.Width && (uint)y < Screen.Height && !mine.Contains(y * Screen.Width + x) && !IsGlyph(screen, y * Screen.Width + x)
-                && !Covered(screen, y * Screen.Width + x);
-            for (var reach = 0; reach < 16; reach++)
-            {
-                foreach (var (dx, dy) in new[] { (-1, 0), (1, 0), (0, -1), (0, 1) })
-                {
-                    var (x, y) = (cx + dx * reach, cy + dy * reach);
-                    if (Free(x, y))
-                    {
-                        var nearest = Colour(y * Screen.Width + x);
-                        return reach % 2 == 1 && Free(x + dx, y + dy) && Colour((y + dy) * Screen.Width + x + dx) is var phase && Near(phase, nearest)
-                            ? phase
-                            : nearest;
-                    }
-                }
-            }
-            return 0xFF000000u;
-        }
+        uint Paper(int cx, int cy) => PaperAt(screen, g, mine, cx, cy);
         // the output pixels of the glyph's 1x cells and of its raster's box
         var ox = (int)Math.Floor(g.X * sx);
         var oy = (int)Math.Floor(g.Y * sy);
@@ -246,6 +251,110 @@ public sealed class TextLayer
             if (!Covered(screen, at) && !Unseen(screen, g, at))
             {
                 erase.Add((at, Paper(at % Screen.Width, at / Screen.Width)));
+            }
+        }
+    }
+
+    // the background at a 1x cell for glyph g, whose 1x pixels are mine (Draw's Paper; the drop shadow's with no glyph of its own)
+    private static uint PaperAt(Screen screen, TextGlyphs.Glyph g, HashSet<int> mine, int cx, int cy)
+    {
+        uint Colour(int at) => screen.Palette[screen.Pixels[at]] | 0xFF000000u;
+        if (mine.Contains(cy * Screen.Width + cx) && !Covered(screen, cy * Screen.Width + cx) && Unseen(screen, g, cy * Screen.Width + cx))
+        {
+            return Colour(cy * Screen.Width + cx);
+        }
+        bool Free(int x, int y) => (uint)x < Screen.Width && (uint)y < Screen.Height && !mine.Contains(y * Screen.Width + x) && !IsGlyph(screen, y * Screen.Width + x)
+            && !Covered(screen, y * Screen.Width + x);
+        for (var reach = 0; reach < 16; reach++)
+        {
+            foreach (var (dx, dy) in new[] { (-1, 0), (1, 0), (0, -1), (0, 1) })
+            {
+                var (x, y) = (cx + dx * reach, cy + dy * reach);
+                if (Free(x, y))
+                {
+                    var nearest = Colour(y * Screen.Width + x);
+                    return reach % 2 == 1 && Free(x + dx, y + dy) && Colour((y + dy) * Screen.Width + x + dx) is var phase && Near(phase, nearest)
+                        ? phase
+                        : nearest;
+                }
+            }
+        }
+        return 0xFF000000u;
+    }
+
+    // ----- the drop shadow (issue 20: a player's wish, text easier to read over a varied picture) -----
+
+    // how strong the shadow's ink is at a glyph's full coverage (0..255): a soft dark, not black
+    private const int ShadowStrength = 150;
+
+    // whether glyph g gets the drop shadow: the player's setting, else what its font's slot asks; never a text's own shadow (the frame's
+    //   shadow, a pixel away: ShadowOf) nor a text that has one (it would be shadowed twice), nor a glyph drawn by xor that does not all
+    //   show (its colour is not the frame's there)
+    private bool WantsDropShadow(Screen screen, TextGlyphs.Glyph g, int texel, List<int> pixels, Dictionary<TextGlyphs.Glyph, int> drawn)
+    {
+        if (!(DropShadow ?? g.Font.DropShadow) || ShadowOf(g, texel, drawn) is not null)
+        {
+            return false;
+        }
+        for (var dy = -1; dy <= 1; dy++)
+        {
+            for (var dx = -1; dx <= 1; dx++)
+            {
+                if ((dx, dy) != (0, 0) && drawn.TryGetValue(g with { X = g.X + dx, Y = g.Y + dy }, out var shadow) && shadow > texel)
+                {
+                    return false;
+                }
+            }
+        }
+        return pixels.All(at => !Unseen(screen, g, at));
+    }
+
+    // the step from a glyph to its drop shadow, in output pixels: a third of a game pixel down and to the right (at least one pixel)
+    private static (int Dx, int Dy) DropShadowStep(double sx, double sy) => (Math.Max(1, (int)Math.Round(sx / 3)), Math.Max(1, (int)Math.Round(sy / 3)));
+
+    // the glyph's raster, moved by the shadow's step, into the shadow's coverage (the most covered of the glyphs that fall on a pixel, so
+    //   the shadows of neighbouring letters do not darken where they meet)
+    private static void AddDropShadow(byte[] shade, int imageWidth, int imageHeight, TextGlyphs.Glyph g, double sx, double sy)
+    {
+        var (left, top, width, height, coverage) = g.Font.Raster(g.Code, sx, sy);
+        var (dx, dy) = DropShadowStep(sx, sy);
+        var ox = (int)Math.Floor(g.X * sx) + left + dx;
+        var oy = (int)Math.Floor(g.Y * sy) + top + dy;
+        for (var ry = 0; ry < height; ry++)
+        {
+            for (var rx = 0; rx < width; rx++)
+            {
+                var (px, py) = (ox + rx, oy + ry);
+                if ((uint)px < imageWidth && (uint)py < imageHeight && coverage[ry * width + rx] is var cover && cover > shade[py * imageWidth + px])
+                {
+                    shade[py * imageWidth + px] = cover;
+                }
+            }
+        }
+    }
+
+    // the shadows into the layer's picture, before any letter: each shaded pixel the cell's background darkened by the coverage (the
+    //   letters are then drawn over it, their ink blended with the shadow where they meet it); none where the pointer is (1.1.4)
+    private static void DrawDropShadows(RgbaImage image, Screen screen, byte[] shade, double sx, double sy)
+    {
+        var papers = new Dictionary<int, uint>();
+        var none = new HashSet<int>();
+        for (var py = 0; py < image.Height; py++)
+        {
+            for (var px = 0; px < image.Width; px++)
+            {
+                var cover = shade[py * image.Width + px];
+                var (cx, cy) = ((int)(px / sx), (int)(py / sy));
+                if (cover == 0 || (uint)cx >= Screen.Width || (uint)cy >= Screen.Height || Covered(screen, cy * Screen.Width + cx))
+                {
+                    continue;
+                }
+                var cell = cy * Screen.Width + cx;
+                if (!papers.TryGetValue(cell, out var paper))
+                {
+                    papers[cell] = paper = PaperAt(screen, default, none, cx, cy);
+                }
+                image.Argb[py * image.Width + px] = Blend(0xFF000000u, paper, cover * ShadowStrength / 255);
             }
         }
     }

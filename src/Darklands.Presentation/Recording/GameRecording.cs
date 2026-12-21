@@ -102,6 +102,8 @@ public sealed class GameRecording : IDisposable
         // the quest journal (docs/QUESTS.md): the player's game records it and writes it beside its saves (the companion file), so the
         //   replay records it too, to write the same files; it changes nothing else the game does
         StartSettings["journal"] = game.RecordsQuests ? "1" : "0";
+        // typed names (GitHub issue 20): the name box takes the typed letters the tape holds, and the saves' companion files keep them
+        StartSettings["typedNames"] = game.Ui.TypedNames ? "1" : "0";
         StartSettings["pressedButtonMilliseconds"] = game.Ui.PressedButtonMilliseconds.ToString(CultureInfo.InvariantCulture);
         StartSettings["edgeScrollMilliseconds"] = game.Ui.EdgeScrollMilliseconds.ToString(CultureInfo.InvariantCulture);
         StartSettings["keyScrollMilliseconds"] = game.Ui.KeyScrollMilliseconds.ToString(CultureInfo.InvariantCulture);

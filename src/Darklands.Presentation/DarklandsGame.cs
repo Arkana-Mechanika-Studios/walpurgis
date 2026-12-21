@@ -1085,6 +1085,7 @@ public sealed partial class DarklandsGame
         context.Translation = key => CardPackWords.Translation(_ui.Language, key);
         context.PackVariable = (name, female) => CardPackWords.Variable(_ui.Language, name, female);
         context.PackMoney = money => CardPackWords.Money(_ui.Language, money);
+        context.ShownMemberName = (member, shortName) => _ui.MemberName(member, shortName);
         context.TakeEngineGlobals(_lastCards);
         _lastCards = context;
         // the mods' lines on the game's menus (release 1.3 V8); none without such a mod: every menu is the original's

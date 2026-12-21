@@ -124,6 +124,12 @@ public sealed class RecordingHost : IHost
             }
         }
 
+        public bool UnicodeTyping
+        {
+            get => inner.UnicodeTyping;
+            set => inner.UnicodeTyping = value;
+        }
+
         public bool SelectionListActive
         {
             get => inner.SelectionListActive;

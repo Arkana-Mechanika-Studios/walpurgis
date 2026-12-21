@@ -149,6 +149,8 @@ public static class GameReplay
         // the quest journal as in the recording: the player's game writes it into the companion file beside each save, which the replay
         //   compares; it changes nothing the game does (the proof run with DARKLANDS_JOURNAL=1)
         game.RecordsQuests = Setting("journal") == "1";
+        // typed names as in the recording (a recording made before 1.3.0-rc2 has none: off)
+        game.Ui.TypedNames = Setting("typedNames") == "1";
         var runCommand = console?.Invoke(game);
         host.Note = note =>
         {

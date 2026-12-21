@@ -50,6 +50,26 @@ internal sealed partial class LauncherModel
     /// <summary>The way of showing mod pictures as the settings file had it (a change is written).</summary>
     private readonly string _initialModPictures;
 
+    /// <summary>
+    /// The drop shadow under a font pack's letters (text.shadow, GitHub issue 20): null (Default) as the font's slots ask, true (On), false
+    /// (Off). Presentation only: the game's 320x200 frame is the same.
+    /// </summary>
+    public bool? TextShadow { get; set; }
+
+    /// <summary>The label of the text shadow's choice.</summary>
+    public string TextShadowLabel => TextShadow switch { true => "On", false => "Off", null => "Default" };
+
+    /// <summary>The next (or, with -1, the previous) choice of the text shadow: Default, On, Off.</summary>
+    public void StepTextShadow(int step)
+    {
+        bool?[] choices = [null, true, false];
+        var i = Array.IndexOf(choices, TextShadow);
+        TextShadow = choices[((i + step) % choices.Length + choices.Length) % choices.Length];
+    }
+
+    /// <summary>The text shadow as the settings file had it (a change is written).</summary>
+    private readonly bool? _initialTextShadow;
+
     private static readonly double[] WindowScaleFactors = [1, 1.5, 2, 2.5, 3, 4];
 
     private readonly LauncherContext _context;
@@ -71,6 +91,8 @@ internal sealed partial class LauncherModel
         Filter = PictureFilters.Name(PictureFilters.Parse(s.Filter) ?? PictureFilter.Sharp);
         ModPictures = ModPictureModes.Name(ModPictureModes.Parse(s.ModPictures) ?? ModPictureMode.Full);
         _initialModPictures = ModPictures;
+        TextShadow = s.TextShadow;
+        _initialTextShadow = TextShadow;
         HdPack = string.IsNullOrWhiteSpace(s.HdPack) ? null : s.HdPack;
         SoundCard = SoundCards.Any(c => c.Value == s.SoundCard) ? s.SoundCard! : "config";
         Mt32Roms = string.IsNullOrWhiteSpace(s.Mt32Roms) ? null : s.Mt32Roms;
@@ -423,6 +445,11 @@ internal sealed partial class LauncherModel
         {
             changes["display.modPictures"] = ModPictures;
         }
+        if (TextShadow != _initialTextShadow)
+        {
+            // Default is written as the template has it: "" (as the font's slots ask)
+            changes["text.shadow"] = TextShadow is { } shadow ? JsonValue.Create(shadow) : JsonValue.Create("");
+        }
         if (HdPack != _initial.HdPack)
         {
             changes[PackSettingKeys.HdPack] = HdPack?.Replace('\\', '/') ?? "";
@@ -491,6 +518,7 @@ internal sealed partial class LauncherModel
         s.Fullscreen = Fullscreen;
         s.Filter = Filter;
         s.ModPictures = ModPictures;
+        s.TextShadow = TextShadow;
         s.HdPack = HdPack;
         s.SoundCard = SoundCard;
         s.Mt32Roms = Mt32Roms;

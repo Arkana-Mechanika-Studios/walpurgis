@@ -38,6 +38,16 @@ public sealed class HdRenderer(HdPack pack)
     public HdPack Pack => pack;
 
     /// <summary>
+    /// The text layer's drop shadow under a font pack's scalable letters (the player's text.shadow; <see cref="TextLayer.DropShadow"/>):
+    /// null, the default, as each font's slot asks; presentation only.
+    /// </summary>
+    public bool? TextShadow
+    {
+        get => _text.DropShadow;
+        set => _text.DropShadow = value;
+    }
+
+    /// <summary>
     /// The player's options for a pack's travel art (docs/PACKS.md "Travel art"); presentation only. Default: everything the pack
     /// offers. A pack without travel art draws the same with any options.
     /// </summary>

@@ -167,11 +167,16 @@ public static class TextVariables
                 // DIVERGENCE: elsewhere (the enemy combatants of the last battle, the globals after them, the stale tail of text-bank-file's
                 //   6000 bytes past the file, the word DS:A893 before it) the original reads memory that is not game state; "" here.
                 var chosen = c.Variables.Chosen[k];
-                return Member(c, chosen)?.ShortName ?? OutsideName(c, chosen) ?? "";
+                // Not in the original: the name as the screens show it (CardContext.MemberNameShown; no pack: the record's)
+                return Member(c, chosen) is { } member ? c.MemberNameShown(member, shortName: true) : OutsideName(c, chosen) ?? "";
             }
             if (name == $"Named{Ordinals[k]}Name")
             {
-                return c.Variables.Named[k];
+                // Not in the original: a member's name a card put there (member-label: the prison's freed friend) as the screens show it;
+                //   the slot itself keeps the record's name (no pack: the record's, as always)
+                var named = c.Variables.Named[k];
+                return named.Length > 0 && party.Slots.FirstOrDefault(m => m.OccupiesSlot && m.Name == named) is { } member
+                    ? c.MemberNameShown(member, shortName: false) : named;
             }
             if (name == $"Money{k + 1}")
             {
@@ -194,7 +199,7 @@ public static class TextVariables
             "His" => female ? "Her" : "His",
             "him" => female ? "her" : "him",
             "himself" => female ? "herself" : "himself",
-            "LeaderName" => party.Slots.Count > 0 ? party.Leader.ShortName : "",   // DIVERGENCE: no party gives "" (the original reads party[leader])
+            "LeaderName" => party.Slots.Count > 0 ? c.MemberNameShown(party.Leader, shortName: true) : "",   // DIVERGENCE: no party gives "" (the original reads party[leader])
             "PlaceAttitude" => Standing(c),
             "Number1" => c.Variables.Numbers[0].ToString(System.Globalization.CultureInfo.InvariantCulture),
             "Number2" => c.Variables.Numbers[1].ToString(System.Globalization.CultureInfo.InvariantCulture),

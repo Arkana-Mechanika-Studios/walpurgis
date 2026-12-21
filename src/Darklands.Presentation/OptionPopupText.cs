@@ -79,7 +79,8 @@ public sealed record OptionPopupText(byte[] Text, OptionState[] States, int Widt
             if (member.Status == CharacterStatus.Able)
             {
                 name = [NameColor, .. TextPainter.Encode(member.ShortName), DefaultColor, (byte)'\n'];
-                codeName = TextCodes.OfBytes(name);
+                // the name as shown (CardContext.MemberNameShown) by codes, so a letter the bytes cannot hold (a typed Cyrillic name) is drawn
+                codeName = [.. TextCodes.OfBytes([NameColor]), .. TextCodes.OfText(member.ShortName), .. TextCodes.OfBytes([DefaultColor, (byte)'\n'])];
                 widest = Math.Max(widest, painter.Measure(member.ShortName));
             }
             var lines = new List<byte>();

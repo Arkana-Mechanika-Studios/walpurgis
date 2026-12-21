@@ -7,7 +7,8 @@ namespace Darklands.Rendering;
 
 /// <summary>
 /// A font pack's TrueType / OpenType font (docs/LOCALISATION.md, font packs; L-6b set 2), <c>fonts/slotN.json</c>:
-/// <code>{ "ttf": "MyFont.ttf", "size": 8, "spacing": 0, "lineSpacing": 1 }</code> (with <c>"index"</c>: which font of a collection, a .ttc)
+/// <code>{ "ttf": "MyFont.ttf", "size": 8, "spacing": 0, "lineSpacing": 1 }</code> (with <c>"index"</c>: which font of a collection, a .ttc;
+/// with <c>"shadow": true</c>: the slot asks for the text layer's drop shadow, <see cref="DropShadow"/>)
 /// <c>size</c> is the line's height (ascent to descent) in the game's 320-wide pixels. Its metrics are whole game pixels (an advance
 /// rounded), so the game's layout is the same loop; the game's frame gets each glyph at 1x (its coverage at half or more), the host
 /// draws it again at the window's scale (<see cref="Raster"/>, <see cref="TextGlyphs"/>). No hinting and no complex-script shaping
@@ -25,8 +26,9 @@ public sealed unsafe class TtfFont : IScalableFont
     private readonly Dictionary<int, (int Advance, int Width, bool[] Mask)?> _glyphs = [];
     private readonly Dictionary<(int Code, double ScaleX, double ScaleY), (int, int, int, int, byte[])> _rasters = [];
 
-    private TtfFont(byte[] file, float size, int spacing, int lineSpacing, int index = 0)
+    private TtfFont(byte[] file, float size, int spacing, int lineSpacing, int index = 0, bool dropShadow = false)
     {
+        DropShadow = dropShadow;
         _data = GCHandle.Alloc(file, GCHandleType.Pinned);
         var data = (byte*)_data.AddrOfPinnedObject();
         // a font collection (.ttc: Noto Sans CJK's languages in one file) holds several fonts; "index" picks one (0: the first)
@@ -47,6 +49,9 @@ public sealed unsafe class TtfFont : IScalableFont
     }
 
     public int Height { get; }
+
+    /// <summary>The slot's <c>"shadow": true</c>: its text gets the text layer's drop shadow unless the player's text.shadow says otherwise.</summary>
+    public bool DropShadow { get; }
 
     public int LineHeight { get; }
 
@@ -170,7 +175,7 @@ public sealed unsafe class TtfFont : IScalableFont
             int Number(string key, int fallback) => root.TryGetProperty(key, out var n) && n.TryGetInt32(out var i) ? i : fallback;
             problem = null;
             return new TtfFont(File.ReadAllBytes(Path.Combine(Path.GetDirectoryName(json) ?? "", file)), (float)size, Number("spacing", 0), Number("lineSpacing", 1),
-                Number("index", 0));
+                Number("index", 0), root.TryGetProperty("shadow", out var shadow) && shadow.ValueKind == JsonValueKind.True);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or InvalidDataException)
         {

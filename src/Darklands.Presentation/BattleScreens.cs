@@ -134,7 +134,7 @@ public sealed class BattleScreens
     }
 
     private void TellCannotView(Core.Battles.Tactics.TacticalBattle tb, int who) =>
-        new MessageBox(_ui).Show(CannotView(tb.Battle[who].Member?.Name ?? ""), 0x96 * 1000 / 60);
+        new MessageBox(_ui).Show(CannotView(tb.Battle[who].Member is { } member ? _ui.MemberName(member) : ""), 0x96 * 1000 / 60);
 
     /// <summary>"You can't view &lt;name&gt; at this time." (R136+0x7E72 + name + R136+0x7E82, R022 04E4).</summary>
     internal string CannotView(string name) => FarWords(0x0212) + name + FarWords(0x0222);

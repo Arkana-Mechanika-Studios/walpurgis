@@ -249,7 +249,7 @@ internal sealed class SdlHost : IHost, IVideo, IInput, IDisposable
     /// <summary>
     /// Replacement graphics (null: none): each frame is drawn as the renderer's items, the game's frame first and the
     /// replacements over it. The host only puts the items on the graphics card. A renderer set here gets the host's
-    /// <see cref="TravelArt"/> options and the window's own presentation clock (<see cref="HdRenderer.PresentationClock"/>).
+    /// <see cref="TravelArt"/> options, the <see cref="TextShadow"/> and the window's own presentation clock (<see cref="HdRenderer.PresentationClock"/>).
     /// </summary>
     public HdRenderer? Renderer
     {
@@ -260,6 +260,7 @@ internal sealed class SdlHost : IHost, IVideo, IInput, IDisposable
             if (value is not null)
             {
                 value.TravelArt = TravelArt;
+                value.TextShadow = TextShadow;
                 value.PresentationClock = PresentationMilliseconds;
             }
         }
@@ -282,6 +283,25 @@ internal sealed class SdlHost : IHost, IVideo, IInput, IDisposable
     }
 
     private TravelArtOptions _travelArt = TravelArtOptions.Standard;
+
+    /// <summary>
+    /// The drop shadow under a font pack's letters (text.shadow, issue 20): null as each font's slot asks, true always, false never.
+    /// Every renderer the host gets follows it; presentation only.
+    /// </summary>
+    public bool? TextShadow
+    {
+        get => _textShadow;
+        set
+        {
+            _textShadow = value;
+            if (_hdRenderer is not null)
+            {
+                _hdRenderer.TextShadow = value;
+            }
+        }
+    }
+
+    private bool? _textShadow;
 
     // Not in the original: the clock the travel art's traveller moves by between the game's positions (presentation only). It is the
     //   window's own: not the game's clock (Clock), never recorded, read only when a frame is drawn.
@@ -372,6 +392,39 @@ internal sealed class SdlHost : IHost, IVideo, IInput, IDisposable
     }
 
     public bool ShiftHeld => _shift;
+
+    /// <summary>
+    /// The name box takes typed letters (IInput.UnicodeTyping: a translation pack on, GameUi.TypedNames): SDL's text input is on, and
+    /// a letter outside ASCII comes as its text (<see cref="SdlKeyMap.TypedKeys"/>), not as the US letter of its key.
+    /// </summary>
+    // Host code (no original): the 1.3 translations' typed names (GitHub issue 20).
+    public bool UnicodeTyping
+    {
+        get => _unicodeTyping;
+        set
+        {
+            if (value == _unicodeTyping)
+            {
+                return;
+            }
+            _unicodeTyping = value;
+            // the developer console has the text input while it is open (SetConsoleOpen gives it back)
+            if (Console is { Console.IsOpen: true })
+            {
+                return;
+            }
+            if (value)
+            {
+                SdlNative.SDL_StartTextInput(_window);
+            }
+            else
+            {
+                SdlNative.SDL_StopTextInput(_window);
+            }
+        }
+    }
+
+    private bool _unicodeTyping;
 
     /// <summary>The game's UI says a selection list is up (IInput.SelectionListActive), set before each pump.</summary>
     public bool SelectionListActive { get; set; }
@@ -755,8 +808,15 @@ internal sealed class SdlHost : IHost, IVideo, IInput, IDisposable
                         _keyboard.CtrlBreak();
                         break;
                     }
-                    _keyboard.KeyDown(SdlKeyMap.ToGameKey(e.Keyboard.Scancode, e.Keyboard.Key, e.Keyboard.Mod, ShiftedKey(e.Keyboard.Scancode, e.Keyboard.Mod)),
+                    _keyboard.KeyDown(SdlKeyMap.ToGameKey(e.Keyboard.Scancode, e.Keyboard.Key, e.Keyboard.Mod, ShiftedKey(e.Keyboard.Scancode, e.Keyboard.Mod), _unicodeTyping),
                         PcScanCode(e.Keyboard.Scancode), (int)e.Keyboard.Scancode, _keyClock.Elapsed.TotalMilliseconds);
+                    break;
+                case SdlNative.EventTextInput when _unicodeTyping:
+                    // the name box's typed letters outside ASCII (GitHub issue 20); ASCII's came with their keys
+                    foreach (var typed in SdlKeyMap.TypedKeys(e.InputText()))
+                    {
+                        _keyboard.Type(typed);
+                    }
                     break;
                 case SdlNative.EventKeyUp:
                     _shift = (e.Keyboard.Mod & (SdlNative.KeyModLeftShift | SdlNative.KeyModRightShift)) != 0;
@@ -893,8 +953,9 @@ internal sealed class SdlHost : IHost, IVideo, IInput, IDisposable
         {
             SdlNative.SDL_StartTextInput(_window);
         }
-        else
+        else if (!_unicodeTyping)
         {
+            // (the name box keeps it while it takes typed letters: UnicodeTyping)
             SdlNative.SDL_StopTextInput(_window);
         }
     }

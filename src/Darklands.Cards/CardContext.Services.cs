@@ -33,6 +33,18 @@ public sealed partial class CardContext
     // Not in the original: the 1.2 translations (the untranslated-text audit): the names cards put into their texts.
     public string ShownName(string key, string original) => Translation?.Invoke(key) ?? original;
 
+    /// <summary>
+    /// A party member's name as the screens show it (Presentation's GameUi.MemberName, the one rule for a member's name: a pack's words
+    /// for a Quickstart member's English name, a name the player typed as typed), or null: the record's name. Supplied by the
+    /// presentation, which alone knows the packs and the fonts; only what the card texts show changes, never the record.
+    /// </summary>
+    // Not in the original: the 1.3 translations (GitHub issue 20).
+    public Func<Darklands.Core.Characters.Character, bool, string>? ShownMemberName { get; set; }
+
+    /// <summary>A party member's name (<paramref name="shortName"/>: the short one) as the card texts show it (<see cref="ShownMemberName"/>).</summary>
+    public string MemberNameShown(Darklands.Core.Characters.Character member, bool shortName) =>
+        ShownMemberName?.Invoke(member, shortName) ?? (shortName ? member.ShortName : member.Name);
+
     /// <summary>An item's name as the cards put it into their texts (the pack's words when it has them).</summary>
     public string ItemNameShown(int code) => ShownName(Darklands.Content.DataNames.Item(code), World.ItemName(code));
 

@@ -61,6 +61,12 @@ public sealed class GameSettings
     /// <summary>A font pack's folder (pack.json {"fonts": true}: the game's text in its fonts, high resolution; docs/LOCALISATION.md). Null: none.</summary>
     public string? FontPack { get; set; }
 
+    /// <summary>
+    /// true: a soft drop shadow under a font pack's scalable letters (text.shadow; not in the original, presentation only); false: none;
+    /// null: as each font's slot asks (<c>"shadow": true</c> in its slotN.json).
+    /// </summary>
+    public bool? TextShadow { get; set; }
+
     /// <summary>A folder of replacement music and battle effects (an audio pack; not part of the game). Null: the game's own sound.</summary>
     public string? AudioPack { get; set; }
 

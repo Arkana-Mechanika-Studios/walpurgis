@@ -97,6 +97,18 @@ public sealed class Character
     /// <summary>The short name shown in lists and on cards ("Gretch").</summary>
     public string ShortName { get; set; } = "";
 
+    /// <summary>
+    /// The full name as the player typed it in the character generator while a translation pack was on, or null (a name the game made:
+    /// the Quickstart's, a random one; or one read from a saved game with no record of it). It may hold letters the record cannot
+    /// (Cyrillic): <see cref="Name"/> then holds its Latin stand-in (<see cref="TypedNames.StandIn(string, bool)"/>). Shown, and never
+    /// translated, while <see cref="Name"/> is still the typed name or its stand-in (Content's MemberNames).
+    /// </summary>
+    // Not in the original's record: kept in the save's companion file ("names", Persistence's TypedNameSaves); GitHub issue 20.
+    public string? TypedName { get; set; }
+
+    /// <summary>The short name as the player typed it, as <see cref="TypedName"/> is the full name (<see cref="ShortName"/> its stand-in).</summary>
+    public string? TypedShortName { get; set; }
+
     public int Age { get; set; }
 
     public bool IsFemale { get; set; }
@@ -266,6 +278,7 @@ public sealed class Character
             VitalArmor = VitalArmor, LimbArmor = LimbArmor, Weapon = Weapon, MissileWeapon = MissileWeapon, Shield = Shield,
             Encumbrance = Encumbrance, WeaponPotions = WeaponPotions, ArmourPotions = ArmourPotions,
             FirewallStrength = FirewallStrength, RosterLocation = RosterLocation, OriginalRecord = OriginalRecord,
+            TypedName = TypedName, TypedShortName = TypedShortName,
         };
         Attributes.CopyTo(copy.Attributes, 0);
         AttributeMaximums.CopyTo(copy.AttributeMaximums, 0);

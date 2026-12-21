@@ -69,6 +69,8 @@ public static class LanguagePackCheck
         // the fixed columns' boxes for the keys the given boxes lack (ColumnBoxes: the formulae's short names)
         var box = ColumnBoxes.With(boxes, assets).ToDictionary(b => b.Key, StringComparer.Ordinal);
         var seen = new HashSet<string>(StringComparer.Ordinal);
+        // the card texts the pack translates that write an amount ($Money1..$Money5): filled from the money words (MoneyWordsNote)
+        var moneyCards = new List<string>();
         // the texts of the age column when the pack moves it (plan 16a): measured where the column puts them (CheckAgeColumn), not at
         //   the original's place
         var inMovedColumn = pack.Layouts.GetValueOrDefault(CharacterSheetScreen.ScreenId)?.ContainsKey("age.column") == true
@@ -111,6 +113,10 @@ public static class LanguagePackCheck
             }
             if (english.Key.StartsWith("msg:", StringComparison.Ordinal))
             {
+                if (english.Value.Contains("$Money", StringComparison.Ordinal))
+                {
+                    moneyCards.Add(message.Id);
+                }
                 CheckCardText(pack, assets, english.Key, Painter(3), Add);
                 continue;
             }
@@ -190,7 +196,26 @@ public static class LanguagePackCheck
             }
         }
         CheckAgeColumn(pack, template, Painter(1), findings);
+        MoneyWordsNote(pack, moneyCards, findings);
         return findings;
+    }
+
+    /// <summary>
+    /// GitHub issue 20: a card text's $Money1..$Money5 is an amount the game writes from the pack's money words (id:rw.money.*, in
+    /// <c>ui.ftl</c>: each coin and the joins of two and three parts; <see cref="CardPackWords.Money"/>). A pack that translates such card
+    /// texts but not those words shows the amounts in English inside its own sentences ("2 groschen"): a warning (a note, the pack
+    /// still works), naming the words it lacks and the sample that has them (docs/language-samples).
+    /// </summary>
+    private static void MoneyWordsNote(LanguagePack pack, IReadOnlyList<string> moneyCards, List<Finding> findings)
+    {
+        var lacking = Darklands.Core.GameTextIds.MoneyWords.Where(id => !pack.Localizer.IsTranslated(id)).Select(KeyMangling.ToFluentId).ToList();
+        if (moneyCards.Count == 0 || lacking.Count == 0)
+        {
+            return;
+        }
+        findings.Add(new Finding(Severity.Note, $"text/{pack.Language}/ui.ftl", lacking[0], string.Create(CultureInfo.InvariantCulture,
+            $"warning: {moneyCards.Count} translated card text(s) write an amount ($Money), e.g. {moneyCards[0]}, but the pack does not translate the money words ")
+            + $"{string.Join(", ", lacking)}: those amounts stay in English. Translate them in ui.ftl (the samples in docs/language-samples have them, sample-ru among them)"));
     }
 
     // the ids of the confirmation's paragraphs (SettingsModel.Confirm): the question, what is kept, then the lines of one direction, the copy

@@ -13,6 +13,12 @@ public interface IScalableFont : IFont
     /// box (left and top from the 1x glyph's top-left corner, in output pixels) and its coverage, one byte (0..255) a pixel, row by row.
     /// </summary>
     (int Left, int Top, int Width, int Height, byte[] Coverage) Raster(int code, double scaleX, double scaleY);
+
+    /// <summary>
+    /// Whether the font's slot asks for the text layer's drop shadow (<c>"shadow": true</c> in its <c>slotN.json</c>); the player's
+    /// <c>text.shadow</c> setting, when set, wins over it. Default: no shadow.
+    /// </summary>
+    bool DropShadow => false;
 }
 
 /// <summary>

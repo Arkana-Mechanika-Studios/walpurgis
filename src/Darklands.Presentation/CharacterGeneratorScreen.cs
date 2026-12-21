@@ -61,6 +61,11 @@ public sealed class CharacterGeneratorScreen
 
     private Canvas Screen => _ui.Canvas;
 
+    // Not in the original: the names as the player typed them with a translation pack on (GameUi.TypedNames, GitHub issue 20), or null;
+    //   the creation holds their stand-ins (TypedNames.StandIn), which the record and the saved game keep
+    private string? _typedName;
+    private string? _typedNickname;
+
     private TextPainter Text => _ui.Text;
 
     /// <summary>The exit R037+0x4ADC: the button waited out, the mouse driver's left-release count cleared.</summary>
@@ -78,6 +83,7 @@ public sealed class CharacterGeneratorScreen
         using var laidOut = _ui.OnScreen("CharacterGeneratorScreen");
         // orig: R037+0x4664 sets state 0 and resets (R037+0x675A) before drawing
         _creation.Reset();
+        _typedName = _typedNickname = null;
         // host comfort (GameUi.SelectionList, the mouse wheel's ↑ / ↓): the step's lines
         using var wheel = _ui.UseSelectionList(static () => true);
         var chargen = _ui.Assets.Picture("chargen");
@@ -118,7 +124,7 @@ public sealed class CharacterGeneratorScreen
                 case CreationOutcome.Left:
                     return Leave(null);
                 case CreationOutcome.Finished:
-                    return Leave(_creation.Finished);
+                    return Leave(WithTypedNames(_creation.Finished));
             }
         }
     }
@@ -288,11 +294,11 @@ public sealed class CharacterGeneratorScreen
         switch (outcome)
         {
             case CreationOutcome.EnterName:
-                _creation.SetName(new TextInputBox(_ui).Ask(_ui.Words("exe:DS:44BC"), CharacterCreation.MaxNameLength));
+                _creation.SetName(Typed(new TextInputBox(_ui).Ask(_ui.Words("exe:DS:44BC"), CharacterCreation.MaxNameLength, letters: true), shortName: false));
                 DrawNameLine();
                 break;
             case CreationOutcome.EnterNickname:
-                _creation.SetNickname(new TextInputBox(_ui).Ask(_ui.Words("exe:DS:44CC"), CharacterCreation.MaxNicknameLength));
+                _creation.SetNickname(Typed(new TextInputBox(_ui).Ask(_ui.Words("exe:DS:44CC"), CharacterCreation.MaxNicknameLength, letters: true), shortName: true));
                 DrawNameLine();
                 break;
             case CreationOutcome.Changed:
@@ -331,7 +337,8 @@ public sealed class CharacterGeneratorScreen
     // orig: R037+0x4B9E (18C8:053E) draft (bytes match)
     private void DrawAll()
     {
-        Screen.Draw(_back.Screen.Pixels, Canvas.Width, Canvas.Height, 0, 0);
+        // (with its owners and texels: a font pack's labels on the back window are drawn again at the window's resolution, issue 20)
+        Screen.CopyPage(_back);
         DrawList();
         DrawPanel();
     }
@@ -348,8 +355,54 @@ public sealed class CharacterGeneratorScreen
     private void DrawNameLine()
     {
         CopyBack(0x40, 1, 0xB4, 0x0C);
-        Shadowed(0x47, 4, _creation.Nickname);
-        Shadowed(0x83, 4, _creation.Name);
+        Shadowed(0x47, 4, ShownNickname);
+        Shadowed(0x83, 4, ShownName);
+    }
+
+    /// <summary>
+    /// A name the player typed: with typed names on (<see cref="GameUi.TakesTypedLetters"/>) it is kept as typed and the creation gets
+    /// its stand-in (TypedNames.StandIn: the Latin letters the record holds); otherwise the creation gets it as it is, as always.
+    /// </summary>
+    // Not in the original: the 1.3 translations' typed names (GitHub issue 20). An empty name (Esc) is no typed name.
+    private string Typed(string typed, bool shortName)
+    {
+        if (!_ui.TakesTypedLetters || typed.Length == 0)
+        {
+            if (shortName)
+            {
+                _typedNickname = null;
+            }
+            else
+            {
+                _typedName = null;
+            }
+            return typed;
+        }
+        if (shortName)
+        {
+            _typedNickname = typed;
+        }
+        else
+        {
+            _typedName = typed;
+        }
+        return TypedNames.NeedsStandIn(typed) ? TypedNames.StandIn(typed, shortName) : typed;
+    }
+
+    // the names as the screen shows them: a typed one while the creation still holds it (a random name drawn since replaces it)
+    private string ShownName => _typedName is { } typed && TypedNames.StillTyped(typed, _creation.Name, shortName: false) ? typed : _creation.Name;
+
+    private string ShownNickname =>
+        _typedNickname is { } typed && TypedNames.StillTyped(typed, _creation.Nickname, shortName: true) ? typed : _creation.Nickname;
+
+    /// <summary>The character made, with the names the player typed kept beside its record (Character.TypedName) while it holds them.</summary>
+    private Character? WithTypedNames(Character? made)
+    {
+        if (made is not null)
+        {
+            TypedNames.Keep(made, _typedName, _typedNickname);
+        }
+        return made;
     }
 
     private void Button(int y, string text)
@@ -363,8 +416,8 @@ public sealed class CharacterGeneratorScreen
     private void DrawList()
     {
         var t = _data.Texts;
-        Shadowed(0x47, 4, _creation.Nickname);
-        Shadowed(0x83, 4, _creation.Name);
+        Shadowed(0x47, 4, ShownNickname);
+        Shadowed(0x83, 4, ShownName);
         switch (_creation.Stage)
         {
             case CreationStage.NameAndSex:

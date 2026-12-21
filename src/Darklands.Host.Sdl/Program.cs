@@ -380,6 +380,8 @@ static int Play(SdlHost host, ResolvedSettings settings, string folder, string v
     host.Renderer = null;
     host.Filter = settings.Filter;   // the picture filter (docs/SETTINGS.md, display.filter): only how the window shows the frame
     host.Curvature = settings.CrtCurvature;
+    // text.shadow (docs/SETTINGS.md): the drop shadow under a font pack's letters, presentation only (null: as the font's slots ask)
+    host.TextShadow = settings.TextShadow;
     // a picture pack's travel art (docs/PACKS.md "Travel art"): presentation only, every renderer the host gets follows these
     host.TravelArt = new TravelArtOptions(settings.NaturalTerrain, settings.SmoothTravel, settings.TravellerShadow)
     {
@@ -579,6 +581,7 @@ static int Play(SdlHost host, ResolvedSettings settings, string folder, string v
             }
             // the screenshot draws the committed pose (no presentation clock): the same screen gives the same picture
             shots.TravelArt = windowRenderer.TravelArt;
+            shots.TextShadow = windowRenderer.TextShadow;
             var output = new Darklands.Platform.DisplayRectangle(0, 0, 4 * Darklands.Platform.Screen.Width, 4 * Darklands.Platform.Screen.Height);
             var frame = shots.Render(screen, output);
             if (frame.Items.Count > 1)
@@ -718,6 +721,9 @@ static int Play(SdlHost host, ResolvedSettings settings, string folder, string v
     //   runs with the game paused, as the settings screen. The journal is recorded in the player's game, Classic included (decision
     //   QUESTS-Q11), never in the Workshop's previews and translation tests (a scenario, a start-at), which are not the player's game.
     game.RecordsQuests = scenario is null && startAt is null;
+    // typed names (GitHub issue 20): with a translation pack on, the name boxes take Cyrillic and other letters the fonts draw, and the
+    //   saves' companion files keep the names as typed; in the player's game only, as the journal
+    game.Ui.TypedNames = scenario is null && startAt is null;
     bool OpenQuests()
     {
         if (!game.Ui.ComfortInterface || game.QuestsView(Keys.AltJ) is not { } quests)

@@ -249,7 +249,25 @@ other number above 365 becomes the map, 12), so the original game loads the file
 mods, the game goes on from the header's cards after a message naming them. Since 1.3 the companion file also holds the
 game's quest journal (`journal`: the tellings the party heard, [QUESTS.md](QUESTS.md)), so a game played without mods writes one
 too once its journal has an entry; such a file has no mods and does not mark the game as modded on the load screen. A game with
-neither mods nor a journal writes no companion file, and the .SAV is the same either way. The companion holds no rules: a modded game's rules are in its .SAV like any other's ([the rules
+neither mods nor a journal writes no companion file, and the .SAV is the same either way.
+
+Since 1.3.0-rc2 it also holds the **names the player typed** with a translation pack on (`names`; GitHub issue 20,
+[LOCALISATION.md](LOCALISATION.md#party-names-and-typing)): a name with letters the record cannot hold (a Cyrillic name) is
+saved in the .SAV as its Latin stand-in, a readable transliteration cut to the original name box's 23 letters (9 for the
+short name), and the companion file keeps it as typed:
+
+```
+"names": [ { "savedAs": "Ivan Petrov", "shortSavedAs": "Vanya", "name": "Иван Петров", "short": "Ваня" } ]
+```
+
+`savedAs` and `shortSavedAs` are the names the character's record in the .SAV holds, `name` and `short` the names as typed (either
+left out when it was not typed). A typed Latin name is kept too, so the game knows not to translate it. On load an entry goes to the
+characters whose record still holds both saved names, and each typed name only while the record still holds it or its stand-in: a
+save the 1992 game wrote again is another file (its SHA-256), so the companion file is ignored and the .SAV's names are shown. Like a
+journal, `names` makes a game without mods write a companion file that does not mark it as modded. The .SAV is byte for byte the
+same as without the typed names, so the 1992 game and an older Walpurgis load it and show the stand-ins. Only the player's game
+keeps typed names (`GameUi.TypedNames`): the headless host (unless its step `typednames`), the oracles and the tests do not, as
+with the journal. The companion holds no rules: a modded game's rules are in its .SAV like any other's ([the rules
 record](#the-rules-record)). A development build before 1.2 wrote a `rules` object into it for a while; no release ever
 shipped a companion file with `rules`, so a stale one is ignored: it is not read, and the game's rules come from its .SAV.
 
@@ -263,6 +281,8 @@ shipped a companion file with `rules`, so a stale one is ignored: it is not read
   an unreadable record.
 * `ModCardTests` (Cards.Tests): the companion file written, read back with and without the mod, ignored when stale or
   broken, deleted with its save; no card above 365 in a modded .SAV; a Classic save unchanged.
+* `TypedNameSaveTests` (Persistence.Tests): the stand-ins; typed names in the companion file's `names` with the .SAV the same
+  as without them, back on load; a record renamed since keeps its own name; a broken entry left out.
 * `OriginalSaveTests` (Persistence.Tests): every .SAV of the player's folder (copied to a
   temporary folder) through `SaveFile` and through `OriginalSaves.Read`/`Write` byte for byte,
   with its .BSV; every .BSV explodes and agrees with its header; header fields of DKSAVE12; a

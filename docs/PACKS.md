@@ -453,7 +453,8 @@ game's fonts lack brings its own fonts. A language pack whose letters the origin
 
 A **font pack** draws the game's text, English included, in TrueType fonts at the window's resolution: the release's
 `packs/fonts/hd-fonts` ("HD fonts") is one, chosen in the "Font pack" row (`text.fontPack`). It goes with a language
-pack, whose own fonts win.
+pack, whose own fonts win. Its letters can get a soft drop shadow: the launcher's **Text shadow** row (Advanced tab, `text.shadow`), or a
+slot of the pack that asks for it ([LOCALISATION.md](LOCALISATION.md#font-packs-high-resolution-text-english-included)).
 
 To **make** a translation, use the Walpurgis Workshop (above: its `Workshop` folder); its guide, `LOCALISATION.md`, is in
 `Workshop/docs` and in the repository's [`docs/LOCALISATION.md`](LOCALISATION.md). The Workshop makes new packs in

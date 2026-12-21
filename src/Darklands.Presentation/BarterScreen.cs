@@ -384,7 +384,7 @@ public sealed class BarterScreen
         _page.MenuText(1, Words(SellLine), BuySellPage.Faded);
         _page.MenuText(2, BlankLine, BuySellPage.Faded);
         DrawMenuTail(FullDrawing);
-        _page.Text(0x81, 0x83, _page.Ui.Format(FullDrawing.Has, Party.Slot(Member).ShortName), BuySellPage.Ink);
+        _page.Text(0x81, 0x83, _page.Ui.Format(FullDrawing.Has, _page.Ui.MemberShortName(Party.Slot(Member))), BuySellPage.Ink);
         var pack = PackOf(Member);
         for (var i = 0; i < _page.LowerRows && i < pack.Count; i++)
         {
@@ -426,7 +426,7 @@ public sealed class BarterScreen
         _page.MenuText(1, Words(SellLine), _s.Buying ? BuySellPage.Faded : BuySellPage.Ink);
         _page.MenuText(2, BlankLine, BuySellPage.Faded);
         DrawMenuTail(RedrawTexts);
-        _page.Text(0x81, 0x83, _page.Ui.Format(RedrawTexts.Has, Party.Slot(Member).ShortName), BuySellPage.Ink);
+        _page.Text(0x81, 0x83, _page.Ui.Format(RedrawTexts.Has, _page.Ui.MemberShortName(Party.Slot(Member))), BuySellPage.Ink);
         var pack = PackOf(Member);
         for (var i = _s.PackTop; i < _s.PackTop + _page.LowerRows && i < pack.Count; i++)
         {
@@ -487,14 +487,14 @@ public sealed class BarterScreen
     private string PurseLine(string format)
     {
         var purse = Party.Purse;
-        return _page.Ui.Format(format, Party.Slot(Leader).ShortName, purse.Florins, purse.Groschen, purse.Pfennigs, purse.TotalPfennigs);
+        return _page.Ui.Format(format, _page.Ui.MemberShortName(Party.Slot(Leader)), purse.Florins, purse.Groschen, purse.Pfennigs, purse.TotalPfennigs);
     }
 
     // C: he/she and himself/herself follow the leader's sex (party[leader].female) even when naming another member.
     private string BartersLine(PageTexts texts)
     {
         var leader = Party.Slot(Leader);
-        var member = Party.Slot(Member).ShortName;
+        var member = _page.Ui.MemberShortName(Party.Slot(Member));
         return Leader != Member
             ? _page.Ui.Format(texts.BartersFor, Words(leader.IsFemale ? texts.She : texts.He), member, ShopName)
             : _page.Ui.Format(texts.BartersForSelf, member, Words(leader.IsFemale ? texts.Herself : texts.Himself), ShopName);

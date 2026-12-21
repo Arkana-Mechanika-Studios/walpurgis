@@ -25,6 +25,10 @@ using Darklands.Rendering;
 //   journal                      the quest journal is recorded, as in the player's game (docs/QUESTS.md; DARKLANDS_JOURNAL=1: every
 //                                run, the proof that recording changes nothing); off without it, as the oracles play
 //   questsline                   with interface:comfort, the Party menu ends with the quest screen's line, as in the SDL host
+//   typednames                   typed names on, as in the player's game (GitHub issue 20): with languagepack:, the generator's name
+//                                boxes take letters outside ASCII and the saves' companion files keep the names as typed
+//   typed:<text>                 types the text into the name box: ASCII as key: does, any other letter as the host's text input gives it
+//                                (\uXXXX for a letter the command line cannot carry, e.g. typed:\u0418\u0432\u0430\u043D)
 //   quests:<name>[:<keys>]       opens the quest screen (1.3) over the frame shown, as settings: (keys also tab, pgup, pgdn, home, end)
 //   recordrules                  the game records its rules in its saves, as the SDL host does (RecordedRules), and the settings screen has the row
 //                                "Rules for this game" (the settings: step shows it; saves: names where the copy and the saved game go)
@@ -43,6 +47,8 @@ using Darklands.Rendering;
 //   layering:on|off              terrain layering in the HD shots alone (display.terrainLayering), the other parts as above
 //   languagepack:<folder>        a translation pack (docs/LOCALISATION.md; also from --settings): the screens' words in its language
 //   fontpack:<folder>            a font pack (pack.json "fonts": true; also from --settings): the text in its fonts
+//   textshadow:on|off            the drop shadow under a font pack's letters in the HD shots (text.shadow; also from --settings); default:
+//                                as the font's slots ask
 //
 // Game steps:
 //   saves:<folder>               the saved games' folder (default: SAVES beside the program, never the game folder)
@@ -275,6 +281,8 @@ ScriptedHost.TravelArt = TakeStep("travelart:") is { } travelArtStep
     ? new TravelArtOptions(travelArtStep.Contains("terrain", StringComparison.Ordinal), travelArtStep.Contains("traveller", StringComparison.Ordinal),
         travelArtStep.Contains("shadow", StringComparison.Ordinal)) { TerrainLayering = travelArtStep.Contains("layering", StringComparison.Ordinal) }
     : new TravelArtOptions(resolved.NaturalTerrain, resolved.SmoothTravel, resolved.TravellerShadow) { TerrainLayering = resolved.TerrainLayering };
+// the drop shadow under a font pack's letters in the HD shots (text.shadow, issue 20)
+ScriptedHost.TextShadow = TakeStep("textshadow:") switch { "on" => true, "off" => false, _ => resolved.TextShadow };
 if (TakeStep("layering:") is { } layeringStep)
 {
     ScriptedHost.TravelArt = ScriptedHost.TravelArt with { TerrainLayering = layeringStep == "on" };
@@ -591,6 +599,9 @@ HeadlessSettings.Offer(host, game.Ui, rules => game.Behaviour = rules, comfortIn
 // the quest journal (docs/QUESTS.md): recorded with the step journal (or DARKLANDS_JOURNAL=1 for a whole replay run: the proof that it
 //   changes nothing the game does); the quest screen for the quests: step, and the Party menu's line with questsline
 game.RecordsQuests = steps.Remove("journal") || Environment.GetEnvironmentVariable("DARKLANDS_JOURNAL") == "1";
+// typed names (GitHub issue 20): with the step typednames and a translation pack, the name boxes take typed: letters and the saves'
+//   companion files keep the names as typed, as in the player's game; off without it, as the oracles play
+game.Ui.TypedNames = steps.Remove("typednames");
 host.QuestsView = () => game.QuestsView(Darklands.Platform.Keys.AltJ);
 if (steps.Remove("questsline"))
 {

@@ -52,6 +52,7 @@ internal sealed class ScriptedHost(List<string> steps, string output) : IHost, I
             if (value is not null)
             {
                 value.TravelArt = TravelArt;
+                value.TextShadow = TextShadow;
             }
         }
     }
@@ -76,6 +77,22 @@ internal sealed class ScriptedHost(List<string> steps, string output) : IHost, I
     }
 
     private static TravelArtOptions _travelArt = TravelArtOptions.Standard;
+
+    /// <summary>The drop shadow under a font pack's letters in the HD shots (the settings' text.shadow; the textshadow step): null as the slots ask.</summary>
+    public static bool? TextShadow
+    {
+        get => _textShadow;
+        set
+        {
+            _textShadow = value;
+            if (_hdRenderer is not null)
+            {
+                _hdRenderer.TextShadow = value;
+            }
+        }
+    }
+
+    private static bool? _textShadow;
 
     /// <summary>The HD shots' size: this many times 320x200.</summary>
     public static int HdScale { get; set; } = 4;
@@ -550,6 +567,15 @@ internal sealed class ScriptedHost(List<string> steps, string output) : IHost, I
         var (kind, value) = (step.Split(':', 2)[0], step.Contains(':') ? step.Split(':', 2)[1] : "");
         switch (kind)
         {
+            case "typed":
+                // the letters as the SDL host's text input gives them to the name box (GitHub issue 20): ASCII as its key, any other as Keys.Typed
+                foreach (var letter in System.Text.RegularExpressions.Regex.Unescape(value))
+                {
+                    _keys.Enqueue(letter is >= ' ' and <= '~' ? Keys.ForCharacter(letter) : Keys.Typed(letter));
+                }
+                _stillPasses = 0;
+                _framesToWait = 2;
+                break;
             case "key":
                 _keys.Enqueue(KeyFor(value));
                 // the battle takes it in this pass: the count of still: starts again (orig_side.py: a key ends the battle's pause)

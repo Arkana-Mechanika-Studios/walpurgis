@@ -403,4 +403,29 @@ public sealed class CanvasOwnershipTests
         var walk = new CombatAnimations(files).Load("F01", "WK", "SW");
         Assert.Equal("F01C.CAT/F01WKSW.IMC#0.3", walk?.Frame(0, 3).AssetName);
     }
+
+    /// <summary>
+    /// A back window copied whole (Canvas.CopyPage, GitHub issue 20): the same pixels as the bare-pixel copy the menus used, with the
+    /// page's owners and texels (a picture's places, a font pack's glyph ids) instead of none; the palette is the screen's own.
+    /// </summary>
+    [Fact]
+    public void ACopiedPageBringsItsOwnersAndTexelsWithTheSamePixels()
+    {
+        var page = new Canvas(new Screen());
+        page.Draw(Image(40, 20, "test:page", (x, y) => (byte)(x + y)), 10, 10);
+        page.PlotText(12, 12, 15, -7);
+        page.Fill(100, 100, 5, 5, 3);
+        var copied = new Canvas(new Screen());
+        copied.Screen.Palette[1] = 0xFF123456u;
+        copied.Draw(Image(320, 200, "test:under", (_, _) => 9), 0, 0);
+        copied.CopyPage(page);
+        var bare = new Canvas(new Screen());
+        bare.Draw(page.Screen.Pixels, Canvas.Width, Canvas.Height, 0, 0);
+        Assert.True(copied.Screen.Pixels.AsSpan().SequenceEqual(bare.Screen.Pixels));
+        Assert.True(copied.Screen.Owners.AsSpan().SequenceEqual(page.Screen.Owners));
+        Assert.True(copied.Screen.Texels.AsSpan().SequenceEqual(page.Screen.Texels));
+        Assert.Equal(ScreenOwners.IdOf("test:page"), Owner(copied, 10, 10));
+        Assert.Equal(-7, copied.Screen.Texels[12 * Canvas.Width + 12]);
+        Assert.Equal(0xFF123456u, copied.Screen.Palette[1]);
+    }
 }

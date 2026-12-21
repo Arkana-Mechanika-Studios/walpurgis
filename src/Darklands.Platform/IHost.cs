@@ -97,6 +97,18 @@ public interface IInput
         get => false;
         set { }
     }
+
+    /// <summary>
+    /// Told by the game's name box while it takes a name with a translation pack on (GameUi.TypedNames): true while the host may give a
+    /// typed letter no BIOS word holds (a Cyrillic letter) as <see cref="Keys.Typed"/>, through its text input; false elsewhere, where
+    /// every key is a BIOS word as before. Hosts without text input ignore it (a scripted run gives such letters by its steps).
+    /// </summary>
+    // Not in the original: the 1.3 translations' typed names (GitHub issue 20).
+    bool UnicodeTyping
+    {
+        get => false;
+        set { }
+    }
 }
 
 [Flags]

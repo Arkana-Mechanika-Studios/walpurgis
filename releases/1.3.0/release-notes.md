@@ -157,6 +157,19 @@ Original included; only the testers' exact mode keeps them.
 - **Problem reports and logs** are named `walpurgis-report-…zip` and `walpurgis-…log`; those of 1.2 are kept and pruned
   with them.
 - **Linux is tested;** the Steam Deck still needs testers.
+- **The party creation menu is sharp with a font pack:** its labels, and those of the character generator and the inn's
+  roster, were blocky pixels with TrueType fonts (HD fonts or a translation's own) ([GitHub issue 20](https://github.com/Arkana-Mechanika-Studios/walpurgis/issues/20), reported by Luger-git).
+- **A drop shadow for a font pack's letters**, off by default: the launcher's Text shadow row (Advanced tab) puts a soft
+  shadow under them, for text over a busy picture ([GitHub issue 20](https://github.com/Arkana-Mechanika-Studios/walpurgis/issues/20), asked for by Luger-git).
+- **For translators:** the pack check warns when card texts with an amount (`$Money`) are translated but the money words
+  (`id:rw.money.*`) are not, which left the coins in English ([GitHub issue 20](https://github.com/Arkana-Mechanika-Studios/walpurgis/issues/20), reported by Luger-git).
+- **The hot keys work with any keyboard layout:** with a Russian or Greek layout a letter or digit key now gives the menu's
+  English letter or digit of its place, Alt keys too; before, such keys did nothing ([GitHub issue 20](https://github.com/Arkana-Mechanika-Studios/walpurgis/issues/20), reported by Luger-git).
+- **For translators: the four Quickstart members' names are translated** from the keys the translator's template already
+  offered, while a member still has the English name; a name the player typed never is ([GitHub issue 20](https://github.com/Arkana-Mechanika-Studios/walpurgis/issues/20), reported by Luger-git).
+- **Names in your own alphabet:** with a translation pack, the character generator takes a name typed in Cyrillic (or any
+  letters the pack's fonts draw) and the game shows it everywhere. The saved game keeps a Latin spelling (Ivan Petrov) for the
+  1992 game and older versions, and the name as typed beside it ([GitHub issue 20](https://github.com/Arkana-Mechanika-Studios/walpurgis/issues/20), reported by Luger-git).
 - [FILL: anything else a player notices that is not above, e.g. from the RC test round]
 
 ## A new name: Walpurgis

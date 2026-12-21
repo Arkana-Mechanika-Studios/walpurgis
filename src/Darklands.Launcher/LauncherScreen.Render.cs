@@ -523,8 +523,14 @@ internal sealed partial class LauncherScreen
             var rulesLabel = interfaceEnd + v.Len(30);
             y = Select(y, "Rules", RulesPresetNames.Title(_model.RulesPreset), Item.Rules,
                 at: layout with { Label = rulesLabel, Select = rulesLabel + text.Measure("Rules") + v.Len(14), SelectEnd = layout.Right });
-            // how a mod's own card pictures show (display.modPictures, 1.3): one row of its own
-            y = Select(y, "Mod pictures", _model.ModPicturesLabel, Item.ModPictures);
+            // how a mod's own card pictures show (display.modPictures, 1.3) and the font pack's text shadow (text.shadow, GitHub issue 20)
+            //   side by side: one row (as the start-up screen and the opening)
+            var modPicturesEnd = layout.Select + v.Len(92);   // Full or Matched
+            Select(y, "Mod pictures", _model.ModPicturesLabel, Item.ModPictures,
+                at: layout with { SelectEnd = modPicturesEnd, Right = modPicturesEnd + v.Len(8) });
+            var shadowLabel = modPicturesEnd + v.Len(30);
+            y = Select(y, "Text shadow", _model.TextShadowLabel, Item.TextShadow,
+                at: layout with { Label = shadowLabel, Select = shadowLabel + text.Measure("Text shadow") + v.Len(14), SelectEnd = layout.Right });
         }
 
         // the panel's foot: Play at the right, the larger; Save and quit at the left, apart from it

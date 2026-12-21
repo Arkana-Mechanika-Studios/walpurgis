@@ -50,7 +50,7 @@ public sealed partial class BattleScreen
             // orig: the panel's window DS:0156 (pointer DS:0168) has font slot 1 in a battle too (hooked at party-panel-row-set root 0000:1716 / member-gauge-bars root 0000:1A9C over the gate battle: font 1 at every call), so the name, the values, the place note and the order letter are in the map panel's font (PartyPanel); the window colour set for the name stays for the values
             // orig: the panel rows (root 0000:1716) draws the name at (4, y + 1) of the row's y = 1 + 0x28 * i (vis10 session tleads-battle-difficulty: the
             //   original's names stand a row lower than they were drawn here, in every battle frame)
-            _panel.Draw(canvas, 4, y1 + 1, c.Member.ShortName, color);
+            _panel.Draw(canvas, 4, y1 + 1, _ui.MemberShortName(c.Member), color);
             if (c.Status == CharacterStatus.Away)
             {
                 // orig: the bars root 0000:1A9C: a member of status 5 shows "???? ???? ????" and nothing else (vis10, the synthetic save

@@ -220,6 +220,12 @@ public sealed class ResolvedSettings
     /// <summary>The font pack's folder; null: none (the game's fonts, or the translation pack's).</summary>
     public string? FontPack { get; private init; }
 
+    /// <summary>
+    /// The drop shadow under a font pack's scalable letters (text.shadow; presentation only): null as each font's slot asks (the packs we
+    /// ship: none), true always, false never.
+    /// </summary>
+    public bool? TextShadow { get; private init; }
+
     public ConfigDrkSettings? ConfigDrk { get; private init; }
 
     /// <summary>The mods to play with, as given (folders or names in a mods folder); empty: none, the game's own cards (Classic).</summary>
@@ -359,6 +365,7 @@ public sealed class ResolvedSettings
             EffectsVolume = file.EffectsVolume ?? 100,
             LanguagePack = FirstGiven(cli.LanguagePack, "DARKLANDS_LANGUAGE_PACK", file.LanguagePack),
             FontPack = FirstGiven(cli.FontPack, "DARKLANDS_FONT_PACK", file.FontPack),
+            TextShadow = file.TextShadow,
             ConfigDrk = file.ConfigDrk,
             Mods = cli.NoMods ? [] : cli.Mods.Count > 0 ? cli.Mods.ToList() : file.Mods?.Where(m => !string.IsNullOrWhiteSpace(m)).ToList() ?? [],
             ModsFromCommandLine = cli.Mods.Count > 0 || cli.NoMods,

@@ -254,6 +254,9 @@ public sealed class GoldenTraceTests
                         && !aside.AsSpan().ContainsAnyExcept((byte)0)
                     // a worn item's new item number (a mod's new weapons and armour, release 1.3 kinds), added after the traces: left out while 0
                     || value is Core.Characters.EquippedItem && property.Name == nameof(Core.Characters.EquippedItem.NewCode) && got is 0
+                    // the names the player typed with a pack (GitHub issue 20), added after the traces: left out while there are none
+                    || value is Core.Characters.Character && property.Name is nameof(Core.Characters.Character.TypedName)
+                        or nameof(Core.Characters.Character.TypedShortName) && got is null
                     // the switches set by hand (a Custom game, release 1.3 step L3), added after the traces: left out while there are none
                     || value is OriginalBehaviour { IsCustom: false } && property.Name is nameof(OriginalBehaviour.IsCustom)
                         or nameof(OriginalBehaviour.Title) or nameof(OriginalBehaviour.SetByHandIds))

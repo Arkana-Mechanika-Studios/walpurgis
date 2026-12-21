@@ -130,6 +130,7 @@ public sealed class QuestRecovery(GameUi ui, WorldData world, TellingRecorder re
         context.Translation = key => CardPackWords.Translation(ui.Language, key);
         context.PackVariable = (name, female) => CardPackWords.Variable(ui.Language, name, female);
         context.PackMoney = money => CardPackWords.Money(ui.Language, money);
+        context.ShownMemberName = (member, shortName) => ui.MemberName(member, shortName);
         screen.Context = context;
         if (e.Tag == RobberKnightTag)
         {

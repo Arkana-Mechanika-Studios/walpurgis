@@ -435,14 +435,26 @@ public sealed class SaintPrayerScreen(GameUi ui, PartyPanel panel)
         //   one cut off) and R034+0x0D08 draws them by text-paint-wrapped root 0265:0134 in a column of 0x3C - 8 from (0xFF, 0x91), spacing the
         //   font's height (root 047C:051B), leading 0, the window colour 8: a name wider than the column wraps onto the next row and moves
         //   the names after it down. Checked against the original's screen (pixel comparison, local/batch/c5uncertain).
-        new CardTextLayout(_text).Draw(_canvas, TextPainter.Encode(MemberListText(party)), 0xFF, 0x91, BoxWidth - 8,
-            new CardTextLayout.Settings { Color = TextColor, Leading = 0 });
+        // Not in the original: the names as the screens show them (GameUi.MemberShortName: a pack's Quickstart names, a typed name);
+        //   a name the game's bytes cannot hold (Cyrillic) is drawn by codes. No pack: the records' names, the bytes as before.
+        var list = MemberListText(party, ui.MemberShortName);
+        var settings = new CardTextLayout.Settings { Color = TextColor, Leading = 0 };
+        if (Darklands.Core.TextCodes.FitsBytes(list))
+        {
+            new CardTextLayout(_text).Draw(_canvas, TextPainter.Encode(list), 0xFF, 0x91, BoxWidth - 8, settings);
+        }
+        else
+        {
+            new CardTextLayout(_text).Draw(_canvas, Darklands.Core.TextCodes.OfText(list), 0xFF, 0x91, BoxWidth - 8, settings);
+        }
         ui.Present();
     }
 
     /// <summary>The member list's text: the present members' short names in slot order, one per line.</summary>
     // orig: R034+0x0E04 (the short name +0x3E of each record whose status byte DS:9C69 + 0x80 * slot is not 0; the last newline cut off)
-    public static string MemberListText(Party party) => string.Join('\n', party.Slots.Where(m => m.OccupiesSlot).Select(m => m.ShortName));
+    /// <param name="shown">A member's short name as shown (GameUi.MemberShortName); none: the record's.</param>
+    public static string MemberListText(Party party, Func<Character, string>? shown = null) =>
+        string.Join('\n', party.Slots.Where(m => m.OccupiesSlot).Select(m => shown?.Invoke(m) ?? m.ShortName));
 
     private void CloseMemberList()
     {

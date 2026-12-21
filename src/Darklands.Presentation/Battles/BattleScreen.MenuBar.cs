@@ -80,7 +80,7 @@ public sealed partial class BattleScreen
         var orders = new List<MenuBar.Item>
         {
             O(OrdersItem.Resume, () => W("exe:DS:0D49"), W("exe:DS:0D51"), Resume),
-            O(OrdersItem.Finished, () => "\u0002" + m.Giver + S(BattleScreens.FinishedText), W("exe:DS:0D56"), () => tb.LeaveOrderMode()),
+            O(OrdersItem.Finished, () => "\u0002" + _ui.MemberNameText(_state.Party, m.Giver, shortName: true) + S(BattleScreens.FinishedText), W("exe:DS:0D56"), () => tb.LeaveOrderMode()),
             O(OrdersItem.EnemyInfo, () => W("exe:DS:0D58"), W("exe:DS:0D64"), EnemyInfo),
             O(OrdersItem.Walk, () => S(0x67C).TrimEnd(), W("exe:DS:0D67"), () => tb.ChooseOrder(1)),
             O(OrdersItem.Flee, () => S(0x690).TrimEnd(), W("exe:DS:0D6A"), () => tb.ChooseOrder(1, flee: true)),

@@ -213,6 +213,49 @@ public sealed class GameUi
         return ScreenTextPlane.Recording ? ScreenTextPlane.Keyed(words, key) : words;
     }
 
+    /// <summary>
+    /// A party member's name (<paramref name="shortName"/>: the short one) as the screens show it, through the one rule every place that
+    /// draws a member's name follows (Content's <see cref="Darklands.Content.MemberNames"/>): no pack, the record's name; with one, a
+    /// Quickstart member's English name in the pack's words, and a name the player typed as typed (Cyrillic too) when the fonts can draw it.
+    /// </summary>
+    // Not in the original: the 1.3 translations (GitHub issue 20); the record's name is never changed.
+    public string MemberName(Darklands.Core.Characters.Character member, bool shortName = false)
+    {
+        ArgumentNullException.ThrowIfNull(member);
+        var stored = shortName ? member.ShortName : member.Name;
+        if (Language is null && !ScreenTextPlane.Recording)
+        {
+            return stored;
+        }
+        return Darklands.Content.MemberNames.Shown(member, shortName, World, key => Name(key, stored), CanDraw);
+    }
+
+    /// <summary>A party member's short name as the screens show it (<see cref="MemberName"/>).</summary>
+    public string MemberShortName(Darklands.Core.Characters.Character member) => MemberName(member, shortName: true);
+
+    /// <summary>
+    /// A member's name the screen only has as text (a battle menu's copy of the short name): the party member whose record holds it,
+    /// as <see cref="MemberName"/> shows it; any other text as it is.
+    /// </summary>
+    public string MemberNameText(Darklands.Core.Characters.Party? party, string stored, bool shortName)
+    {
+        ArgumentNullException.ThrowIfNull(stored);
+        if (Language is null && !ScreenTextPlane.Recording || party is null)
+        {
+            return stored;
+        }
+        var member = party.Slots.FirstOrDefault(m => (shortName ? m.ShortName : m.Name) == stored);
+        return member is null ? stored : MemberName(member, shortName);
+    }
+
+    /// <summary>Whether the game's text fonts (the screens' and the cards') can draw every letter of <paramref name="text"/>.</summary>
+    // Not in the original: a typed name's letters (GitHub issue 20); ASCII always.
+    public bool CanDraw(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return text.All(c => c is >= ' ' and <= '~' || Text.CodeFont.Has(c) && CardText.CodeFont.Has(c));
+    }
+
     /// <summary>An item's name (<paramref name="original"/>: the data's) as the screens show it.</summary>
     public string ItemName(int code, string original) => Name(DataNames.Item(code), original);
 
@@ -1018,6 +1061,21 @@ public sealed class GameUi
     /// original's own key commands (docs/COMMANDS.md). docs/SETTINGS.md, "The Interface switch".
     /// </summary>
     public bool ComfortInterface { get; set; }
+
+    /// <summary>
+    /// Typed names (GitHub issue 20): with a translation pack on, the character generator's name boxes take the letters the fonts can
+    /// draw (Cyrillic too, through the host's text input), and the game keeps a name as typed beside its record (Character.TypedName),
+    /// written into the save's companion file. Off unless a host turns it on (the SDL host in the player's game); off in the headless,
+    /// oracle and test hosts, as the quest journal is, so their runs and files stay as they were. Without a pack it changes nothing.
+    /// </summary>
+    // Not in the original: the 1.3 translations' typed names (design note DESIGN-unicode-names-2026-12-21).
+    public bool TypedNames { get; set; }
+
+    /// <summary>Whether the name boxes take typed letters now: <see cref="TypedNames"/> on and a translation pack on.</summary>
+    public bool TakesTypedLetters => TypedNames && Language is not null;
+
+    /// <summary>Tells the host the name box takes typed letters (IInput.UnicodeTyping), or no longer does.</summary>
+    internal void HostTyping(bool on) => _host.Input.UnicodeTyping = on;
 
     /// <summary>
     /// The size the travel map's cells are drawn at: the picture pack's (<c>"map"</c> in its <c>pack.json</c>, docs/PACKS.md), given by the

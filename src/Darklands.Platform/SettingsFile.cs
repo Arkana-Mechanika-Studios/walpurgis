@@ -441,6 +441,8 @@ public static class SettingsFile
             {
                 case "languagePack": settings.LanguagePack = FilePath(key, property.Value); break;
                 case "fontPack": settings.FontPack = FilePath(key, property.Value); break;
+                // "" (the template's) or null: unset, as the font's slots ask
+                case "shadow": settings.TextShadow = property.Value.ValueKind == JsonValueKind.String && property.Value.GetString() is "" ? null : Boolean(key, property.Value); break;
                 default: Unknown(key); break;
             }
         }
@@ -704,7 +706,11 @@ public static class SettingsFile
             // A font pack: a folder with a pack.json saying "fonts": true and its fonts in fonts/ (the game's text drawn in them at the
             // window's resolution: high-resolution text, English included; the program ships "HD fonts" in its packs folder). Not part
             // of the original. "": the game's fonts. Command line: --font-pack <folder>; environment: DARKLANDS_FONT_PACK.
-            "fontPack": ""
+            "fontPack": "",
+            // A soft drop shadow under a font pack's letters (TrueType fonts drawn at the window's resolution), for text over a
+            // varied picture: true always, false never; "": as the font pack's slots ask (the packs that come with the program: none).
+            // Only the window's picture changes (and its HD screenshots); the game's 320x200 frame is the same. No command-line option.
+            "shadow": ""
           },
 
           // Where screenshots go. "": the current folder. Command line: --screenshots <folder>.

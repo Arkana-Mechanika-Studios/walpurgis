@@ -95,7 +95,8 @@ public sealed record ChangedMod(ModMark Saved, ModMark Now)
 /// names only the game's cards, so the original game (and the restoration without the mod) loads it. Since 1.3 it also holds the
 /// game's quest journal (<see cref="QuestJournalSaves"/>, docs/QUESTS.md), so a game without mods writes one too once its journal
 /// has an entry (no mods in it: the load screen does not mark it); a game with neither writes none: its rules are in the .SAV
-/// (<see cref="RulesRecord"/>).
+/// (<see cref="RulesRecord"/>). Since 1.3.0-rc2 it also holds the names the player typed with a translation pack on
+/// (<see cref="TypedNameSaves"/>, GitHub issue 20), so a game with typed names writes one too, likewise unmarked.
 /// </summary>
 /// <remarks>
 /// New code (no original). The file carries the SHA-256 of its .SAV: when the .SAV was replaced since (the original game
@@ -189,7 +190,9 @@ public static class ModdedSaves
             ["modded"] = active.Count > 0 || ModsUsed(state).Count > 0,
             ["note"] = active.Count > 0 || ModsUsed(state).Count > 0
                 ? "Written by Walpurgis beside a game saved with mods. The .SAV is in the original format and names only the game's own cards (savedAs); this file keeps the mods' card numbers (cards)."
-                : "Written by Walpurgis beside a saved game: its quest journal (journal). The .SAV is in the original format; no mod was played.",
+                : HasJournal(state) || !TypedNameSaves.Has(state)
+                    ? "Written by Walpurgis beside a saved game: its quest journal (journal). The .SAV is in the original format; no mod was played."
+                    : "Written by Walpurgis beside a saved game: the names as typed (names). The .SAV is in the original format; no mod was played.",
             ["save"] = savName.ToUpperInvariant(),
             ["sha256"] = Convert.ToHexString(SHA256.HashData(sav)),
             ["mods"] = MarksToJson(active),
@@ -246,6 +249,11 @@ public static class ModdedSaves
         {
             file["placeCards"] = placeCards;
         }
+        // the names the player typed with a translation pack on, beside the stand-ins the .SAV holds (GitHub issue 20; only when there is one)
+        if (TypedNameSaves.ToJson(state) is { Count: > 0 } names)
+        {
+            file["names"] = names;
+        }
         // the quest journal: the quests the party has heard of, in the cards' words (decision QUESTS-2; only when there is one)
         if (QuestJournals.Find(state) is { Entries.Count: > 0 } journal)
         {
@@ -257,6 +265,12 @@ public static class ModdedSaves
 
     /// <summary>Whether the game has a quest journal to keep in a companion file (decision QUESTS-Q11: written for a game without mods too).</summary>
     public static bool HasJournal(GameState state) => QuestJournals.Find(state) is { Entries.Count: > 0 };
+
+    /// <summary>
+    /// Whether a game without mods still writes a companion file: it has a quest journal (<see cref="HasJournal"/>) or names the player
+    /// typed with a translation pack on (<see cref="TypedNameSaves.Has"/>).
+    /// </summary>
+    public static bool HasOwnRecords(GameState state) => HasJournal(state) || TypedNameSaves.Has(state);
 
     /// <summary>
     /// The places whose arrival or encounter card is a mod's new card (above 365), by place number: <c>{ "12": { "arrivalCard": 366 } }</c>.
@@ -587,6 +601,8 @@ public static class ModdedSaves
             {
                 QuestJournals.Set(state, journal);
             }
+            // the names the player typed, where the .SAV's records still hold their stand-ins (GitHub issue 20)
+            TypedNameSaves.Restore(file["names"], state, notes);
             // saved in the cards of a mod's encounter on the road (release 1.3 V7): still under way
             ModStates.SetEncounterUnderWay(state, file["encounterUnderWay"]?.GetValueKind() == JsonValueKind.True);
             // the new items of the mods loaded now come back where the .SAV holds their stand-ins (release 1.3 R5)

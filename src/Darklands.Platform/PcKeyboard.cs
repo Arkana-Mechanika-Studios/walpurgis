@@ -25,6 +25,14 @@ public sealed class PcKeyboard(KeyTypematic? typematic = null)
         Press(key);
     }
 
+    /// <summary>
+    /// A letter the host's text input typed (<see cref="Keys.Typed"/>: a Cyrillic letter into the name box), stored as the BIOS stores a
+    /// key. It has no make code or repeats of its own: its key went down (<see cref="KeyDown"/> with no BIOS key), and the system's text
+    /// input repeats the letter itself.
+    /// </summary>
+    // Not in the original: the 1.3 translations' typed names (GitHub issue 20).
+    public void Type(int key) => _keys.Press(key);
+
     /// <summary>A key comes up: its repeats stop, its break code reaches the keyboard interrupt.</summary>
     public void KeyUp(int scanCode, int id)
     {
