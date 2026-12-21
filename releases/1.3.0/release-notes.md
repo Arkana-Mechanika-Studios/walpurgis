@@ -239,7 +239,8 @@ why, and which release to download, instead of starting a game that would quit a
   An enemy type's form shows its battle figures and writes the game's frames as templates.
 - **A guide for modders**, in 13 chapters with pictures, from a first mod in 15 minutes to sharing it:
   [the Workshop guide](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/workshop/README.md). The
-  … menu's **Modding guide** and the card editor's **Show me how** open it.
+  … menu's **Modding guide** and the card editor's **Show me how** open it online; the guide also comes with the Workshop,
+  in `Workshop/docs/workshop`.
 - **The Workshop is portable, as the game is:** its settings, card database and test copies live in `workshop-data`
   next to it (or in `%LOCALAPPDATA%\WalpurgisWorkshop` when that cannot be written); a 1.2 Workshop's data is copied over
   once.

@@ -65,6 +65,16 @@
     <None Include="..\..\docs\modding\*.md" Link="docs\modding\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- The Workshop guide for modders (docs/workshop: the index, the 13 chapters and their pictures in images), in the download as
+       Workshop/docs/workshop, beside the modding references its chapters link to (DOCS-2, the user: "Both", in the download and on
+       the site). Taken whole, so a new chapter or picture ships without a line here. ExcludeFromSingleFile keeps each file loose
+       beside the program, as the examples are (a picture packed into WalpurgisWorkshop.exe could not be opened by a reader);
+       CheckGuideIsShipped below refuses a publish that lost one. The Workshop's buttons still open the guide online
+       (Shell/WorkshopLinks.cs). -->
+  <ItemGroup>
+    <None Include="..\..\docs\workshop\**\*" Link="docs\workshop\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+  </ItemGroup>
+
   <!-- the makers' examples, a read-only shelf (in a release: Walpurgis/Workshop/examples; since 1.1 no longer in the player's packs
        and mods folders; named so that none looks like a game folder): the example sound pack of generated test tones (docs/PACKS.md)
        and the example mods (docs/MODS.md: new cards; docs/modding/DATA-MODS.md: changed records). Everything a player makes or uses lives in the game's folders.
@@ -103,6 +113,18 @@
     <Error Condition="'@(_ExampleNotLoose)' != ''" Text="The published Workshop lacks example files as loose files (bundled into the program, or not copied): @(_ExampleNotLoose, ', ')" />
     <Error Condition="'@(_ExampleModNotLoose)' != ''" Text="The published Workshop/examples lacks these files of docs/mods: @(_ExampleModNotLoose, ', ')" />
     <Message Importance="high" Text="Examples check: @(_ExampleShipped->Count()) example file(s), each a loose file in $(PublishDir)examples." />
+  </Target>
+
+  <!-- The guide's packaging check, as the examples' above: after a publish, every file of docs/workshop (chapters, index, pictures)
+       must be a loose file in the published Workshop/docs/workshop; one missing stops the publish with its name. The tests check the
+       same of a build (WorkshopGuideShipsTests). -->
+  <Target Name="CheckGuideIsShipped" AfterTargets="Publish">
+    <ItemGroup>
+      <_GuideSource Include="..\..\docs\workshop\**\*" />
+      <_GuideNotLoose Include="@(_GuideSource)" Condition="!Exists('$(PublishDir)docs\workshop\%(RecursiveDir)%(Filename)%(Extension)')" />
+    </ItemGroup>
+    <Error Condition="'@(_GuideNotLoose)' != ''" Text="The published Workshop/docs/workshop lacks these files of the guide: @(_GuideNotLoose, ', ')" />
+    <Message Importance="high" Text="Guide check: @(_GuideSource->Count()) file(s) of docs/workshop, each a loose file in $(PublishDir)docs\workshop." />
   </Target>
 
 </Project>
