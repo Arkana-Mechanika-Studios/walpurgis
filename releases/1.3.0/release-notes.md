@@ -5,7 +5,7 @@
 Walpurgis 1.3 opens the game to mods. A mod can now add cards, change the game's items, cities, places, enemies,
 formulae and saints, add new items, enemy types, saints and potions, start quests and meet the party on the road, and
 redraw enemies for the battles; the launcher's new **Mods** tab ticks and orders them. Picture packs can redraw the travel
-map, its tiles and the traveller. 1.3 fixes **26 more of the 1992 game's bugs**, almost all of them in battles: 20 in
+map, its tiles and the traveller. 1.3 fixes **27 more of the 1992 game's bugs**, almost all of them in battles: 21 in
 the **Fixed** rules, and 6 that damage a game or stop it in every rule set; two mistakes of our own program are mended
 too. And the program has a new name: **Walpurgis, a
 native engine for Darklands** (below, "A new name").
@@ -59,7 +59,8 @@ the game is included.
   without a restart, and `rule <switch> on|off` sets one rule by hand. A game with a rule set by hand plays as
   **Custom** ("Custom (Fixed, 1 switch set by hand)"), and its saves remember it.
 - **Five example mods** come with the Workshop, in `Workshop/examples`: **the wayside shrine** (an old pilgrim's shrine
-  on the road before a city's gate: new cards with their own picture and sound), **dearer roads** (travelling gear costs
+  on the road before a city's gate: new cards with their own picture and sound, a saint of the roads with help of his own,
+  and a pilgrim's staff that some shops sell by chance), **dearer roads** (travelling gear costs
   more, and one city's merchant and tinker keep better wares), **a tougher band** (the road's bandits and seven foes like
   them are tougher), **a cheaper brew and St. Edward's day** (a formula and a saint's feast day changed) and **the moved
   village** (a village moved three squares east, for new games).
@@ -171,7 +172,7 @@ research around the game: the FAQ, the file formats, Bugs & Oddities and the his
 |---|---|
 | `DarklandsRP.exe`, `DarklandsRP Launcher.exe` (Linux `DarklandsRP`, `DarklandsRP-Launcher`) | `Walpurgis.exe`, `Walpurgis Launcher.exe` (Linux `Walpurgis`, `Walpurgis-Launcher`) |
 | `DarklandsWorkshop.exe` (in the `Workshop` folder) | `WalpurgisWorkshop.exe` |
-| the downloads `DarklandsRP-1.2.0-win-x64.zip`, `DarklandsWorkshop-…` | `Walpurgis-1.3.0-win-x64.zip`, `WalpurgisWorkshop-1.3.0-beta.1-win-x64.zip` (and the Linux `.tar.gz`) |
+| the downloads `DarklandsRP-1.2.0-win-x64.zip`, `DarklandsWorkshop-…` | `Walpurgis-1.3.0-win-x64.zip`, `WalpurgisWorkshop-1.3.0-beta.2-win-x64.zip` (and the Linux `.tar.gz`) |
 | the settings file `darklands.settings.json` | `walpurgis.settings.json` |
 | your folder `%APPDATA%\DarklandsRestoration` (Linux `~/.config/DarklandsRestoration`) | `%APPDATA%\Walpurgis` (Linux `~/.config/Walpurgis`) |
 | the Workshop's folder `DarklandsWorkshop` | `WalpurgisWorkshop` |
@@ -213,22 +214,38 @@ research around the game: the FAQ, the file formats, Bugs & Oddities and the his
 
 ## The Walpurgis Workshop (beta)
 
-Version **1.3.0-beta.1**, in this release's files (below). It stays in beta. It plays with the game 1.3.0 or later: its
-new Records page's **Try in the game** starts the game with options a 1.2 game does not know. With an older game beside it,
-it says so and why, and which release to download, instead of starting a game that would quit at once.
+Version **1.3.0-beta.2**, in this release's files (below). It stays in beta. It plays with the game 1.3.0 or later: its
+**Try in the game** starts the game with options a 1.2 game does not know. With an older game beside it, it says so and
+why, and which release to download, instead of starting a game that would quit at once.
 
-- **The Records page (beta)**: every record of the game (items, cities, places, enemy types, formulae, saints) under
-  readable names, and with a mod open it writes the mod's records for you: new values, a field of many records changed by
-  a percentage, **new items, enemy types, saints and potions**, the mod's state, quests and encounters. **Check** gives
-  the game's own messages, **Try in the game** starts the game with the mod at a shop, a card, a battle or a saved game,
-  **Copy keys** gives the mod's texts to its translators, and **Pack…** makes the mod's zip.
-- **The Pictures and Sounds pages (beta)**: a mod's own card pictures as the game will draw them and its sounds, with
-  import and a check. An enemy type's form shows its battle figures and writes the game's frames as templates.
+- **One window for a mod.** The start page has two doors, **Make a mod** and **Translate the game**. **New mod…** asks
+  the mod's name and makes its folder in the game's `mods` folder; **About** edits its name, version, description, authors
+  and licence. A mod opens in one window with a sidebar of its parts (its cards, quests and encounters; its new items,
+  saints, enemy types and potions; its changes to the game; its pictures and sounds), fields under plain labels with their
+  help on hover, **Undo** (Ctrl+Z, Ctrl+Y) and a problems panel at the bottom.
+- **Cards without writing a file.** *Story › Cards* opens on a **story map** of the whole mod: every card, and the ways
+  the player comes to it (a line on a menu, an encounter on the road). Each card is a **storyboard**: a box per page,
+  linked by dragging, with a drawer to write the page, its choices, tests and battles as plain phrases, and a picture
+  picker. A new card can copy the shape of one of the game's cards, with placeholder words to write: the game's own words
+  are never copied.
+- **The game's records** (items, cities, places, enemy types, formulae, saints) under readable names: change one, or a
+  field of many by a percentage with a preview first, and add **new items, enemy types, saints and potions**. A new item
+  has its kind, a new weapon or armour its own fighting numbers, and you choose the shops that sell it; a new saint's help
+  is built block by block.
+- **Check** gives the game's own messages and marks them on the record, the card or the page; **Try in the game** starts
+  the game with the mod at a shop, a card, a page, a battle or a saved game; **Pack to share…** makes the mod's zip, and
+  asks first when a text is still a placeholder. The … menu copies the cards' text keys for the mod's translators.
+- **Pictures and sounds**: a mod's own card pictures as the game will draw them and its sounds, with import and a check.
+  An enemy type's form shows its battle figures and writes the game's frames as templates.
+- **A guide for modders**, in 13 chapters with pictures, from a first mod in 15 minutes to sharing it:
+  [the Workshop guide](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/workshop/README.md). The
+  … menu's **Modding guide** and the card editor's **Show me how** open it.
 - **The Workshop is portable, as the game is:** its settings, card database and test copies live in `workshop-data`
   next to it (or in `%LOCALAPPDATA%\WalpurgisWorkshop` when that cannot be written); a 1.2 Workshop's data is copied over
   once.
 - **An empty folder on the command line** no longer stops the Workshop at its start.
-- What changed, in full: [the Workshop's notes](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/workshop-releases/1.3.0-beta.1.md).
+- What changed, in full: the Workshop's notes of [1.3.0-beta.1](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/workshop-releases/1.3.0-beta.1.md)
+  and [1.3.0-beta.2](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/workshop-releases/1.3.0-beta.2.md).
 
 ## Faithfulness
 
@@ -264,7 +281,7 @@ so far]
 3. For MT-32 music, put your MT-32 or CM-32L ROM files in the `MT32_ROMS` folder.
 
 To play with mods: put them in the `mods` folder and tick them on the launcher's **Mods** tab. To translate or make mods:
-download the Workshop (`WalpurgisWorkshop-1.3.0-beta.1-win-x64.zip` or `WalpurgisWorkshop-1.3.0-beta.1-linux-x64.tar.gz`,
+download the Workshop (`WalpurgisWorkshop-1.3.0-beta.2-win-x64.zip` or `WalpurgisWorkshop-1.3.0-beta.2-linux-x64.tar.gz`,
 below) and unzip it into the same folder.
 
 ## Files
@@ -273,8 +290,8 @@ below) and unzip it into the same folder.
 |---|---|
 | `Walpurgis-1.3.0-win-x64.zip` | Windows x64: the game, the launcher, the guides (`docs/`), the HD fonts pack (`packs/fonts`), and empty `mods`, `packs/languages` and `packs/audio` folders |
 | `Walpurgis-1.3.0-linux-x64.tar.gz` | Linux x64: the same |
-| `WalpurgisWorkshop-1.3.0-beta.1-win-x64.zip` | the Walpurgis Workshop (beta), Windows x64, with the example mods and the modding guides: unzip it into the game's folder |
-| `WalpurgisWorkshop-1.3.0-beta.1-linux-x64.tar.gz` | the Workshop (beta), Linux x64 |
+| `WalpurgisWorkshop-1.3.0-beta.2-win-x64.zip` | the Walpurgis Workshop (beta), Windows x64, with the example mods and the modding guides: unzip it into the game's folder |
+| `WalpurgisWorkshop-1.3.0-beta.2-linux-x64.tar.gz` | the Workshop (beta), Linux x64 |
 | `*.sha256` | the SHA-256 checksum of each package |
 
 [CHECK: for 1.3.0-rc1 the files are named with `1.3.0-rc1`; the final with `1.3.0`, as pack.py names them]
