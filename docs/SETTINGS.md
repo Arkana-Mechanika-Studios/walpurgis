@@ -415,6 +415,10 @@ games are the same, and the original game loads them):
   cursor where they are, as Shift with the pointer at an edge does. In the original the held arrow moves the pointer as well, so
   the order cursor follows it onto another square (often one it cannot go to, which buzzes), and letting the key go clicks there.
 
+* **The quest screen** (since 1.3): Alt-J, or **Quests** at the end of the Party menu, lists the tasks, rumours, waiting
+  rewards and finished quests the party has heard of, in the cards' own words ([QUESTS.md](QUESTS.md)). The journal behind it
+  is recorded in Classic too (only the screen is Comfort's), so switching later shows what was heard before.
+
 * **The members' sheets from the trade pages** (since 1.2, GitHub issue 9): at a merchant's barter and at the inn's item store,
   F1 to F5 open a member's sheet, as a click on the party column does (the original opens them only with the click); Esc comes
   back to the page.

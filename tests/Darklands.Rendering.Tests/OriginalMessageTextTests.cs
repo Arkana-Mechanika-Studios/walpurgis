@@ -276,11 +276,12 @@ public sealed class OriginalMessageTextTests
         {
             var words = text.Text(GameText.Of(id, ("name", "X"), ("number", 7), ("count", 2), ("date", "2026-11-21"), ("time", "19:23"), ("day", "21"),
                 ("month", "11"), ("monthName", "Nov"), ("amount", "2"), ("a", "1 florin"), ("b", "2 groschen"), ("c", "3 pfennigs"), ("rules", "Fixed"), ("by", "--rules"), ("skill", "Latin"), ("fee", "2 groschen"), ("file", "DKSAVE1.SAV"), ("chosen", "Fixed"), ("reason", "the disk is full."),
-                ("music", "80"), ("effects", "100"), ("percent", "75")));
+                ("music", "80"), ("effects", "100"), ("percent", "75"), ("place", "Erfurt"), ("item", "ring"), ("city", "Erfurt"),
+                ("title", "A quest"), ("mod", "A mod"), ("year", "1403")));
             Assert.NotEqual(id, words);
             Assert.False(string.IsNullOrWhiteSpace(words), id);
-            // a notice is a sentence; the settings screen's labels and values may be one word ("Close", "On")
-            if (!id.StartsWith("id:rw.settings.", StringComparison.Ordinal))
+            // a notice is a sentence; the settings and quest screens' labels and values may be one word ("Close", "On", "Quests")
+            if (!id.StartsWith("id:rw.settings.", StringComparison.Ordinal) && !id.StartsWith("id:rw.quests.", StringComparison.Ordinal))
             {
                 Assert.Contains(" ", words, StringComparison.Ordinal);
             }

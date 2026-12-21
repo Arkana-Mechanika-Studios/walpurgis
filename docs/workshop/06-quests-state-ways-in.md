@@ -13,7 +13,9 @@ your mod still loads in the game without it.
 * A **value** is a named thing the mod remembers. It comes in three kinds: **yes or no (a flag)**, **a number (a counter)** and
   **a day (a date)**. A value may be **one for each place** (a flag for each city, for example) or one for the whole game.
 * A **quest** has a title, a **journal** (named entries the player reads) and a status: not started, active (with a
-  deadline in days, if you give one), past its deadline, done or failed.
+  deadline in days, if you give one), past its deadline, done or failed. In the game, the quest screen of the Comfort
+  interface (Alt-J) lists a started quest with the game's own, your mod's name after its title, and shows the journal entry
+  it has reached.
 
 You declare them from the card that needs them. There is no separate form to start with:
 

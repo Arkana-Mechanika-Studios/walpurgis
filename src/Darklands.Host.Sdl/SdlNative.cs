@@ -49,6 +49,7 @@ internal static class SdlNative
     internal const int KeyTab = 9;
     internal const int KeyV = 118;
     internal const int ScancodeT = 23;
+    internal const int ScancodeJ = 13;
     internal const int ScancodeF9 = 66;
     internal const int ScancodeF11 = 68;
     internal const int ScancodeF12 = 69;

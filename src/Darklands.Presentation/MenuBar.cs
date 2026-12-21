@@ -184,7 +184,7 @@ public sealed class MenuBar
         };
         MenuBar? bar = null;
         bar = new MenuBar(ui, [new(Words("exe:DS:0CA1"), true, WithSettingsLine(ui, game), BeforeItems: () => BeforeGameItems(state)), new(Words("exe:DS:0CA6"), false, []),
-            new(Words("exe:DS:0CAD"), false, []), new(Words("exe:DS:0CB4"), true, party, BeforeItems: () => bar!.DropdownRight)])
+            new(Words("exe:DS:0CAD"), false, []), new(Words("exe:DS:0CB4"), true, WithQuestsLine(ui, party), BeforeItems: () => bar!.DropdownRight)])
         {
             QuitToDos = keys.QuitToDos,
         };
@@ -203,13 +203,27 @@ public sealed class MenuBar
         ArgumentNullException.ThrowIfNull(ui);
         // C: a Game item's text starts with its tick byte (2: none), as the original's strings do
         var settings = new Item(() => "\x02" + ui.Words(Views.SettingsTexts.MenuLine), true, ui.SettingsKeyLabel, () => ui.OpenSettings?.Invoke());
-        return new ComfortItems(ui, items, settings);
+        return new ComfortItems(items, settings, () => ui.OpenSettings is not null);
     }
 
-    // the items, and one more at the end while a host offers the settings screen
-    private sealed class ComfortItems(GameUi ui, IReadOnlyList<Item> items, Item extra) : IReadOnlyList<Item>
+    /// <summary>
+    /// The Party menu's items, with a last line that opens the quest screen (GameUi.OpenQuests, docs/QUESTS.md) in the Comfort interface
+    /// when a host offers the screen; in Classic, and without a host's screen (the oracle, the replays), the items are the original's,
+    /// unchanged. The line comes after the original's two, so neither moves.
+    /// </summary>
+    // DIVERGENCE: no original: the 1.3 quest screen's line (decision QUESTS-1: Comfort only, at the end of the Party menu; key Alt-J).
+    public static IReadOnlyList<Item> WithQuestsLine(GameUi ui, IReadOnlyList<Item> items)
     {
-        private bool Shown => ui.OpenSettings is not null;
+        ArgumentNullException.ThrowIfNull(ui);
+        // C: a Party item's text has no tick byte (DS:987D "Party Info", "Change Marching Order")
+        var quests = new Item(() => ui.Words(Views.QuestsTexts.MenuLine), true, ui.QuestsKeyLabel, () => ui.OpenQuests?.Invoke());
+        return new ComfortItems(items, quests, () => ui.ComfortInterface && ui.OpenQuests is not null);
+    }
+
+    // the items, and one more at the end while it is offered (a host's screen, and for the quest screen the Comfort interface)
+    private sealed class ComfortItems(IReadOnlyList<Item> items, Item extra, Func<bool> shown) : IReadOnlyList<Item>
+    {
+        private bool Shown => shown();
 
         public int Count => items.Count + (Shown ? 1 : 0);
 

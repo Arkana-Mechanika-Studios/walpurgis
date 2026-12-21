@@ -714,6 +714,22 @@ static int Play(SdlHost host, ResolvedSettings settings, string folder, string v
     host.SettingsRequested = OpenSettings;
     game.Ui.OpenSettings = OpenSettings;
     game.Ui.SettingsKeyLabel = SettingsScreen.KeyLabel;
+    // the quest screen (1.3, docs/QUESTS.md): Alt-J and the Party menu's last line, in the Comfort interface; a registry view the host
+    //   runs with the game paused, as the settings screen. The journal is recorded in the player's game, Classic included (decision
+    //   QUESTS-Q11), never in the Workshop's previews and translation tests (a scenario, a start-at), which are not the player's game.
+    game.RecordsQuests = scenario is null && startAt is null;
+    bool OpenQuests()
+    {
+        if (!game.Ui.ComfortInterface || game.QuestsView(Keys.AltJ) is not { } quests)
+        {
+            return false;
+        }
+        host.OpenView(quests);
+        return true;
+    }
+    host.QuestsRequested = OpenQuests;
+    game.Ui.OpenQuests = () => OpenQuests();
+    game.Ui.QuestsKeyLabel = SettingsScreen.QuestsKeyLabel;
     // the battle's edge scroll at ten steps a second at most, whatever the frame rate (the original's: a step each pass of its loop)
     game.Ui.EdgeScrollMilliseconds = 100;
     // and Shift with an arrow at the same pace, its steps counted together with the edge's (GitHub issue 12)

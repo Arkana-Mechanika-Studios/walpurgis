@@ -199,6 +199,12 @@ internal sealed class SdlHost : IHost, IVideo, IInput, IDisposable
     /// <summary>What Alt-T does (null: nothing, the key goes to the game as before): the host opens the settings screen (OpenView).</summary>
     public Action? SettingsRequested { get; set; }
 
+    /// <summary>
+    /// What Alt-J does (null: nothing, the key goes to the game as before): the host opens the quest screen (OpenView) and says true; false
+    /// when it is not offered now (the Classic interface, the start screen), and the key goes to the game as before.
+    /// </summary>
+    public Func<bool>? QuestsRequested { get; set; }
+
     /// <summary>The game's timer: the audio's when sound plays, else one on <see cref="Clock"/>.</summary>
     public IGameTimer Timer
     {
@@ -713,6 +719,13 @@ internal sealed class SdlHost : IHost, IVideo, IInput, IDisposable
                 }
                 continue;
             }
+            // Alt-J: the quest screen (QuestsRequested; docs/QUESTS.md), in the Comfort interface, wherever Alt-T opens the settings. A host
+            //   key: the original never reads Alt-J; in Classic it goes to the game as before
+            if (IsQuestsKey(e) && QuestsRequested is not null && e.Keyboard.Repeat == 0 && !ViewOpen && !_showingText && LastFrame is not null
+                && Console is not { Console.IsOpen: true } && QuestsRequested())
+            {
+                continue;
+            }
             // F9 (developer builds): the inspector, before the console and the game
             if (Inspector is not null && IsInspectorKey(e))
             {
@@ -852,6 +865,11 @@ internal sealed class SdlHost : IHost, IVideo, IInput, IDisposable
     /// <summary>A press of Alt-T (either Alt key; not with Ctrl), the key that opens the settings screen.</summary>
     internal static bool IsSettingsKey(SdlNative.SdlEvent e) =>
         e.Type == SdlNative.EventKeyDown && e.Keyboard.Scancode == SdlNative.ScancodeT
+        && (e.Keyboard.Mod & SdlNative.KeyModAlt) != 0 && (e.Keyboard.Mod & SdlNative.KeyModCtrl) == 0;
+
+    /// <summary>Alt-J (not with Ctrl: AltGr is Ctrl-Alt on Windows), the quest screen's key.</summary>
+    internal static bool IsQuestsKey(SdlNative.SdlEvent e) =>
+        e.Type == SdlNative.EventKeyDown && e.Keyboard.Scancode == SdlNative.ScancodeJ
         && (e.Keyboard.Mod & SdlNative.KeyModAlt) != 0 && (e.Keyboard.Mod & SdlNative.KeyModCtrl) == 0;
 
     /// <summary>A press of Ctrl+F11 (either Ctrl key; not with Alt), the key that goes to the next picture filter.</summary>

@@ -247,100 +247,14 @@ public sealed partial class CardScreen(GameUi ui, Func<CardContext> context, Par
     }
 
     /// <summary>
-    /// A translation pack's text of block <paramref name="block"/> of card <paramref name="card"/> (key <c>msg:$CARD#n</c>, written in
-    /// <see cref="Content.Formats.Text.CardTextForm"/>), as block bytes, or as codes in <paramref name="codes"/> when it needs the
-    /// Unicode path (a letter the game's bytes cannot hold, or the pack's own font for the card window); null to keep the original's:
-    /// no pack, no such text, or one that does not keep the original's option lines, passages, $Names and code bytes
-    /// (CardTextForm.Check; reported once).
+    /// A translation pack's text of block <paramref name="block"/> of card <paramref name="card"/> (<see cref="CardBlockText"/>): block
+    /// bytes, or codes in <paramref name="codes"/>; null to keep the original's.
     /// </summary>
     // Not in the original: the 1.1 translation packs (docs/LOCALISATION.md).
-    private byte[]? TranslatedBlock(string card, int block, byte[] original, out int[]? codes)
-    {
-        codes = null;
-        if (ui.Language is not { } pack)
-        {
-            return null;
-        }
-        string key;
-        string translation;
-        if (_messages?.Name == card && _messages.TextKeys is { } modKeys)
-        {
-            // a mod's card: its page's and option lines' own keys (ModTranslations)
-            if (block >= modKeys.Count || ModBlock(pack, modKeys[block], original) is not { } modText)
-            {
-                return null;
-            }
-            key = modKeys[block][0];
-            translation = modText;
-        }
-        else
-        {
-            key = System.FormattableString.Invariant($"msg:{card}#{block}");
-            if (!pack.Localizer.IsTranslated(key))
-            {
-                return null;
-            }
-            translation = pack.Localizer.Get(key);
-        }
-        var problem = Content.Formats.Text.CardTextForm.Check(translation, original, pack.Variables);
-        if (problem is null && (ui.CardText.PackFont is not null || !Darklands.Core.TextCodes.FitsBytes(translation)))
-        {
-            codes = Content.Formats.Text.CardTextForm.ToCodes(translation, out problem);
-            return null;
-        }
-        var bytes = problem is null ? Content.Formats.Text.CardTextForm.ToBytes(translation, out problem) : null;
-        if (bytes is null && _reported.Add(key))
-        {
-            ui.LanguageReport?.Invoke(_messages?.TextKeys is null ? $"language pack: {key}: {problem}; the original text is shown"
-                : $"mod text: {key}: {problem}; the mod's own text is shown");
-        }
-        return bytes;
-    }
+    private byte[]? TranslatedBlock(string card, int block, byte[] original, out int[]? codes) => _blockText.Translated(_messages, card, block, original, out codes);
 
-    /// <summary>
-    /// A mod card's block in the pack's language, in the written form of a card text: the page's translation, then each option line's
-    /// (a line not translated keeps the mod's own words), put together as the mod's block is (CardTextForm.Check then holds it to the
-    /// same option lines and $Names). Null when the page's text is not translated: the whole block stays the mod's.
-    /// </summary>
-    // Not in the original: the 1.3 mods' own texts (docs/MODS.md "Translating a mod").
-    private string? ModBlock(Darklands.Localization.LanguagePack pack, IReadOnlyList<string> keys, byte[] original)
-    {
-        if (ui.ModTexts.Get(pack, keys[0]) is not { } page)
-        {
-            return null;
-        }
-        // the mod's own option lines, as ModFolder joins them: a line break, the option marker, the line
-        var lines = SplitOptionLines(original);
-        var written = new System.Text.StringBuilder(page.Trim());
-        for (var i = 1; i < keys.Count && i < lines.Count; i++)
-        {
-            written.Append(OptionJoint).Append(ui.ModTexts.Get(pack, keys[i])?.Trim() ?? Content.Formats.Text.CardTextForm.ToWritten(lines[i]));
-        }
-        return written.ToString();
-    }
-
-    /// <summary>The written form of what joins a mod's option line to the text before it (a line break, then the option marker 0x15).</summary>
-    private static readonly string OptionJoint = Content.Formats.Text.CardTextForm.ToWritten([0x0A, 0x15]);
-
-    /// <summary>A mod block's parts: the page's text, then each option line (split at each line break followed by the marker 0x15).</summary>
-    private static List<byte[]> SplitOptionLines(byte[] block)
-    {
-        var parts = new List<byte[]>();
-        var start = 0;
-        for (var i = 0; i + 1 < block.Length; i++)
-        {
-            if (block[i] == 0x0A && block[i + 1] == 0x15)
-            {
-                parts.Add(block[start..i]);
-                start = i + 2;
-                i++;
-            }
-        }
-        parts.Add(block[start..]);
-        return parts;
-    }
-
-    private readonly HashSet<string> _reported = new(StringComparer.Ordinal);
+    // the blocks' words in the language played (reports a translation it cannot use once)
+    private readonly CardBlockText _blockText = new(ui);
 
     /// <summary>The option lines of the last text laid out (DS:E96E), kept for a menu that draws none.</summary>
     private List<OptionArea> _lastAreas = [];
@@ -745,6 +659,9 @@ public sealed partial class CardScreen(GameUi ui, Func<CardContext> context, Par
         _lastBlock = b;
         var c = context();
         c.MessageFileBytes = _messages.Bytes;
+        // Not in the original: the quest journal (docs/QUESTS.md). A block that tells of a quest is recorded in the player's game; the
+        //   recorder reads only, and puts back the one thing it may move (the event log's last-visited slot). Null in the test hosts.
+        ui.Tellings?.Shown(_messages, block, c);
         var translated = TranslatedBlock(_messages.Name, block, b.Text, out var codes);
         // Not in the original: the 1.1 font packs. With a pack's font for the card window, a block it has no translation of is laid out
         //   by codes in that font too (its words the original's: a font-only pack's English)

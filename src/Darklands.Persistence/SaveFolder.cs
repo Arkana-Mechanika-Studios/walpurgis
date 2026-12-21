@@ -251,11 +251,12 @@ public sealed class SaveFolder(string path)
         File.WriteAllBytes(FindIgnoringCase(folder, battle) ?? System.IO.Path.Combine(folder, battle.ToUpperInvariant()), bsv);
         // DIVERGENCE: no original: a game with mods (loaded now, or played with before) is marked by a companion file beside the .SAV;
         //   a companion file left over from an earlier save of this name (deleted outside this program) is removed. A game without mods
-        //   writes none (its rules, when not Original, are in the .SAV's header: RulesRecord).
+        //   writes none (its rules, when not Original, are in the .SAV's header: RulesRecord), unless it has a quest journal (decision
+        //   QUESTS-Q11): then the file holds the journal and names no mod, so the load screen does not mark the save as modded.
         var active = Mods?.Active ?? [];
         ModdedSaves.MarkUsed(state, active);
         var companion = FindIgnoringCase(folder, ModdedSaves.CompanionOf(name));
-        if (ModdedSaves.ModsUsed(state).Count > 0)
+        if (ModdedSaves.ModsUsed(state).Count > 0 || ModdedSaves.HasJournal(state))
         {
             File.WriteAllText(companion ?? System.IO.Path.Combine(folder, ModdedSaves.CompanionOf(name)), ModdedSaves.Write(state, sav, name, cards, active, Mods?.Records, Mods?.State, stoodIn, knownSaints,
                 knownFormulae, brews));

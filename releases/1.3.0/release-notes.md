@@ -132,6 +132,16 @@ Original included; only the testers' exact mode keeps them.
   Restored now holds **5** things of the **96** the restoration register lists (5 built, 14 candidates, 61 need research,
   4 wait for something, 9 rejected for now, 3 fixed elsewhere). Original and Fixed are unchanged.
 
+### The quest screen
+
+- **Quests** (Comfort interface): Alt-J, or the last line of the Party menu, opens the party's journal, drawn as an open
+  book: the tasks, rumours, waiting rewards and finished quests the party has heard of on the left page, and the chosen one's
+  tellings on the right, in the cards' own words with where and when they were heard. It
+  shows only what the party was told, moves a quest on as the game's records do, keeps its words through a change of language,
+  and lists the mods' quests with the mod's name. Games saved before 1.3 have their tasks and waiting rewards told again from
+  their offers. It changes nothing the game does ([how it works](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/QUESTS.md)).
+- **For translators:** its texts have ids `id:rw.quests.*`.
+
 ### The launcher and the program
 
 - **Music and Sound effects volumes**, as a player asked on the Discord: on the settings screen in the game (Alt-T, the

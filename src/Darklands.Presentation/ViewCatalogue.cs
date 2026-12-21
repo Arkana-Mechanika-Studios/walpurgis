@@ -73,6 +73,10 @@ public static class ViewCatalogue
         new("LootScreen", ViewKind.ClassicLoop, "LootSession", Input),
         // the first registry view (1.2): the settings screen, its rows a list and its Close button an area (SettingsLayout)
         new(Views.SettingsLayout.Screen, ViewKind.RegistryView, nameof(Views.SettingRow), [nameof(Views.SettingChange)]),
+        // the quest screen (1.3, docs/QUESTS.md): an open book; its quests a list, the chosen one's page, the marks that turn it and the
+        //   Close word areas (QuestsLayout); it reads the journal and changes nothing, so its commands are the keys and clicks that choose,
+        //   scroll and turn
+        new(Views.QuestsLayout.Screen, ViewKind.RegistryView, nameof(Views.QuestRow), Input),
     ];
 
     private static readonly Dictionary<string, ViewEntry> ById = Entries.ToDictionary(e => e.Id, StringComparer.Ordinal);

@@ -246,8 +246,10 @@ A game played with mods ([MODS.md](MODS.md)) is saved in the same format: a mod'
 written into the header; its `savesAs`, one of the game's cards, takes its place (`OriginalSaves.Write`, `savedCardOf`; any
 other number above 365 becomes the map, 12), so the original game loads the file. Without mods every word is written as it is. `ModdedSaves` writes `DKSAVEn.MODS.JSON` beside it: the mods, the real card numbers of
 +82, +86, +88, +8A and the SHA-256 of the .SAV (a companion file whose .SAV was replaced is ignored). Loaded without its
-mods, the game goes on from the header's cards after a message naming them. A game never played with a mod writes no
-companion file. The companion holds no rules: a modded game's rules are in its .SAV like any other's ([the rules
+mods, the game goes on from the header's cards after a message naming them. Since 1.3 the companion file also holds the
+game's quest journal (`journal`: the tellings the party heard, [QUESTS.md](QUESTS.md)), so a game played without mods writes one
+too once its journal has an entry; such a file has no mods and does not mark the game as modded on the load screen. A game with
+neither mods nor a journal writes no companion file, and the .SAV is the same either way. The companion holds no rules: a modded game's rules are in its .SAV like any other's ([the rules
 record](#the-rules-record)). A development build before 1.2 wrote a `rules` object into it for a while; no release ever
 shipped a companion file with `rules`, so a stale one is ignored: it is not read, and the game's rules come from its .SAV.
 

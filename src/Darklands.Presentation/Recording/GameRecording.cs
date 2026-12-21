@@ -97,6 +97,11 @@ public sealed class GameRecording : IDisposable
         StartSettings["commandLine"] = string.Join("\u001f", game.CommandLine);
         StartSettings["recordedRules"] = game.RecordedRules ? "1" : "0";
         StartSettings["settingsLine"] = game.Ui.OpenSettings is null ? "0" : "1";
+        // the Party menu's quest line (1.3, Comfort only): the menu is one line longer with it, so the replay has it too
+        StartSettings["questsLine"] = game.Ui.OpenQuests is null ? "0" : "1";
+        // the quest journal (docs/QUESTS.md): the player's game records it and writes it beside its saves (the companion file), so the
+        //   replay records it too, to write the same files; it changes nothing else the game does
+        StartSettings["journal"] = game.RecordsQuests ? "1" : "0";
         StartSettings["pressedButtonMilliseconds"] = game.Ui.PressedButtonMilliseconds.ToString(CultureInfo.InvariantCulture);
         StartSettings["edgeScrollMilliseconds"] = game.Ui.EdgeScrollMilliseconds.ToString(CultureInfo.InvariantCulture);
         StartSettings["keyScrollMilliseconds"] = game.Ui.KeyScrollMilliseconds.ToString(CultureInfo.InvariantCulture);

@@ -1074,8 +1074,11 @@ by itself when a deadline passes is not offered yet.
 
 **Where it is kept.** As the mod's state: in the saved game's companion file, under the mod's id (`"quests"`: each started
 quest's status, the hours it started and ends, and its journal entries by name), never in the `.SAV` or the game's own
-table of 300 events. The game has no quest screen of its own, and a mod's quest adds none: the player follows it through
-the cards' pages. The Workshop shows it (below).
+table of 300 events. The player follows it through the cards' pages and, with the Comfort interface, on the quest screen
+(Alt-J, [QUESTS.md](QUESTS.md)): a started quest is listed with the game's own, its title followed by the mod's name, under
+Tasks while active (with the days left when it has a deadline) and under Done once over, its page showing the journal entry
+reached and the earlier ones paler; the title and entries are the mod's words, its translation's when the language played has
+them. The Workshop shows it (below).
 
 * **A new version of the mod.** A quest no longer declared is dropped, with a line in the log; so is a journal entry the
   quest no longer has. Its other entries, its status and its deadline are kept.

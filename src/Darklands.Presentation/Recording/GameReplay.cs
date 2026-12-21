@@ -141,6 +141,14 @@ public static class GameReplay
             // the settings screen is the host's (it ran paused, inside a pump): its changes come as notes; the menu line is there as in the recording
             game.Ui.OpenSettings = () => { };
         }
+        if (Setting("questsLine") == "1")
+        {
+            // the quest screen is the host's too (it ran paused and changes nothing); the Party menu's line is there as in the recording
+            game.Ui.OpenQuests = () => { };
+        }
+        // the quest journal as in the recording: the player's game writes it into the companion file beside each save, which the replay
+        //   compares; it changes nothing the game does (the proof run with DARKLANDS_JOURNAL=1)
+        game.RecordsQuests = Setting("journal") == "1";
         var runCommand = console?.Invoke(game);
         host.Note = note =>
         {

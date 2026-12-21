@@ -93,6 +93,46 @@ public sealed class OriginalMessageText(DarklandsExecutable exe)
         // the money words a card's $Money fills an amount with, in a translation (Darklands.Presentation.MoneyWords; the game without a
         //   pack writes Money.ToString, these same words): a coin with its count ($count, a number for the plural; $amount, written with
         //   separators), and the joins of two and three parts
+        // the quest screen (1.3, docs/QUESTS.md; Darklands.Presentation.Views.QuestsView, QuestsTexts): its title, groups, lines and notes.
+        //   A quest's own words are the cards' (or a mod's), never these: these only name the groups, the entries and when a telling was heard.
+        ["id:rw.quests.title"] = _ => "Quests",
+        ["id:rw.quests.menu"] = _ => "Quests",
+        ["id:rw.quests.close"] = _ => "Close",
+        ["id:rw.quests.keys"] = _ => "Up/Down: quest. PgUp/PgDn: page.",
+        ["id:rw.quests.empty"] = _ => "The party has heard of no task yet.",
+        ["id:rw.quests.group.tasks"] = _ => "Tasks",
+        ["id:rw.quests.group.rumours"] = _ => "Rumours",
+        ["id:rw.quests.group.waiting"] = _ => "Rewards waiting",
+        ["id:rw.quests.group.done"] = _ => "Done",
+        ["id:rw.quests.date"] = t => $"{t.Word("day")} {t.Word("month")} {t.Word("year")}",
+        ["id:rw.quests.heard-in"] = t => $"Heard in {t.Word("place")}",
+        ["id:rw.quests.heard-on-the-road"] = _ => "Heard on the road",
+        ["id:rw.quests.recovered"] = _ => "Recovered from the saved game",
+        ["id:rw.quests.entry.robber-knight"] = t => $"Robber knight {t.Word("name")} ({t.Word("place")})",
+        ["id:rw.quests.entry.robber-knight-unnamed"] = t => $"A robber knight ({t.Word("place")})",
+        ["id:rw.quests.entry.errand"] = t => $"Errand: {t.Word("item")}",
+        // an errand whose item no telling named yet: "Errand", not "An errand" (font 0's space is narrow, and "An errand" read as one word)
+        ["id:rw.quests.entry.errand-unnamed"] = t => $"Errand ({t.Word("place")})",
+        ["id:rw.quests.entry.dragon"] = _ => "A dragon",
+        ["id:rw.quests.entry.mine"] = _ => "Trouble at a mine",
+        ["id:rw.quests.entry.sabbat"] = _ => "A witches' sabbat",
+        ["id:rw.quests.entry.politics"] = t => $"Unrest in {t.Word("city")}",
+        ["id:rw.quests.entry.politics-unnamed"] = _ => "Unrest in a city",
+        ["id:rw.quests.entry.wild-hunt"] = _ => "The Wild Hunt",
+        ["id:rw.quests.entry.mod"] = t => $"{t.Word("title")} ({t.Word("mod")})",
+        // how an entry ended when the game, not the party, ended it (decision QUESTS-Q15): plain words, never a time limit
+        ["id:rw.quests.lapsed"] = _ => "lapsed",
+        ["id:rw.quests.lapsed.task"] = _ => "This task has lapsed.",
+        ["id:rw.quests.lapsed.reward"] = _ => "This reward has lapsed.",
+        ["id:rw.quests.lapsed.rumour"] = _ => "This rumour has lapsed.",
+        // a recovered waiting reward whose offer cannot be rebuilt (decision QUESTS-Q14): the screen's own plain line
+        ["id:rw.quests.reward-waits"] = t => $"The {t.Word("item")} was found; the reward waits in {t.Word("place")}.",
+        // a mod's quest: its days left while active with a deadline, its last day, its status when over
+        ["id:rw.quests.mod.days-left"] = t => t.Word("count") == "1" ? "1 day left." : $"{t.Word("count")} days left.",
+        ["id:rw.quests.mod.last-day"] = _ => "Last day.",
+        ["id:rw.quests.mod.done"] = _ => "Done.",
+        ["id:rw.quests.mod.failed"] = _ => "Failed.",
+        ["id:rw.quests.mod.expired"] = _ => "Expired.",
         // the settings screen (1.2; Darklands.Presentation.Views.SettingsView, SettingsTexts): its title, rows, values and notes
         ["id:rw.settings.title"] = _ => "Settings",
         ["id:rw.settings.close"] = _ => "Close",
@@ -191,6 +231,7 @@ public sealed class OriginalMessageText(DarklandsExecutable exe)
         [GameTextIds.MoneyFlorins] = Plural("{ $amount } florin", "{ $amount } florins"),
         [GameTextIds.MoneyGroschen] = Plural(null, "{ $amount } groschen"),
         [GameTextIds.MoneyPfennigs] = Plural("{ $amount } pfennig", "{ $amount } pfennigs"),
+        ["id:rw.quests.mod.days-left"] = Plural("{ $count } day left.", "{ $count } days left."),
     };
 
     private static string Plural(string? one, string other) =>
@@ -205,6 +246,10 @@ public sealed class OriginalMessageText(DarklandsExecutable exe)
     {
         ["id:rw.settings.volumes.value"] = "the row Sound volumes' value: $music and $effects are the two volumes, whole numbers from 0 to 100 written without the % sign (keep a % or your language's own after them)",
         ["id:rw.settings.volumes.level"] = "a volume after its bar: $percent is a whole number from 0 to 100 written without the % sign (keep a % or your language's own after it)",
+        ["id:rw.quests.date"] = "the date a telling was heard: $day the day of the month, $month the month's name, $year the year (reorder them as your language writes a date)",
+        ["id:rw.quests.mod.days-left"] = "a mod quest's days before its deadline: $count is a whole number, 1 and more",
+        ["id:rw.quests.heard-in"] = "where a telling was heard, over its words: $place is a city's or a place's name (the date is shown after it, apart)",
+        ["id:rw.quests.lapsed"] = "one short word after a quest's line in the list when the game let it lapse (keep it short: the line is narrow)",
     };
 
     /// <summary>A note for translators on a text's placeholders (null: none needed).</summary>

@@ -15,6 +15,9 @@ internal sealed class SettingsScreen(SdlHost host, string? settingsPath, string 
     /// <summary>The key that opens and closes it, as the Game menu shows it: Alt-T, in the original's way (its Alt glyph, 0x0F, and the letter).</summary>
     internal const string KeyLabel = "\x0fT";
 
+    /// <summary>The quest screen's key as the Party menu shows it (Alt-J, in font 1's letters as the menus' Alt keys).</summary>
+    internal const string QuestsKeyLabel = "\x0fJ";
+
     public void SetFilter(PictureFilter filter) => host.Filter = filter;
 
     public void SetWindow(int width, int height, bool fullscreen) => host.Resize(width, height, fullscreen);

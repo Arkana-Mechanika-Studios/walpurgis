@@ -90,7 +90,7 @@ public static class TextVariables
         var result = new List<int>(text.Length + 64);
         var name = new System.Text.StringBuilder();
         var inName = false;
-        int[] Value() => TextCodes.OfText(PronounOfPack(name.ToString(), c) ?? TextVariables.Value(name.ToString(), c) ?? PackValue(name.ToString(), c) ?? "$" + name);
+        int[] Value() => TextCodes.OfText(ValueShown(name.ToString(), c));
         foreach (var b in text)
         {
             if (b == 0)
@@ -123,11 +123,14 @@ public static class TextVariables
         return [.. result];
     }
 
-    private static byte[] Evaluate(List<byte> name, CardContext c)
-    {
-        var text = GameTextCodec.Decode([.. name]);
-        return GameTextCodec.Encode(PronounOfPack(text, c) ?? Value(text, c) ?? PackValue(text, c) ?? "$" + text);
-    }
+    private static byte[] Evaluate(List<byte> name, CardContext c) => GameTextCodec.Encode(ValueShown(GameTextCodec.Decode([.. name]), c));
+
+    /// <summary>
+    /// The words a $-word is drawn with: a translation pack's pronoun, the game's value, a pack's own variable, else "$" and the name
+    /// as written (a name the game does not know). Reads the game; the only thing it may move is the event log's last-visited slot (a
+    /// sabbat's word scans the log), which the quest journal's recorder puts back when it asks again (Presentation's TellingRecorder).
+    /// </summary>
+    public static string ValueShown(string name, CardContext c) => PronounOfPack(name, c) ?? Value(name, c) ?? PackValue(name, c) ?? "$" + name;
 
     // a translation pack's own variable, for a name the game does not know (null: none, or no pack, as the original: "$name" stays)
     private static string? PackValue(string name, CardContext c) =>

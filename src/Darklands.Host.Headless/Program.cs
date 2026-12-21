@@ -22,6 +22,10 @@ using Darklands.Rendering;
 //   settings:<name>[:<keys>]     opens the settings screen (1.2) over the frame shown, takes the keys one a frame (up,down,left,right,
 //                                enter,space,esc,f7 or a letter, comma-separated), then Esc; saves each frame as <name>-NN.png
 //   settingsline                 the Game menu ends with the settings line, as in the SDL host (DARKLANDS_SETTINGS_LINE=1: every run)
+//   journal                      the quest journal is recorded, as in the player's game (docs/QUESTS.md; DARKLANDS_JOURNAL=1: every
+//                                run, the proof that recording changes nothing); off without it, as the oracles play
+//   questsline                   with interface:comfort, the Party menu ends with the quest screen's line, as in the SDL host
+//   quests:<name>[:<keys>]       opens the quest screen (1.3) over the frame shown, as settings: (keys also tab, pgup, pgdn, home, end)
 //   recordrules                  the game records its rules in its saves, as the SDL host does (RecordedRules), and the settings screen has the row
 //                                "Rules for this game" (the settings: step shows it; saves: names where the copy and the saved game go)
 //   seed:<n>                     the game's random seed
@@ -584,6 +588,15 @@ game.Ui.KeyboardCardMenus = comfortInterface;
 var recordRules = steps.Remove("recordrules");
 game.RecordedRules = recordRules;
 HeadlessSettings.Offer(host, game.Ui, rules => game.Behaviour = rules, comfortInterface, SettingsLine(steps), recordRules ? game.RulesOfThisGame : null);
+// the quest journal (docs/QUESTS.md): recorded with the step journal (or DARKLANDS_JOURNAL=1 for a whole replay run: the proof that it
+//   changes nothing the game does); the quest screen for the quests: step, and the Party menu's line with questsline
+game.RecordsQuests = steps.Remove("journal") || Environment.GetEnvironmentVariable("DARKLANDS_JOURNAL") == "1";
+host.QuestsView = () => game.QuestsView(Darklands.Platform.Keys.AltJ);
+if (steps.Remove("questsline"))
+{
+    game.Ui.QuestsKeyLabel = "\x0fJ";
+    game.Ui.OpenQuests = () => Console.WriteLine("quests: chosen in the Party menu");
+}
 if (startAtStep is not null)
 {
     if (languagePackStep is null)

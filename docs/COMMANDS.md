@@ -45,6 +45,13 @@ after a direction tapped twice or pressed with Shift, each pass of the overland 
 (no key waiting, no button, no direction held) is given `PressKey(direction)`, which takes the same case of the map's key handler
 as a typed key. Any key or click of the player's stops it and is carried out as ever.
 
+## The quest screen (1.3)
+
+Alt-J (Comfort only) and the Party menu's last line open the quest screen, a registry view the host runs with the game paused
+([QUESTS.md](QUESTS.md)). It reads the game and changes nothing, so it gives no command to the game; its own keys (↑ / ↓, Page Up /
+Page Down, Home / End, Tab, Esc) and clicks only choose, scroll and turn its page. In Classic, Alt-J goes to the game as before (the original
+never reads it).
+
 ## Game commands (1.1)
 
 Below the player commands, the screens change the game only through the rules: `Darklands.Simulation.GameCommands` (`Lead`,

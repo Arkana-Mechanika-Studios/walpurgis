@@ -18,6 +18,9 @@ internal sealed class ScriptedHost(List<string> steps, string output) : IHost, I
     /// <summary>The settings screen's view (null: the step settings does nothing): the program makes one over its game.</summary>
     public Func<Darklands.Presentation.Views.IRegistryView>? SettingsView { get; set; }
 
+    /// <summary>The quest screen over the game played (the quests: step; null: none, or no game yet).</summary>
+    public Func<Darklands.Presentation.Views.IRegistryView?>? QuestsView { get; set; }
+
     private readonly Queue<string> _steps = new(steps);
     private readonly Queue<int> _keys = new();
     private readonly Queue<(int, bool)> _transitions = new();
@@ -154,6 +157,21 @@ internal sealed class ScriptedHost(List<string> steps, string output) : IHost, I
         Console.WriteLine($"settings: {parts[0]}: {surface.Frames} frames shown, opened at {before} ms, closed at {_clockMs} ms");
     }
 
+    // the step quests:<name>[:<keys>] (the 1.3 quest screen, for its shots and tests): as settings:, over the game being played
+    private void OpenQuests(string value)
+    {
+        if (QuestsView?.Invoke() is not { } view)
+        {
+            Console.WriteLine("quests: no quest screen here (no game being played)");
+            return;
+        }
+        var parts = value.Split(':', 2);
+        var keys = parts.Length > 1 ? parts[1].Split(',', StringSplitOptions.RemoveEmptyEntries).Select(ViewKey).ToList() : [];
+        var surface = new ShotViewSurface(_last, keys, parts[0], output);
+        Darklands.Presentation.Views.ViewHost.Run(view, surface);
+        Console.WriteLine($"quests: {parts[0]}: {surface.Frames} frames shown");
+    }
+
     private static int ViewKey(string name) => name.Trim().ToLowerInvariant() switch
     {
         "up" => Keys.Up,
@@ -164,6 +182,11 @@ internal sealed class ScriptedHost(List<string> steps, string output) : IHost, I
         "space" => Keys.Space,
         "esc" => Keys.Escape,
         "f7" => Keys.F7,
+        "tab" => Keys.Tab,
+        "pgup" => Keys.PageUp,
+        "pgdn" => Keys.PageDown,
+        "home" => Keys.Home,
+        "end" => Keys.End,
         var s when s.Length == 1 => Keys.ForCharacter(s[0]),
         var s => throw new FormatException($"settings: no key '{s}'"),
     };
@@ -613,6 +636,9 @@ internal sealed class ScriptedHost(List<string> steps, string output) : IHost, I
                 break;
             case "settings":
                 OpenSettings(value);
+                break;
+            case "quests":
+                OpenQuests(value);
                 break;
             case "console":
                 ConsoleCommand?.Invoke(value);

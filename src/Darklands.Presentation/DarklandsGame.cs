@@ -12,7 +12,7 @@ namespace Darklands.Presentation;
 /// <summary>The whole game: the program start, the opening, the start screen, then card after card until the game ends.</summary>
 // orig: the program start R000+0x0022 .. R000+0x052A before the main loop function (StartUp); tests: StartUpTests
 // orig: the main function root 03A1:000A matched: opening animations, start-up loads, the start screen (thunk 09C0:18DD = R037+0x9C48), then the card loop `do { DS:A764 = (*R136+0xD090[DS:A772])(); ... } while (DS:A764 != 0x62 && DS:A764 != -0x63)`; tests: none (needs a host and the game files)
-public sealed class DarklandsGame
+public sealed partial class DarklandsGame
 {
     private readonly GameUi _ui;
     private readonly GameFiles _files;
@@ -1082,11 +1082,9 @@ public sealed class DarklandsGame
         _ui.Inspect = screen.Inspect;
         context = new CardContext(state, World, screen) { Variables = _cardVariables };
         // the cards' own words (their text variables, shop names) in the translation pack's language when it has them
-        context.Translation = key => _ui.Language is { } pack && pack.Localizer.IsTranslated(key) ? pack.Localizer.Get(key) : null;
-        context.PackVariable = (name, female) => _ui.Language?.Variable(name, female);
-        context.PackMoney = money => _ui.Language is { } language && language.Localizer.IsTranslated(Core.GameTextIds.MoneyFlorins)
-            ? MoneyWords.Format(money, (id, args) => language.Localizer.Get(id, args))
-            : null;
+        context.Translation = key => CardPackWords.Translation(_ui.Language, key);
+        context.PackVariable = (name, female) => CardPackWords.Variable(_ui.Language, name, female);
+        context.PackMoney = money => CardPackWords.Money(_ui.Language, money);
         context.TakeEngineGlobals(_lastCards);
         _lastCards = context;
         // the mods' lines on the game's menus (release 1.3 V8); none without such a mod: every menu is the original's

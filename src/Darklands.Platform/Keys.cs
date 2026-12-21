@@ -55,6 +55,9 @@ public static class Keys
     /// <summary>Alt-T: never read by the original (its hot keys are Alt-Q, O, P, S, D, F, L, C, M); the host's settings screen (1.2).</summary>
     public const int AltT = 0x1400;
 
+    /// <summary>Alt-J: never read by the original (nor by the restoration's other keys); the host's quest screen in the Comfort interface (1.3, docs/QUESTS.md).</summary>
+    public const int AltJ = 0x2400;
+
     /// <summary>Scan codes of the letter keys A..Z (PC set 1).</summary>
     private static readonly byte[] LetterScanCodes =
     [

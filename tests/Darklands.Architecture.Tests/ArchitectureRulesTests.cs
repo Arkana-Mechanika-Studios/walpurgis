@@ -256,6 +256,8 @@ public sealed class ArchitectureRulesTests
         ["Darklands.Presentation.AlchemyScreen"] = "the batch count the player chooses is stored into the brewing rule's batch",
         ["Darklands.Presentation.OverlandScreen"] = "map travel inline (position, location, leave mode)",
         ["Darklands.Presentation.SaveGameDialog"] = "a save names the battle file in the state before writing",
+        ["Darklands.Presentation.Tellings.QuestRecovery"] = "writes only its own copy of the game (the giver's place, the offer card's saved cards, a mirrored quest event) to tell an offer again; the game played is never written",
+        ["Darklands.Presentation.Tellings.TellingRecorder"] = "puts the event log's last-visited slot back after asking a card's $-words again (a sabbat's word scans the log), so recording leaves the game as it was",
     };
 
     /// <summary>Saved games are read and written by the screens that save and load, and by the game's start, nowhere else in the views.</summary>
@@ -277,6 +279,7 @@ public sealed class ArchitectureRulesTests
     {
         ["Darklands.Presentation.Battles.BattleScreen"] = "reads and writes the combatant .tmp records itself (the battle screen refactor is LAST)",
         ["Darklands.Presentation.CharacterCreationScreen"] = "reads the characters of a saved game for the party menu's pick",
+        ["Darklands.Presentation.Tellings.QuestRecovery"] = "the quest journal's recovery (docs/QUESTS.md) runs the offer cards on a copy of the game: written as a .SAV and read back, so nothing of the game played is shared",
     };
 
     /// <summary>Views ask the player through GameUi (the one door for keys, the mouse and the commands): no screen reads the host's input itself.</summary>

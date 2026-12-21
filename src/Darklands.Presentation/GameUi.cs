@@ -1053,6 +1053,22 @@ public sealed class GameUi
     public string SettingsKeyLabel { get; set; } = "";
 
     /// <summary>
+    /// Opens the quest screen (1.3, docs/QUESTS.md: a registry view the host runs with the game paused; null: no host offers it). The
+    /// Comfort interface's Party menu ends with a line that calls it (MenuBar.WithQuestsLine); Classic keeps the 1992 menus.
+    /// </summary>
+    public Action? OpenQuests { get; set; }
+
+    /// <summary>The quest screen's key as the Party menu shows it beside its line (in font 1's letters).</summary>
+    public string QuestsKeyLabel { get; set; } = "";
+
+    /// <summary>
+    /// The quest journal's recorder (docs/QUESTS.md; decision QUESTS-Q11): the card screen tells it of every block it draws. Set in the
+    /// player's game, Classic included; null in the test hosts (headless, the oracle, the replays, the Workshop's previews), where no
+    /// journal is ever made.
+    /// </summary>
+    public Tellings.TellingRecorder? Tellings { get; set; }
+
+    /// <summary>
     /// A host's pace for the battle's edge scroll (Shift with the pointer at an edge of the view): at most one step this often, in the
     /// host clock's milliseconds. 0 (the default, the original's): a step each pass of the battle loop.
     /// </summary>

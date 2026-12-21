@@ -258,9 +258,6 @@ public sealed class SettingsView(SettingsLook look, Func<IReadOnlyList<SettingRo
     // the box's layout for those texts, made when the question is asked (the fonts are the page's)
     private QuestionLayout? _box;
 
-    // the darkened frame under the page, made once from the frame the view opened over
-    private Screen? _darkened;
-
     public string Id => SettingsLayout.Screen;
 
     /// <summary>The row chosen (0 the first).</summary>
@@ -503,26 +500,8 @@ public sealed class SettingsView(SettingsLook look, Func<IReadOnlyList<SettingRo
     public void Draw(Screen screen)
     {
         ArgumentNullException.ThrowIfNull(screen);
-        Darken(screen);
-        foreach (var (index, color) in look.PageColors)
-        {
-            screen.Palette[index] = color;
-        }
-        if (!look.PageColors.ContainsKey(Parchment))
-        {
-            screen.Palette[Parchment] = 0xFFFFE7DBu;
-        }
-        var canvas = new Canvas(screen);
+        var canvas = DrawPage(screen, look, _backdrop);
         var x0 = SettingsLayout.PageX;
-        canvas.Fill(x0 + 7, 0, SettingsLayout.PageWidth - 15, Canvas.Height, Parchment);
-        if (look.Rope is var (top, left, right, bottom))
-        {
-            // the card frame's four pictures, where the card screen draws them in its window (CardScreen.DrawFrame)
-            canvas.Draw(left, x0, 0, transparent: true);
-            canvas.Draw(right, x0 + 0xFC, 0, transparent: true);
-            canvas.Draw(top, x0 + 7, 0, transparent: true);
-            canvas.Draw(bottom, x0 + 7, 0xC2, transparent: true);
-        }
         // a page open over the rows (the volumes) is drawn on the same parchment, its opener's label as its title
         var opener = OpenPage(rows());
         var title = opener?.Label ?? W(SettingsTexts.Title);
@@ -646,96 +625,36 @@ public sealed class SettingsView(SettingsLook look, Func<IReadOnlyList<SettingRo
     // the small font's lines no wider than width: at spaces and hyphens, and between Chinese or Japanese characters (SettingsWrap)
     private IReadOnlyList<string> Wrap(string text, int width) => SettingsWrap.Lines(look.Small, text, width);
 
+    // the darkened frame under the page, made once from the frame the view opened over
+    private readonly DarkenedFrame _backdrop = new(PageIndices);
+
     /// <summary>
-    /// The game's frame darkened: every colour the frame uses at a third of its light, the colours the page itself draws with (the
-    /// startup colours, the rope's, the parchment) taken by the nearest darkened colour of the others, so the page's colours and the
-    /// darkened frame share one palette.
+    /// Draws a page in the game's style over <paramref name="screen"/>: the game's frame darkened (<paramref name="backdrop"/>), the
+    /// page's colours, the parchment and the card window's rope frame, centred as <see cref="SettingsLayout"/> places it. The registry
+    /// views of the restoration (the settings screen, the quest screen) share it. Returns the canvas to draw the page's words on.
     /// </summary>
-    private void Darken(Screen screen)
+    internal static Canvas DrawPage(Screen screen, SettingsLook look, DarkenedFrame backdrop)
     {
-        if (_darkened is null || !SameFrame(screen))
+        backdrop.Apply(screen);
+        foreach (var (index, color) in look.PageColors)
         {
-            _darkened = Darkened(screen);
+            screen.Palette[index] = color;
         }
-        _darkened.Pixels.CopyTo(screen.Pixels, 0);
-        _darkened.Palette.CopyTo(screen.Palette, 0);
-    }
-
-    // the view host copies the same frame under the view each time: the darkened one is kept while it is the same
-    private bool SameFrame(Screen frame) => _source is { } source && source.AsSpan().SequenceEqual(frame.Pixels) && _sourcePalette.AsSpan().SequenceEqual(frame.Palette);
-
-    private byte[]? _source;
-    private uint[] _sourcePalette = [];
-
-    private Screen Darkened(Screen frame)
-    {
-        _source = (byte[])frame.Pixels.Clone();
-        _sourcePalette = (uint[])frame.Palette.Clone();
-        var reserved = new bool[256];
-        for (var i = 0; i < 16; i++)
+        if (!look.PageColors.ContainsKey(Parchment))
         {
-            reserved[i] = true;
+            screen.Palette[Parchment] = 0xFFFFE7DBu;
         }
-        foreach (var i in PageIndices)
+        var canvas = new Canvas(screen);
+        var x0 = SettingsLayout.PageX;
+        canvas.Fill(x0 + 7, 0, SettingsLayout.PageWidth - 15, Canvas.Height, Parchment);
+        if (look.Rope is var (top, left, right, bottom))
         {
-            reserved[i] = true;
+            // the card frame's four pictures, where the card screen draws them in its window (CardScreen.DrawFrame)
+            canvas.Draw(left, x0, 0, transparent: true);
+            canvas.Draw(right, x0 + 0xFC, 0, transparent: true);
+            canvas.Draw(top, x0 + 7, 0, transparent: true);
+            canvas.Draw(bottom, x0 + 7, 0xC2, transparent: true);
         }
-        var dark = new uint[256];
-        for (var i = 0; i < 256; i++)
-        {
-            dark[i] = Dim(frame.Palette[i]);
-        }
-        // a reserved colour's pixels take the free colour nearest to its darkened colour
-        var map = new byte[256];
-        for (var i = 0; i < 256; i++)
-        {
-            map[i] = (byte)i;
-            if (!reserved[i])
-            {
-                continue;
-            }
-            var best = -1;
-            var bestDistance = long.MaxValue;
-            for (var j = 16; j < 256; j++)
-            {
-                if (reserved[j])
-                {
-                    continue;
-                }
-                var distance = Distance(dark[i], dark[j]);
-                if (distance < bestDistance)
-                {
-                    (best, bestDistance) = (j, distance);
-                }
-            }
-            map[i] = (byte)(best < 0 ? 0 : best);
-        }
-        var result = new Screen();
-        for (var p = 0; p < frame.Pixels.Length; p++)
-        {
-            result.Pixels[p] = map[frame.Pixels[p]];
-        }
-        // the startup colours as every screen keeps them (the page's inks)
-        for (var i = 0; i < 16; i++)
-        {
-            var c = Palette.StartupColors[i];
-            result.Palette[i] = 0xFF000000u | (uint)c.R << 16 | (uint)c.G << 8 | c.B;
-        }
-        for (var i = 16; i < 256; i++)
-        {
-            result.Palette[i] = dark[i];
-        }
-        return result;
-    }
-
-    private static uint Dim(uint argb) =>
-        0xFF000000u | (((argb >> 16) & 0xFF) / 3) << 16 | (((argb >> 8) & 0xFF) / 3) << 8 | ((argb & 0xFF) / 3);
-
-    private static long Distance(uint a, uint b)
-    {
-        long dr = (int)((a >> 16) & 0xFF) - (int)((b >> 16) & 0xFF);
-        long dg = (int)((a >> 8) & 0xFF) - (int)((b >> 8) & 0xFF);
-        long db = (int)(a & 0xFF) - (int)(b & 0xFF);
-        return (dr * dr) + (dg * dg) + (db * db);
+        return canvas;
     }
 }
