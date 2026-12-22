@@ -19,16 +19,41 @@ public sealed class GameFiles
 
     public string Root => _root;
 
+    /// <summary>
+    /// The same folder for one game alone: the files and their records are the same, what is replaced in the folder (now or later)
+    /// included, but the mods installed on the view (<see cref="GameData.Use"/>) and what is replaced in the view itself are this
+    /// game's only. Several games, or a game and an editor, may so read one folder at the same time.
+    /// </summary>
+    // Not in the original: the 1.3 mods.
+    public GameFiles ForOneGame()
+    {
+        var view = new GameFiles(_root) { _folder = this };
+        GameData.Share(this, view);
+        lock (_views)
+        {
+            _views.RemoveAll(v => !v.TryGetTarget(out _));
+            _views.Add(new(view));
+        }
+        return view;
+    }
+
     /// <summary>True when the folder looks like a Darklands installation.</summary>
     public static bool IsGameFolder(string path) =>
         Directory.Exists(path) && Directory.EnumerateFiles(path).Any(f => string.Equals(Path.GetFileName(f), "DARKLAND.EXE", StringComparison.OrdinalIgnoreCase));
 
     private readonly Dictionary<string, byte[]> _replaced = new(StringComparer.OrdinalIgnoreCase);
 
-    public bool Exists(string name) => _replaced.ContainsKey(name) || Find(name) is not null;
+    // the folder this is one game's view of (null: the folder itself), and the views given out that are still in use
+    private GameFiles? _folder;
+    private readonly List<WeakReference<GameFiles>> _views = [];
+
+    // what stands in for a file: this view's own, else the folder's
+    private byte[]? Replaced(string name) => _replaced.TryGetValue(name, out var bytes) ? bytes : _folder?.Replaced(name);
+
+    public bool Exists(string name) => Replaced(name) is not null || Find(name) is not null;
 
     public byte[] Read(string name) =>
-        _replaced.TryGetValue(name, out var bytes)
+        Replaced(name) is { } bytes
             ? bytes
             : File.ReadAllBytes(Find(name) ?? throw new FileNotFoundException($"Game file not found: {name}"));
 
@@ -39,8 +64,25 @@ public sealed class GameFiles
     public void Replace(string name, byte[] contents)
     {
         _replaced[name] = contents;
-        // the records already read from this folder may hold the file's old bytes: the data layer reads them again
+        ForgetRecords();
+    }
+
+    // the records already read from this folder, or from a view of it, may hold the file's old bytes: the data layer reads them again
+    private void ForgetRecords()
+    {
         GameData.Forget(this);
+        List<WeakReference<GameFiles>> views;
+        lock (_views)
+        {
+            views = [.. _views];
+        }
+        foreach (var one in views)
+        {
+            if (one.TryGetTarget(out var view))
+            {
+                view.ForgetRecords();
+            }
+        }
     }
 
     /// <summary>

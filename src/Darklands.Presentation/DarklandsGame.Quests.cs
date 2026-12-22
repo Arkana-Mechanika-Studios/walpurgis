@@ -57,6 +57,8 @@ public sealed partial class DarklandsGame
     {
         var shown = new List<ModQuestShown>();
         var held = ModStates.All(state);
+        var now = ModStates.HourNumber(state.Date);
+        var speech = QuestNames(state);
         foreach (var mod in _mods.Played)
         {
             if (!held.TryGetValue(mod.Source.Id, out var modState))
@@ -69,14 +71,37 @@ public sealed partial class DarklandsGame
                 {
                     continue;
                 }
-                var title = ModWords(ModTextKeys.QuestTitle(mod.Source.Id, declared.Id), declared.Title);
-                var entries = declared.Entries.ToDictionary(e => e.Name, e => ModWords(ModTextKeys.QuestEntry(mod.Source.Id, declared.Id, e.Name), e.Text), StringComparer.Ordinal);
-                shown.Add(new ModQuestShown(mod.Source.Name, declared.Id, title, progress, entries));
+                // the quest words of the mod's own quests filled in, and nothing else (every other $ stays as the mod wrote it)
+                string Filled(string words) => QuestWords.Fill(words, name => QuestWords.Find(mod.Quests, name) is var (quest, ending)
+                    ? QuestWords.Value(quest, ending, modState.Quests.GetValueOrDefault(quest.Id), now, speech) : null);
+                var title = Filled(ModWords(ModTextKeys.QuestTitle(mod.Source.Id, declared.Id), declared.Title));
+                var entries = declared.Entries.ToDictionary(e => e.Name,
+                    e => Filled(ModWords(ModTextKeys.QuestEntry(mod.Source.Id, declared.Id, e.Name), e.Text)), StringComparer.Ordinal);
+                shown.Add(new ModQuestShown(mod.Source.Name, declared.Id, title, progress, entries) { Details = ModQuestDetailsShown.Of(declared, progress, speech) });
             }
         }
         return shown;
     }
 
-    private string ModWords(string key, string own) =>
-        _ui.Language is { } pack && _ui.ModTexts.Get(pack, key) is { } words ? TextCodes.FromTags(words) : own;
+    private string ModWords(string key, string own) => ModTextShown(key) is { } words ? TextCodes.FromTags(words) : own;
+
+    // a mod's own text in the language played, by its key, or null: as the mod wrote it
+    private string? ModTextShown(string key) => _ui.Language is { } pack ? _ui.ModTexts.Get(pack, key) : null;
+
+    // the names in the quests' words as the screens show them; the same words the cards' texts get (QuestSpeech.Of)
+    private QuestSpeech QuestNames(GameState state)
+    {
+        var names = _personalNames ??= new TablePersonalNames(Content.Formats.Characters.PersonalNamesDecoder.Decode(_ui.Assets.Files.Read("DARKLAND.EXE")));
+        return new QuestSpeech
+        {
+            Words = _ui.Words,
+            Place = i => i >= 0 && i < state.Locations.Count ? _ui.PlaceName(state.Locations[i]) : "",
+            Spot = (column, row) => Simulation.Overland.OnFoot.LookAt(state, column, row),
+            Item = code => _ui.ItemName(code, state.Item(code).Name),
+            Substance = code => QuestWords.IsSubstance(state.Item(code).Type),
+            Name = (table, k) => k < 0 || k >= names.Count(table) ? "" : _ui.Language is null ? names.Name(table, k) : _ui.Word(CardContext.WordsOf(table), k),
+            Money = money => CardPackWords.Money(_ui.Language, money) ?? money.ToString(),
+            ModText = ModTextShown,
+        };
+    }
 }

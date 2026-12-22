@@ -19,7 +19,11 @@ public sealed record CardSource(string Id, string Name, string Version)
 /// For a new card (a number above <see cref="CardRegistry.LastOriginalCard"/>): the game's card the original save format
 /// names instead (the place the game goes on from without the mod). For a card that replaces one of the game's: its own number.
 /// </param>
-public sealed record RegisteredCard(Card Card, CardSource Source, int SavesAs);
+public sealed record RegisteredCard(Card Card, CardSource Source, int SavesAs)
+{
+    /// <summary>The number the mod's mod.json gives the card (<see cref="Cards.Card.Number"/> is the one of this run); null for a card no mod.json holds.</summary>
+    public int? LocalNumber { get; init; }
+}
 
 /// <summary>
 /// The cards the dispatcher can run: the game's own 366 scripts, kept apart and never changed, and the cards mods
@@ -102,6 +106,17 @@ public sealed class CardRegistry
     public int? SavedNumberOf(int number) =>
         number <= LastOriginalCard ? number : _mods.TryGetValue(number, out var mod) ? mod.SavesAs : null;
 
+    /// <summary>
+    /// A mod's new card as a saved game names it, whatever number it runs under: its mod and its number there. Null for a game card, a number
+    /// no mod registered, and a card no mod.json holds.
+    /// </summary>
+    public (string Mod, int Card)? IdOf(int number) =>
+        number > LastOriginalCard && _mods.TryGetValue(number, out var mod) && mod.LocalNumber is { } local ? (mod.Source.Id, local) : null;
+
+    /// <summary>The number the new card <paramref name="card"/> of the mod <paramref name="mod"/> runs under now; null when it is not played.</summary>
+    public int? NumberOf(string mod, int card) =>
+        _mods.Where(m => m.Key > LastOriginalCard && m.Value.Source.Id == mod && m.Value.LocalNumber == card).Select(m => (int?)m.Key).FirstOrDefault();
+
     /// <summary>A number the dispatcher never runs as a card: the map, the end of the game, the negative codes.</summary>
     public static bool IsReserved(int number) =>
         number is CardDispatcher.OverlandMap or CardDispatcher.EndOfCards || number < 0;
@@ -109,9 +124,9 @@ public sealed class CardRegistry
     /// <summary>
     /// Registers a mod's card. A number above <see cref="LastOriginalCard"/> adds a card (with <paramref name="savesAs"/>,
     /// one of the game's cards, for the saved games); a game card's number replaces that card only with
-    /// <paramref name="overrideOriginal"/>. Returns false (and logs why) when the card is refused.
+    /// <paramref name="overrideOriginal"/>. <paramref name="localNumber"/>: the card's number in its mod.json. Returns false (and logs why) when the card is refused.
     /// </summary>
-    public bool Register(Card card, CardSource source, bool overrideOriginal = false, int? savesAs = null)
+    public bool Register(Card card, CardSource source, bool overrideOriginal = false, int? savesAs = null, int? localNumber = null)
     {
         ArgumentNullException.ThrowIfNull(card);
         ArgumentNullException.ThrowIfNull(source);
@@ -155,7 +170,7 @@ public sealed class CardRegistry
             saved = fallback;
         }
         var replaced = _mods.TryGetValue(number, out var earlier) ? earlier : null;
-        _mods[number] = new RegisteredCard(card, source, saved);
+        _mods[number] = new RegisteredCard(card, source, saved) { LocalNumber = localNumber };
         if (replaced is not null)
         {
             Write($"card {Show(number)}: {source} replaces the card of {replaced.Source} (it is played after it and says so in its loadAfter or requires: mod spec 6.2, D4)");
@@ -166,7 +181,7 @@ public sealed class CardRegistry
         }
         else
         {
-            Write($"card {Show(number)}: added by {source} (saved games name card {Show(saved)} in its place)");
+            Write($"card {Show(number)}: added by {source} ({(localNumber is { } own && own != number ? $"its card {own}, a number another mod uses too; " : "")}saved games name card {Show(saved)} in its place)");
         }
         return true;
     }

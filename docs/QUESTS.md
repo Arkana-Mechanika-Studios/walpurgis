@@ -71,12 +71,19 @@ A mod's quests ([MODS.md](MODS.md)) are listed in the same groups, with the mod'
 Tasks with the days left when they have a deadline, the others under Done with how they ended. Their pages show the journal entry
 reached, and the earlier ones in a paler ink. A mod not loaded now is not listed.
 
+When the mod gives its quest [details](MODS.md#quest-details), the page also says who gave it and where, where it leads and the
+promised reward (a mod may keep the reward off the page until it is paid). Such a quest, done but with its reward still to be
+fetched, is listed under Rewards waiting; once a card has paid it, the page says what was paid.
+
 ## For translators
 
 The screen's own words have ids `id:rw.quests.*` (title, groups, headings, the lapsed lines, the mod quest lines). A heading
 names the place only (`id:rw.quests.heard-in`, `$place`); the date is shown after it, apart, written by `id:rw.quests.date` from
 `$day`, `$month` (the month's name) and `$year`. `id:rw.quests.lapsed` is one short word after a lapsed quest's name in the list
-(the line is narrow). `$count` in `id:rw.quests.mod.days-left` is a whole number. The keys' line (`id:rw.quests.keys`) has two
+(the line is narrow). `$count` in `id:rw.quests.mod.days-left` is a whole number. The ids `id:rw.quests.word.*` are the words a mod's
+quest puts into a card's text (`someone`, `a place`, `the road near Ulm`, the parts of a reward, a spot on the map: `word.spot*`, with the way it lies in `word.way-*`): short, and able to stand in the
+middle of a sentence. A reward is told as "3 florins, two lanterns and a better name in Ulm": one thing by `word.item`, several by
+`word.items` (an alchemist's stuffs by `word.measure` and `word.measures`), the parts joined by `word.list` and the last by `word.and`. The keys' line (`id:rw.quests.keys`) has two
 lines at the left page's foot. A quest's own words are the cards' and the mods', translated with them.
 
 ## Faithfulness

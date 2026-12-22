@@ -7,7 +7,7 @@
     <!-- the release version of every project and of the program players start (shown on the start screen) -->
     <Version>1.3.0</Version>
     <!-- the Workshop's own version (docs/LOCALISATION.md): its one source; the Workshop shows it, packs and exports record it -->
-    <WorkshopVersion>1.3.0-beta.1</WorkshopVersion>
+    <WorkshopVersion>1.3.0-beta.2</WorkshopVersion>
     <!-- the oldest game program the Workshop plays with: 1.3.0, since the Records page's "Try in the game" passes 1.3's options
          (no-mods, mod) and scenario fields (battle, screen, items, saints) that an older game refuses (the Cards page's play came in 1.2.0,
          Play in game's options in 1.1.0); an older one beside it is said so in words; only the numbers count, so a 1.3.0 release

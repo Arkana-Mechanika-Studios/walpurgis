@@ -34,10 +34,11 @@ Drag a chip from the Add-page bar onto the board. A click on a chip adds the pag
 | **Skill test** | a test, no text | Goes one way when the party passes a skill or attribute test, another way when not. |
 | **Chance** | a roll of the dice, no text | Goes one way by chance, else the other. |
 | **Battle** | a fight | A fight against groups of foes, then the page of its result: won, or beaten (fled and gave up lead to beaten unless you set them). |
+| **Dungeon** | a castle or a mine | The party goes through a castle or a mine of several floors, with your foes, treasure and an object to find, then the page of how it came out: won, left early, beaten. |
 
 Pages without text show only a sentence on the board (*Goes on by chance 50 in 100, else the other way*). The details of
 every kind are in [MODS.md](../MODS.md#pages), and of battles and skill tests in
-[Battles](../MODS.md#battles) and [Skill tests](../MODS.md#skill-tests).
+[Battles](../MODS.md#battles), [Dungeons](../MODS.md#dungeons) and [Skill tests](../MODS.md#skill-tests).
 
 ## Joining pages: leading somewhere
 
@@ -50,9 +51,12 @@ to another card, or to the end of the game. On the board each is a **handle ●*
 * A new page, and a new choice, lead **back where the party came from**. A small *⟲ back where the party came from*
   says so on the row, and the party leaves the card by the way it came in.
 * **Leads to**, in the drawer, is a button that says where a way leads in words (*the page "gift"*). It opens a list
-  called **Where should it lead?**: a page of this card, out of the card (back where it came from, or the end of the
+  called **Where should it lead?**: a new page, a page of this card, out of the card (back where it came from, or the end of the
   game), another card of this mod, or any card of the game by its number (see
   [CARD-NUMBERS.md](../modding/CARD-NUMBERS.md)). Use it when dragging is awkward, for example across a big board.
+* **Into the city**: a card shown when the party arrives at a city usually ends by letting it in. Press **Leads to** and pick
+  **into the city (the gate, by day or at night)**. The Workshop adds a small page, *gate*, that asks the hour and goes on to the
+  game's own gate by day or by night; every way of the card that you send into the city uses the same page.
 
 ![The storyboard with arrows between pages](images/05-linked-pages.png)
 
@@ -71,14 +75,18 @@ Click a page's box and its drawer opens at the right. From the top:
   used.
 * **Put in a $-word (the game fills it in)**: a button for each word the game knows. A **`$`-word** is filled in when the
   page is shown: a city's name, a member's name, an item's. Press a button and it goes in where your cursor was. The
-  preview shows an example in its place.
+  preview shows an example in its place. Below them stand the words of **every quest** of the mod (*giver*, *destination*,
+  *reward* …), and under a choice or a line on a menu the button **Quest words** unfolds the same ones. A word whose quest
+  lacks the detail is marked, and the line under the box says what to add: *the quest "A letter" has no giver yet*.
 * **When the page opens**: the page's own **effects**: things that happen when the player gets here. **Add an effect** is a
   menu in groups: **Money and time**, **Items**, **The members**, **Saints and formulas**, **Standing and fame**, **The mod's
   state**, **Quests**, **After a battle**, **Sound**. Each effect becomes a sentence you complete (*The party gets 1
-  groschen*), and **✕** takes it out.
+  groschen*), and **✕** takes it out. An effect that gives an item adds the line **If the party has no room**: **+ Make a new
+  page** makes the page a party with full packs is shown instead, joined by an arrow on the board.
 * **Where it leads**: for a page of text, where it goes next. For a page with choices, **+ Add a choice**.
 * For an **If…**, **Skill test**, **Chance** or **Battle**: its own sentence at the top (*Goes on if…*, the skill and its
-  difficulty, the chance in 100, the field and groups of foes with **+ Add foes**), and two ways out, one for each result.
+  difficulty, the chance in 100, the field and groups of foes with **+ Add foes**), and its ways out, one for each result.
+  A **Dungeon** has a form of its own ([below](#a-dungeon)).
 * **Start the card here**: makes this page the first one.
 * **Remove this page**.
 * **Try from this page…**: starts the game at this page ([chapter 10](10-trying.md)).
@@ -86,6 +94,28 @@ Click a page's box and its drawer opens at the right. From the top:
   the choices have a condition (a choice whose condition fails is left out in the game).
 
 ![The page drawer](images/05-page-drawer.png)
+
+## A dungeon
+
+A **Dungeon** page builds a castle or a mine with the game's own builders. You choose; the game draws the rooms.
+
+1. Click the picture of **A castle** or **A mine**, then a size.
+2. **Who is in it**: pick each sort of foe from the list. Its figure stands beside it, as in battle. The numbers say how many stand
+   together in one room. **They hold** says how many of the rooms are guarded. **+ Add a leader** puts one foe above the others.
+   He waits *deep inside, far from the way in*, or *anywhere* if you prefer a surprise.
+3. **Treasure**: **+ Add treasure** puts your own things in the chests. You may also empty the chests of what the game puts there.
+4. **Something to find**: one object of your story, in the deepest chest or carried by the leader. The party can always reach it.
+5. A line then says when the dungeon is won. Under it, choose whether what the party did **stays done** when it comes back, or the
+   dungeon is new each time.
+6. **An example** shows every floor from above, as the game builds it: the way in, foes, the leader, chests, stairs and doors, each
+   in its colour. **Another example** builds the next one. If you like one, set **The rooms are** to *always the ones shown here*, and
+   every player gets those rooms; else each game has its own. Point at a large level to see it at its full size.
+7. **Where it leads** has an arrow for each way of coming out: won, left early, beaten, gave up.
+
+![An example of a castle of four floors, the leader on the last](images/05-dungeon-example.png)
+
+**Try from this page…** starts the game at the dungeon's door. The player may save inside whenever no fight is going on. A small mine has a
+single level and no chests: there the leader carries your object and your treasure.
 
 Use plain letters in your texts: the game's fonts are small, and a letter they cannot show is named by the drawer.
 The rules of texts are in [MODS.md](../MODS.md#texts).
@@ -99,7 +129,7 @@ Click its header to open it; click again to fold it.
   sentence the page ends with (*...drop a groschen into the bowl.*).
 * **Leads to**, as above.
 * **Shown only if…**: a condition. The choice is shown only while it holds. Pick what to ask from **Add a condition ▾**:
-  money, a number that compares, a member carrying an item, a member knowing a saint or a formula, a yes-or-no value of the
+  money, a number that compares, the city or village the party is at, a member carrying an item, a member knowing a saint or a formula, a yes-or-no value of the
   mod, a quest, the time of day, or a formula of your own. Add more with **And…**.
 * **+ A test**: the choice asks for a skill or attribute test.
 * **Add an effect**: what happens when the player picks it.
@@ -126,7 +156,7 @@ by name…** box, and the things your **This mod** adds first, then **The game's
 * **Name in the list**: the card's name in the Workshop's tabs and map. Only you see it.
 * **Picture**: **Choose a picture…** opens the picker (below).
 * **Music**: the music that plays on the card, one of the mod's sounds ([chapter 9](09-pictures-sounds.md)).
-* **Where the player finds it**: the ways in. **A line on a menu ▾**, **+ Met on the road**, and a sentence for each way
+* **Where the player finds it**: the ways in. **A line on a menu ▾**, **+ Met on the road**, **+ At a spot on the map**, **+ On a date**, and a sentence for each way
   already there, with **Change…** and **Done**. A **▶** at the end of a way starts the game at that place.
   See [chapter 4](04-story-map.md).
 * **Saved games**: the game's own card a saved game reopens at when it was saved during this card. Saved games keep the

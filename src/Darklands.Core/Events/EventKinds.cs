@@ -12,10 +12,13 @@ public static class EventKinds
     /// <summary>Hostile location (with reputation; <c>place-hostile</c>).</summary>
     public const int Hostile = 0x11;
 
-    /// <summary>Prices +20% here (?).</summary>
+    /// <summary>
+    /// The guards are doubled here: written by the fights at the gate and at the wall, and by the night watch. The name is an old guess:
+    /// no price reads it. The "local price" that does (<see cref="Rules.LocationRules.LocalPrice"/>) is the chance of being noticed.
+    /// </summary>
     public const int Expensive = 0x12;
 
-    /// <summary>Prices +20% here; also lowers the hostility threshold (?): set after a conflict.</summary>
+    /// <summary>The guards are on the alert here, after a conflict: the party is noticed more easily; also lowers the hostility threshold (?).</summary>
     public const int Unrest = 0x13;
 
     /// <summary>A fact about a location (Type = fact number, Tag = fact group, Value = its value).</summary>

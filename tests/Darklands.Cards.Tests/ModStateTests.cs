@@ -186,7 +186,28 @@ public sealed class ModStateTests
         Assert.Equal(reputation, state.Locations[3].Reputation);
     }
 
+    [Fact]
+    public void AnExpressionAsksWhichPlaceThePartyIsAt()
+    {
+        if (!CardHarness.Available)
+        {
+            return;
+        }
+        // in city 3, by its number as a city or as a place
+        var state = Game();
+        Assert.True(Holds(state, "at(city:3) and at(place:3) and not at(city:4) and at(here)"));
+        // in a village: that place, and no city
+        state.CurrentLocation = 128;
+        Assert.True(Holds(state, "at(place:128) and not at(place:129) and not at(city:3)"));
+        // on the road, a square from city 7: the nearest city, as for $PlaceName and the standing
+        state.CurrentLocation = GameState.Wilderness;
+        state.MapPosition = new Core.World.MapPosition(state.Locations[7].X + 1, state.Locations[7].Y);
+        Assert.True(Holds(state, "at(city:7) and not at(city:3) and not inCity"));
+    }
+
     [Theory]
+    [InlineData("""{ "id": "q", "if": "at(city:92)", "next": 2, "otherwise": 3 }""", "a place is needed here: here, city:0 to city:91")]
+    [InlineData("""{ "id": "q", "if": "at", "next": 2, "otherwise": 3 }""", "\"at\" needs its values in brackets, e.g. at(city:3)")]
     [InlineData("""{ "id": "p", "text": "x", "do": { "set": "nothing", "to": 1 }, "next": 2 }""", "must name a value the mod declares in its \"state\" (visits, seen, blessed, lastVisit)")]
     [InlineData("""{ "id": "p", "text": "x", "do": { "set": "visits" }, "next": 2 }""", "\"set\" needs \"to\"")]
     [InlineData("""{ "id": "p", "text": "x", "do": { "set": "visits", "to": true }, "next": 2 }""", "\"to\" of the counter \"visits\" must be a whole number")]

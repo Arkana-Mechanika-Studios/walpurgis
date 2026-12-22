@@ -22,7 +22,7 @@ public static class CharacterRecords
 {
     public const int Size = 0x22A;
 
-    private const int RosterLocationAt = 0x00;
+    internal const int RosterLocationAt = 0x00;
     private const int AgeAt = 0x12;
     private const int StatusAt = 0x14;
     private const int ShieldAt = 0x15;

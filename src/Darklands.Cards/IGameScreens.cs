@@ -42,7 +42,15 @@ public interface IGameScreens
 /// combat flags (DS:9080) (a game saved in a battle: the battle is taken up again from the program's battle file).
 /// </summary>
 public sealed record BattleRequest(int BattlefieldType, int Seed, IReadOnlyList<(int Type, int Quality, int Count)> Groups, int Mode = 0, bool Persistent = false,
-    int CombatFlags = 0, bool Resume = false);
+    int CombatFlags = 0, bool Resume = false)
+{
+    /// <summary>A battlefield already made, fought on instead of building one: a mod's dungeon (docs/MODS.md "Dungeons"); null in every battle of the game's own.</summary>
+    // Not in the original: the 1.3 mods' dungeons.
+    public Core.Battles.Generation.GeneratedBattlefield? Field { get; init; }
+
+    /// <summary>What a mod's dungeon does differently in battle; null in every battle of the game's own.</summary>
+    public Core.Battles.Tactics.ModDungeonRules? Dungeon { get; init; }
+}
 
 /// <summary>Screens a host does not provide: each says so and returns (a battle counts as won).</summary>
 public sealed class ScreensUnavailable(ICardScreen screen) : IGameScreens

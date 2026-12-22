@@ -215,8 +215,7 @@ public sealed class PlaceModTests
     }
 
     /// <summary>
-    /// The two samples play together (R6 Q20): the moved village's card is 380, clear of the shrine's 366 to 368. A mod adding a card
-    /// of the shrine's numbers is refused with the loader's clash line.
+    /// The two samples play together (R6 Q20), and with a third mod whose village opens a card 366 of its own, the number of the shrine's.
     /// </summary>
     [Fact]
     public void TheMovedVillageAndTheWaysideShrinePlayTogether()
@@ -235,10 +234,11 @@ public sealed class PlaceModTests
         Assert.Equal((NewColumn, 380), (places[Village].X, places[Village].ArrivalCard));
         Assert.Equal(6, places[332].Danger);
 
-        var clash = ModSet.Load([ModFolders.Read(Sample("wayside-shrine")),
+        var third = ModSet.Load([ModFolders.Read(Sample("wayside-shrine")),
             ModFolders.Read(Mod("clash", $$"""{ "place:{{Village}}": { "arrivalCard": 366 } }""", Well))], game: game);
-        Assert.Equal(["wayside-shrine"], clash.Played.Select(m => m.Source.Id));
-        Assert.Contains(clash.Log, l => l.Contains("two mods cannot add the same new card", StringComparison.Ordinal));
+        Assert.Equal(["wayside-shrine", "clash"], third.Played.Select(m => m.Source.Id));
+        Assert.NotEqual(366, third.Cards.NumberOf("clash", 366));
+        Assert.Equal(third.Cards.NumberOf("clash", 366), GameData.With(files, third.Records).World.CreateLocations()[Village].ArrivalCard);
     }
 
     // a sample mod in the repository (read only)

@@ -340,7 +340,12 @@ public sealed class EventLog
 
     /// <summary>A started event of <paramref name="kind"/> at a location (<c>event-at-place</c>).</summary>
     // orig: event-at-place R029+0x3878 (0E76:3878) matched
-    public bool At(int kind, int location) => Any(kind, e => e.Location == location);
+    // Not in the original: a city state may stand for an event of this kind (AlsoSeen); null, and never asked, in a game without one.
+    public bool At(int kind, int location) =>
+        Any(kind, e => e.Location == location) || (AlsoSeen is { } also && !QueriesSuppressed && also(kind, location));
+
+    /// <summary>Whether a city state shows an event of a kind at a location that is not in the log (<see cref="World.CityStates.EventSeen"/>); null: none does.</summary>
+    public Func<int, int, bool>? AlsoSeen { get; set; }
 
     /// <summary>A started event of <paramref name="kind"/> and <paramref name="type"/> (<c>event-kind</c>).</summary>
     // orig: event-kind R029+0x38D2 (0E76:38D2) matched

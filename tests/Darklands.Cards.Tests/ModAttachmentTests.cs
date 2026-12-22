@@ -7,7 +7,7 @@ namespace Darklands.Cards.Tests;
 
 /// <summary>
 /// The mods' lines on the game's menus (release 1.3 V8, docs/MODS.md "Attachments"): read from mod.json with their problems and
-/// warnings, at most 3 per card, and on each of the six ways in: with no line applying the card runs as without a mod (the same
+/// warnings, as many per menu as hold, and on each of the ways in: with no line applying the card runs as without a mod (the same
 /// texts, menus, ways on and random draws); a line that applies is offered to the screen and leaves the rest as it was; choosing it
 /// moves on to the mod's card and draws nothing.
 /// </summary>
@@ -59,18 +59,29 @@ public sealed class ModAttachmentTests
     }
 
     // a mod with a card 366 and one line on the way in, shown while "if" holds
-    private static IReadOnlyList<AttachmentEntry> Lines(string at, string condition) =>
+    private static IReadOnlyList<AttachmentEntry> Lines(string at, string condition, string when = "any") =>
         ModFolder.Parse("x", "m", $$"""
             { "cards": [ { "number": 366, "savesAs": 2, "pages": [ { "text": "a", "next": "previous" } ] } ],
-              "attachments": [ { "at": "{{at}}", "card": 366, "text": "...visit the shrine.", "if": "{{condition}}" } ] }
+              "attachments": [ { "at": "{{at}}", "when": "{{when}}", "card": 366, "text": "...visit the shrine.", "if": "{{condition}}" } ] }
             """).Attachments;
 
-    // runs one way in's card on a seeded game in Thorn; the lines given (none: no mod). The card's log, where it went and the next draw.
-    private static (List<string> Log, int Next, int NextDraw, List<int> Offered) Run(int card, IReadOnlyList<AttachmentEntry>? lines, bool chooseTheModsLine = false)
+    // whether a card is a way in's night card (a place with one card is played by day unless the hour is given)
+    private static bool IsNightCard(int card) => WayIn.All.Any(w => w.NightCard == card);
+
+    // runs one way in's card on a seeded game, in Thorn or at the first place in the country with that card; the lines given (none: no
+    //   mod). The card's log, where it went and the next draw.
+    private static (List<string> Log, int Next, int NextDraw, List<int> Offered) Run(int card, IReadOnlyList<AttachmentEntry>? lines, bool chooseTheModsLine = false,
+        int? hour = null, uint seed = 7)
     {
-        var state = CardHarness.NewGame(7, location: 3);
+        var country = CardHarness.World!.CreateLocations().FirstOrDefault(l => l.Index >= Darklands.Core.World.Location.CityCount && l.ArrivalCard == card);
+        var state = CardHarness.NewGame(seed, location: country?.Index ?? 3);
         var d = state.Date;
-        state.Date = new Darklands.Core.Time.GameDate((short)(card is 0x03 or 0x19 or 0x08 or 0x1E or 0x35 ? 23 : 12), d.Day, d.Month, d.Year);
+        state.Date = new Darklands.Core.Time.GameDate((short)(hour ?? (IsNightCard(card) ? 23 : 12)), d.Day, d.Month, d.Year);
+        if (card == 0x38)
+        {
+            // the monastery turns a famous and virtuous party away at night, before its menu
+            state.Party.Slots.ForEach(m => m[Darklands.Core.Characters.Skill.Virtue] = 0);
+        }
         var screen = new AttachScreen(chooseTheModsLine);
         var context = new CardContext(state, CardHarness.World!, screen) { PersonalNames = CardHarness.PersonalNames };
         screen.Context = context;
@@ -80,8 +91,12 @@ public sealed class ModAttachmentTests
         }
         state.CurrentCard = card;
         var next = new CardRegistry().Find(card)!.Run(context);
+        // in the side street at night thieves may come first: the card chosen then follows them
+        next = chooseTheModsLine && next == Thieves && state.SavedCard > CardRegistry.LastOriginalCard ? state.SavedCard : next;
         return (screen.Log, next, state.Random.Below(1000), screen.Offered);
     }
+
+    private const int Thieves = 0x24;
 
     public static TheoryData<string, int> WaysIn()
     {
@@ -156,8 +171,9 @@ public sealed class ModAttachmentTests
 
         foreach (var (entry, problem) in new[]
         {
-            ("""{ "at": "harbour", "card": 366, "text": "a" }""", "needs an \"at\": one of cityGate, citySquare, mainStreet, inn, church, villageSquare"),
-            ("""{ "at": "villageSquare", "when": "night", "card": 366, "text": "a" }""", "the villageSquare has one card"),
+            ("""{ "at": "harbour", "card": 366, "text": "a" }""", "needs an \"at\": one of cityGate, citySquare, mainStreet, inn, church, villageSquare, marketplace, sideStreet, "),
+            ("""{ "at": "villageSquare", "when": "night", "card": 366, "text": "a" }""", "the villageSquare has one card, by day and night; leave \"when\" out"),
+            ("""{ "at": "townHall", "when": "night", "card": 366, "text": "a" }""", "the townHall is shut at night; leave \"when\" out"),
             ("""{ "at": "inn", "when": "dusk", "card": 366, "text": "a" }""", "\"when\" is \"day\" (card 29), \"night\" (card 30) or \"any\""),
             ("""{ "at": "inn", "card": 2, "text": "a" }""", "needs a \"card\": the number of one of the mod's own new cards"),
             ("""{ "at": "inn", "card": 366 }""", "needs a \"text\""),
@@ -173,21 +189,70 @@ public sealed class ModAttachmentTests
     }
 
     [Fact]
-    public void ACardsMenuHoldsThreeModsLinesAndTheFourthIsNamed()
+    public void AMenuShowsEveryLineThatHoldsInLoadOrder()
     {
-        var mod = ModFolder.Parse("x", "m", """
+        if (!CardHarness.Available)
+        {
+            return;
+        }
+        // thirty lines on the main street, each third one never holding: twenty shown, by day and by night, and none reported
+        var mod = ModFolder.Parse("x", "m", $$"""
             { "cards": [ { "number": 366, "savesAs": 6, "pages": [ { "text": "a", "next": "previous" } ] } ],
-              "attachments": [
-                { "at": "mainStreet", "card": 366, "text": "one" }, { "at": "mainStreet", "when": "night", "card": 366, "text": "two" },
-                { "at": "mainStreet", "when": "night", "card": 366, "text": "three" }, { "at": "mainStreet", "card": 366, "text": "four" } ] }
+              "attachments": [ {{string.Join(",", Enumerable.Range(0, 30).Select(k =>
+                  $$"""{ "at": "mainStreet", "card": 366, "text": "line {{k}}", "if": "{{(k % 3 == 2 ? "fame < 0" : "fame >= 0")}}" }"""))}} ] }
             """);
         Assert.Empty(mod.Problems);
-        // by day: one and four (two lines); by night: one, two, three, and four left out
-        var kept = ModAttachments.Kept(mod.Attachments, out var dropped);
-        Assert.Equal(["one", "four"], kept[0x06].Select(e => System.Text.Encoding.ASCII.GetString(e.Text)));
-        Assert.Equal(["one", "two", "three"], kept[0x08].Select(e => System.Text.Encoding.ASCII.GetString(e.Text)));
-        var (left, card) = Assert.Single(dropped);
-        Assert.Equal(("four", 0x08), (System.Text.Encoding.ASCII.GetString(left.Text), card));
-        Assert.Contains(mod.Warnings, w => w == "m: its line on the mainStreet (card 8) to card 366 is left out: a card's menu holds at most 3 mods' lines");
+        Assert.DoesNotContain(mod.Warnings, w => w.Contains("line", StringComparison.Ordinal));
+        foreach (var card in new[] { 0x06, 0x08 })
+        {
+            Assert.All(Run(card, mod.Attachments).Offered, n => Assert.Equal(20, n));
+        }
+        var context = new CardContext(CardHarness.NewGame(7, location: 3), CardHarness.World!, new AttachScreen(false));
+        Assert.Equal(Enumerable.Range(0, 30).Where(k => k % 3 != 2).Select(k => $"line {k}"),
+            new ModAttachments(mod.Attachments, context).At(0x06)!.Select(l => System.Text.Encoding.ASCII.GetString(mod.Attachments.First(e => e.Key == l.Key).Text)));
+    }
+
+    /// <summary>The places the game shows with one card: "when" asks the hour there; the village square, as in 1.3's first mods, shows the line always.</summary>
+    [Fact]
+    public void APlaceWithOneCardTellsTheDayFromTheNightByTheHour()
+    {
+        if (!CardHarness.Available)
+        {
+            return;
+        }
+        bool Shown(string at, string when, int hour) => Run(WayIn.Named(at)!.DayCard, Lines(at, "fame >= 0", when), hour: hour).Offered[0] > 0;
+        var oneCard = WayIn.All.Where(w => w.Hours == WayHours.OneCard).Select(w => w.Name).ToList();
+        Assert.Equal(["churchDistrict", "businessDistrict", "militaryQuarter", "craftsQuarter", "slums", "university", "castle", "countryMonastery"], oneCard);
+        foreach (var at in oneCard)
+        {
+            Assert.Equal((true, true), (Shown(at, "any", 12), Shown(at, "any", 23)));
+            Assert.Equal((true, false), (Shown(at, "day", 12), Shown(at, "day", 23)));
+            Assert.Equal((false, true), (Shown(at, "night", 12), Shown(at, "night", 23)));
+        }
+        Assert.Equal((true, true), (Shown("villageSquare", "day", 12), Shown("villageSquare", "day", 23)));
+    }
+
+    [Fact]
+    public void InTheSideStreetAtNightThievesMayComeFirstAndTheModsCardFollows()
+    {
+        if (!CardHarness.Available)
+        {
+            return;
+        }
+        // over a few games: the way to the mod's card is sometimes waylaid and sometimes free, and leads there each time
+        var lines = Lines("sideStreet", "fame >= 0", "night");
+        var logs = Enumerable.Range(1, 40).Select(seed =>
+        {
+            var state = CardHarness.NewGame((uint)seed, location: 3);
+            state.Date = state.Date with { Hour = 23 };
+            var screen = new AttachScreen(true);
+            var context = new CardContext(state, CardHarness.World!, screen) { PersonalNames = CardHarness.PersonalNames };
+            (screen.Context, context.Attachments, state.CurrentCard) = (context, new ModAttachments(lines, context).At, 0x0A);
+            var next = new CardRegistry().Find(0x0A)!.Run(context);
+            Assert.True(next == 366 || (next == Thieves && state.SavedCard == 366), $"seed {seed}: on to card {next}");
+            return next;
+        }).ToList();
+        Assert.Contains(366, logs);
+        Assert.Contains(Thieves, logs);
     }
 }

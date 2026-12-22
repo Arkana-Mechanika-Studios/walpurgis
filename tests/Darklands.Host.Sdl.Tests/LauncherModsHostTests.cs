@@ -45,18 +45,24 @@ public sealed class LauncherModsHostTests : IDisposable
     public void TheTickedModsAreCheckedTogetherAndTheOthersAlone()
     {
         var shrine = Path.Combine(Samples(), "wayside-shrine");
-        // a second mod adding the shrine's new card 366 too: not played (mod spec 6.2; since 1.3 V8 the shrine overrides no game card)
-        var toll = Mod("gate-toll", """ "engine": ">=1.3.0 <2.0.0", "cards": [ { "number": 366, "savesAs": 2, "name": "$GateTol", "pages": [ { "text": "x", "next": "previous" } ] } ] """);
+        // a mod with a new card 366 as the shrine has, and the game's city gate (card 2) changed: a mod's new numbers are its own
+        const string Gate = """ { "number": 2, "overrides": true, "name": "$NAME", "pages": [ { "text": "x", "next": "original" } ] } """;
+        var toll = Mod("gate-toll", """ "engine": ">=1.3.0 <2.0.0", "cards": [ { "number": 366, "savesAs": 2, "name": "$GateTol", "pages": [ { "text": "x", "next": "previous" } ] }, """
+            + Gate.Replace("$NAME", "$GateTo2", StringComparison.Ordinal) + "]");
+        // a third that changes the same game card: not played (mod spec 6.2)
+        var guard = Mod("gate-guard", """ "engine": ">=1.3.0 <2.0.0", "cards": [ """ + Gate.Replace("$NAME", "$GateGua", StringComparison.Ordinal) + "]");
         var future = Mod("future-mod", """ "engine": ">=2.0.0", "cards": [ { "number": 368, "savesAs": 2, "name": "$FUTURE", "pages": [ { "text": "x", "next": 12 } ] } ] """);
         var access = LauncherMods.For(null);
-        var lines = access.Check([shrine, toll], [future], null, (null, null));
-        Assert.Equal(3, lines.Count);
+        var lines = access.Check([shrine, toll, guard], [future], null, (null, null));
+        Assert.Equal(4, lines.Count);
         Assert.True(lines[0].Played, lines[0].Reason);
         Assert.Equal(("The wayside shrine", "1.3.0", true, true), (lines[0].Title, lines[0].Version, lines[0].Gameplay, lines[0].Ticked));
-        Assert.False(lines[1].Played);
-        Assert.Contains("two mods cannot add the same new card", lines[1].Reason, StringComparison.Ordinal);
-        Assert.False(lines[2].Ticked);
-        Assert.Contains(">=2.0.0", lines[2].Reason, StringComparison.Ordinal);
+        Assert.True(lines[1].Played, lines[1].Reason);
+        Assert.False(lines[2].Played);
+        Assert.Contains("card 2", lines[2].Reason, StringComparison.Ordinal);
+        Assert.Contains("gate-toll", lines[2].Reason, StringComparison.Ordinal);
+        Assert.False(lines[3].Ticked);
+        Assert.Contains(">=2.0.0", lines[3].Reason, StringComparison.Ordinal);
         // a name found nowhere
         var missing = Assert.Single(access.Check(["no-such-mod"], [], null, (null, null)));
         Assert.Contains("not found", missing.Reason, StringComparison.Ordinal);

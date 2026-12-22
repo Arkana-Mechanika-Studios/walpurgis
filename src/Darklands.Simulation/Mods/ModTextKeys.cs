@@ -26,9 +26,16 @@ public static class ModTextKeys
     public static string QuestTitle(string mod, string quest) =>
         string.Create(CultureInfo.InvariantCulture, $"{Prefix}{mod}/quest-{quest}-title");
 
+    /// <summary>The key of the name a mod gives a quest's giver: <c>mod:wayside-shrine/quest-pilgrimage-giver</c>.</summary>
+    public static string QuestGiver(string mod, string quest) =>
+        string.Create(CultureInfo.InvariantCulture, $"{Prefix}{mod}/quest-{quest}-giver");
+
     /// <summary>The key of a quest's journal entry: <c>mod:wayside-shrine/quest-pilgrimage-journal-asked</c>.</summary>
     public static string QuestEntry(string mod, string quest, string entry) =>
         string.Create(CultureInfo.InvariantCulture, $"{Prefix}{mod}/quest-{quest}-journal-{entry}");
+
+    /// <summary>The key of a new place's name (<see cref="Core.World.NewPlace.NameKey"/>): <c>mod:old-mill/place-mill-name</c>.</summary>
+    public static string PlaceName(Core.World.NewPlace place) => place.NameKey;
 
     /// <summary>
     /// The key of an attached line (release 1.3 V8): <c>mod:wayside-shrine/attach-cityGate-366</c>, the second line of the mod at the
@@ -36,6 +43,13 @@ public static class ModTextKeys
     /// </summary>
     public static string Attachment(string mod, string at, int card, int nth) =>
         string.Create(CultureInfo.InvariantCulture, $"{Prefix}{mod}/attach-{at}-{card}{(nth > 1 ? $"-{nth}" : "")}");
+
+    /// <summary>
+    /// The key of the words a city state gives a menu (docs/MODS.md "City states"), the <paramref name="nth"/> of the state's menus:
+    /// <c>mod:wayside-shrine/city-besieged-citySquare-1</c>.
+    /// </summary>
+    public static string CityMenu(string mod, string state, string at, int nth) =>
+        string.Create(CultureInfo.InvariantCulture, $"{Prefix}{mod}/city-{state}-{at}-{nth}");
 
     /// <summary>The mod a key belongs to (<c>wayside-shrine</c> of <c>mod:wayside-shrine/card-366-shrine</c>), or null for a game key.</summary>
     public static string? ModOf(string key) =>

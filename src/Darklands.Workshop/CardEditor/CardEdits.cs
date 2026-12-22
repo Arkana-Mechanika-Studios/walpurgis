@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Darklands.Cards;
+using Darklands.Simulation.Mods;
 
 namespace Darklands.Workshop.CardEditor;
 
@@ -214,6 +215,30 @@ internal static class CardEdits
     }
 
     /// <summary>
+    /// What a page or an option does (its <c>do</c>), set or taken out (null). Where nothing is given any more, the way for a party
+    /// with no room (<c>ifNoRoom</c>) goes too: the game refuses one without an item to give.
+    /// </summary>
+    public static CardEdit SetEffects(JsonObject card, int page, int? option, JsonNode? value, IReadOnlyList<QuestName> quests, string label)
+    {
+        var edit = SetPart(card, page, option, "do", value, label);
+        if (edit.Card is not { } changed || PageOf(changed, page) is not { } to)
+        {
+            return edit;
+        }
+        // an option may have the way for what its page gives, as the game reads it
+        var pageGives = CardPhrases.GivesItem(to["do"], quests);
+        if (!pageGives)
+        {
+            to.Remove("ifNoRoom");
+            foreach (var choice in (to["options"] as JsonArray ?? []).OfType<JsonObject>().Where(o => !CardPhrases.GivesItem(o["do"], quests)))
+            {
+                choice.Remove("ifNoRoom");
+            }
+        }
+        return edit;
+    }
+
+    /// <summary>
     /// A test added to an option (<c>"test"</c>, its <c>otherwise</c> back where the party came from), or taken out with its
     /// <c>otherwise</c>: an option with a test goes on to <c>next</c> when it passes and to <c>otherwise</c> when it fails.
     /// </summary>
@@ -275,12 +300,13 @@ internal static class CardEdits
         ("chance", "Chance", "A roll of the dice, no text: one way by chance, else the other."),
         ("test", "Test", "A skill or attribute test, no text: one way if it passes, else the other."),
         ("battle", "Battle", "A fight, then the page of its result: won, beaten (fled and gave up go to beaten unless set)."),
+        ("dungeon", "Dungeon", "A castle or a mine of several floors, with your foes, treasure and an object to find, then the page of how the party came out."),
     ];
 
     /// <summary>
     /// Adds a page of kind <paramref name="kind"/> (<see cref="PageKinds"/>) at the end of the card, every way out leading back where
     /// the party came from, made so the game reads it (an "if" asks for night, a test Religion, a battle one group of the first
-    /// enemy type). Returns the edit; its new page's id is the card's last.
+    /// enemy type, a dungeon a small castle of them). Returns the edit; its new page's id is the card's last.
     /// </summary>
     public static CardEdit AddPageOf(JsonObject card, string kind, string? firstEnemy = null)
     {
@@ -296,6 +322,14 @@ internal static class CardEdits
                 ["id"] = id,
                 ["battle"] = new JsonObject { ["foes"] = new JsonArray(new JsonObject { ["enemy"] = firstEnemy ?? "enemy:0", ["count"] = new JsonObject { ["from"] = 2, ["to"] = 3 } }) },
                 ["won"] = "previous",
+                ["beaten"] = "previous",
+            },
+            "dungeon" => new JsonObject
+            {
+                ["id"] = id,
+                ["dungeon"] = DungeonForm.New(firstEnemy ?? "enemy:0"),
+                ["won"] = "previous",
+                ["fled"] = "previous",
                 ["beaten"] = "previous",
             },
             _ => new JsonObject { ["id"] = id, ["text"] = PlaceholderText, ["next"] = "previous" },
@@ -620,6 +654,125 @@ internal static class CardEdits
             c => Move((JsonArray)PagesOf(c)[page]!["options"]!, option, to));
     }
 
+    /// <summary>
+    /// Makes a way lead into the city, as a card shown on arrival does: the gate's card by day (2) or by night (3). The hour is asked by
+    /// an "if" page of its own; one the card has already is used again, so several ways share it.
+    /// </summary>
+    public static CardEdit LeadIntoTheCity(JsonObject card, int page, int? option, string field)
+    {
+        var gate = WayIn.Named("cityGate")!;
+        var (day, night) = (gate.DayCard, gate.NightCard!.Value);
+        var id = ModCard.Of(card).Pages.FirstOrDefault(p => p.Index != page && CardPhrases.Str(p.Json["if"]) == "night"
+            && CardPhrases.Int(p.Json["next"]) == night && CardPhrases.Int(p.Json["otherwise"]) == day)?.Id;
+        if (id is null)
+        {
+            id = ModCard.Of(card).Page("gate") is null ? "gate" : FreeId(card, "gate");
+            var asks = new JsonObject { ["id"] = id, ["if"] = "night", ["next"] = night, ["otherwise"] = day };
+            card = Changed(card, "", c => PagesOf(c).Add(asks)).Card!;
+        }
+        return SetTarget(card, page, option, field, new PageTarget(TargetKind.Page, Page: id));
+    }
+
+    /// <summary>The quests a page or a choice starts itself (its <c>do</c>, one object or a list).</summary>
+    public static IEnumerable<string> StartsQuests(JsonNode? effects) =>
+        Effects(effects).Select(e => CardPhrases.Str(e["startQuest"])).OfType<string>();
+
+    /// <summary>
+    /// Moves the start of a quest from a page's own <c>do</c>, which runs once its text was read, into every way that leads to the page
+    /// (a choice, or the page of text before), so the page's text can name the quest's details. The start keeps its deadline and
+    /// journal entry, and every other effect stays where it is. Refused, with the reason, where the move would change the story: nothing
+    /// in the card leads to the page, the way comes from a page that can start nothing, or it could also lead elsewhere.
+    /// </summary>
+    public static CardEdit StartQuestBefore(JsonObject card, int page, string quest)
+    {
+        var model = ModCard.Of(card);
+        if (model.Pages.ElementAtOrDefault(page) is not { } to || !StartsQuests(to.Effects).Contains(quest))
+        {
+            return CardEdit.No($"The page does not start the quest “{quest}”.");
+        }
+        if (page == 0)
+        {
+            return CardEdit.No($"The card starts with page “{to.Id}”: no choice comes before it. Put a page before it, or name the quest only on the next page.");
+        }
+        var before = Effects(to.Effects).TakeWhile(e => CardPhrases.Str(e["startQuest"]) != quest);
+        if (before.Any(e => CardPhrases.Str(e["endQuest"]) == quest))
+        {
+            return CardEdit.No($"Page “{to.Id}” ends the quest “{quest}” before it starts it again: move both by hand.");
+        }
+        var ways = new List<(int Page, int? Option)>();
+        foreach (var from in model.Pages.Where(p => p.Index != page))
+        {
+            foreach (var way in from.AllExits.Where(e => LeadsTo(e, to.Id)).Select(e => e.Option).Distinct())
+            {
+                var where = way is int n ? $"choice {(n + 1).ToString(CultureInfo.InvariantCulture)} of page “{from.Id}”" : $"page “{from.Id}”";
+                if (way is null && from.Kind != PageKind.Text)
+                {
+                    return CardEdit.No($"The way to “{to.Id}” comes from {where}, which only chooses where to go and cannot start a quest: start it in the choice before that page.");
+                }
+                if (!(way is int o ? from.Options[o].Exits : from.Exits).All(e => LeadsTo(e, to.Id)))
+                {
+                    return CardEdit.No($"The way to “{to.Id}” comes from {where}, which can also lead elsewhere: the quest would start there too. Put a page of text between them, or start it by hand.");
+                }
+                ways.Add((from.Index, way));
+            }
+        }
+        if (ways.Count == 0)
+        {
+            return CardEdit.No($"Nothing in the card leads to page “{to.Id}” yet.");
+        }
+        return Changed(card, $"Start of quest “{quest}” moved before page “{to.Id}”", c =>
+        {
+            var pages = PagesOf(c);
+            var start = new JsonObject();
+            var own = (JsonObject)pages[page]!;
+            var effect = Effects(own["do"]).First(e => CardPhrases.Str(e["startQuest"]) == quest);
+            foreach (var key in new[] { "startQuest", "expires", "entry" })
+            {
+                if (effect[key] is { } value)
+                {
+                    start[key] = value.DeepClone();
+                    effect.Remove(key);
+                }
+            }
+            if (effect.Count == 0)
+            {
+                if (own["do"] is JsonArray { Count: > 1 } list)
+                {
+                    list.Remove(effect);
+                }
+                else
+                {
+                    own.Remove("do");
+                }
+            }
+            foreach (var (from, option) in ways)
+            {
+                var holder = option is int o ? (JsonObject)((JsonArray)pages[from]!["options"]!)[o]! : (JsonObject)pages[from]!;
+                if (StartsQuests(holder["do"]).Contains(quest))
+                {
+                    continue;
+                }
+                switch (holder["do"])
+                {
+                    case null:
+                        holder["do"] = start.DeepClone();
+                        break;
+                    case JsonArray list:
+                        list.Add(start.DeepClone());
+                        break;
+                    case var one:
+                        holder["do"] = new JsonArray(one.DeepClone(), start.DeepClone());
+                        break;
+                }
+            }
+        });
+        static bool LeadsTo(PageExit exit, string id) => exit.Target.Kind == TargetKind.Page && exit.Target.Page == id;
+    }
+
+    // the objects of a "do": the one it is, or those of its list
+    private static IEnumerable<JsonObject> Effects(JsonNode? effects) =>
+        effects is JsonArray list ? list.OfType<JsonObject>() : effects is JsonObject one ? [one] : [];
+
     // ---- helpers ----
 
     // the card copied, the change made on the copy
@@ -645,7 +798,7 @@ internal static class CardEdits
 
     // a page that only chooses where to go (no text of its own)
     private static bool Asks(JsonObject page) =>
-        page.ContainsKey("if") || page.ContainsKey("test") || page.ContainsKey("chance") || page.ContainsKey("battle") || page.ContainsKey("ifPreviousCard");
+        page.ContainsKey("if") || page.ContainsKey("test") || page.ContainsKey("chance") || page.ContainsKey("battle") || page.ContainsKey("dungeon") || page.ContainsKey("ifPreviousCard");
 
     // the pages and their options: every object that may hold a way out
     private static IEnumerable<JsonObject> Holders(JsonObject card)

@@ -1,5 +1,9 @@
 using Darklands.Cards;
 using Darklands.Core;
+using Darklands.Core.Battles;
+using Darklands.Core.Battles.Dungeons;
+using Darklands.Core.Battles.Generation;
+using Darklands.Core.Battles.Tactics;
 using Darklands.Core.Characters;
 using Darklands.Core.Economy;
 using Darklands.Presentation.Battles;
@@ -82,6 +86,26 @@ public sealed class BattleScreens
         _state().BattleOrders.Flags &= 0xFE10;
         return result;
     }
+
+    /// <summary>The battlefield of a visit to a mod's dungeon (<see cref="DungeonVisits.Open"/>), or null when none is safe to enter.</summary>
+    // Not in the original: the 1.3 mods' dungeons.
+    public GeneratedBattlefield? OpenDungeon(DungeonVisit visit)
+    {
+        var state = _state();
+        var forces = new BattlefieldForces(Assets.Enemies, Assets.Items, Assets.Tables, state.Random) { Behaviour = state.Behaviour };
+        return DungeonVisits.Open(state, visit, DungeonFiles(Assets, state.Behaviour), forces);
+    }
+
+    /// <summary>What the dungeon maker reads of the game's files (<see cref="DungeonMaker.Make"/>).</summary>
+    public static BattlefieldContext DungeonFiles(BattleAssets assets, OriginalBehaviour behaviour) => new()
+    {
+        Enemies = assets.Enemies, Items = assets.Items, Tables = assets.Tables, Maps = assets.Maps, Random = new Core.Randomness.MscRandom(),
+        Behaviour = behaviour, LoreLevel = () => 0,
+    };
+
+    /// <summary>What the battle does differently in a mod's dungeon.</summary>
+    public static ModDungeonRules DungeonRules(DungeonVisit visit) =>
+        new(visit.LeaderEndsTheVisit, DungeonSaving.Offered(visit.IsCastle));
 
     /// <summary>The character sheet of a member (F1..F5 and the portraits during a battle); null: none.</summary>
     public Action<int>? CharacterSheet { get; set; }

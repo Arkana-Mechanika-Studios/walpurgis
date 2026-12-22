@@ -46,11 +46,11 @@ public sealed partial class CardContext
         ShownMemberName?.Invoke(member, shortName) ?? (shortName ? member.ShortName : member.Name);
 
     /// <summary>An item's name as the cards put it into their texts (the pack's words when it has them).</summary>
-    public string ItemNameShown(int code) => ShownName(Darklands.Content.DataNames.Item(code), World.ItemName(code));
+    public string ItemNameShown(int code) => ShownName(World.Names.Item(code), World.ItemName(code));
 
     /// <summary>A formula's full name as the cards put it into their texts, "" for none.</summary>
     public string FormulaNameShown(int formula) =>
-        formula >= 0 && formula < World.Items.Formulae.Count ? ShownName(Darklands.Content.DataNames.Formula(formula), World.Items.Formulae[formula].FullName) : "";
+        formula >= 0 && formula < World.Items.Formulae.Count ? ShownName(World.Names.Formula(formula), World.Items.Formulae[formula].FullName) : "";
 
     /// <summary>Entry <paramref name="k"/> of one of the original's word tables, as the card texts put it in (a translation's words when there is one).</summary>
     public string Word(Darklands.Content.Formats.Text.Strings.WordTable table, int k) =>
@@ -72,6 +72,25 @@ public sealed partial class CardContext
     public Func<string, bool, string?>? PackVariable { get; set; }
 
     /// <summary>
+    /// The $-words of the mod whose text is being drawn (its quests' giver, destination ...): a word's name without its $, and its
+    /// words, or null: not one of them. Set by a mod's card while it runs and by the card screen around a mod's line on a menu; null
+    /// for the game's own cards. Asked only for a name the game does not know (TextVariables).
+    /// </summary>
+    // Not in the original: the 1.3 mods' quest details (docs/MODS.md).
+    public Func<string, string?>? ModWord { get; set; }
+
+    /// <summary>One of the program's own texts in the language played. Supplied by the presentation, which alone words them (null: none; its key).</summary>
+    // Not in the original: the 1.3 mods' quest details.
+    public Func<Darklands.Core.GameText, string>? OwnWords { get; set; }
+
+    /// <summary>A mod's own text in the language played, by its key (its translation's words), or null: as the mod wrote it.</summary>
+    // Not in the original: the 1.3 mods' own texts.
+    public Func<string, string?>? ModText { get; set; }
+
+    /// <summary>A place's name as the card texts show it (<c>$LocName</c>'s words), "" for a number outside the list.</summary>
+    public string PlaceNameShown(int index) => index >= 0 && index < State.Locations.Count ? TextVariables.PlaceShown(this, index) : "";
+
+    /// <summary>
     /// An amount in a translation pack's money words (<c>$Money1</c>..<c>$Money5</c>: GameTextIds.MoneyWords), or null (no pack, or
     /// one that does not translate them: Money.ToString, the original's words).
     /// </summary>
@@ -90,8 +109,28 @@ public sealed partial class CardContext
     //   is kept for its results; the redraw itself is the card screen's (see OpenItemStore)
     public void Barter(int shop, long categories, string? name = null)
     {
+        if (IsShopClosed(shop, categories, name))
+        {
+            return;
+        }
         Screens.Barter(shop, ShopName(shop, name), categories);
         Core.Rules.PartyQueries.CardRunQuery(State);
+    }
+
+    /// <summary>
+    /// Whether a city state has closed the shop a card opens: the player is told, and the card goes on as after a shop left at once. The
+    /// menus grey the way to such a shop (<see cref="CityMenuLines"/>); this is for the cards that reach it another way.
+    /// </summary>
+    // Not in the original: the 1.3 mods' city states; without one no shop is asked about.
+    internal bool IsShopClosed(int shop, long categories, string? name)
+    {
+        if (State.CityStates is not { } cities
+            || !cities.ShopClosed(Darklands.Core.Rules.ShopKinds.ClosableOf(shop, categories, State.CurrentCard), State.CurrentLocation))
+        {
+            return false;
+        }
+        Screen.Tell(GameText.Of("id:rw.city.shop-closed", ("name", ShopName(shop, name))));
+        return true;
     }
 
     /// <summary>The name a shop is opened under: the card's, else the shop slot's own name (0..11, the name table R136+0xA70F), else empty.</summary>

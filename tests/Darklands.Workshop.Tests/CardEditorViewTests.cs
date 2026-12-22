@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.VisualTree;
 using Darklands.Workshop.CardEditor;
 using Darklands.Workshop.Cards;
@@ -84,6 +85,18 @@ public sealed class CardEditorViewTests
                     Assert.Null(editor.Picking);
                     Assert.Equal(PageTarget.Previous, shell.Project.ModCardOf(366)!.Page("shrine")!.Options[0].Exits.Single(e => e.Field == "next").Target);
 
+                    // the ready-made way into the city: one step, the game reads it, and Ctrl+Z takes both page and way back
+                    var pages = shell.Project.ModCardOf(366)!.Pages.Count;
+                    editor.Pick(shrine.Index, 0, "next");
+                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                    Assert.Contains(CardEditorView.IntoTheCityWords, Texts(window));
+                    Assert.Null(editor.LeadIntoTheCity());
+                    Assert.Equal(pages + 1, shell.Project.ModCardOf(366)!.Pages.Count);
+                    Assert.Empty(editor.Problems);
+                    shell.Undo();
+                    Assert.Equal(pages, shell.Project.ModCardOf(366)!.Pages.Count);
+                    Assert.Equal(PageTarget.Previous, shell.Project.ModCardOf(366)!.Page("shrine")!.Options[0].Exits.Single(e => e.Field == "next").Target);
+
                     // saved: only the two lines changed, the comments and the rest as written
                     shell.Save();
                     var after = File.ReadAllText(path);
@@ -115,6 +128,50 @@ public sealed class CardEditorViewTests
                     Assert.Null(editor.RemoveCard());
                     shell.Save();
                     Assert.Equal(after, File.ReadAllText(path));
+                }
+                finally
+                {
+                    window.Close();
+                }
+            }, CancellationToken.None);
+        });
+    }
+
+    /// <summary>With more cards than the row of tabs shows, the New card button stays in sight beside it, on the map and on a card.</summary>
+    [Fact]
+    public async Task TheNewCardButtonStaysInSightWithManyCards()
+    {
+        if (GameFolder.Files is not { } files)
+        {
+            return;
+        }
+        await InTempFolder("dl-many-cards", async root =>
+        {
+            var folder = ModCardCheckTests.CopyExampleMod(Path.Combine(root, "mods", "wayside-shrine"));
+            await WorkshopWindowTests.Session.Value.Dispatch(() =>
+            {
+                var shell = Shell(files.Root, out var window);
+                try
+                {
+                    shell.OpenMod(folder);
+                    shell.Show(ShellPart.CardsKey);
+                    var editor = Assert.IsType<CardEditorView>(shell.Page);
+                    for (var k = 0; k < 20; k++)
+                    {
+                        editor.NewCard();
+                    }
+                    foreach (var show in new Action[] { editor.ShowMap, () => editor.Show(366) })
+                    {
+                        show();
+                        StoryBoardViewTests.Sync(window);
+                        var add = Assert.Single(editor.GetVisualDescendants().OfType<Button>(), b => b.IsEffectivelyVisible
+                            && b.GetVisualDescendants().OfType<TextBlock>().Any(t => (t.Text ?? "").Contains("New card", StringComparison.Ordinal)));
+                        var at = StoryBoardViewTests.CentreOf(window, add);
+                        Assert.InRange(at.X, 0, window.Bounds.Width);
+                        // nothing lies over it, and it is no part of the row that scrolls
+                        Assert.Null(add.FindAncestorOfType<ScrollViewer>());
+                        Assert.Contains(add, (window.InputHitTest(at) as Avalonia.Visual)!.GetSelfAndVisualAncestors());
+                    }
                 }
                 finally
                 {

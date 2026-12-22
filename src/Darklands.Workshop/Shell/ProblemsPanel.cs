@@ -187,6 +187,7 @@ internal sealed class ProblemsPanel : Border
             ShellPart.CardsKey => "Cards",
             ShellPart.StateKey => "Quests and state",
             ShellPart.RoadKey => ShellPart.RoadTitle,
+            ShellPart.CitiesKey => ShellPart.CitiesTitle,
             ShellPart.PicturesKey => "Pictures",
             ShellPart.SoundsKey => "Sounds",
             var key when key.StartsWith("new:", StringComparison.Ordinal) => "New " + (ShellPart.NewThings.FirstOrDefault(n => "new:" + n.Word == key).Words ?? key).ToLowerInvariant(),

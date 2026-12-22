@@ -22,14 +22,20 @@ public static class ModContents
     /// ModLimits.KindsOnDisk), the cards of its mod.json,
     /// and what those cards use (a picture of the mod: pictures; music or a sound: sound).
     /// </summary>
-    public static IReadOnlyList<string> Held(string folder, JsonElement root, IReadOnlyList<DataCardDefinition> cards)
+    /// <param name="cityStates">The mod's city states, whose menus may show a picture of the mod too.</param>
+    /// <param name="onTheMap">Whether the mod has a picture of its own on the travel map (a new place, an event's mark).</param>
+    public static IReadOnlyList<string> Held(string folder, JsonElement root, IReadOnlyList<DataCardDefinition> cards, IReadOnlyList<CityStateEntry> cityStates, bool onTheMap)
     {
         var held = new HashSet<string>(ModLimits.KindsOnDisk(folder), StringComparer.Ordinal);
         if (root.TryGetProperty("cards", out var list) && list.ValueKind == JsonValueKind.Array && list.GetArrayLength() > 0)
         {
             held.Add("cards");
         }
-        if (cards.Any(c => c.PictureFile is not null))
+        if (root.TryGetProperty("places", out var places) && places.ValueKind == JsonValueKind.Object && places.EnumerateObject().Any(p => p.Name != "//"))
+        {
+            held.Add("world");
+        }
+        if (onTheMap || cards.Any(c => c.PictureFile is not null) || cityStates.Any(s => s.Pictures.Count > 0))
         {
             held.Add("pictures");
         }
@@ -62,6 +68,11 @@ public static class ModContents
             foreach (var kind in held.Union(declared).Where(ModInfo.NotReadYet.Contains).Distinct())
             {
                 problems.Add($"{id}: this program does not read the kind \"{kind}\" yet (mod spec 4, reserved)");
+            }
+            // new places are written in mod.json; files of the world are not read yet
+            if (ModLimits.KindsOnDisk(folder).Contains("world"))
+            {
+                problems.Add($"{id}: this program does not read the files of a world/ folder yet (mod spec 4, reserved); new places go into \"places\" in mod.json");
             }
         }
         if (!ModLimits.IsOnDisk(folder))
@@ -96,7 +107,7 @@ public static class ModContents
         "text" => "text (text/)",
         "interface" => "interface files (interface/)",
         "rules" => "rules (rules.json)",
-        "world" => "world files (world/)",
+        "world" => "new places (\"places\" in mod.json)",
         _ => kind,
     };
 }

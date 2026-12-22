@@ -26,6 +26,9 @@ public enum EncounterTime
 /// <param name="NotAgainDays">Days after a meeting before it can be met again, or null: no limit.</param>
 public sealed record EncounterEntry(string Mod, int Card, IReadOnlySet<int> Terrains, EncounterTime When, int Weight, CardCondition? If, int? NotAgainDays)
 {
+    /// <summary>The card's number in the mod.json, by which the game remembers when it was met (<see cref="Card"/> is the one of this run).</summary>
+    public int LocalCard { get; init; } = Card;
+
     /// <summary>The largest weight: as many entries as the game's longest table (the road's 29) and its own again.</summary>
     public const int MaxWeight = 30;
 
@@ -69,7 +72,7 @@ public sealed class ModEncounters(IReadOnlyList<EncounterEntry> entries, CardCon
         {
             if (!entry.Terrains.Contains(terrain)
                 || entry.When == EncounterTime.Day && !day || entry.When == EncounterTime.Night && day
-                || entry.NotAgainDays is { } days && ModStates.Of(state, entry.Mod).EncountersMet.TryGetValue(entry.Card, out var met)
+                || entry.NotAgainDays is { } days && ModStates.Of(state, entry.Mod).EncountersMet.TryGetValue(entry.LocalCard, out var met)
                     && hour < met + days * Core.Time.GameDate.HoursPerDay
                 || entry.If is { } condition && !condition.Holds(context))
             {
@@ -111,7 +114,7 @@ public sealed class ModEncounters(IReadOnlyList<EncounterEntry> entries, CardCon
         }
         if (met.NotAgainDays is not null)
         {
-            ModStates.Of(context.State, met.Mod).EncountersMet[met.Card] = ModStates.HourNumber(context.State.Date);
+            ModStates.Of(context.State, met.Mod).EncountersMet[met.LocalCard] = ModStates.HourNumber(context.State.Date);
         }
         ModStates.SetEncounterUnderWay(context.State, true);
         return met;

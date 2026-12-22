@@ -257,6 +257,17 @@ public sealed class GoldenTraceTests
                     // the names the player typed with a pack (GitHub issue 20), added after the traces: left out while there are none
                     || value is Core.Characters.Character && property.Name is nameof(Core.Characters.Character.TypedName)
                         or nameof(Core.Characters.Character.TypedShortName) && got is null
+                    // the row a city is left to (a word of the city's own record, never written), read since the mods' quest details: always left out
+                    || value is Core.World.CityRecord && property.Name == nameof(Core.World.CityRecord.ExitY)
+                    // the mods' city states (release 1.3), added after the traces: left out while no mod declares one
+                    || value is GameState && property.Name == nameof(GameState.CityStates) && got is null
+                    || value is CardContext && property.Name == nameof(CardContext.CityMenu) && got is null
+                    // what a mod says of a place it adds (release 1.3, new places), added after the traces: left out while the mods add none
+                    || value is Core.World.Location && property.Name == nameof(Core.World.Location.ModPlace) && got is null
+                    || value is GameState && property.Name == nameof(GameState.GamePlaceCount) && got is Core.World.Location.GameCount
+                    // the items of a stack that are a mod's not played now (release 1.3), added after the traces: left out while there are none
+                    || value is Core.Characters.ItemStack && property.Name == nameof(Core.Characters.ItemStack.Absent) && got is null
+                    || value is Core.Items.StoredItem && property.Name == nameof(Core.Items.StoredItem.Absent) && got is null
                     // the switches set by hand (a Custom game, release 1.3 step L3), added after the traces: left out while there are none
                     || value is OriginalBehaviour { IsCustom: false } && property.Name is nameof(OriginalBehaviour.IsCustom)
                         or nameof(OriginalBehaviour.Title) or nameof(OriginalBehaviour.SetByHandIds))

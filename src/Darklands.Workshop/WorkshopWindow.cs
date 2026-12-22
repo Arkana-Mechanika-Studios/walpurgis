@@ -118,6 +118,22 @@ internal sealed class WorkshopWindow : Window
                 _editor.Save();
             }
             _settings.Save();
+            if (!_mayClose && _shell?.HasUnsavedChanges() == true)
+            {
+                // a mod's changes are asked about: the window stays (and holds up the system's shutdown, when that closes it) and
+                //   closes itself after the answer
+                e.Cancel = true;
+                if (WindowState == WindowState.Minimized)
+                {
+                    WindowState = WindowState.Normal;
+                }
+                Activate();
+                LeaveMod(() =>
+                {
+                    _mayClose = true;
+                    Close();
+                });
+            }
         };
     }
 
@@ -294,8 +310,8 @@ internal sealed class WorkshopWindow : Window
             Examples = Shell.ModCatalog.Examples(WorkshopApp.ExamplesFolder),
             NewMod = () => ShowShell(shell => _ = shell.AskNewMod()),
             OpenModFolder = () => ShowShell(shell => _ = shell.AskOpenMod()),
-            OpenMod = folder => ShowShell(shell => OpenModIn(shell, () => shell.OpenMod(folder))),
-            OpenExample = example => ShowShell(shell => OpenModIn(shell, () => shell.OpenMod(Shell.ModCatalog.CopyOfExample(example, RecordsPage.RecordsView.DefaultModsFolder)))),
+            OpenMod = folder => ShowShell(shell => shell.LeaveFor(() => shell.OpenMod(folder))),
+            OpenExample = example => ShowShell(shell => shell.LeaveFor(() => shell.OpenMod(Shell.ModCatalog.CopyOfExample(example, RecordsPage.RecordsView.DefaultModsFolder)))),
         };
         _startPacks = packs;
         _startPage = page;
@@ -405,22 +421,31 @@ internal sealed class WorkshopWindow : Window
         then?.Invoke(_shell);
     }
 
-    // a mod opened from the start page; a folder that cannot be read said in the shell's status bar
-    private static void OpenModIn(Shell.ModShell shell, Action open)
+    // the question about a mod's changes is answered: the window closes without asking again
+    private bool _mayClose;
+
+    // leaves the mod open, its changes asked about first in the shell (Shell.ModShell.Leaving), for something that replaces it
+    private void LeaveMod(Action then)
     {
-        try
+        if (_shell is { } shell && shell.HasUnsavedChanges())
         {
-            open();
+            ShowShell();
+            shell.Leaving(then);
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        else
         {
-            shell.Say(e.Message, WorkshopTheme.Bad);
+            then();
         }
     }
 
     // back to the start page (the shell's "…" menu): the window's bars again, the start page built anew (its recent mods)
     private void LeaveShell()
     {
+        if (_shell?.Project is { Dirty: true })
+        {
+            // left without saving: the changes go with the shell, which is made anew when it is next shown
+            _shell = null;
+        }
         _top.IsVisible = _bottom.IsVisible = true;
         _centre.Content = null;
         UpdateState();
@@ -705,9 +730,14 @@ internal sealed class WorkshopWindow : Window
 
     private void OnKey(object? sender, Avalonia.Input.KeyEventArgs e)
     {
-        // the mod shell has its own keys (it handles them first); the editor's and the start page's are not for it
-        if (ShellShown || e.Handled)
+        if (e.Handled)
         {
+            return;
+        }
+        // the mod shell has its own keys (it handles them first, or here when nothing has the keyboard); the editor's and the start page's are not for it
+        if (ShellShown)
+        {
+            _shell!.KeyFromWindow(e);
             return;
         }
         var ctrl = e.KeyModifiers.HasFlag(Avalonia.Input.KeyModifiers.Control);
@@ -834,19 +864,33 @@ internal sealed class WorkshopWindow : Window
     {
         if (await PickFolder("The folder of your Darklands (it holds DARKLAND.EXE)") is { } folder)
         {
-            if (Darklands.Platform.GameFolderSearch.GameFolderIn(folder, Darklands.Content.GameFiles.IsGameFolder) is { } game)
-            {
-                _game = _settings.GameFolder = game;
-                _settings.Save();
-                _status.Text = "Game folder: " + game;
-                SayOtherGameFolder();
-            }
-            else
-            {
-                _status.Text = $"{folder} holds no DARKLAND.EXE.";
-            }
-            UpdateState();
+            UseGameFolder(folder);
         }
+    }
+
+    /// <summary>The game folder chosen (the tests; the top bar's button): the mod open is left first, as it was read over the other game.</summary>
+    internal void UseGameFolder(string folder)
+    {
+        if (Darklands.Platform.GameFolderSearch.GameFolderIn(folder, Darklands.Content.GameFiles.IsGameFolder) is not { } game)
+        {
+            _status.Text = $"{folder} holds no DARKLAND.EXE.";
+            UpdateState();
+            return;
+        }
+        LeaveMod(() =>
+        {
+            if (_shell is not null)
+            {
+                LeaveShell();
+                // the shell reads one game folder: another is made over the new one when it is next shown
+                _shell = null;
+            }
+            _game = _settings.GameFolder = game;
+            _settings.Save();
+            _status.Text = "Game folder: " + game;
+            SayOtherGameFolder();
+            UpdateState();
+        });
     }
 
     private async Task OpenPack()
@@ -897,6 +941,16 @@ internal sealed class WorkshopWindow : Window
 
     private void Open(string folder)
     {
+        // a mod with changes not saved is asked about first; it is then left, and the pack takes the window
+        if (_shell?.HasUnsavedChanges() == true)
+        {
+            LeaveMod(() =>
+            {
+                LeaveShell();
+                Open(folder);
+            });
+            return;
+        }
         // the samples' shelf is read-only: a sample is never opened for editing, a pack is started from a copy of it instead
         if (WorkshopApp.IsSample(folder))
         {

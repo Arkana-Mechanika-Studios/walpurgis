@@ -39,7 +39,7 @@ internal sealed partial class CardEditorView
 
     /// <summary>The story map as the board draws it now (the boxes where the modder put them).</summary>
     internal StoryBoardLayout MapOf() =>
-        StoryMap.Of(_project.ModCardList, _project.Story, CardTitle, EditorLayout.Positions(_project.Layout, StoryMap.LayoutCard), ArrivalOf, MapPicture);
+        StoryMap.Of(_project.ModCardList, _project.Story, CardTitle, EditorLayout.Positions(_project.Layout, StoryMap.LayoutCard), ArrivalOf, MapPicture, SpotInWords, EventInWords);
 
     // the board of the map, a card with a problem marked
     private Control MapBoard()
@@ -90,7 +90,7 @@ internal sealed partial class CardEditorView
     private static Avalonia.Controls.Documents.Inline[] MapGuideWords() =>
     [
         new Avalonia.Controls.Documents.Run("The story map shows the whole mod.") { FontWeight = Avalonia.Media.FontWeight.SemiBold },
-        new Avalonia.Controls.Documents.Run(" Green boxes are the ways in (a line on a menu, the road); each other box is a card. An arrow shows where a way leads. Press "),
+        new Avalonia.Controls.Documents.Run(" Green boxes are the ways in (a line on a menu, the road, a spot on the map, a date); each other box is a card. An arrow shows where a way leads. Press "),
         new Avalonia.Controls.Documents.Run("Open") { FontWeight = Avalonia.Media.FontWeight.SemiBold },
         new Avalonia.Controls.Documents.Run(" on a card, or double-click it, to build its pages; the "),
         new Avalonia.Controls.Documents.Run("Story map") { FontWeight = Avalonia.Media.FontWeight.SemiBold },

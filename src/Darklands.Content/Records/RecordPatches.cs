@@ -47,11 +47,19 @@ public sealed record ModRecords(string ModId, string ModName, string ModVersion,
     /// </summary>
     public IReadOnlyList<NewPotion> NewPotions { get; init; } = [];
 
+    /// <summary>
+    /// The places the mod adds to the travel map (docs/MODS.md "New places"), in its file's order; none for most mods. They are no
+    /// record of the game's files, so <see cref="Kinds"/> does not name them: a saved game takes them from the mod itself, not from
+    /// what it was started with.
+    /// </summary>
+    public IReadOnlyList<Core.World.NewPlace> NewPlaces { get; init; } = [];
+
     /// <summary>Every item the mod adds, in their numbers' order: its new items, then its new potions as items.</summary>
     public IEnumerable<NewItem> ItemsAdded => NewItems.Concat(NewPotions.Select(p => p.AsItem));
 
     /// <summary>The mod changes or adds records (a mod with neither leaves the data layer as the files hold it).</summary>
-    public bool ChangesRecords => Patches.Count > 0 || NewItems.Count > 0 || NewEnemies.Count > 0 || NewSaints.Count > 0 || NewPotions.Count > 0;
+    public bool ChangesRecords => Patches.Count > 0 || NewItems.Count > 0 || NewEnemies.Count > 0 || NewSaints.Count > 0 || NewPotions.Count > 0
+        || NewPlaces.Count > 0;
 
     /// <summary>The kinds the mod changes or adds to, in the catalogue's order ("item", "city"): what a saved game's companion file records.</summary>
     public IReadOnlyList<string> Kinds => [.. RecordCatalogue.Kinds.Select(k => k.Word)

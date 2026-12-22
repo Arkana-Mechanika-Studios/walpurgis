@@ -20,6 +20,15 @@ internal static class WorkshopLinks
     /// <summary>The format's reference for a mod's encounters on the road, which the road page's help opens.</summary>
     public const string EncountersReference = Darklands.Platform.ProjectLinks.Repository + "/blob/master/docs/MODS.md#encounters";
 
+    /// <summary>The format's reference for a mod's spots on the travel map.</summary>
+    public const string MapEventsReference = Darklands.Platform.ProjectLinks.Repository + "/blob/master/docs/MODS.md#map-events";
+
+    /// <summary>The format's reference for a mod's cards that start by themselves on a date.</summary>
+    public const string EventsReference = Darklands.Platform.ProjectLinks.Repository + "/blob/master/docs/MODS.md#events-on-a-date";
+
+    /// <summary>The format's reference for the states a mod gives cities and villages.</summary>
+    public const string CityStatesReference = Darklands.Platform.ProjectLinks.Repository + "/blob/master/docs/MODS.md#city-states";
+
     /// <summary>The format's reference for a mod's lines on the game's menus (attachments).</summary>
     public const string LinesReference = Darklands.Platform.ProjectLinks.Repository + "/blob/master/docs/MODS.md#attachments";
 }

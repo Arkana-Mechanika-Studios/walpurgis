@@ -167,6 +167,11 @@ public sealed class OverlandTravel(GameState state, WorldMap map, Func<int, bool
         // BUG: the place entered is the first record by index inside the reach (R030+0x1471..0x14CA, no distance test), not the nearest: with
         // the shipped DARKLAND.LOC three places can never be entered by stepping, 149 Simmern (147 Geldern is taken), 197 Lauf (178 Rammelsburg,
         // four tiles off) and 297 Putten (127 Putten, two rows off).
+        // Not in the original: a place a mod adds is entered on its own square only, before the game's places are looked at; none without one
+        if (NewPlaceAt(column, row) is { } added)
+        {
+            return new StepResult(StepOutcome.Arrived, ArriveAt(added));
+        }
         if (Terrain.CanEnterPlace(terrain) && PlaceAt(column, row, terrain == Terrain.City ? 4 : 1) is { } place)
         {
             return new StepResult(StepOutcome.Arrived, ArriveAt(place));
@@ -180,6 +185,19 @@ public sealed class OverlandTravel(GameState state, WorldMap map, Func<int, bool
         if (Terrain.IsDeepWater(terrain))
         {
             return new StepResult(StepOutcome.Walked);
+        }
+        // Not in the original: the played mods' events at a spot on the map come before the game's dangers; null without them, and a certain
+        //   one draws nothing. The party stands where it met it, as at an encounter (below).
+        if (ModMapEvents is { } mapEvents)
+        {
+            // asked as if the party stood there already, so that an "if" on the place reads the nearest one to the spot, not to where it set out
+            var (before, at) = (state.MapPosition, state.CurrentLocation);
+            (state.MapPosition, state.CurrentLocation) = (new MapPosition(column, row), near);
+            if (mapEvents.At(column, row) is { } mapEvent)
+            {
+                return new StepResult(StepOutcome.Encounter, mapEvent.Card);
+            }
+            (state.MapPosition, state.CurrentLocation) = (before, at);
         }
         // C: the danger counter DS:E488 rises with probability 10/500 per step while it is below 10: roll-below(500) <= 9 is drawn only then.
         if (_dangerCounter < 10 && state.Random.Below(500) <= 9)
@@ -225,14 +243,15 @@ public sealed class OverlandTravel(GameState state, WorldMap map, Func<int, bool
     private int ArriveAt(int place)
     {
         state.CurrentLocation = place;
-        return place >= 0 ? state.Locations[place].ArrivalCard : 0;
+        // Not in the original: a city state's own arrival card (null without a mod that declares one)
+        return place >= 0 ? state.CityStates?.ArrivalCard(place) ?? state.Locations[place].ArrivalCard : 0;
     }
 
     /// <summary>The first place (in table order) whose position is within reach of the cell.</summary>
     // orig: the first loop of R030+0x1300 over locations 0..413: x in [col - r, col + r + 1], y in [row - r, row + r + 1] and menu != 0x62; returns location-now = i
     private int? PlaceAt(int column, int row, int reach)
     {
-        for (var i = 0; i < state.Locations.Count; i++)
+        for (var i = 0; i < state.GamePlaceCount; i++)
         {
             var p = state.Locations[i];
             if (p.X >= column - reach && p.X <= column + reach + 1 && p.Y >= row - reach && p.Y <= row + reach + 1 &&
@@ -244,15 +263,31 @@ public sealed class OverlandTravel(GameState state, WorldMap map, Func<int, bool
         return null;
     }
 
-    /// <summary>The closest place whose notice range covers the party, or -1.</summary>
+    /// <summary>The open place of a played mod (docs/MODS.md "New places") that stands on this square, or null. It draws nothing.</summary>
+    // Not in the original: the 1.3 mods' new places.
+    private int? NewPlaceAt(int column, int row)
+    {
+        for (var i = state.GamePlaceCount; i < state.Locations.Count; i++)
+        {
+            var p = state.Locations[i];
+            if (p.X == column && p.Y == row && p.ArrivalCard != CardDispatcher.EndOfCards)
+            {
+                return i;
+            }
+        }
+        return null;
+    }
+
+    /// <summary>The closest place whose notice range covers the party, or -1. Not in the original: <paramref name="quietly"/> only looks (no message, no cue).</summary>
     // orig: the second loop of R030+0x1300 (range test, distance dy <= dx ? dy / 2 + dx : dx / 2 + dy, a place counts only when strictly closer than the best so far, which starts at 100)
     // C: "(-1 - NoticeRange) / 2 + a > x" and "(NoticeRange + 1) / 2 + a <= x", with a = DS:286A + col = column + 1, are the bounds below; int division truncates towards zero, the same for the non-negative ranges of the data.
     // C: the map message fires inside the loop, every time a place closer than the best so far turns up that is not the one already found: a message can be shown for a place that a later, closer one then replaces.
-    private int NearestNoticedPlace(int column, int row)
+    private int NearestNoticedPlace(int column, int row, bool quietly = false)
     {
         var best = -1;
         var bestDistance = 100;
-        for (var i = 0; i < state.Locations.Count; i++)
+        // the game's own alone: a mod's new place is never the place an encounter is near to, whose event is looked up, or whose name a card says
+        for (var i = 0; i < state.GamePlaceCount; i++)
         {
             var p = state.Locations[i];
             var noticeRange = p.NoticeRange;
@@ -265,7 +300,7 @@ public sealed class OverlandTravel(GameState state, WorldMap map, Func<int, bool
             var distance = dy <= dx ? dx + dy / 2 : dy + dx / 2;
             if (distance < bestDistance)
             {
-                if (best != i && state.Events.ValueAt(NoticeMessageEvent, i) is var message and not 0)
+                if (!quietly && best != i && state.Events.ValueAt(NoticeMessageEvent, i) is var message and not 0)
                 {
                     state.Events.Remove(NoticeMessageEvent, -1, i, -1, -1);
                     MapMessage?.Invoke(message);
@@ -275,7 +310,7 @@ public sealed class OverlandTravel(GameState state, WorldMap map, Func<int, bool
             }
         }
         // C: found != -1 && locations[found]->icon == 15 -> thunk 09C0:18F1(0x18), on every step while such a place is the nearest one noticed.
-        if (best != -1 && state.Locations[best].Icon == CueIcon)
+        if (!quietly && best != -1 && state.Locations[best].Icon == CueIcon)
         {
             PlayCue?.Invoke(NoticeCue);
         }
@@ -340,6 +375,36 @@ public sealed class OverlandTravel(GameState state, WorldMap map, Func<int, bool
     /// </summary>
     // Not in the original: the 1.3 mods' encounters.
     public Mods.ModEncounters? ModEncounters { get; set; }
+
+    /// <summary>The played mods' events at spots on the map (docs/MODS.md "Map events"), or null: without them a step asks and draws nothing more.</summary>
+    // Not in the original: the mods' map events.
+    public Mods.ModMapEvents? ModMapEvents { get; set; }
+
+    /// <summary>The played mods' events on a date (docs/MODS.md "Events on a date"), or null: without them the map asks nothing more.</summary>
+    // Not in the original: the mods' events on a date.
+    public Mods.ModEvents? ModEvents { get; set; }
+
+    /// <summary>
+    /// After the party walked a step, rested or camped at map pixel (x, y) and nothing else came up: the card of a mod's event on a date that
+    /// starts now, or null. The party then stands where it is, as at an encounter; on deep water the event waits for the shore.
+    /// </summary>
+    // Not in the original: the mods' events on a date. Outside Step, so that a step's own draws and messages are the original's.
+    public int? DueEvent(int x, int y)
+    {
+        if (ModEvents is not { AnyForTheRoad: true } events || Terrain.IsDeepWater(PartyTerrain))
+        {
+            return null;
+        }
+        var (column, row) = WorldMap.CellAt(x, y);
+        var (before, at) = (state.MapPosition, state.CurrentLocation);
+        (state.MapPosition, state.CurrentLocation) = (new MapPosition(column, row), NearestNoticedPlace(column, row, quietly: true));
+        if (events.OnTheRoad() is { } card)
+        {
+            return card;
+        }
+        (state.MapPosition, state.CurrentLocation) = (before, at);
+        return null;
+    }
 
     /// <summary>
     /// How many entries the game's table for <paramref name="terrain"/> has (the n of its roll in <see cref="TerrainEncounter"/>), or 0

@@ -239,6 +239,25 @@ public static class MapIcons
     /// <summary>The owner of the map's background colour (behind transparent pixels); not a picture, nothing replaces it.</summary>
     public const string Background = "map:background";
 
+    /// <summary>The mark of a mod's event on the map (docs/MODS.md "Map events"): the program's own small picture, on no sheet of the game's.</summary>
+    public const string EventMark = "map:event";
+
+    // the names of the mods' own pictures on the map: at the original's cells, and at a pack's bigger ones (another size, so another name)
+    private const string OwnPrefix = "map:mod:", OwnBiggerPrefix = "map-cell:mod:";
+
+    /// <summary>
+    /// The name a mod's own picture (<paramref name="picture"/>: <c>mod:&lt;id&gt;/&lt;file&gt;</c>) has on the map: not the file's own, which a card
+    /// showing the same file draws at another size.
+    /// </summary>
+    public static string Own(string picture, bool biggerCells) => (biggerCells ? OwnBiggerPrefix : OwnPrefix)[..^4] + picture;
+
+    /// <summary>
+    /// Whether the <see cref="ScreenOwners"/> id is a mod's own picture on the map: one of the map's pictures when a pack's map layer is drawn
+    /// (<see cref="IsMapOwner"/>), but no reason to draw one.
+    /// </summary>
+    public static bool IsOwn(int owner) => owner != 0 && ScreenOwners.NameOf(owner) is { } name
+        && (name.StartsWith(OwnPrefix, StringComparison.Ordinal) || name.StartsWith(OwnBiggerPrefix, StringComparison.Ordinal));
+
     /// <summary>The icon of terrain code <paramref name="code"/> (1..31) with neighbour mask <paramref name="mask"/> (0..15).</summary>
     public static string Tile(int code, int mask) => code < 16 ? Cut(FirstSheet, code, mask) : Cut(SecondSheet, code - 16, mask);
 
@@ -268,7 +287,7 @@ public static class MapIcons
             if (!Known.TryGetValue(owner, out var known))
             {
                 var name = ScreenOwners.NameOf(owner) ?? "";
-                known = name == Background || name.StartsWith(FirstSheet + "#", StringComparison.Ordinal)
+                known = name is Background or EventMark || IsOwn(owner) || name.StartsWith(FirstSheet + "#", StringComparison.Ordinal)
                     || name.StartsWith(SecondSheet + "#", StringComparison.Ordinal) || name.StartsWith(PartySheet + "#", StringComparison.Ordinal);
                 Known[owner] = known;
             }

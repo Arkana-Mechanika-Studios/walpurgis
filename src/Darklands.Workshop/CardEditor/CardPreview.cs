@@ -15,7 +15,7 @@ namespace Darklands.Workshop.CardEditor;
 /// editor knows is shown as an example (<see cref="CardWords.Variables"/>), so the lines break as they will in a game.
 /// </summary>
 // Not in the original: the Workshop's card editor.
-internal sealed class CardPreview(string gameFolder)
+internal sealed partial class CardPreview(string gameFolder)
 {
     private CardRenderer? _renderer;
     private Palette256? _shared;
@@ -23,9 +23,10 @@ internal sealed class CardPreview(string gameFolder)
 
     /// <summary>
     /// The page drawn (null when it cannot be: the reason in <c>Words</c>), and what the picture shows in words. Never throws for a
-    /// card the game cannot read yet: that is the reason.
+    /// card the game cannot read yet: that is the reason. <paramref name="quests"/>: the mod's quests, whose own $-words have examples too.
     /// </summary>
-    public (ArgbImage? Image, string Words) Draw(string folder, string id, JsonObject? manifest, IReadOnlyList<JsonObject> cards, int number, string pageId)
+    public (ArgbImage? Image, string Words) Draw(string folder, string id, JsonObject? manifest, IReadOnlyList<JsonObject> cards, int number, string pageId,
+        IReadOnlyList<QuestName>? quests = null)
     {
         if (Renderer() is not { } renderer)
         {
@@ -34,7 +35,7 @@ internal sealed class CardPreview(string gameFolder)
         try
         {
             // the cards as the game reads them, the page's $-words put as their examples
-            var shown = cards.Select(c => ModCard.Of(c).Number == number ? WithExamples(c, pageId) : c.DeepClone()).ToList();
+            var shown = cards.Select(c => ModCard.Of(c).Number == number ? WithExamples(c, pageId, quests) : c.DeepClone()).ToList();
             var root = manifest is null ? new JsonObject { ["spec"] = 1, ["id"] = id, ["name"] = id, ["version"] = "1.0.0", ["engine"] = "*" } : (JsonObject)manifest.DeepClone();
             root["cards"] = new JsonArray([.. shown]);
             var mod = ModFolder.Parse(folder, id, root.ToJsonString());
@@ -62,6 +63,28 @@ internal sealed class CardPreview(string gameFolder)
         catch (Exception e) when (e is IOException or InvalidDataException or PicDecodeException or ArgumentException or InvalidOperationException)
         {
             return (null, "The preview cannot be drawn: " + e.Message);
+        }
+    }
+
+    /// <summary>
+    /// A menu of the game as the player sees it (<paramref name="face"/>), with the mod's line <paramref name="line"/> at the end, drawn
+    /// from the player's own files (null without them), and what the picture shows in words. Never throws. <paramref name="quests"/>: the mod's
+    /// quests, whose own $-words the line may hold.
+    /// </summary>
+    public (ArgbImage? Image, string Words) DrawMenu(MenuFace face, string line, IReadOnlyList<QuestName>? quests = null)
+    {
+        if (Renderer() is not { } renderer)
+        {
+            return (null, "No game folder: the menu is drawn from your game's own files.");
+        }
+        try
+        {
+            return (renderer.Menu(face.Picture, face.File, face.Block, CardWords.WithExamples(line, quests), text => CardWords.WithExamples(text), out var pages),
+                pages ? "Your line is the last. The menu is longer than the card, so the player reads it in pages; this is the last." : "Your line is the last. A choice the party cannot take now is left out or greyed in the game.");
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException or PicDecodeException or ArgumentException or InvalidOperationException)
+        {
+            return (null, "The menu cannot be drawn: " + e.Message);
         }
     }
 
@@ -96,14 +119,17 @@ internal sealed class CardPreview(string gameFolder)
     /// <summary>One of the game's pictures, by its number or its file name (as mod.json writes it), scaled to <paramref name="width"/>.</summary>
     public ArgbImage? GamePicture(JsonNode? picture, int width)
     {
-        var name = picture switch
-        {
-            JsonValue v when v.TryGetValue<int>(out var n) => n >= 0 && n < Darklands.Cards.PictureNames.All.Length ? Darklands.Cards.PictureNames.All[n] : null,
-            JsonValue v when v.TryGetValue<string>(out var s) => s,
-            _ => null,
-        };
+        var name = GamePictureName(picture);
         return name is null ? null : Renderer()?.Picture320(name, width);
     }
+
+    // the file name of one of the game's pictures, written as its number or its name; null for anything else
+    private static string? GamePictureName(JsonNode? picture) => picture switch
+    {
+        JsonValue v when v.TryGetValue<int>(out var n) => n >= 0 && n < Darklands.Cards.PictureNames.All.Length ? Darklands.Cards.PictureNames.All[n] : null,
+        JsonValue v when v.TryGetValue<string>(out var s) => s,
+        _ => null,
+    };
 
     /// <summary>A picture file of the mod (and its hand-made small version, if any) made 320x200 as the game makes it, scaled; null if unreadable.</summary>
     public ArgbImage? OwnPictureFile(string path, string? smallPath, int width)
@@ -170,20 +196,20 @@ internal sealed class CardPreview(string gameFolder)
     }
 
     // the card with the page's text and option lines' $-words put as their examples
-    private static JsonObject WithExamples(JsonObject card, string pageId)
+    private static JsonObject WithExamples(JsonObject card, string pageId, IReadOnlyList<QuestName>? quests)
     {
         var copy = (JsonObject)card.DeepClone();
         foreach (var page in (copy["pages"] as JsonArray ?? []).OfType<JsonObject>().Where(p => CardWords.Plain(p["id"]) == pageId))
         {
             if (page["text"] is JsonValue t && t.TryGetValue<string>(out var text))
             {
-                page["text"] = CardWords.WithExamples(text);
+                page["text"] = CardWords.WithExamples(text, quests);
             }
             foreach (var option in (page["options"] as JsonArray ?? []).OfType<JsonObject>())
             {
                 if (option["text"] is JsonValue o && o.TryGetValue<string>(out var line))
                 {
-                    option["text"] = CardWords.WithExamples(line);
+                    option["text"] = CardWords.WithExamples(line, quests);
                 }
             }
         }

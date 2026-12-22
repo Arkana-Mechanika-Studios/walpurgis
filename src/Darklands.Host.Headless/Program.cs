@@ -696,10 +696,10 @@ if (modSteps.Count > 0)
     }
     // the mods' own card pictures as large as they were made (display.modPictures "full", the default): the HD shots (shot:<name>
     //   writes <name>.hd.png) lay them over the 320x200 picture the game makes, under a picture pack's
-    if (resolved.ModPictures == Darklands.Platform.ModPictureMode.Full && game.Ui.ModPictures.All.Count > 0)
+    if (resolved.ModPictures == Darklands.Platform.ModPictureMode.Full && game.Ui.FullModPictures.Count > 0)
     {
         ScriptedHost.HdRenderer = new HdRenderer((ScriptedHost.HdRenderer?.Pack ?? HdPack.Empty)
-            .WithLayer(game.Ui.ModPictures.All.Values.Select(p => (p.Name, p.Path))));
+            .WithLayer(game.Ui.FullModPictures));
         ScriptedHost.HdScale = hdScaleStep is null ? 4 : int.Parse(hdScaleStep, System.Globalization.CultureInfo.InvariantCulture);
     }
 }

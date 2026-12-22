@@ -24,9 +24,11 @@ reason, when the page has nothing to try. Each page also has its own buttons.
 |---|---|---|
 | **Story map** | **Try the card** (a list of your cards) | the card chosen, at its first page. |
 | A card's storyboard | **Try this card**; **Try from this page…** | the card at the page open (the first page when none), see below. |
-| A card's way in | the **▶** at the end of a line or encounter | the game at that place: the city's gate, or the road. |
-| **Story › On the road, at gates** | **Try it, by day / by night** | a line at its place in the city chosen in the **Try in** box, an encounter as if met near the city in **Try near**. |
+| A card's way in | the **▶** at the end of a line, an encounter, a spot or a date | the game at that place: the city's gate, the road, or the travel map a few steps beside the spot; for a date, on that day, with the card due. |
+| **Story › On the road, at gates** | **Try it, by day / by night** | a line at its place in the city chosen in the **Try in** box, an encounter as if met near the city in **Try near**, a spot on the map from a few steps beside it, a date on its day. |
 | **Story › Quests and state** | **Play the card** | one of your cards, with a quest at the status you set and the values you typed. |
+| **Story › City states** | **Try this menu**; **Try arriving there** | the menu shown, in the city chosen, with the state on; or the travel map beside that city. |
+| **Places** | **Start a few steps beside it** | the travel map near the place, by day; when its condition asks for simple values or quests, they are set so that it is there. |
 | **Items** | **Carry it to the …** | the shop that sells the item, the city's gate, or one of your cards, with a member carrying the item. |
 | **Items** (page foot) | **Load a saved game without the mod** and **…with the mod** | the game's load screen on the Try's saved games, so you see the stand-in without your mod and the item with it. |
 | **Saints** | **Pray at the church** | a city's church, the first member knowing the saint and praying to it. |
@@ -41,7 +43,8 @@ page …*:
 
 * the **city** (the place the `$`-words such as `$PlaceName` show) and where the party **came from** (the city gate, the road);
 * **by day** or **by night**;
-* the mod's **values** and **quests**, set to whatever you choose, as if earlier cards had run;
+* the mod's **values** and **quests**, set to whatever you choose, as if earlier cards had run; for a quest that
+  leads somewhere, also the place it **leads to** (choose the place the game starts in to try the arrival; for a spot on the map, the one where the party stands);
 * **The first member also carries and knows**: **Give** an item and **Teach** a saint, from the searchable lists;
 * **Play from page "…"**.
 
@@ -54,7 +57,8 @@ they would have done.
 
 Trying a page is fast. Also try the whole way at least once, as a player: start from the way in. Use the **▶** at the end of a
 line on **Where the player finds it** (it starts the game at the city gate), look for your line in the gate's menu, choose it,
-and read the card from its first page. For an encounter, the **▶** starts the game as if just met on the road.
+and read the card from its first page. For an encounter, the **▶** starts the game as if just met on the road; for a spot on
+the map, walk the last steps to it yourself.
 
 ## What you cannot do in a Try
 

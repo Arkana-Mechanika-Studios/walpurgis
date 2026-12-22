@@ -3,7 +3,24 @@ using Darklands.Core.World;
 namespace Darklands.Core.Items;
 
 /// <summary>One entry of an item store: an item code, its quality and how many (a byte, as in the original).</summary>
-public sealed record StoredItem(int Code, int Quality, int Count);
+public sealed record StoredItem(int Code, int Quality, int Count)
+{
+    private readonly int _count = Count;
+
+    /// <summary>How many items the entry holds.</summary>
+    public int Count
+    {
+        get => _count;
+        init
+        {
+            Absent = AbsentItems.After(Absent, _count, value);
+            _count = value;
+        }
+    }
+
+    /// <summary>Those of its items that are a mod's, whose mod is not played now; null for none (not in the original: no rule reads it).</summary>
+    public AbsentItems? Absent { get; init; }
+}
 
 /// <summary>
 /// The items the party has left at places: the game's CACHE.TMP, kept as its bytes. Byte 0 is
@@ -22,6 +39,10 @@ public sealed class ItemStores
 
     private List<byte> _file = [.. EmptyFile()];
 
+    // Not in the original: the entries (by their offset in the file) that hold items of a mod not played now, which the file's bytes cannot
+    //   say. They follow the entries through every rewrite; empty in a game without mods.
+    private Dictionary<int, AbsentItems> _absent = [];
+
     /// <summary>CACHE.TMP as saved-game-read writes it before a saved game's tail replaces it: 0x63, no store, 0x62 zero offsets.</summary>
     public static byte[] EmptyFile()
     {
@@ -34,7 +55,30 @@ public sealed class ItemStores
     public byte[] File => [.. _file];
 
     /// <summary>Replaces the file by a saved game's tail (the loader copies it byte for byte).</summary>
-    public void Load(ReadOnlySpan<byte> file) => _file = [.. file];
+    public void Load(ReadOnlySpan<byte> file)
+    {
+        _file = [.. file];
+        _absent = [];
+    }
+
+    /// <summary>
+    /// Says that entry <paramref name="entry"/> of store <paramref name="handle"/> holds <paramref name="items"/> of a mod not played now
+    /// (null: none). Not in the original; a saved game's companion file remembers them.
+    /// </summary>
+    public void SetAbsent(int handle, int entry, AbsentItems? items)
+    {
+        if (Read(handle) is { } store && entry >= 0 && entry < store.Count)
+        {
+            var at = EntryAt(_file, handle, entry);
+            _absent.Remove(at);
+            if (items is not null)
+            {
+                _absent[at] = items with { Count = Math.Min(items.Count, store[entry].Count) };
+            }
+        }
+    }
+
+    private static int EntryAt(IReadOnlyList<byte> file, int handle, int entry) => (file[handle * 2] | file[handle * 2 + 1] << 8) + 1 + 4 * entry;
 
     /// <summary>The stores by handle − 1, each read as <see cref="Open"/> reads it.</summary>
     public IReadOnlyList<IReadOnlyList<StoredItem>> All =>
@@ -238,6 +282,7 @@ public sealed class ItemStores
         var table = LayoutTable(stores);
         var fits = table == CompactTableSize;
         _file = [.. new byte[table]];
+        _absent = [];
         _file[0] = (byte)(fits ? CompactTableSize - 2 : table / 2);
         _file[1] = (byte)stores.Count;
         var at = table;
@@ -284,6 +329,8 @@ public sealed class ItemStores
     private void Rewrite(int handle, IReadOnlyList<StoredItem> items)
     {
         var buf = _file.ToArray();
+        var absent = _absent;
+        _absent = [];
         int n = buf.Length > 0 ? buf[0] : 0;
         int ncache = buf.Length > 1 ? buf[1] : 0;
         int? p = buf.Length > 2 ? (ushort)(sbyte)buf[2] : null;
@@ -310,13 +357,17 @@ public sealed class ItemStores
                 var size = 1 + (buf[q] << 2);
                 for (var b = 0; b < size; b++)
                 {
+                    if (absent.TryGetValue(q + b, out var kept))
+                    {
+                        _absent[at] = kept;
+                    }
                     Put(at++, buf[q + b]);
                 }
                 p = (ushort)(q + size);
             }
             else
             {
-                WriteStore(ref at, ReadFrom(buf, i + 1) ?? []);
+                WriteStore(ref at, ReadFrom(buf, i + 1, absent) ?? []);
                 p = null;
             }
         }
@@ -327,6 +378,11 @@ public sealed class ItemStores
         Put(at++, (byte)items.Count);
         foreach (var item in items)
         {
+            _absent.Remove(at);
+            if (item.Absent is { } absent)
+            {
+                _absent[at] = absent;
+            }
             Put(at++, (byte)item.Code);
             Put(at++, (byte)(item.Code >> 8));
             Put(at++, (byte)item.Quality);
@@ -344,9 +400,9 @@ public sealed class ItemStores
         _file[at] = value;
     }
 
-    private List<StoredItem>? Read(int handle) => ReadFrom([.. _file], handle);
+    private List<StoredItem>? Read(int handle) => ReadFrom([.. _file], handle, _absent);
 
-    private static List<StoredItem>? ReadFrom(byte[] file, int handle)
+    private static List<StoredItem>? ReadFrom(byte[] file, int handle, Dictionary<int, AbsentItems> absent)
     {
         var slot = (ushort)(handle * 2);
         if (slot + 1 >= file.Length)
@@ -362,7 +418,7 @@ public sealed class ItemStores
         for (var i = 0; i < file[at]; i++)
         {
             var e = at + 1 + 4 * i;
-            items.Add(new StoredItem(file[e] | file[e + 1] << 8, file[e + 2], file[e + 3]));
+            items.Add(new StoredItem(file[e] | file[e + 1] << 8, file[e + 2], file[e + 3]) { Absent = absent.GetValueOrDefault(e) });
         }
         return items;
     }

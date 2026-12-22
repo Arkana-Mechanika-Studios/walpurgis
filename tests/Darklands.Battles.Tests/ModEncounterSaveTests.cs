@@ -46,6 +46,16 @@ public sealed class ModEncounterSaveTests
             state.PreviousCard = previous;
             ModStates.SetEncounterUnderWay(state, underWay);
             ModStates.Of(state, "wayside-shrine").EncountersMet[368] = 123456;
+            // a map event met and not left yet, one whose chance failed this time, one met long ago (docs/MODS.md "Map events")
+            var events = new Dictionary<string, MapEventMemory> { ["hermit"] = new(123450, true), ["wolf"] = new(null, true), ["well"] = new(1000, false) };
+            foreach (var (id, memory) in events)
+            {
+                ModStates.Of(state, "wayside-shrine").MapEvents[id] = memory;
+            }
+            // its events on a date, and the menu one of them came before (docs/MODS.md "Events on a date")
+            var dated = ModStates.Of(state, "wayside-shrine").Events;
+            (dated.Since["fair"], dated.Shown["fair"], dated.Due["thieves"]) = (100, 200, 300);
+            ModStates.SetInterrupted(state, underWay ? null : new InterruptedMenu(0x12, 6));
             var name = new SaveFolder(folder) { Mods = mods }.Save(state, "on the shrine", true, true);
             // the .SAV names only game cards: the mod's card as its savesAs, the card before as it was
             var sav = File.ReadAllBytes(Path.Combine(folder, name));
@@ -57,6 +67,20 @@ public sealed class ModEncounterSaveTests
             Assert.Equal((card, previous), (back.CurrentCard, back.PreviousCard));
             Assert.Equal(underWay, ModStates.EncounterUnderWay(back));
             Assert.Equal(123456, ModStates.Of(back, "wayside-shrine").EncountersMet[368]);
+            Assert.Equal(events, ModStates.Of(back, "wayside-shrine").MapEvents);
+            void Remembers(ModEventMemory memory) => Assert.Equal((100, 200, 300), (memory.Since["fair"], memory.Shown["fair"], memory.Due["thieves"]));
+            Remembers(ModStates.Of(back, "wayside-shrine").Events);
+            Assert.Equal(ModStates.Interrupted(state), ModStates.Interrupted(back));
+
+            // loaded without the mod the game goes on from its own card; what the events remember is kept, and comes back with the mod
+            var without = new SaveFolder(folder);
+            var plain = without.Load(name, game.World).State;
+            Assert.Equal(savedAs, plain.CurrentCard);
+            Assert.Null(ModStates.Interrupted(plain));
+            var again = without.Save(plain, "without the mod", true, true);
+            var returned = new SaveFolder(folder) { Mods = mods }.Load(again, layer.World).State;
+            Assert.Equal(events, ModStates.Of(returned, "wayside-shrine").MapEvents);
+            Remembers(ModStates.Of(returned, "wayside-shrine").Events);
         }
     }
 

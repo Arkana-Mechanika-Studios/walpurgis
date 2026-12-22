@@ -65,15 +65,21 @@ public static class PlaceRules
             var map = Map(game);
             var (x, y) = ((int)value("x"), (int)value("y"));
             var field = changed.Contains("x") ? "x" : "y";
-            if (x < 1 || y < 1 || x >= map.Width - 1 || y >= map.Height - 1)
+            if (SquareProblem(map, x, y) is { } problem)
             {
-                yield return (field, $"the square ({x}, {y}) is at or past the map's edge: a place stands at columns 1 to {map.Width - 2}, rows 1 to {map.Height - 2}");
-            }
-            else if (Unfit(map.ReadTile(x, y)) is { } why)
-            {
-                yield return (field, $"the square ({x}, {y}) is {why}: a place stands on land");
+                yield return (field, $"the square ({x}, {y}) is {problem}");
             }
         }
+    }
+
+    /// <summary>Why no place may stand at square (<paramref name="x"/>, <paramref name="y"/>) of <paramref name="map"/>, in words that follow "the square is", or null.</summary>
+    public static string? SquareProblem(WorldMapData map, int x, int y)
+    {
+        if (x < 1 || y < 1 || x >= map.Width - 1 || y >= map.Height - 1)
+        {
+            return $"at or past the map's edge: a place stands at columns 1 to {map.Width - 2}, rows 1 to {map.Height - 2}";
+        }
+        return Unfit(map.ReadTile(x, y)) is { } why ? $"{why}: a place stands on land" : null;
     }
 
     /// <summary>

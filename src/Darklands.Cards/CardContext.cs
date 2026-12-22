@@ -61,11 +61,25 @@ public sealed partial class CardContext(GameState state, WorldData world, ICardS
     public int Next { get; set; }
 
     /// <summary>
-    /// The played mods' lines for a game card's menu (release 1.3 V8): given the card's number, the lines that apply now (at most 3),
+    /// The played mods' lines for a game card's menu (release 1.3 V8): given the card's number, the lines that apply now (as many as there are),
     /// or null. Null with no mod: no menu asks, and every card is drawn and chosen as in the original.
     /// </summary>
     // Not in the original: the 1.3 mods' ways in (docs/MODS.md "Attachments"). DarklandsGame sets it from the mods.
     public Func<int, IReadOnlyList<AttachedLine>?>? Attachments { get; set; }
+
+    /// <summary>
+    /// Asked between two rounds of a card's menu: the card a mod's event on a date starts now, given the menu's card number, or null. Null
+    /// itself with no such mod: no menu asks.
+    /// </summary>
+    // Not in the original: the mods' events on a date (docs/MODS.md "Events on a date"). DarklandsGame sets it from the mods.
+    public Func<int, int?>? DueEvent { get; set; }
+
+    /// <summary>
+    /// The picture and the words a city state gives the menu being drawn (set by <see cref="CardMenu.Run"/> around the screen's choice), or
+    /// null: the game's.
+    /// </summary>
+    // Not in the original: the 1.3 mods' city states (docs/MODS.md "City states").
+    public Darklands.Core.World.CityMenu? CityMenu { get; set; }
 
     /// <summary>The mods' lines of the menu being drawn (set by <see cref="CardMenu.Run"/> around the screen's choice; else null).</summary>
     public IReadOnlyList<AttachedLine>? AttachedLines { get; set; }

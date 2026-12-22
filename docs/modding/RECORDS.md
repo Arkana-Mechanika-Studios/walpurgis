@@ -60,9 +60,10 @@ value each one gets:
 * **Some fields must agree.** A formula's ingredients end at its first empty slot, so a mod may not leave a gap, and a
   formula keeps at least one ingredient; a saint's least Divine Favor may not be above its most. The check takes the
   record as the mod leaves it: the game's values with the mod's changes.
-* **New items only.** An id must be one of the game's own records, except a mod's new item in `records/items.json`: an
+* **New items only.** In these files an id must be one of the game's own records, except a mod's new item in `records/items.json`: an
   id of the mod's own (`wayside-shrine:pilgrim-badge`) with a kind, which sets its type and kinds, and for a weapon or armour
-  its own fighting numbers ([MODS.md](../MODS.md#new-items)). A mod cannot add a city, a place or any other record.
+  its own fighting numbers ([MODS.md](../MODS.md#new-items)). New places are written in `mod.json`
+  ([MODS.md](../MODS.md#new-places)); a mod cannot add a city.
 * **Two mods setting the same field** conflict (since 1.3, mod spec §6.2, D4): the later one is not played, unless it names
   the earlier in its `loadAfter` or `requires`; then its value wins, and the game's log says which mod's value was replaced.
 * **The check.** When the game starts with a mod, it checks the files first. A mistake (an unknown field, a value out of
@@ -162,8 +163,8 @@ The check also warns, without refusing: when such a card saves as another card t
 game enters the first place by number within a square of the party, so two places that close share their arrivals.
 
 No place is found by its position in the game's code: its events find places by their records (their icon, their
-distance), so a moved village is found where it stands. A mod cannot add a place: the game and its saved games hold
-exactly 414.
+distance), so a moved village is found where it stands. This page changes the game's own
+414 places. A mod's **new** places are written in `mod.json` ([MODS.md](../MODS.md#new-places)); the saved game still holds exactly 414.
 
 ## Formulae
 

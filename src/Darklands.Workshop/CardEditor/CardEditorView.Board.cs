@@ -38,7 +38,7 @@ internal sealed partial class CardEditorView : IBoardActions
 
     /// <summary>The storyboard of <paramref name="card"/> as the board draws it now (the boxes where the modder put them).</summary>
     internal StoryBoardLayout BoardOf(ModCard card) =>
-        StoryBoard.Of(card, OwnCards(), CardTitle, EditorLayout.Positions(_project.Layout, card.Number), _project.NameOf, ArrivalOf(card));
+        StoryBoard.Of(card, OwnCards(), CardTitle, EditorLayout.Positions(_project.Layout, card.Number), _project.NameOf, ArrivalOf(card), _names.Quests);
 
     // the mod's card numbers
     private List<int> OwnCards() => [.. _project.ModCardList.Select(c => c.Number)];
@@ -47,8 +47,8 @@ internal sealed partial class CardEditorView : IBoardActions
     private string? CardTitle(int number) => _project.ModCardOf(number)?.Display(40);
 
     /// <summary>
-    /// Where the card is reached from, for the Start marker and the "back" pills: the place of its first line on a menu, or the road
-    /// for an encounter; null when no line or encounter leads to it (the party then comes from another card, or nowhere yet).
+    /// Where the card is reached from, for the Start marker and the "back" pills: the place of its first line on a menu, or the map
+    /// for an encounter or a spot; null when none of them leads to it (the party then comes from another card, or nowhere yet).
     /// </summary>
     internal Arrival? ArrivalOf(ModCard card)
     {
@@ -58,7 +58,9 @@ internal sealed partial class CardEditorView : IBoardActions
             var place = CardWords.WayWords(at);
             return new Arrival("from " + place, place);
         }
-        return StoryWays.Encounters(_project.Story, card.Number).Count > 0 ? new Arrival("met on the road", "the map") : null;
+        return StoryWays.Encounters(_project.Story, card.Number).Count > 0 ? new Arrival("met on the road", "the map")
+            : StoryWays.MapEvents(_project.Story, card.Number).Count > 0 ? new Arrival("at a spot on the map", "the map")
+            : StoryWays.Events(_project.Story, card.Number) is [var (_, e), ..] ? new Arrival(EventInWords(e), "where the party was") : null;
     }
 
     // ---- what the board does ----
@@ -76,8 +78,15 @@ internal sealed partial class CardEditorView : IBoardActions
     internal string? Link(BoardRow row, PageTarget target) => Edit(c => CardEdits.SetTarget(c, row.Page, row.Option, row.Field, target));
 
     /// <inheritdoc/>
-    public string? LinkToNewPage(BoardRow row, double x, double y)
+    public string? LinkToNewPage(BoardRow row, double x, double y) => LeadToNewPage(row.Page, row.Option, row.Field, x, y);
+
+    /// <summary>
+    /// Makes a new page of text and has a way of a page (or of its choice) lead to it, in one step of the history, then opens it: at
+    /// (x, y) on the board when given, else where the editor lays it out. Returns why it was refused, or null.
+    /// </summary>
+    internal string? LeadToNewPage(int page, int? option, string field, double? x = null, double? y = null)
     {
+        Picking = null;
         string? id = null;
         var refused = Edit(c =>
         {
@@ -87,9 +96,9 @@ internal sealed partial class CardEditorView : IBoardActions
                 return added;
             }
             id = ModCard.Of(withPage).Pages[^1].Id;
-            var linked = CardEdits.SetTarget(withPage, row.Page, row.Option, row.Field, new PageTarget(TargetKind.Page, Page: id));
-            return linked.Card is null ? linked : linked with { Label = $"Added page “{id}”, led to from the board" };
-        }, place: c => id is null ? null : Nudged(c, StoryBoard.PageKey(id), x, y));
+            var linked = CardEdits.SetTarget(withPage, page, option, field, new PageTarget(TargetKind.Page, Page: id));
+            return linked.Card is null ? linked : linked with { Label = $"Added page “{id}”, led to from page “{ModCard.Of(c).Pages[page].Id}”" };
+        }, place: c => id is not null && x is double px && y is double py ? Nudged(c, StoryBoard.PageKey(id), px, py) : null);
         if (refused is null && id is not null)
         {
             ShowPage(id);
@@ -101,7 +110,7 @@ internal sealed partial class CardEditorView : IBoardActions
     private (string Box, double X, double Y) Nudged(System.Text.Json.Nodes.JsonObject card, string box, double x, double y)
     {
         var model = ModCard.Of(card);
-        var board = StoryBoard.Of(model, OwnCards(), CardTitle, EditorLayout.Positions(_project.Layout, model.Number));
+        var board = StoryBoard.Of(model, OwnCards(), CardTitle, EditorLayout.Positions(_project.Layout, model.Number), quests: _names.Quests);
         var (fx, fy) = StoryBoard.FreeSpot(board, box, x, y);
         return (box, Math.Round(fx), Math.Round(fy));
     }

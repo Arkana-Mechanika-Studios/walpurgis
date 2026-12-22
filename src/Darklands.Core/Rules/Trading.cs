@@ -149,6 +149,19 @@ public static class Trading
             ? LocalAdjustments(s, (sbyte)d.Rarity, () => (int)(ModStock.Roll(s, ShopKinds.Of(shop.Number, shop.Categories, s.CurrentCard) ?? "", rules.Id, "price") % 10))
             : LocalAdjustments(s, (sbyte)d.Rarity);
         quality += extra;
+        var price = Asked(s, value, quality, rarity);
+        // Not in the original: a city state's prices, kept below the 16-bit cut the original's own never reaches
+        if (StatePrices(s) is { } state)
+        {
+            return AtPercent(price, state.Buy);
+        }
+        // C: the long is returned as a 16-bit int: "(int)price < 1" tests the low word.
+        return (short)price < 1 ? 1 : (short)price;
+    }
+
+    /// <summary>What a shop asks for goods of list value <paramref name="value"/>, quality and rarity, before the 16-bit cut (no draw).</summary>
+    private static long Asked(GameState s, long value, long quality, long rarity)
+    {
         var price = value * quality * 2 / 25;
         if (s.CurrentLocation != GameState.Wilderness)
         {
@@ -162,9 +175,15 @@ public static class Trading
         }
         // C: clamp(0, 500, fame × 100) / 1000 is always 0, so fame never changes the price (fame × 100 wraps at 16 bits first).
         price += price * (Math.Clamp(FameTimes100(s), 0, 500) / 1000) / -100;
-        // C: the long is returned as a 16-bit int: "(int)price < 1" tests the low word.
-        return (short)price < 1 ? 1 : (short)price;
+        return price;
     }
+
+    /// <summary>What a city state makes the shops ask and pay where the party is, or null: the game's prices.</summary>
+    // Not in the original: the 1.3 mods' city states.
+    private static World.CityPrices? StatePrices(GameState s) => s.CityStates?.PricesAt(s.CurrentLocation);
+
+    /// <summary>A price asked at <paramref name="percent"/> of the game's: at least 1 pfennig, at most what a 16-bit price holds.</summary>
+    private static int AtPercent(long price, int percent) => (int)Math.Clamp(price * percent / 100, 1, short.MaxValue);
 
     /// <summary>What the shop pays for one item of <paramref name="code"/> and <paramref name="quality"/>, in pfennigs (0 when it will not buy it).</summary>
     // orig: price-to-sell R032+0x1B26 (1462:1B26) draft (unmatched: register choice only); tests: TradingAndLootTests, Oracle:trading.json
@@ -190,6 +209,12 @@ public static class Trading
             price += price * (Math.Clamp(StandingTimes50(s), -999, 75) / 100) / 100;
         }
         price += price * (Math.Clamp(FameTimes100(s), 0, 500) / 1000) / 100;
+        // Not in the original: a city state's prices. The shops never pay more than they ask there for the same goods of the same quality,
+        //   whatever the state and the leader's Charisma: else a city could be bought and sold empty for a profit
+        if (StatePrices(s) is { } state)
+        {
+            return (int)Math.Clamp(price * state.Sell / 100, 0, AtPercent(Asked(s, (short)d.Value, quality, rarity), state.Buy));
+        }
         // C: as price-to-buy, the low word; below 1 pays nothing.
         return (short)price < 1 ? 0 : (short)price;
     }
@@ -206,7 +231,7 @@ public static class Trading
         {
             return (rarity, 0);
         }
-        var flags = s.Locations[s.CurrentLocation].Flags;
+        var flags = LocationRules.FlagsSeen(s, s.CurrentLocation);
         if ((flags & 2) != 0 || (flags & 0x41) != 0)
         {
             return (rarity + 3, 0);

@@ -25,14 +25,20 @@ public sealed record ModInfo
     /// <summary>Every kind of content mod spec §4 names.</summary>
     public static readonly IReadOnlyList<string> AllKinds = ["pictures", "sound", "fonts", "text", "interface", "cards", "records", "rules", "world"];
 
-    /// <summary>The kinds this program does not read yet (mod spec §4 [reserved]): a mod that holds or declares one is not played.</summary>
-    public static readonly IReadOnlySet<string> NotReadYet = new HashSet<string>(StringComparer.Ordinal) { "rules", "world" };
+    /// <summary>
+    /// The kinds this program does not read yet (mod spec §4 [reserved]): a mod that holds or declares one is not played. Of the world only
+    /// the places of mod.json are read; a <c>world/</c> folder stays reserved (<see cref="ModContents.CheckFolder"/>).
+    /// </summary>
+    public static readonly IReadOnlySet<string> NotReadYet = new HashSet<string>(StringComparer.Ordinal) { "rules" };
 
     /// <summary>The keys a spec-1 mod.json may have besides the cards' own (others are reported as a warning, never read).</summary>
     private static readonly HashSet<string> KnownKeys = new(StringComparer.Ordinal)
     {
         "spec", "id", "name", "version", "description", "authors", "licence", "homepage", "engine", "kinds", "requires", "loadAfter",
         "conflicts", "languages", "cards", "state", "quests", "encounters", "attachments",
+        "mapEvents", "places",
+        "events",
+        "cityStates",
     };
 
     /// <summary>An id: lowercase letters, digits and <c>-</c>, 3 to 40 characters (mod spec §3.1).</summary>

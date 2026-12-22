@@ -339,6 +339,17 @@ public sealed class TutorialRoughSpotsTests
                     editor.TryEncounter(368, night: false);
                     Assert.Equal(58, Assert.Single(scenarios[1].Items!).Item);
                     Assert.True(scenarios[1].ModEncounter);
+                    // the list of places has the 92 cities, then the game's villages; a line only one of them shows is tried there
+                    var names = shell.Project!.PhraseNames();
+                    Assert.Equal(92, names.Cities.Count);
+                    Assert.Contains(names.Villages, v => v.Value == "place:128");
+                    Assert.True(names.Villages.Count > 20, $"{names.Villages.Count} villages");
+                    foreach (var (_, ownLine) in StoryWays.Lines(shell.Project!.Story, 366))
+                    {
+                        ownLine["if"] = "at(city:12)";
+                    }
+                    editor.TryLine("cityGate", night: false);
+                    Assert.Equal(12, scenarios[2].Place);
                 }
                 finally
                 {

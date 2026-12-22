@@ -45,6 +45,7 @@ public sealed class OriginalMessageText(DarklandsExecutable exe)
         [GameTextIds.CardNotInTable] = t => $"Card {t.Word("number")} is not in the card table.",
         [GameTextIds.CardHasNoScript] = t => $"{t.Word("name")} has no script.",
         [GameTextIds.ModCardGoesRound] = t => $"{t.Word("name")} goes round in circles: back to the card before.",
+        [GameTextIds.ModDungeonShut] = _ => "The way in is blocked. You turn back.",
         ["id:rw.notice.and-more"] = t => $"... and {t.Word("count")} more",
         // the load's refusals and the missing mods' notice (DarklandsGame), one box a line
         ["id:rw.save.damaged.1"] = _ => "This saved game is damaged and cannot be loaded.",
@@ -54,6 +55,11 @@ public sealed class OriginalMessageText(DarklandsExecutable exe)
         ["id:rw.save.impossible.2"] = _ => "and cannot be loaded.",
         ["id:rw.notice.press-a-key"] = _ => "Press a key.",
         ["id:rw.card.more"] = _ => "(more ...)",
+        // the last line of a page of choices, when the mods' lines are more than one page holds (CardScreen, MenuPages)
+        ["id:rw.card.more-choices"] = _ => "(more choices ...)",
+        ["id:rw.card.more-choices.hint"] = _ => "The other choices.",
+        // a shop a mod's city state has closed (CardContext.Barter); own text
+        ["id:rw.city.shop-closed"] = t => $"{t.Word("name")}: closed.",
         ["id:rw.save.mods-missing.one"] = _ => "This game was saved with the mod",
         ["id:rw.save.mods-missing.many"] = _ => "This game was saved with the mods",
         ["id:rw.save.mods-missing.more"] = t => $"and {t.Word("count")} more",
@@ -133,6 +139,53 @@ public sealed class OriginalMessageText(DarklandsExecutable exe)
         ["id:rw.quests.mod.done"] = _ => "Done.",
         ["id:rw.quests.mod.failed"] = _ => "Failed.",
         ["id:rw.quests.mod.expired"] = _ => "Expired.",
+        // a mod's quest with details (docs/MODS.md "Quest details"): who gave it and where, where it leads, what it promises
+        ["id:rw.quests.mod.given-by"] = t => $"Given by {t.Word("giver")}",
+        ["id:rw.quests.mod.given-by-in"] = t => $"Given by {t.Word("giver")} in {t.Word("place")}",
+        ["id:rw.quests.mod.given-by-on"] = t => $"Given by {t.Word("giver")} on {t.Word("road")}",
+        ["id:rw.quests.mod.given-in"] = t => $"Given in {t.Word("place")}",
+        ["id:rw.quests.mod.given-on"] = t => $"Given on {t.Word("road")}",
+        ["id:rw.quests.mod.destination"] = t => $"To {t.Word("place")}",
+        ["id:rw.quests.mod.reward"] = t => $"Reward: {t.Word("reward")}",
+        ["id:rw.quests.mod.paid"] = t => $"Reward paid: {t.Word("reward")}",
+        // the $-words of a mod's quests in card texts: before the quest has started, and the parts of a reward
+        ["id:rw.quests.word.someone"] = _ => "someone",
+        ["id:rw.quests.word.a-place"] = _ => "a place",
+        // the card of a mod's new place that has none of its own (docs/MODS.md "New places")
+        ["id:rw.places.arrived"] = t => $"You have come to {t.Word("place")}.",
+        ["id:rw.places.quiet"] = _ => "All is quiet, and there is nothing for you to do here now.",
+        ["id:rw.quests.word.a-reward"] = _ => "a reward",
+        ["id:rw.quests.word.some-days"] = _ => "some",
+        ["id:rw.quests.word.road-near"] = t => $"the road near {t.Word("place")}",
+        ["id:rw.quests.word.item"] = t => ItemInASentence.One(t.Word("item")),
+        ["id:rw.quests.word.items"] = t => $"{SmallNumber(t.Word("count"))} {ItemInASentence.Many(t.Word("item"))}",
+        ["id:rw.quests.word.measure"] = t => $"a measure of {ItemInASentence.Small(t.Word("item"))}",
+        ["id:rw.quests.word.measures"] = t => $"{SmallNumber(t.Word("count"))} measures of {ItemInASentence.Small(t.Word("item"))}",
+        ["id:rw.quests.word.fame"] = _ => "fame",
+        ["id:rw.quests.word.standing"] = t => $"a better name in {t.Word("place")}",
+        ["id:rw.quests.word.list"] = t => $"{t.Word("a")}, {t.Word("b")}",
+        ["id:rw.quests.word.and"] = t => $"{t.Word("a")} and {t.Word("b")}",
+        // a quest's spot on the travel map: "a spot in the forest, two days north of Ulm"
+        ["id:rw.quests.word.spot"] = t => $"a spot {t.Word("ground")}, {t.Word("walk")}",
+        ["id:rw.quests.word.spot-open"] = _ => "in the open country",
+        ["id:rw.quests.word.spot-woods"] = _ => "in the forest",
+        ["id:rw.quests.word.spot-marsh"] = _ => "in the marshes",
+        ["id:rw.quests.word.spot-heath"] = _ => "on the heath",
+        ["id:rw.quests.word.spot-hills"] = _ => "in the hills",
+        ["id:rw.quests.word.spot-mountains"] = _ => "in the mountains",
+        ["id:rw.quests.word.spot-road"] = _ => "on the road",
+        ["id:rw.quests.word.spot-short"] = t => $"a short walk {t.Word("way")} of {t.Word("place")}",
+        ["id:rw.quests.word.spot-half-day"] = t => $"half a day {t.Word("way")} of {t.Word("place")}",
+        ["id:rw.quests.word.spot-day"] = t => $"a day {t.Word("way")} of {t.Word("place")}",
+        ["id:rw.quests.word.spot-days"] = t => $"{SmallNumber(t.Word("count"))} days {t.Word("way")} of {t.Word("place")}",
+        ["id:rw.quests.word.way-east"] = _ => "east",
+        ["id:rw.quests.word.way-south-east"] = _ => "south-east",
+        ["id:rw.quests.word.way-south"] = _ => "south",
+        ["id:rw.quests.word.way-south-west"] = _ => "south-west",
+        ["id:rw.quests.word.way-west"] = _ => "west",
+        ["id:rw.quests.word.way-north-west"] = _ => "north-west",
+        ["id:rw.quests.word.way-north"] = _ => "north",
+        ["id:rw.quests.word.way-north-east"] = _ => "north-east",
         // the settings screen (1.2; Darklands.Presentation.Views.SettingsView, SettingsTexts): its title, rows, values and notes
         ["id:rw.settings.title"] = _ => "Settings",
         ["id:rw.settings.close"] = _ => "Close",
@@ -237,6 +290,13 @@ public sealed class OriginalMessageText(DarklandsExecutable exe)
     private static string Plural(string? one, string other) =>
         "\n    { $count ->\n" + (one is null ? "" : "        [one] " + one + "\n") + "       *[other] " + other + "\n    }";
 
+    // a small number in letters, as English writes it in a sentence; anything else (the template's own { $count } too) stays as it is
+    private static string SmallNumber(string number) => number switch
+    {
+        "2" => "two", "3" => "three", "4" => "four", "5" => "five", "6" => "six", "7" => "seven", "8" => "eight", "9" => "nine", "10" => "ten",
+        _ => number,
+    };
+
     /// <summary>The Fluent source the translator's template writes for one of the rewrite's own notices when its words choose a form by
     /// a variable (the money texts' plurals by <c>$count</c>); null when the template writes <see cref="OwnWords"/> as it is.</summary>
     public static string? OwnTemplate(string id) => OwnTemplates.GetValueOrDefault(id);
@@ -248,6 +308,26 @@ public sealed class OriginalMessageText(DarklandsExecutable exe)
         ["id:rw.settings.volumes.level"] = "a volume after its bar: $percent is a whole number from 0 to 100 written without the % sign (keep a % or your language's own after it)",
         ["id:rw.quests.date"] = "the date a telling was heard: $day the day of the month, $month the month's name, $year the year (reorder them as your language writes a date)",
         ["id:rw.quests.mod.days-left"] = "a mod quest's days before its deadline: $count is a whole number, 1 and more",
+        ["id:rw.quests.mod.given-by-on"] = "a mod's quest given on the road: $road is the text id:rw.quests.word.road-near (the road near Ulm)",
+        ["id:rw.quests.mod.given-on"] = "a mod's quest given on the road: $road is the text id:rw.quests.word.road-near (the road near Ulm)",
+        ["id:rw.quests.word.someone"] = "a mod's quest before it starts: stands in a card's text for the name of who gives it",
+        ["id:rw.quests.word.a-place"] = "a mod's quest before it starts: stands in a card's text for the name of a place",
+        ["id:rw.quests.word.a-reward"] = "a mod's quest before it starts: stands in a card's text for what is promised",
+        ["id:rw.places.arrived"] = "the party enters a place a mod added to the travel map: $place is its name (a village, a cave, a castle)",
+        ["id:rw.quests.word.some-days"] = "stands before the word days in a card's text when there is no number to give (some days)",
+        ["id:rw.quests.word.item"] = "a part of a promised reward, one thing in the middle of a sentence: $item is its name as the item lists write it (the English puts a or an before it and begins it small)",
+        ["id:rw.quests.word.items"] = "a part of a promised reward, several of a thing in the middle of a sentence: $item is its name as the item lists write it, $count how many (2 and more; the English writes it in letters and the name in the plural)",
+        ["id:rw.quests.word.measure"] = "a part of a promised reward, one of an alchemist's component or potion: $item is its name as the item lists write it",
+        ["id:rw.quests.word.measures"] = "a part of a promised reward, several of an alchemist's component or potion: $item is its name, $count how many (2 and more)",
+        ["id:rw.quests.word.standing"] = "a part of a promised reward: the people of $place think better of the party",
+        ["id:rw.quests.word.list"] = "the parts of a promised reward but the last, two at a time: $a may be a list of such parts already",
+        ["id:rw.quests.word.and"] = "the last part of a promised reward joined to those before it: $a may be a list of such parts already, $b is the last",
+        ["id:rw.quests.word.spot"] = "where a mod's quest leads, a spot on the travel map: $ground is one of the texts spot-open to spot-road (in the forest), $walk one of spot-short to spot-days (two days north of Ulm)",
+        ["id:rw.quests.word.spot-short"] = "$way is one of the texts way-east to way-north-east, $place a city's name",
+        ["id:rw.quests.word.spot-half-day"] = "$way is one of the texts way-east to way-north-east, $place a city's name",
+        ["id:rw.quests.word.spot-day"] = "$way is one of the texts way-east to way-north-east, $place a city's name",
+        ["id:rw.quests.word.spot-days"] = "$count is a whole number, 2 and more, which the English writes in letters; $way is one of the texts way-east to way-north-east, $place a city's name",
+        ["id:rw.quests.word.way-east"] = "the way a spot lies from a city, in the texts spot-short to spot-days (as the seven after it)",
         ["id:rw.quests.heard-in"] = "where a telling was heard, over its words: $place is a city's or a place's name (the date is shown after it, apart)",
         ["id:rw.quests.lapsed"] = "one short word after a quest's line in the list when the game let it lapse (keep it short: the line is narrow)",
     };

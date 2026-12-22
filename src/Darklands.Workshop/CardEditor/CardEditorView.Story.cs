@@ -13,8 +13,8 @@ namespace Darklands.Workshop.CardEditor;
 /// <summary>
 /// The card's head beyond its name (CARDS-2 and step 4): its editor-only title, and where the game shows it, changed from the card
 /// itself: each line it has on a menu of the game (the place, by day or night, its words) and each encounter on the road (the
-/// terrains as chips, the time, the weight, the days before it is met again), each with its own Try; the cards of the mod that lead to
-/// it are said. Each change is one step of the undo history and is written into mod.json's "attachments" and "encounters" by Save.
+/// terrains as chips, the time, the weight, the days before it is met again), each spot on the map (CardEditorView.MapEvents.cs), each with its own Try; the cards of the mod that lead to
+/// it are said. Each change is one step of the undo history and is written into mod.json's "attachments", "encounters" and "mapEvents" by Save.
 /// </summary>
 internal sealed partial class CardEditorView
 {
@@ -64,17 +64,19 @@ internal sealed partial class CardEditorView
 
     // where the player finds the card, in a sentence with "Change…" to open the editor of its lines on the game's menus and its encounters
     //   on the road (each with its own Try); the cards that lead to it are said; Add a line ▾, Met on the road
-    private Control WhereShown(ModCard card)
+    private StackPanel WhereShown(ModCard card)
     {
         var story = _project.Story;
         var lines = StoryWays.Lines(story, card.Number);
         var encounters = StoryWays.Encounters(story, card.Number);
+        var spots = StoryWays.MapEvents(story, card.Number);
+        var dates = StoryWays.Events(story, card.Number);
         var others = ModCards.WhereShown(_project.Manifest(), _project.ModCardList, card.Number)
             .Where(s => s.StartsWith("Card ", StringComparison.Ordinal) || s.StartsWith("It replaces", StringComparison.Ordinal)).ToList();
-        var count = lines.Count + encounters.Count + others.Count;
+        var count = lines.Count + encounters.Count + spots.Count + dates.Count + others.Count;
         // a card nothing leads to: open, to offer the ways
         var open = _whereOpen || count == 0;
-        var toggle = Small(open ? "Done" : "Change…", open ? "Folds the lines and encounters away." : "Shows the card's lines on the game's menus and its encounters on the road, to change them, add more or try them.", () =>
+        var toggle = Small(open ? "Done" : "Change…", open ? "Folds the lines, encounters, spots on the map and dates away." : "Shows the card's lines on the game's menus, its encounters on the road, its spots on the map and its dates, to change them, add more or try them.", () =>
         {
             _whereOpen = !open;
             Refresh();
@@ -97,23 +99,30 @@ internal sealed partial class CardEditorView
         {
             body.Children.Add(EncounterPhrase(card, index, encounter));
         }
+        foreach (var (index, spot) in spots)
+        {
+            body.Children.Add(MapEventPhrase(card, index, spot));
+        }
+        foreach (var (index, date) in dates)
+        {
+            body.Children.Add(EventPhrase(index, date));
+        }
         foreach (var sentence in others)
         {
             body.Children.Add(Words("• " + sentence, 13));
         }
-        if (lines.Count + encounters.Count > 0)
+        if (lines.Count + encounters.Count + spots.Count + dates.Count > 0)
         {
             // what the ▶ Trys start with: the choices of "Try from this page" (rough spot S1 of the 1.3 tutorial)
             body.Children.Add(Words(TryChoicesWords(), 12.5, WorkshopTheme.Helper));
         }
         if (card.Number >= CardWords.FirstNewCard)
         {
-            var places = WayIn.All.Select(w => (Group: "", Key: w.Name, Words: Capital(CardWords.WayWords(w.Name)))).ToList();
-            var addLine = AddMenuButton("A line on a menu", "Adds a line to one of the game's menus (the city gate, the inn …) that leads to this card.", places,
-                at => AddLine(card.Number, at));
+            var addLine = PlacePick.Opens(DropButton("A line on a menu", "plus"), "Adds a line to one of the game's menus (the city gate, the market, a castle …) that leads to this card: pick the place.",
+                null, at => AddLine(card.Number, at));
             var addEncounter = Small("+ Met on the road", "Makes the party meet this card on the travel map (on roads by day, weight 1, to change).",
                 () => EditStory(s => StoryWays.AddEncounter(s, card.Number)));
-            body.Children.Add(new WrapPanel { Orientation = Orientation.Horizontal, Children = { Spaced(addLine), Spaced(addEncounter) } });
+            body.Children.Add(new WrapPanel { Orientation = Orientation.Horizontal, Children = { Spaced(addLine), Spaced(addEncounter), Spaced(AddMapEventButton(card.Number)), Spaced(AddEventButton(card.Number)) } });
         }
         return all;
     }
@@ -133,24 +142,97 @@ internal sealed partial class CardEditorView
         return _refused;
     }
 
-    // "A line on the menu of [the city gate ▾] [by day ▾]: [words]"  ▶ ✕
+    // a button with words between an icon and the arrow of a list that opens under it
+    private static Button DropButton(string words, string? icon = null)
+    {
+        var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+        if (icon is not null)
+        {
+            content.Children.Add(WorkshopIcons.Make(icon, 13));
+        }
+        content.Children.Add(new TextBlock { Text = words, VerticalAlignment = VerticalAlignment.Center });
+        content.Children.Add(WorkshopIcons.Make("chevron-down", 12));
+        var button = WorkshopTheme.Outline(content);
+        button.Padding = new Thickness(10, 3);
+        button.HorizontalAlignment = HorizontalAlignment.Left;
+        return button;
+    }
+
+    // the lines whose menu is folded away or shown by hand (by their place in the list); a card's only line shows its menu at once
+    private readonly Dictionary<int, bool> _menuShown = [];
+
+    /// <summary>Shows or folds the picture of the menu of line <paramref name="index"/> (its button, and the tests).</summary>
+    internal void ShowMenuOf(int index, bool shown)
+    {
+        _menuShown[index] = shown;
+        Refresh();
+    }
+
+    // the menu the line is on, as the player sees it with the line at its end, under a button that shows or folds it
+    private StackPanel MenuPreview(int index, MenuPlace place, string when, string text, bool shown)
+    {
+        var night = when == "night";
+        var panel = new StackPanel { Spacing = 4, Margin = new Thickness(18, 0, 0, 2) };
+        var toggle = Small(shown ? "Hide the menu" : "Show the menu", shown ? "Folds the picture of the menu away." : "Draws the game's menu there as the player sees it, with your line at the end.",
+            () => ShowMenuOf(index, !shown));
+        toggle.HorizontalAlignment = HorizontalAlignment.Left;
+        panel.Children.Add(toggle);
+        if (shown)
+        {
+            var (image, words) = _preview.DrawMenu(night ? place.Night : place.Day, text, _names.Quests);
+            if (image is not null)
+            {
+                panel.Children.Add(new Image { Source = Bitmap(image), Width = image.Width * 1.4, Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Left });
+            }
+            panel.Children.Add(Words(words, 12, WorkshopTheme.Helper));
+        }
+        return panel;
+    }
+
+    // "A line on the menu of [the city gate ▾] [by day ▾]: [words]"  ▶ ✕, what to know about the place, the menu drawn, "Only if…"
     private Control LinePhrase(ModCard card, int index, JsonObject line)
     {
         var at = CardPhrases.Str(line["at"]) ?? "cityGate";
-        var way = WayIn.All.FirstOrDefault(w => w.Name == at);
+        var place = MenuPlaces.Of(at);
+        var times = MenuPlaces.Times(WayIn.Named(at));
         var when = CardPhrases.Str(line["when"]) ?? "any";
+        // "any" at a place with one time only means that time
+        when = times.Any(t => t.When == when) ? when : times[0].When;
+        TextBox? words = null;
         List<HelpPiece> pieces =
         [
             new HelpWords("A line on the menu of"),
-            new HelpChoice("at", [.. WayIn.All.Select(w => new HelpOption(w.Name, CardWords.WayWords(w.Name)))], at),
-            new HelpChoice("when", way?.NightCard is null ? [new HelpOption("day", "by day and night")] : [new("day", "by day"), new("night", "by night"), new("any", "at any time")], when),
+            new PhrasePlace("at", at),
+            new HelpChoice("when", [.. times.Select(t => new HelpOption(t.When, t.Words))], when),
             new HelpWords(":"),
-            new PhraseText("text", CardPhrases.Str(line["text"]) ?? "", "The line as the player reads it on the menu: one line of plain letters, digits and signs, at most 120. Press Enter.", 420),
+            new PhraseText("text", CardPhrases.Str(line["text"]) ?? "", "The line as the player reads it on the menu: one line of plain letters, digits and signs, at most 120. Press Enter.", 360, box => words = box),
         ];
         var phrase = Phrase(pieces, (field, value) => EditStory(s => StoryWays.SetLine(s, index, field, CardPhrases.Str(value) ?? "")),
             PhraseTools(("▶", "Try: saves, checks and starts the game at this place, where the line shows with the game's own, with the values, quests and items picked in Try from this page.", () => TryLine(at, when == "night")),
                 ("✕", "Takes the line out of the menu. Ctrl+Z puts it back.", () => EditStory(s => StoryWays.RemoveLine(s, index)))));
-        return new StackPanel { Spacing = 2, Children = { phrase, StoryCondition("attachments", index, line["if"]) } };
+        var whole = new StackPanel { Spacing = 4, Children = { phrase } };
+        if (words is not null)
+        {
+            whole.Children.Add(WordsUsed(words, null));
+            // the box keeps the keyboard and is kept when it is left, as when its words are typed
+            if (FoldedQuestWords(words, null) is { } offered)
+            {
+                whole.Children.Add(offered);
+            }
+        }
+        if (place is not null)
+        {
+            if (MenuPlaces.NoteOf(place, when) is { } note)
+            {
+                var said = Words(note, 12, WorkshopTheme.Helper);
+                said.Margin = new Thickness(18, 0, 0, 0);
+                whole.Children.Add(said);
+            }
+            var shown = _menuShown.TryGetValue(index, out var chosen) ? chosen : StoryWays.Lines(_project.Story, card.Number).Count == 1;
+            whole.Children.Add(MenuPreview(index, place, when, CardPhrases.Str(line["text"]) ?? "", shown));
+        }
+        whole.Children.Add(StoryCondition("attachments", index, line["if"]));
+        return whole;
     }
 
     // "Met on the road on [road] [forest] … [by day ▾], weight [1], not again for [0] days"  ▶ ✕
@@ -191,13 +273,46 @@ internal sealed partial class CardEditorView
         return new StackPanel { Spacing = 2, Children = { Words("Met on the travel map on", 13.5), chips, phrase, StoryCondition("encounters", index, encounter["if"]) } };
     }
 
+    /// <summary>
+    /// The condition of the mod's new place <paramref name="key"/> (its <c>if</c>) as the same phrases, for the Places page
+    /// (RecordsView.NewPlaces); <paramref name="after"/> is called after a change, with why it was refused or null.
+    /// </summary>
+    internal Control PlaceCondition(string key, Action<string?> after)
+    {
+        _names = _project.PhraseNames();
+        var condition = ((_project.Story["places"] as JsonObject)?[key] as JsonObject)?["if"];
+        var holder = new ConditionHolder(condition, (value, _) =>
+        {
+            var refused = SetPlaceCondition(key, value);
+            after(refused);
+            return refused;
+        }, false, "Adds a condition: the place is on the map only while every one holds.");
+        return condition is null ? AddConditionButton(holder, "Only if…") : ConditionEditor(holder);
+    }
+
+    /// <summary>
+    /// Sets the condition of the mod's new place <paramref name="key"/> (its phrases on the Places page, and the tests). The card open in this
+    /// editor has nothing to do with it: where its saved games wake is left as it is.
+    /// </summary>
+    internal string? SetPlaceCondition(string key, JsonNode? value)
+    {
+        var refused = _project.EditStory(s => PlaceEdits.Set(s, key, "if", value));
+        Changed?.Invoke();
+        Refresh();
+        return refused;
+    }
+
     // a line's or an encounter's own condition as phrases (CARDS-5), the page's condition editor reused; without one, "Only if…"
     private Control StoryCondition(string key, int index, JsonNode? condition)
     {
         var holder = new ConditionHolder(condition, (value, _) => EditStory(s => StoryWays.SetCondition(s, key, index, value)), false,
-            key == "encounters"
-                ? "Adds a condition: the party meets the card on the road only while every one holds."
-                : "Adds a condition: the line shows on the menu only while every one holds.");
+            key switch
+            {
+                "encounters" => "Adds a condition: the party meets the card on the road only while every one holds.",
+                "mapEvents" => "Adds a condition: the card comes up at the spot, and its mark is shown, only while every one holds.",
+                "events" => "Adds a condition: the card starts on its date only while every one holds; else it waits, as long as it may still come.",
+                _ => "Adds a condition: the line shows on the menu only while every one holds.",
+            });
         var indent = new Thickness(18, 0, 0, 4);
         if (condition is null)
         {
@@ -205,10 +320,10 @@ internal sealed partial class CardEditorView
             add.Margin = indent;
             return add;
         }
-        return new StackPanel { Spacing = 2, Margin = indent, Children = { Label(key == "encounters" ? "Met only" : "Shown only"), ConditionEditor(holder) } };
+        return new StackPanel { Spacing = 2, Margin = indent, Children = { Label(key switch { "encounters" => "Met only", "mapEvents" => "Comes up only", "events" => "Starts only", _ => "Shown only" }), ConditionEditor(holder) } };
     }
 
-    // a line's Try:the game's card of the place, in the Try's city, by day or night (the Records page's way-in Try)
+    // a line's Try: the game's card of the place, in the Try's city or the nearest place that has it, by day or night (the Records page's way-in Try)
     internal void TryLine(string at, bool night)
     {
         if (Tryer is not { } start || WayIn.All.FirstOrDefault(w => w.Name == at) is not { } way)
@@ -218,7 +333,10 @@ internal sealed partial class CardEditorView
             return;
         }
         var card = night && way.NightCard is { } n ? n : way.DayCard;
-        _refused = Said(start(() => WithTryChoices(RecordsTry.WayIn(card, _tryCity, night, _project.Id))));
+        // a line only one place shows is tried there
+        var line = _card is { } shown ? StoryWays.Lines(_project.Story, shown).Select(l => l.Line).FirstOrDefault(l => CardPhrases.Str(l["at"]) == at) : null;
+        var place = CardPhrases.PlaceAsked(line?["if"]) ?? (MenuPlaces.Of(at) is { } menu ? MenuPlaces.WhereToTry(menu, _tryCity, _project.Game.World) : _tryCity);
+        _refused = Said(start(() => WithTryChoices(RecordsTry.WayIn(card, place, night, _project.Id), place)));
         Changed?.Invoke();
         Refresh();
     }
@@ -232,7 +350,9 @@ internal sealed partial class CardEditorView
             Refresh();
             return;
         }
-        _refused = Said(start(() => WithTryChoices(RecordsTry.Encounter(card, _tryCity, night, _project.Id))));
+        // an encounter only one city's country has is tried there
+        var place = StoryWays.Encounters(_project.Story, card).Select(e => CardPhrases.PlaceAsked(e.Encounter["if"])).FirstOrDefault(p => p is not null) ?? _tryCity;
+        _refused = Said(start(() => WithTryChoices(RecordsTry.Encounter(card, place, night, _project.Id), place)));
         Changed?.Invoke();
         Refresh();
     }

@@ -42,8 +42,21 @@ public sealed class ModState
     /// </summary>
     public Dictionary<int, int> EncountersMet { get; } = [];
 
-    /// <summary>Whether it holds nothing (every value at its default, no quest started, no encounter met).</summary>
-    public bool IsEmpty => Game.Count == 0 && Places.Values.All(p => p.Count == 0) && Quests.Count == 0 && EncountersMet.Count == 0;
+    /// <summary>
+    /// What the game remembers of the mod's events on the travel map, by the event's id (docs/MODS.md "Map events"): kept by the engine,
+    /// never by a card. Empty until the party comes to one.
+    /// </summary>
+    public Dictionary<string, MapEventMemory> MapEvents { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>What the game remembers of the mod's events on a date (docs/MODS.md "Events on a date"). Empty for a mod without one.</summary>
+    public ModEventMemory Events { get; } = new();
+
+    /// <summary>The mod's dungeons the party has been in, as it left them, by <see cref="Battles.Dungeons.DungeonVisit.Key"/> (docs/MODS.md "Dungeons").</summary>
+    public Dictionary<string, Battles.Dungeons.DungeonMemory> Dungeons { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>Whether it holds nothing (every value at its default, no quest started, no encounter or map event met, no event on a date known, no dungeon entered).</summary>
+    public bool IsEmpty => Game.Count == 0 && Places.Values.All(p => p.Count == 0) && Quests.Count == 0 && EncountersMet.Count == 0 && MapEvents.Count == 0
+        && Events.IsEmpty && Dungeons.Count == 0;
 
     /// <summary>The value now: its default (0) when not held, or when its time ran out at <paramref name="hour"/>.</summary>
     public int Read(string name, int? place, int hour)
@@ -116,6 +129,11 @@ public sealed class ModState
     }
 }
 
+/// <summary>What a game remembers of one map event of a mod (docs/MODS.md "Map events").</summary>
+/// <param name="MetHour">The absolute hour (<see cref="ModStates.HourNumber"/>) it last came up, or null: not yet.</param>
+/// <param name="Resting">It had its turn and the party has not left its circle since: it waits until the party has gone and come back.</param>
+public readonly record struct MapEventMemory(int? MetHour, bool Resting);
+
 /// <summary>Where a mod's quest stands (docs/MODS.md "Quests").</summary>
 public enum QuestStatus
 {
@@ -157,6 +175,12 @@ public sealed class ModQuest
 
     /// <summary>The journal entries reached, by name, oldest first.</summary>
     public List<string> Entries { get; } = [];
+
+    /// <summary>
+    /// What was drawn and noted when it started: its giver, destination and reward (docs/MODS.md "Quest details"). Null for a quest
+    /// that declares none, and for one started before its mod did.
+    /// </summary>
+    public ModQuestDetails? Details { get; set; }
 
     /// <summary>The journal entry shown now (the last reached), or null.</summary>
     public string? Entry => Entries.Count > 0 ? Entries[^1] : null;
@@ -215,7 +239,11 @@ public static class ModStates
 
         public bool EncounterUnderWay { get; set; }
 
+        public InterruptedMenu? Interrupted { get; set; }
+
         public (int Card, string Page)? StartPage { get; set; }
+
+        public Battles.Dungeons.DungeonVisit? Dungeon { get; set; }
 
         public List<string> PlacesFrom { get; } = [];
     }
@@ -250,6 +278,20 @@ public static class ModStates
     /// the party is put in the wilderness first, as the game's own road cards do. False in a game without mod encounters.
     /// </summary>
     public static bool EncounterUnderWay(GameState state) => Stores.TryGetValue(state, out var store) && store.EncounterUnderWay;
+
+    /// <summary>
+    /// The menu a mod's event on a date came before, while the event's cards run (docs/MODS.md "Events on a date"), or null: none does.
+    /// </summary>
+    public static InterruptedMenu? Interrupted(GameState state) => Stores.TryGetValue(state, out var store) ? store.Interrupted : null;
+
+    /// <summary>Remembers (or forgets, with null) the menu an event came before (<see cref="Interrupted"/>).</summary>
+    public static void SetInterrupted(GameState state, InterruptedMenu? menu)
+    {
+        if (menu is not null || Stores.TryGetValue(state, out _))
+        {
+            Stores.GetValue(state, _ => new Store()).Interrupted = menu;
+        }
+    }
 
     /// <summary>
     /// The mods whose place changes this game was started with, by id (release 1.3 R6): a saved game keeps its own places, so a
@@ -294,6 +336,21 @@ public static class ModStates
         }
         store.StartPage = null;
         return start.Page;
+    }
+
+    /// <summary>
+    /// The mod's dungeon a card has sent the party into (docs/MODS.md "Dungeons"): from the card's order until the card takes its result.
+    /// Null in a game without one.
+    /// </summary>
+    public static Battles.Dungeons.DungeonVisit? Dungeon(GameState state) => Stores.TryGetValue(state, out var store) ? store.Dungeon : null;
+
+    /// <summary>Sets (or, with null, ends) the visit to a mod's dungeon (<see cref="Dungeon"/>).</summary>
+    public static void SetDungeon(GameState state, Battles.Dungeons.DungeonVisit? visit)
+    {
+        if (visit is not null || Stores.TryGetValue(state, out _))
+        {
+            Stores.GetValue(state, _ => new Store()).Dungeon = visit;
+        }
     }
 
     /// <summary>Marks (or clears) a mod's encounter as under way (<see cref="EncounterUnderWay"/>).</summary>

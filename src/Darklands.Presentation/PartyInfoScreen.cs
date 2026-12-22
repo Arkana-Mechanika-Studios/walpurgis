@@ -38,6 +38,8 @@ public sealed class PartyInfoScreen(GameUi ui, PartyPanel panel)
     private SavedScreen _back = null!;
     private int _nextTabCity;
     private (int X, int Y)[]? _townDots;
+    // Not in the original: the towns the played mods add (their numbers and dots); empty without such a mod
+    private List<(int Place, int X, int Y)> _newTowns = [];
 
     // orig: R034+0x0EE6 and R034+0x11BC (background, fonts 1)
     /// <summary>The F6 party information screen: the pointer over the small map names the nearest town, Tab and Shift-Tab step through the towns, any other key or the left button leaves.</summary>
@@ -53,6 +55,11 @@ public sealed class PartyInfoScreen(GameUi ui, PartyPanel panel)
         _back = ScreenDrawing.DrawBackground(ui, panel, state.Party, "ptystats");
         // the towns' dots as the picture draws them (before the party marker covers one): the pointer's towns in the player's game
         _townDots = state.Behaviour.FixPartyInfoTownHover ? TownDots(state) : null;
+        _newTowns = SmallMapDots.NewTowns(state);
+        foreach (var (_, x, y) in _newTowns)
+        {
+            canvas.Fill(x, y, 1, 1, SmallMapDots.DotColor);
+        }
         DrawPartyMarker(state);
         DrawWealthAndPlace(state);
         DrawTitles(state.Party.Fame);
@@ -74,6 +81,12 @@ public sealed class PartyInfoScreen(GameUi ui, PartyPanel panel)
                 var town = _townDots is { } dots
                     ? SmallMapDots.TownAt(dots, mouse.X + SmallMapDots.TipDx, mouse.Y + SmallMapDots.TipDy)
                     : TownUnder(state, mouse.X - MapLeft - 3, mouse.Y - MapTop + 3);
+                // Not in the original: a mod's town under the tip of the hand comes before the game's
+                if (_newTowns.Count > 0 && SmallMapDots.TownAt([.. _newTowns.Select(t => (t.X, t.Y))], mouse.X + SmallMapDots.TipDx, mouse.Y + SmallMapDots.TipDy, reach: 2)
+                    is >= 0 and var added)
+                {
+                    town = _newTowns[added].Place;
+                }
                 if (town != shown && town != -1)
                 {
                     shown = town;
@@ -130,7 +143,11 @@ public sealed class PartyInfoScreen(GameUi ui, PartyPanel panel)
         ui.Canvas.CopyFrom(_back, TownBoxX, TownBoxY, clearWidth, clearHeight);
         var place = state.Locations[town];
         ScreenDrawing.Centered(ui, TownCenterX, 0x22, ui.PlaceName(place), TextColor);
-        ScreenDrawing.Centered(ui, TownCenterX, 0x2C, ui.Word(sizeWords, PartyStanding.SizeClass(place.Size)), TextColor);
+        // (a mod's town has no size of its own)
+        if (place.ModPlace is null)
+        {
+            ScreenDrawing.Centered(ui, TownCenterX, 0x2C, ui.Word(sizeWords, PartyStanding.SizeClass(place.Size)), TextColor);
+        }
         ScreenDrawing.Centered(ui, TownCenterX, 0x36, ui.Words(rep) + ui.Word(OriginalWords.StandingWords, PartyStanding.StandingBand(state, town)), TextColor);
         ScreenDrawing.Centered(ui, TownCenterX, 0x40, ui.Format(reputation, place.Reputation), TextColor);
     }

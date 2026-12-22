@@ -1,0 +1,83 @@
+# Who reads the places
+
+For programmers. The 1992 game has 414 places (`DARKLAND.LOC`: 92 cities, then villages, castles, caves and the rest), in memory and in
+every `.SAV`. Since 1.3 a mod may add places ([MODS.md](MODS.md#new-places)). They stand **after** the game's own, from number 414 on, in
+the same list (`GameState.Locations`). This page lists every piece of code that walks or indexes that list, and says whether it sees a
+mod's place. `PlaceReadersTests` fails when a source file reads the list and is not named here: decide, then add it.
+
+## The rules
+
+1. **The game's own logic sees 414 places.** What the original *searches* (the nearest city, a village for a quest, a castle of a kind,
+   the encounter near the party) stops at `GameState.GamePlaceCount`. So a mod's place changes no draw, no choice and no answer.
+2. **What asks about one place by number works for any place.** A card that runs in a mod's place reads its reputation and marks as it
+   would in a village.
+3. **A number from 414 on lives for one run only.** It depends on the mods played and their order. Whatever is kept (the companion file,
+   mod.json, a quest's destination) names the place by its id, `old-mill:mill`. No such number is ever written into a `.SAV`.
+4. **A place that is not there now is closed**: its arrival card is 0x62, as the game closes a dragon's lair. It keeps its number and its
+   values, is not drawn, not named and not entered.
+
+`NewPlaceTests` and `NewPlaceSaveTests` prove rules 1 and 3 with fifty mod places on the map, a city state on in every one of them and an
+event waiting for one: the searches, the quests drawn, fourteen
+months, every card of the game, a long walk and the bytes of the `.SAV` are the same with and without them.
+
+## Searches and walks over all places
+
+| Code | What it does | Sees a mod's place |
+|---|---|---|
+| `Core/GameState.cs` | `GamePlaceCount`: the game's own places; `Here`: the place the party is in | `Here` yes |
+| `Core/Rules/LocationRules.cs` | the nearest city (stops at 92); the nearest, a far and a random place of a kind | no: `GamePlaceCount` |
+| `Core/Rules/Quests.cs` | villages round a lair, the start of a dragon, mines, sites and castles for errands | no: `GamePlaceCount` |
+| `Core/Rules/PartyStanding.cs` | the standing words of the towns | no: stops at 414 |
+| `Core/Rules/MonthlyUpdate.cs` | the month's change of the castles | no: found through `LocationRules` |
+| `Cards/CardContext.Memory.cs` | the city on a square; the name of a place by number | the walk no (92), the name yes |
+| `Cards/Scripts/S133/BaphometsPlagues.cs` | the cities' plagues | no: 92 |
+| `Simulation/Overland/OverlandTravel.cs` | arrival, the encounter near a place, the music cue, the dangers' weights | arrival yes, **after** the game's places (`NewPlaceAt`); all the rest no |
+| `Simulation/Overland/WorldMap.cs` | `LayIcons`: the map's pictures of places | yes: laid after the game's |
+| `Simulation/Overland/MapSquares.cs` | which squares a mod may pick | yes: another place's ground |
+| `Simulation/Overland/OnFoot.cs` | where the party can walk; a square in words | yes, for mods' quests and map events only |
+| `Simulation/Mods/QuestDetails.cs` | a mod quest's random destination | the mod's own, when the quest lists `ownPlace` or its kind |
+| `Simulation/Mods/ModPlaceEntry.cs` | opens and closes the places by their conditions, and names the one the party is near | only those |
+| `Presentation/SmallMapDots.cs` | the dots of the party information's map | the game's towns as they were; the mods' towns in a list of their own (`NewTowns`) |
+| `Presentation/GameUi.cs` | the translated names of the game's places | no: `DARKLAND.LOC`'s own list; a mod's place has its key in the mod |
+| `Presentation/OverlandScreen.cs` | draws the travel map and the name of a mod's place nearby | yes |
+| `Presentation/OverlandMarks.cs` | the mods' own pictures on the travel map | only those with a picture; the cell keeps the game's icon of its kind, which the steps read |
+
+## One place by its number
+
+These read or change the place they are given: the one the party is in, or the one an event or a quest names. An event or errand of the
+game never names a mod's place (it was chosen by a search above). The party can be in one, and then they work as in any village.
+
+| Code | For |
+|---|---|
+| `Core/Rules/CityPolitics.cs`, `Core/Rules/Trading.cs`, `Core/Rules/Storing.cs`, `Simulation/StoreSession.cs` | an uprising, a market's prices, things left in a place |
+| `Core/World/CityStates.cs` | a mod's city state: the arrival card, conditions, prices and shut shops of the place asked about. A mod's own place may have one too; only the game's own places can be held by the game's story (`GameHolds`) |
+| `Cards/CardContext.Services.cs`, `Cards/TextVariables.cs` | the `$`-words of a card: names, directions, standing |
+| `Presentation/PartyInfoScreen.cs`, `Presentation/DarklandsGame.Quests.cs`, `Presentation/Tellings/QuestRecovery.cs` | the party information, the quest screen, the telling of the game's own quests |
+| `DevConsole/GameCommands.cs` | the developer console's list of events |
+| `Simulation/Mods/ModEvents.cs` | an event on a date: whether the party is in a mod's own place, and what that place counts as (`where`) |
+| `Simulation/GameScenario.cs` | a Try: the place it starts at, a quest's destination, a city state in a mod's place by its id |
+| `Workshop/Records/QuestExample.cs` | the quest form's example |
+
+The game's card scripts, each reading the place its card runs in or its errand leads to: `Marketplace.cs`, `FortressByDay.cs`,
+`CouncilHall.cs`, `CityWallSallyPort.cs`, `MineCleared.cs`, `CathedralByDay.cs`, `BankingHouses.cs`, `HanseaticLeague.cs`,
+`AffairsElsewhere.cs`, `HamletSquare.cs`, `ProveYourWorthToTheLord.cs`, `VillageSchulz.cs`, `OldWomansLodging.cs`,
+`CultAltarOnTheHill.cs`, `CultistSacrifice.cs`, `PublicExecution.cs`, `RobberKnightTaskOffered.cs`, `RobberKnightsTower.cs`,
+`InsideTheRobberKnightsTower.cs`, `RobberKnightsAudience.cs`, `DragonsLair.cs`, `RivalDragonSlayer.cs`, `MaidenAtTheStake.cs`,
+`DevilsBridgeCrossing.cs`, `NightAssaultOnTheKeep.cs`, `HussiteBand.cs`, `DemonPrinceAndTheSealedBook.cs`, `CollectorsCommission.cs`.
+A mod's place reaches one of them only when the mod's own card leads to that game card.
+
+## Making, saving and loading the list
+
+| Code | What it does | Sees a mod's place |
+|---|---|---|
+| `Content/WorldData.cs` | `CreateGameLocations`: the 414; `CreateLocations`: with the played mods' places after them | makes them |
+| `Simulation/NewGame.cs`, `Presentation/CharacterCreationScreen.cs` | the list of a new game | yes |
+| `Core/World/NewPlace.cs` | `LayOn`: puts the played mods' places on a loaded game; `Find`: the number of an id | yes |
+| `Persistence/OriginalSaves.cs`, `Persistence/SaveFile.cs` | the `.SAV` | no: the first 414, always |
+| `Persistence/NewPlaceSaves.cs` | the companion file's `newPlaces`; where the party and a character stand in the `.SAV` | only those |
+| `Persistence/NewPlaceStores.cs` | the companion file's `store` of a place: the things left at a mod's place; a store number is taken back only when no place has it | only those (the 414 are asked for their store numbers) |
+| `Persistence/NewItemSaves.cs` | a mod's new items lying in a store: the place whose store it is, by its store number | yes: whichever place has the store |
+| `Persistence/SaveFolder.cs` | lays the mods' places on a loaded game, then restores their values | yes |
+| `Persistence/ModdedSaves.cs` | the mods' cards on the game's places, values per place | cards: no (a mod's place has its card from mod.json); values: yes, by id |
+| `Presentation/DarklandsGame.cs` | the check of an impossible saved game (414), the travel map of a game | the map yes |
+| `Content/Formats/World/DarklandLocations.cs`, `Content/Formats/Text/Strings/OriginalTextExtractor.cs` | `DARKLAND.LOC` as the player has it | no |

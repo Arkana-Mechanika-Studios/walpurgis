@@ -100,7 +100,7 @@ public sealed class HdRenderer(HdPack pack)
         {
             items.Add(map);
         }
-        var drawings = FindDrawings(screen);
+        var drawings = FindDrawings(screen, mapLayer: map is not null);
         if (drawings.Count == 0 && map is null)
         {
             _cache = [];
@@ -177,7 +177,7 @@ public sealed class HdRenderer(HdPack pack)
     /// The drawings of replaced assets on the screen, in the order their first pixel comes (row by row); fills
     /// <see cref="_drawingAt"/> with each pixel's drawing (-1: none).
     /// </summary>
-    private List<Drawing> FindDrawings(Screen screen)
+    private List<Drawing> FindDrawings(Screen screen, bool mapLayer)
     {
         var found = new Dictionary<DrawingKey, int>();
         var order = new List<Drawing>();
@@ -200,8 +200,9 @@ public sealed class HdRenderer(HdPack pack)
             }
             else if (!owners.TryGetValue(owner, out asset))
             {
-                // the travel map's pictures are the map layer's (MapLayerPainter), drawn in their order, never as separate drawings
-                asset = !MapIcons.IsMapOwner(owner) && Replacement(owner) is { } replacement && ScreenOwners.SizeOf(owner) is var (w, h)
+                // the travel map's pictures are the map layer's (MapLayerPainter), drawn in their order, never as separate drawings; a mod's
+                //   own picture on the map is one when there is no such layer
+                asset = (!MapIcons.IsMapOwner(owner) || (!mapLayer && MapIcons.IsOwn(owner))) && Replacement(owner) is { } replacement && ScreenOwners.SizeOf(owner) is var (w, h)
                     ? new Asset(ScreenOwners.NameOf(owner)!, w, h, replacement, ScreenOwners.OwnColorsOf(owner) is { } c && c.Pixels.Length == w * h ? c : null)
                     : null;
                 owners[owner] = asset;

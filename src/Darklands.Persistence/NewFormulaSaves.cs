@@ -143,9 +143,16 @@ public static class NewFormulaSaves
     /// </summary>
     public static Action BrewsAsBase(GameState state, IReadOnlyList<SavedNewPotion> potions, List<BrewOfNewPotion> brews)
     {
+        // (an event at a mod's new place is not in the .SAV, so it does not count: NewPlaceSaves writes it, and its brews, with the place)
+        return BrewsAsBase(state.Events.All().Select(e => e.Event).Where(e => !NewPlaceSaves.IsNew(state, e.Location)), potions, brews);
+    }
+
+    /// <summary>The same for a list of <paramref name="events"/>, each brew noted by its place in that list.</summary>
+    internal static Action BrewsAsBase(IEnumerable<TimedEvent> events, IReadOnlyList<SavedNewPotion> potions, List<BrewOfNewPotion> brews)
+    {
         var changed = new List<(TimedEvent Event, int Type)>();
         var place = 0;
-        foreach (var (_, e) in state.Events.All())
+        foreach (var e in events)
         {
             if (e.Kind == EventKinds.Brew && potions.FirstOrDefault(p => p.GradeOf(e.Type) is not null) is { } potion)
             {
@@ -170,11 +177,12 @@ public static class NewFormulaSaves
         new(brews.Select(b => (JsonNode)new JsonObject { ["event"] = b.Event, ["potion"] = b.Potion, ["grade"] = b.Grade }).ToArray());
 
     /// <summary>
-    /// Reads the companion file's <c>brews</c> into a game just loaded: the brew of a new potion of a mod loaded now is that potion's again
+    /// Reads a list of <c>brews</c> (the companion file's own, or a mod's new place's) into a game just loaded: the brew of a new potion of a mod loaded now is that potion's again
     /// (the event still holds its base's formula of the grade); one of a mod not loaded now ends as its base potion, with a line in
-    /// <paramref name="notes"/>. Returns how many are the new potions' again.
+    /// <paramref name="notes"/>. <paramref name="events"/> are the events the list counts (null for a free slot). Returns how many are the
+    /// new potions' again.
     /// </summary>
-    public static int RestoreBrews(JsonArray? saved, GameState state, IReadOnlyList<SavedNewPotion> potions, IReadOnlyList<ModMark> active, List<string> notes)
+    public static int RestoreBrews(JsonArray? saved, IReadOnlyList<TimedEvent?> events, IReadOnlyList<SavedNewPotion> potions, IReadOnlyList<ModMark> active, List<string> notes)
     {
         var restored = 0;
         foreach (var one in (saved ?? []).OfType<JsonObject>())
@@ -182,7 +190,7 @@ public static class NewFormulaSaves
             var id = (string?)one["potion"];
             var place = Number(one["event"]);
             var grade = Number(one["grade"]);
-            if (id is null || place is < 0 or >= EventLog.Capacity || grade is < 1 or > SavedNewPotion.Grades)
+            if (id is null || place < 0 || grade is < 1 or > SavedNewPotion.Grades)
             {
                 continue;
             }
@@ -191,7 +199,7 @@ public static class NewFormulaSaves
                 notes.Add($"a brew of {id}, grade {grade}, was under way; that potion is not played now, so it ends as the game potion that stands in for it");
                 continue;
             }
-            if (state.Events[place] is not { Kind: EventKinds.Brew } e || e.Type != potion.BaseFormula(grade - 1))
+            if (events.ElementAtOrDefault(place) is not { Kind: EventKinds.Brew } e || e.Type != potion.BaseFormula(grade - 1))
             {
                 notes.Add($"a brew of {id}, grade {grade}, was under way, but the saved game's event {place} is no longer that brew; it is left as it is");
                 continue;

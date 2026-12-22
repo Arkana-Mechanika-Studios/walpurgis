@@ -17,6 +17,24 @@ public sealed record QuestEntry(string Name, string Text);
 /// <param name="Entries">The journal entries in the order written; the first is the one a quest starts at unless a card names another.</param>
 public sealed record QuestDeclaration(string Mod, string Id, string Title, IReadOnlyList<QuestEntry> Entries)
 {
+    /// <summary>Who gives it, or null (docs/MODS.md "Quest details").</summary>
+    public QuestGiver? Giver { get; init; }
+
+    /// <summary>Where it leads, or null: nowhere special.</summary>
+    public QuestDestination? Destination { get; init; }
+
+    /// <summary>What it promises, or null: nothing.</summary>
+    public QuestReward? Reward { get; init; }
+
+    /// <summary>The deadline a card's <c>startQuest</c> gives it when it names none of its own, in hours; null: none.</summary>
+    public int? DeadlineHours { get; init; }
+
+    /// <summary>
+    /// Whether it has a giver, a destination or a reward: only then is anything drawn at its start and kept beside its status. A quest
+    /// without them is started and saved as before there were any.
+    /// </summary>
+    public bool HasDetails => Giver is not null || Destination is not null || Reward is not null;
+
     /// <summary>The longest quest id and entry name.</summary>
     public const int MaxNameLength = 32;
 
@@ -76,7 +94,8 @@ public abstract partial record CardAction
     /// <summary>
     /// <c>startQuest</c>: a quest of the mod begins now, at journal entry <paramref name="Entry"/>, with a deadline
     /// <paramref name="ExpiresHours"/> hours away (null: none). A quest is started once per game: one that is active or over is left
-    /// as it is (the user's choice, V6 Q5); a mod that wants it again ends it with <c>forget</c> first.
+    /// as it is (the user's choice, V6 Q5); a mod that wants it again ends it with <c>forget</c> first. Its giver, destination and
+    /// reward are drawn here, once (<see cref="QuestDetails.Draw"/>).
     /// </summary>
     public sealed record StartQuest(QuestDeclaration Quest, int? ExpiresHours, string Entry) : CardAction
     {
@@ -88,6 +107,9 @@ public abstract partial record CardAction
             }
             var now = QuestDeclaration.Now(c);
             var quest = new ModQuest { StartHour = now, DeadlineHour = ExpiresHours is { } hours ? now + hours : null };
+            // the places of the mods stand as their "if" says at this moment, before one is drawn
+            ModNewPlaces.Refresh(c);
+            quest.Details = QuestDetails.Draw(c.State, c.Random, Quest);
             quest.Reach(Entry);
             ModStates.Of(c.State, Quest.Mod).Quests[Quest.Id] = quest;
             return true;

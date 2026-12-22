@@ -56,7 +56,7 @@ empty) a red line under the form says why, and **Make the mod** stays grey.
 * The **header** at the top shows where you are (*Mods › My little shrine*), how many changes are not saved, and the
   toolbar: **Save**, **Undo**, **Check**, **Try in the game ▾**, **Pack to share…** and **…** (the rest).
 * The **sidebar** at the left lists the parts of your mod in four groups: **Story** (*Cards*, *Quests and state*, *On the
-  road, at gates*), **New in this mod** (*Items*, *Saints*, *Enemy types*, *Potions*), **Changes to the game** and
+  road, at gates*, *City states*), **New in this mod** (*Places*, *Items*, *Saints*, *Enemy types*, *Potions*), **Changes to the game** and
   **Pictures and sounds**. The number beside a part says how much your mod holds there.
 * On the Overview, **To do before sharing** says what is missing. Right now it says to add something (the game plays a
   mod only when it has a card or changes a record) and that the description and author are still to be written. You will
@@ -129,7 +129,7 @@ A new choice leads *back where the party came from* ("⟲ back where the party c
 so leave it alone. When the party leaves your card this way it is back at the gate.
 
 **12. Add the page the gift comes on.** At the bottom of the board, the bar **Add a page — drag onto the board:** has one
-chip for each kind of page: **Text**, **Choices**, **If…**, **Skill test**, **Chance** and **Battle**. Drag the **Text**
+chip for each kind of page: **Text**, **Choices**, **If…**, **Skill test**, **Chance**, **Battle** and **Dungeon**. Drag the **Text**
 chip onto an empty place of the board, to the right of your first page. (A click on a chip adds the page too, but a
 drag puts it exactly where you let go.)
 
@@ -289,6 +289,8 @@ The coin rings in the bowl. The old man smiles and presses a gift into your hand
 ```
 
 (Use the `$ItemName` button under the box.) In a card of your mod, `$ItemName` is the item the page's own effect gives.
+The line **If the party has no room** under the effect can stay as it is for now ([chapter 5](05-storyboard.md#the-page-drawer)
+says what it is for).
 
 ![The gift page giving the new item](images/03-give-item.png)
 
@@ -354,7 +356,7 @@ the folder; **Close** closes the panel. Send that zip to a friend. How a friend 
   The kinds of page are in [chapter 5](05-storyboard.md).
 * Make the pilgrim also appear **on the road** (*A line on a menu* has a sister, *+ Met on the road*) and remember that the
   party has met him, with **state and quests** ([chapter 6](06-quests-state-ways-in.md)).
-* Give the gift only if the packs have room, and make your own enemy type for a **Battle** page
+* Give a party with full packs a page of its own (**If the party has no room**, under the gift's effect), and make your own enemy type for a **Battle** page
   ([chapter 7](07-new-things.md)).
 * Change what the game already has, as the prices of the shops, in [chapter 8](08-changes.md).
 * Every detail of every field, effect and rule is in [MODS.md](../MODS.md), starting at

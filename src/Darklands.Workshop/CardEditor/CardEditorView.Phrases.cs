@@ -73,8 +73,10 @@ internal sealed partial class CardEditorView
                 break;
             case HelpChoice { Options.Count: > LongList } longChoice:
                 // a long list (the game's items, saints, enemy types): searchable, the mod's own first, nothing chosen for the modder
-                yield return new SearchPick(longChoice.Options, longChoice.Selected, PromptFor(longChoice.Field),
-                    value => Dispatch(() => set(longChoice.Field, JsonValue.Create(value))));
+                //   (one more place of a city state, "and also …", says that instead: nothing need be picked)
+                var none = longChoice.Field.StartsWith(CardPhrases.PlaceField, StringComparison.Ordinal) ? longChoice.Options.FirstOrDefault(o => o.Value.Length == 0) : null;
+                yield return new SearchPick(longChoice.Options, longChoice.Selected, none?.Words ?? PromptFor(longChoice.Field),
+                    value => Dispatch(() => set(longChoice.Field, JsonValue.Create(value))), optional: none is not null);
                 if (OpenLink(longChoice.Selected) is { } openLong)
                 {
                     yield return openLong;
@@ -117,6 +119,10 @@ internal sealed partial class CardEditorView
                 yield return new TextBlock { Text = "to", FontSize = 13.5 };
                 yield return most;
                 break;
+            case PhrasePlace place:
+                yield return PlacePick.Opens(DropButton(CardWords.WayWords(place.Way)), "The place whose menu the line is on: click to pick another.", place.Way,
+                    way => Dispatch(() => set(place.Field, JsonValue.Create(way))));
+                break;
             case PhraseText text:
                 var box = new TextBox { Text = text.Value, Width = text.Width, FontFamily = Mono, FontSize = 12.5, Padding = new Thickness(6, 3) };
                 ToolTip.SetTip(box, text.Tip);
@@ -138,6 +144,7 @@ internal sealed partial class CardEditorView
                     }
                 };
                 box.LostFocus += (_, _) => Keep();
+                text.Made?.Invoke(box);
                 yield return box;
                 break;
         }
@@ -149,7 +156,7 @@ internal sealed partial class CardEditorView
     // what a long list's button says while nothing is picked, by the field it fills ("giveItem" → "Choose an item…")
     private static string PromptFor(string field) =>
         field.Contains("item", StringComparison.OrdinalIgnoreCase) ? "Choose an item…"
-        : field.Contains("saint", StringComparison.OrdinalIgnoreCase) ? "Choose a saint…"
+        : field.Contains("saint", StringComparison.OrdinalIgnoreCase) || field == "feast" ? "Choose a saint…"
         : field.Contains("formula", StringComparison.OrdinalIgnoreCase) ? "Choose a formula…"
         : field.Contains("enemy", StringComparison.OrdinalIgnoreCase) ? "Choose an enemy type…"
         : "Choose…";
@@ -317,6 +324,10 @@ internal sealed partial class CardEditorView
         {
             list.Children.Add(Words(option is null ? "Nothing happens besides what the page shows." : "Nothing happens besides where it leads.", 13, WorkshopTheme.Helper));
         }
+        if (NoRoomWay(page, option) is { } noRoom)
+        {
+            list.Children.Add(noRoom);
+        }
         list.Children.Add(AddEffectButton(page, option));
         if (Declaring(page, option) is { } form)
         {
@@ -330,7 +341,7 @@ internal sealed partial class CardEditorView
 
     // the form of "a new value…" or "a new quest…" when it is open under this holder, or null
     private Control? Declaring(ModPage page, int? option) =>
-        _declaring is { } declaring && declaring.Holder == HolderKey(page, option) ? DeclareForm(declaring.What) : null;
+        _declaring is not { } declaring || declaring.Holder != HolderKey(page, option) ? null : declaring.What == "~newLater" ? LaterForm(page, option) : DeclareForm(declaring.What);
 
     // "Add an effect ▾": the kinds of effect by group, with "a new value…" and "a new quest…" to declare one first
     private Button AddEffectButton(ModPage page, int? option)
@@ -338,9 +349,11 @@ internal sealed partial class CardEditorView
         var kinds = CardPhrases.EffectKinds.ToList();
         kinds.Add(("The mod's state", "~newValue", "A new value of the mod's state…"));
         kinds.Add(("Quests", "~newQuest", "A new quest of the mod…"));
-        return AddMenuButton("Add an effect", "Adds something the page or choice does: money, time, items, the members, saints, standing, the mod's state, quests, a sound.", kinds, key =>
+        kinds.Add((CardPhrases.LaterGroup, "~newLater", "Another card comes some days later…"));
+        return AddMenuButton("Add an effect", "Adds something the page or choice does: money, time, items, the members, saints, standing, the mod's state, quests, a card that comes later, a sound.", kinds, key =>
         {
-            if (key is "~newValue" or "~newQuest")
+            // the first card to come later is chosen in the form, as is one more
+            if (key is "~newValue" or "~newQuest" or "~newLater")
             {
                 _declaring = (HolderKey(page, option), key);
                 Refresh();
@@ -359,7 +372,8 @@ internal sealed partial class CardEditorView
             Refresh();
             return refused;
         }
-        return SetPart(page, option, "do", change.Value, label + HolderWords(page, option));
+        var index = page.Index;
+        return Edit(c => CardEdits.SetEffects(c, index, option, change.Value, _names.Quests, label + HolderWords(page, option)));
     }
 
     // "A new value…" / "A new quest…": its name (and a value's kind), made in the mod's declarations at once (one step of the history)
@@ -393,6 +407,19 @@ internal sealed partial class CardEditorView
             _declaring = null;
             Refresh();
         });
+        return DeclareBox(Words(what == "~newValue" ? "New value" : "New quest", 13), name, kind, place, make, cancel);
+    }
+
+    // the frame of a small form that opens under the phrases
+    private static Border DeclareBox(params Control[] parts)
+    {
+        var row = new WrapPanel { Orientation = Orientation.Horizontal };
+        foreach (var part in parts)
+        {
+            part.Margin = new Thickness(0, 0, 8, 0);
+            part.VerticalAlignment = VerticalAlignment.Center;
+            row.Children.Add(part);
+        }
         return new Border
         {
             Background = B(WorkshopTheme.Raised),
@@ -400,7 +427,7 @@ internal sealed partial class CardEditorView
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(6),
             Padding = new Thickness(10, 8),
-            Child = new WrapPanel { Orientation = Orientation.Horizontal, Children = { Words(what == "~newValue" ? "New value" : "New quest", 13), name, kind, place, make, cancel } },
+            Child = row,
         };
     }
 

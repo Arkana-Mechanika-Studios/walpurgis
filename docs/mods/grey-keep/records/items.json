@@ -1,0 +1,4 @@
+// Items this mod changes: "item:<number>": { "<field>": <value> } (docs/modding/RECORDS.md). The format is provisional.
+{
+  "grey-keep:town-seal": { "kind": "trinket", "name": "Town seal" }
+}

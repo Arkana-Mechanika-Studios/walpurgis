@@ -38,7 +38,7 @@ internal static partial class CardWords
         foreach (var way in WayIn.All)
         {
             var place = WayWords(way.Name);
-            known.Add((way.DayCard, way.NightCard is null ? place : place + " by day"));
+            known.Add((way.DayCard, way.NightCard is null && way.Hours != WayHours.DayOnly ? place : place + " by day"));
             if (way.NightCard is { } night)
             {
                 known.Add((night, place + " by night"));
@@ -48,16 +48,7 @@ internal static partial class CardWords
     }
 
     /// <summary>A way in's name in words ("cityGate" → "the city gate").</summary>
-    public static string WayWords(string way) => way switch
-    {
-        "cityGate" => "the city gate",
-        "citySquare" => "the city square",
-        "mainStreet" => "the main street",
-        "inn" => "the inn",
-        "church" => "the church",
-        "villageSquare" => "the village square",
-        _ => way,
-    };
+    public static string WayWords(string way) => MenuPlaces.Of(way)?.Words ?? way;
 
     /// <summary>A game card's number in words: "the travel map", "the city gate by day", "the end of the game", else "the game's card 40".</summary>
     public static string GameCard(int number)
@@ -126,6 +117,7 @@ internal static partial class CardWords
     public static string Target(PageTarget target, IReadOnlyCollection<int>? ownCards = null) => target.Kind switch
     {
         TargetKind.Page => $"page “{target.Page}”",
+        TargetKind.OtherModsCard => $"another mod's card, {target.Page}",
         TargetKind.Previous => "back where the party came from",
         TargetKind.Original => "the game's own card under this one",
         TargetKind.Card when ownCards?.Contains(target.Card) == true => $"card {N(target.Card)} of this mod",
@@ -136,7 +128,7 @@ internal static partial class CardWords
     /// <summary>A way out's key in words on the graph's line: "goes on", "if it holds", "otherwise", "won" …</summary>
     public static string Exit(PageExit exit, PageKind kind) => (exit.Field, exit.Option) switch
     {
-        ("ifNoRoom", _) => "packs full",
+        ("ifNoRoom", _) => "no room",
         ("next", int o) => $"choice {N(o + 1)}",
         ("otherwise", int o) => $"choice {N(o + 1)} fails",
         ("next", null) => kind switch
@@ -156,7 +148,7 @@ internal static partial class CardWords
 
     /// <summary>
     /// A way out as the drawer says it, as the words before the place it leads to: "Leads to" (a choice), "Then goes to", "If passed,
-    /// goes to", "If the packs are full, goes to" …
+    /// goes to", "If the party has no room: go to" …
     /// </summary>
     /// <param name="exit">The way (its key and which option it belongs to).</param>
     /// <param name="kind">The kind of page it is a way of.</param>
@@ -164,7 +156,7 @@ internal static partial class CardWords
     {
         ("next", true) => "Leads to",
         ("otherwise", true) => "If the test fails, leads to",
-        ("ifNoRoom", _) => "If the packs are full, goes to",
+        ("ifNoRoom", _) => "If the party has no room: go to",
         ("next", false) => kind switch
         {
             PageKind.Chance => "By chance, goes to",
@@ -179,6 +171,7 @@ internal static partial class CardWords
             _ => "If no, goes to",
         },
         ("won", _) => "If won, goes to",
+        ("fled", _) when kind == PageKind.Dungeon => "If the party left early, goes to",
         ("fled", _) => "If the party fled, goes to",
         ("beaten", _) => "If beaten, goes to",
         ("surrendered", _) => "If the party gave up, goes to",
@@ -197,7 +190,7 @@ internal static partial class CardWords
     /// Where the player finds the card, in the card settings' words: "A line on the menu at the city gate, by day." Several ways are
     /// joined; none says nothing leads there yet.
     /// </summary>
-    /// <param name="manifest">The mod.json as the editor holds it (its "attachments" and "encounters").</param>
+    /// <param name="manifest">The mod.json as the editor holds it (its "attachments", "encounters" and "mapEvents").</param>
     /// <param name="cards">The mod's cards as the editor holds them.</param>
     /// <param name="number">The card.</param>
     public static string FoundSentence(JsonObject? manifest, IReadOnlyList<ModCard> cards, int number)
@@ -220,12 +213,26 @@ internal static partial class CardWords
         {
             ways.Add("the party meets it on the road");
         }
+        var spots = (manifest?["mapEvents"] as JsonArray ?? []).OfType<JsonObject>().Count(e => Is(e["card"]));
+        if (spots > 0)
+        {
+            ways.Add(spots == 1 ? "it comes up at a spot on the travel map" : $"it comes up at {N(spots)} spots on the travel map");
+        }
+        foreach (var e in StoryWays.Events(manifest ?? [], number))
+        {
+            ways.Add("it starts by itself " + EventWords.When(e.Event) + EventWords.Where(e.Event));
+        }
+        foreach (var state in StoryWays.ArrivingAt(manifest ?? [], number))
+        {
+            ways.Add($"the party sees it on arriving at a place while the state “{state.Title}” lasts there");
+        }
+        ways.AddRange(StoryWays.PlacesOf(manifest, number).Select(place => $"it opens when the party arrives at {place}, a new place on the travel map"));
         foreach (var other in cards.Where(c => c.Number != number && c.Pages.Any(p => p.AllExits.Any(x => x.Target.Kind == TargetKind.Card && x.Target.Card == number))))
         {
             ways.Add($"card {N(other.Number)} leads here");
         }
         return ways.Count == 0
-            ? "Nothing leads here yet: the game never shows this card. Give it a line on a menu, meet it on the road, or lead to it from another card."
+            ? "Nothing leads here yet: the game never shows this card. Give it a line on a menu, meet it on the road, put it at a spot on the map, start it on a date, or lead to it from another card."
             : char.ToUpperInvariant(ways[0][0]) + string.Join("; ", ways)[1..] + ".";
     }
 
@@ -238,6 +245,7 @@ internal static partial class CardWords
         PageKind.PreviousCard => "A check of where the party came from, no text: one way if the card before was one of a list, else the other.",
         PageKind.Condition => "A condition, no text: one way if it holds, else the other.",
         PageKind.Test => "A skill or attribute test, no text: one way if it passes, else the other.",
+        PageKind.Dungeon => "A dungeon: the party goes into a castle or a mine, then the card goes on at the page of how it came out.",
         _ => "A battle: the party fights, then the card goes on at the page of the result.",
     };
 
@@ -250,6 +258,7 @@ internal static partial class CardWords
         PageKind.PreviousCard => "where from",
         PageKind.Condition => "if",
         PageKind.Test => "test",
+        PageKind.Dungeon => "dungeon",
         _ => "battle",
     };
 
@@ -341,6 +350,8 @@ internal static partial class CardWords
     {
         "daysLeft" => "days left",
         "expired" => "past its time",
+        "atDestination" => "at its destination",
+        "atGiver" => "at the place where it was given",
         _ => word,
     };
 
@@ -376,6 +387,11 @@ internal static partial class CardWords
                     "startQuest" => $"starts the quest “{Plain(value)}”" + (one["expires"] is JsonObject e && e["days"] is { } days ? $", {Plain(days)} days to do it" : ""),
                     "journal" => $"the quest “{Plain(value)}”'s journal moves on" + (one["entry"] is { } entry ? $" (“{Plain(entry)}”)" : ""),
                     "endQuest" => $"ends the quest “{Plain(value)}”" + (one["outcome"] is { } outcome ? $" ({Plain(outcome)})" : ""),
+                    "payReward" => $"pays the reward of the quest “{Plain(value)}”",
+                    "later" => $"another card (“{Plain(value)}”) comes {EventWords.Time(one["in"])} later",
+                    "cityState" => $"the state “{Plain(value)}” begins{StatePlaces(one["at"], names)}{StateTime(one["for"])}",
+                    "endCityState" => $"the state “{Plain(value)}” ends{StatePlaces(one["at"], names)}",
+                    "cancelLater" => $"the card that was to come later (“{Plain(value)}”) no longer comes",
                     "reputation" => $"standing here changes by {Range(value)}",
                     "fame" => $"fame changes by {Plain(value)}",
                     "rejoin" => "the members who left the field come back",
@@ -421,6 +437,7 @@ internal static partial class CardWords
         PageKind.Condition => Condition(page.Json["if"], names),
         PageKind.Test => Test(page.Json["test"]),
         PageKind.Battle => Battle(page.Json["battle"], names),
+        PageKind.Dungeon => DungeonForm.Words(page.Json["dungeon"], names),
         _ => "",
     };
 
@@ -470,16 +487,39 @@ internal static partial class CardWords
     public static IReadOnlyList<string> UsedVariables(string text) => [.. DollarWord().Matches(text).Select(m => m.Value).Distinct(StringComparer.Ordinal)];
 
     /// <summary>The text with each known <c>$</c>-word put as its example (the preview), the unknown ones as written.</summary>
-    public static string WithExamples(string text) => DollarWord().Replace(text, m =>
-        Variables.FirstOrDefault(v => v.Word == m.Value) is { Word.Length: > 0 } known ? known.Example : m.Value);
+    /// <param name="quests">The mod's quests, for their own words (docs/MODS.md "Quest details").</param>
+    public static string WithExamples(string text, IReadOnlyList<QuestName>? quests = null) => DollarWord().Replace(text, m =>
+        Variables.FirstOrDefault(v => v.Word == m.Value) is { Word.Length: > 0 } known ? known.Example : QuestWordOf(m.Value, quests)?.Example ?? m.Value);
 
     /// <summary>What a <c>$</c>-word says, or null when the editor does not know it (it may still be one of the game's: TextVariables.cs).</summary>
-    public static string? Says(string word) => Variables.FirstOrDefault(v => v.Word == word) is { Word.Length: > 0 } known ? known.Says : null;
+    public static string? Says(string word, IReadOnlyList<QuestName>? quests = null) =>
+        Variables.FirstOrDefault(v => v.Word == word) is { Word.Length: > 0 } known ? known.Says : QuestWordOf(word, quests)?.Says;
+
+    /// <summary>
+    /// The quest a <c>$</c>-word belongs to but whose detail is still missing, with what is missing ("has no giver yet"), or null.
+    /// </summary>
+    public static (QuestName Quest, string Lacks)? Missing(string word, IReadOnlyList<QuestName> quests)
+    {
+        foreach (var quest in quests)
+        {
+            if (quest.Missing.FirstOrDefault(w => w.Word == word) is { } missing)
+            {
+                return (quest, missing.Says);
+            }
+        }
+        return null;
+    }
+
+    // a $-word of one of the mod's quests, or null
+    private static QuestWord? QuestWordOf(string word, IReadOnlyList<QuestName>? quests) => quests?.SelectMany(q => q.Words).FirstOrDefault(w => w.Word == word);
 
     [GeneratedRegex(@"\$[A-Za-z0-9]+")]
     private static partial Regex DollarWord();
 
     // ---- small pieces ----
+
+    /// <summary>A number as the Workshop writes it.</summary>
+    internal static string Number(int n) => N(n);
 
     private static string N(int n) => n.ToString(CultureInfo.InvariantCulture);
 
@@ -520,6 +560,21 @@ internal static partial class CardWords
     };
 
     private static string To(JsonNode? who, string word) => who is null ? "" : word + Who(who, "the leader");
+
+    // " here", " at Ulm and Augsburg", " everywhere": where an effect begins or ends a city state
+    private static string StatePlaces(JsonNode? at, Names? names) => at switch
+    {
+        null => " here",
+        JsonArray list => " at " + string.Join(" and ", list.Select(p => StatePlace(p, names))),
+        _ when Plain(at) == "everywhere" => " everywhere",
+        _ when Plain(at) == "here" => " here",
+        _ => " at " + Name(at, names),
+    };
+
+    private static string StatePlace(JsonNode? place, Names? names) => Plain(place) == "here" ? "the place the party is in" : Name(place, names);
+
+    // ", for 30 days", or nothing: until a card ends it
+    private static string StateTime(JsonNode? time) => time is JsonObject ? $", for {EventWords.Time(time)}" : "";
 
     private static string Name(JsonNode? id, Names? names)
     {

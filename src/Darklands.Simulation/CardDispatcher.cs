@@ -61,6 +61,8 @@ public sealed class CardDispatcher
         if (!IsBattle(next))
         {
             FinishPass(state, next);
+            // Not in the original: a mod's event on a date that leads back to the menu it came before leaves it as it was; nothing without one
+            Mods.ModEvents.AfterCard(state, next);
         }
         return next;
     }

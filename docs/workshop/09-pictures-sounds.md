@@ -33,6 +33,9 @@ Pictures in a mod are plain PNGs. For artists, the packs' picture rules are in
 [GRAPHICS.md](../modding/GRAPHICS.md), and the numbers of the game's own pictures, for the fallback, in
 [PICTURE-NUMBERS.md](../modding/PICTURE-NUMBERS.md).
 
+A picture for the travel map is another matter: 16 by 12 pixels, on a transparent background ([chapter 7](07-new-things.md#a-picture-of-your-own)). The
+page lists it too, and says which place or mark shows it.
+
 ### Choosing it on a card
 
 On a card's settings, **Choose a picture…** opens the picker. The first group is **This mod's pictures**, your files; **Use a

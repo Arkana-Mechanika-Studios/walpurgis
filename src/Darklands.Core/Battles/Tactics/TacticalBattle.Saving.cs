@@ -199,6 +199,11 @@ public sealed partial class TacticalBattle
         }
         file.Terrain = (byte[])Field.Terrain.Bytes.Clone();
         file.Loot = loot.FileExists ? loot.ToFile() : null;
+        // Not in the original: a mod's dungeon keeps the foes still standing (null in the game's own battles)
+        if (ModDungeon is not null)
+        {
+            KeepStandingFoes(file);
+        }
     }
 
     /// <summary>A floor image in the battle file's form (object functions as numbers).</summary>
@@ -432,7 +437,7 @@ public sealed partial class TacticalBattle
     {
         // Not in the original: a data-safety fix (FixVictoryKeptOnLoad, battle Q14, B-61f351): the flag the file lacks is read back
         //   from what it holds (MasterHasFallen); the original starts a loaded battle with it clear.
-        if (Battle.Behaviour.FixVictoryKeptOnLoad && Battle.Persistent && MasterHasFallen(Field.Forces.Kinds, Levels.Activations))
+        if (Battle.Behaviour.FixVictoryKeptOnLoad && Battle.Persistent && ModDungeon?.LeaderEndsTheVisit != false && MasterHasFallen(Field.Forces.Kinds, Levels.Activations))
         {
             Battle.LeaveAfterVictory = true;
         }

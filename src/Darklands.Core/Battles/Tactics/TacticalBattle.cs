@@ -612,7 +612,7 @@ public sealed partial class TacticalBattle : IBattleEndActions
     // fight is taken up again (DS:9081 bit 0), the battlefield persists (combat flag 1) and it is not the keep (DS:C8B7)
     private void SaveRulesMessage(bool shown)
     {
-        if (shown && Battle.Persistent && !IsKeep)
+        if (shown && Battle.Persistent && CanBeSaved)
         {
             _view.Message(SaveRulesText, 150);
         }
@@ -620,7 +620,8 @@ public sealed partial class TacticalBattle : IBattleEndActions
 
     /// <summary>DS:9920: Save Game is offered on a battlefield that persists, not the keep's, outside real combat (each pass of the loop).</summary>
     // orig: R014+0x0000 (0E76:0000) draft: DS:9920 is 1 (on) when combat flag 1 is set, DS:C8B7 is 0 and DS:A6C1 (real combat) is 0, else 2
-    private void OfferSave() => Menus.SaveGame = (byte)(Battle.Persistent && !IsKeep && !Battle.RealCombat ? 1 : 2);
+    // CanBeSaved: not the keep's floor; a mod's dungeon answers for itself (TacticalBattle.ModDungeon)
+    private void OfferSave() => Menus.SaveGame = (byte)(Battle.Persistent && CanBeSaved && !Battle.RealCombat ? 1 : 2);
 
     /// <summary>fight-flags 0x80: the first disabled activation is copied to the end of the list (still disabled) and itself re-enabled.</summary>
     // orig: R014+0x0620 (0E76:0620) matched

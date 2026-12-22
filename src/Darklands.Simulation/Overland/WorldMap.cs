@@ -29,6 +29,9 @@ public sealed class WorldMap
         Rows = new RowBuffer(terrain);
     }
 
+    /// <summary>The map's file: the terrain alone, without the places' icons.</summary>
+    public WorldMapData Data => _terrain;
+
     /// <summary>
     /// Lays the place icons of <paramref name="places"/> over the terrain, in place of those laid before; the row and cell buffers
     /// stay as they are. The map screen lays them at every visit, so a place whose icon or card changed since (a village burnt
@@ -117,15 +120,19 @@ public sealed class WorldMap
     /// Which neighbours continue a cell's terrain (bit 1 north-west, 2 north-east, 4 south-west,
     /// 8 south-east); the tile picture is chosen by this mask.
     /// </summary>
-    public int NeighbourMask(int column, int row)
+    public int NeighbourMask(int column, int row) => NeighbourMask(column, row, Cell);
+
+    /// <summary>The same with the cells <paramref name="cell"/> gives (the map drawing's, with the land under a mod's own picture of a place).</summary>
+    public static int NeighbourMask(int column, int row, Func<int, int, int> cell)
     {
-        var code = Cell(column, row);
+        ArgumentNullException.ThrowIfNull(cell);
+        var code = cell(column, row);
         var shift = row % 2;
         var mask = 0;
-        if (Continues(code, Cell(column - 1 + shift, row - 1))) mask |= 1;
-        if (Continues(code, Cell(column + shift, row - 1))) mask |= 2;
-        if (Continues(code, Cell(column - 1 + shift, row + 1))) mask |= 4;
-        if (Continues(code, Cell(column + shift, row + 1))) mask |= 8;
+        if (Continues(code, cell(column - 1 + shift, row - 1))) mask |= 1;
+        if (Continues(code, cell(column + shift, row - 1))) mask |= 2;
+        if (Continues(code, cell(column - 1 + shift, row + 1))) mask |= 4;
+        if (Continues(code, cell(column + shift, row + 1))) mask |= 8;
         return mask;
     }
 

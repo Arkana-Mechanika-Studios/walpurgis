@@ -38,7 +38,8 @@ internal sealed class SearchPick : Button
     /// <param name="selected">The value picked now, or "" when none is.</param>
     /// <param name="prompt">What the button says while none is picked ("Choose an item…").</param>
     /// <param name="picked">Called with the value of the name the modder picks.</param>
-    public SearchPick(IReadOnlyList<HelpOption> options, string selected, string prompt, Action<string> picked)
+    /// <param name="optional">Nothing need be picked: the prompt is not lit as something still missing.</param>
+    public SearchPick(IReadOnlyList<HelpOption> options, string selected, string prompt, Action<string> picked, bool optional = false)
     {
         _options = [.. options.Where(o => o.Value.Length > 0)];
         _picked = picked;
@@ -46,7 +47,7 @@ internal sealed class SearchPick : Button
         Selected = selected;
         var chosen = _options.FirstOrDefault(o => o.Value == selected);
         _words.Text = selected.Length == 0 ? prompt : chosen?.Words ?? selected;
-        _words.Foreground = B(selected.Length == 0 ? WorkshopTheme.Warn : WorkshopTheme.Text);
+        _words.Foreground = B(selected.Length == 0 && !optional ? WorkshopTheme.Warn : WorkshopTheme.Text);
         Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _words, WorkshopIcons.Make("chevron-down", 12) } };
         Padding = new Thickness(8, 2);
         MinWidth = 180;

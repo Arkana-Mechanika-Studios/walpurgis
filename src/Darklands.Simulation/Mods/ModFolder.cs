@@ -11,13 +11,16 @@ public sealed record DataCardDefinition(int Number, string Name, bool Overrides,
 {
     /// <summary>The mod's own picture when <see cref="Picture"/> names one (mod:&lt;id&gt;/&lt;file&gt;.png); null for a game picture.</summary>
     public ModPicture? PictureFile { get; init; }
+
+    /// <summary>The number mod.json gives the card; <see cref="Number"/> is the one it runs under (<see cref="ModCardNumbers"/>), the same until the mods are played.</summary>
+    public int LocalNumber { get; init; } = Number;
 }
 
 /// <summary>
 /// A mod: a folder with a mod.json that names it and describes its cards (docs/MODS.md). Reading it never runs anything
 /// from the folder: a mod is data (texts, choices and a few effects), not code.
 /// </summary>
-public sealed class ModFolder
+public sealed partial class ModFolder
 {
     /// <summary>The file that makes a folder a mod.</summary>
     public const string ManifestName = ModFolders.ManifestName;
@@ -209,14 +212,22 @@ public sealed class ModFolder
         var version = info.Version;
         var description = info.Description;
         var state = ReadState(root, id, problems);
-        var quests = ReadQuests(root, id, problems);
+        var cityStateNames = DeclareCityStates(root, id, state, problems);
+        var quests = ReadQuests(root, id, new CardReader(id, -1, folder, state, new Dictionary<string, QuestDeclaration>(), newRecordNumber, newRecordsNamed), problems);
+        var (askedEvents, eventsAskedFor) = (ReadAskedEvents(root), new HashSet<string>(StringComparer.Ordinal));
+        var (cityStatesStarted, inTheGamesPlaces) = (new HashSet<string>(StringComparer.Ordinal), new HashSet<string>(StringComparer.Ordinal));
+        CardReader Reader(int card = -1) => new(id, card, folder, state, quests, newRecordNumber, newRecordsNamed)
+        {
+            AskedEvents = askedEvents, EventsAskedFor = eventsAskedFor, CityStateNames = cityStateNames, CityStatesStarted = cityStatesStarted,
+            CityStatesInTheGamesPlaces = inTheGamesPlaces,
+        };
         var cards = new List<DataCardDefinition>();
         if (root.TryGetProperty("cards", out var list) && list.ValueKind == JsonValueKind.Array)
         {
             var index = 0;
             foreach (var element in list.EnumerateArray())
             {
-                var reader = new CardReader(id, index++, folder, state, quests, newRecordNumber, newRecordsNamed);
+                var reader = Reader(index++);
                 if (reader.Read(element) is { } card)
                 {
                     if (cards.Any(c => c.Number == card.Number))
@@ -246,14 +257,20 @@ public sealed class ModFolder
             problems.Add($"{id}: \"cards\" in {ManifestName} must be a list");
         }
         // no "cards" list: a mod of the records only (its records folder, read by ModSet), or one with nothing to play
-        var encounters = ReadEncounters(root, id, cards, new CardReader(id, -1, folder, state, quests, newRecordNumber, newRecordsNamed), problems, warnings);
-        var attachments = ReadAttachments(root, id, cards, new CardReader(id, -1, folder, state, quests, newRecordNumber, newRecordsNamed), problems, warnings);
-        var held = ModContents.Held(folder, root, cards);
+        var places = ReadPlaces(root, id, folder, cards, Reader(), problems);
+        var encounters = ReadEncounters(root, id, cards, Reader(), problems, warnings);
+        var mapEvents = ReadMapEvents(root, id, folder, cards, quests, places, Reader(), problems, warnings);
+        var attachments = ReadAttachments(root, id, cards, Reader(), problems, warnings);
+        var events = ReadEvents(root, id, cards, quests, Reader(), problems, warnings);
+        warnings.AddRange(events.Where(e => e.Trigger is EventTrigger.WhenAsked && !eventsAskedFor.Contains(e.Id))
+            .Select(e => $"{id}: event \"{e.Id}\" never comes: it has no \"on\", \"after\" or \"deadline\", and no card asks for it with \"later\""));
+        var cityStates = ReadCityStates(root, id, cityStateNames, cards, Reader(), problems, warnings);
+        var held = ModContents.Held(folder, root, cards, cityStates, onTheMap: places.Any(p => p.PictureFile is not null) || mapEvents.Any(e => e.MarkPicture is not null));
         ModContents.CheckFolder(folder, id, info, held, problems, warnings);
         // a mod without cards that holds a translation or fonts, with a pack.json saying which: a language or font pack too (step L2)
         var pack = cards.Count == 0 && (held.Contains("text") || held.Contains("fonts")) ? ModPacks.Read(folder, evenWithManifest: true) : null;
         return new ModFolder(folder, new CardSource(id, name, version), description, cards, problems, [.. state.Values], [.. quests.Values], newRecordsNamed,
-            info, warnings, held, encounters, attachments) { Pack = pack is { Language: not null } or { Fonts: true } ? pack : null };
+            info, warnings, held, encounters, attachments) { Pack = pack is { Language: not null } or { Fonts: true } ? pack : null, MapEvents = mapEvents, Places = places, Events = events, CityStates = cityStates };
     }
 
     /// <summary>
@@ -368,8 +385,7 @@ public sealed class ModFolder
     /// The mod's <c>attachments</c> (release 1.3 V8, docs/MODS.md "Attachments"): a list of
     /// <c>{ "at": "cityGate", "when": "day", "card": 366, "text": "...visit the shrine.", "if": ..., "hint": "..." }</c>, each a line on
     /// a way in's menu leading to one of the mod's own new cards. A problem line for each one that cannot be used. Warnings: a card
-    /// that saves as none of the way in's cards (a game saved in it and loaded without the mod would wake elsewhere, V7+V8 Q12), and a
-    /// line past the 3 a card's menu holds (left out).
+    /// that saves as none of the way in's cards (a game saved in it and loaded without the mod would wake elsewhere, V7+V8 Q12).
     /// </summary>
     private static List<AttachmentEntry> ReadAttachments(JsonElement root, string id, IReadOnlyList<DataCardDefinition> cards, CardReader conditions,
         List<string> problems, List<string> warnings)
@@ -411,13 +427,14 @@ public sealed class ModFolder
                 switch (w.ValueKind == JsonValueKind.String ? w.GetString() : null)
                 {
                     case "day": when = AttachmentTime.Day; break;
-                    case "night" when way.NightCard is not null: when = AttachmentTime.Night; break;
+                    case "night" when way.TakesNight: when = AttachmentTime.Night; break;
                     case "night":
-                        problems.Add($"{where}: the {way.Name} has one card, by day and night; leave \"when\" out");
+                        problems.Add($"{where}: " + (way.Hours == WayHours.DayOnly ? $"the {way.Name} is shut at night" : $"the {way.Name} has one card, by day and night")
+                            + "; leave \"when\" out");
                         continue;
                     case "any": break;
                     default:
-                        problems.Add($"{where}: \"when\" is \"day\" (card {way.DayCard}), \"night\" (card {way.NightCard}) or \"any\" (both)");
+                        problems.Add($"{where}: \"when\" is \"day\" (card {way.DayCard}), \"night\" (card {way.NightCard ?? way.DayCard}) or \"any\" (both)");
                         continue;
                 }
             }
@@ -467,13 +484,7 @@ public sealed class ModFolder
             }
             var nth = attachments.Count(a => a.At == way && a.Card == card.Number) + 1;
             attachments.Add(new AttachmentEntry(id, way, when, card.Number, System.Text.Encoding.ASCII.GetBytes(text),
-                ModTextKeys.Attachment(id, way.Name, card.Number, nth), condition, hint));
-        }
-        ModAttachments.Kept(attachments, out var dropped);
-        foreach (var (entry, droppedOn) in dropped)
-        {
-            warnings.Add($"{id}: its line on the {entry.At.Name} (card {droppedOn}) to card {entry.Card} is left out: a card's menu holds at most "
-                + $"{AttachmentEntry.MostPerCard} mods' lines");
+                ModTextKeys.Attachment(id, way.Name, card.Number, nth), condition, hint) { Quests = conditions.Quests });
         }
         return attachments;
     }
@@ -532,10 +543,11 @@ public sealed class ModFolder
 
     /// <summary>
     /// The mod's <c>quests</c> (release 1.3 V6): an object of quests by id, each <c>{ "title": "...", "journal": { "entry": "text", ... } }</c>
-    /// with at least one journal entry. A problem line for each one that cannot be used; the rest are kept, so the cards' own lines
+    /// with at least one journal entry, and its details if it has any (giver, destination, reward and deadline, read by
+    /// <paramref name="details"/>). A problem line for each one that cannot be used; the rest are kept, so the cards' own lines
     /// name what they start or read.
     /// </summary>
-    private static Dictionary<string, QuestDeclaration> ReadQuests(JsonElement root, string id, List<string> problems)
+    private static Dictionary<string, QuestDeclaration> ReadQuests(JsonElement root, string id, CardReader details, List<string> problems)
     {
         var quests = new Dictionary<string, QuestDeclaration>(StringComparer.Ordinal);
         if (!root.TryGetProperty("quests", out var declared))
@@ -566,9 +578,9 @@ public sealed class ModFolder
                 break;
             }
             var value = quest.Value;
-            if (value.ValueKind != JsonValueKind.Object || value.EnumerateObject().Any(p => p.Name is not ("title" or "journal")))
+            if (value.ValueKind != JsonValueKind.Object || value.EnumerateObject().Any(p => !QuestKeys.Contains(p.Name)))
             {
-                problems.Add($"{where} must be an object of \"title\" and \"journal\"");
+                problems.Add($"{where} must be an object of \"title\" and \"journal\", with \"giver\", \"destination\", \"reward\" and \"expires\" as you like");
                 continue;
             }
             var title = Text(value, "title");
@@ -609,7 +621,12 @@ public sealed class ModFolder
             }
             if (entries.Count == journal.EnumerateObject().Count())
             {
-                quests[quest.Name] = new QuestDeclaration(id, quest.Name, title, entries);
+                var before = details.Problems.Count;
+                if (details.ReadQuestDetails(value, new QuestDeclaration(id, quest.Name, title, entries), where) is { } read)
+                {
+                    quests[quest.Name] = read;
+                }
+                problems.AddRange(details.Problems.Skip(before));
             }
         }
         return quests;
@@ -689,10 +706,13 @@ public sealed class ModFolder
         e.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 
     /// <summary>Reads one card, collecting its problems; a card with any problem is not returned.</summary>
-    private sealed class CardReader(string mod, int index, string folder, IReadOnlyDictionary<string, StateValue> state,
+    private sealed partial class CardReader(string mod, int index, string folder, IReadOnlyDictionary<string, StateValue> state,
         IReadOnlyDictionary<string, QuestDeclaration> quests, NewRecordNumber? newRecordNumber, HashSet<NewRecordId> newRecordsNamed)
     {
         public List<string> Problems { get; } = [];
+
+        /// <summary>The quests the mod declares, for the $-words of its texts.</summary>
+        public IReadOnlyList<QuestDeclaration> Quests => [.. quests.Values];
 
         private string _where = $"{mod}: card #{index + 1}";
 
@@ -802,6 +822,8 @@ public sealed class ModFolder
                 }
                 pages.Add(read);
             }
+            // "other-mod:366" is another mod's card, unless a page of this card is called so
+            pages = [.. pages.Select(page => page.WithTargets(t => t is CardTarget.Page to && pages.All(x => x.Id != to.Id) && OtherModsCard(to.Id) is { } other ? other : t))];
             if (_chosenAt is not null && !_picks)
             {
                 return Fail($"{_chosenAt}: \"chosen\" is the member a test, best or worst picked, and this card picks nobody");
@@ -890,14 +912,14 @@ public sealed class ModFolder
             }
             if (page.TryGetProperty("ifPreviousCard", out var beforeValue))
             {
-                var before = new List<int>();
+                var before = new List<CardTarget.Card>();
                 foreach (var item in beforeValue.ValueKind == JsonValueKind.Array ? beforeValue.EnumerateArray().ToList() : [beforeValue])
                 {
-                    if (!TryReadInt(item, out var number) || number < 0)
+                    if (ReadCard(item) is not { Number: >= 0 } one)
                     {
-                        return Fail<DataPage>($"{where}: \"ifPreviousCard\" must be a card number or a list of them");
+                        return Fail<DataPage>($"{where}: \"ifPreviousCard\" must be a card number (another mod's: \"other-mod:366\") or a list of them");
                     }
-                    before.Add(number);
+                    before.Add(one);
                 }
                 if (page.TryGetProperty("text", out _) || page.TryGetProperty("options", out _) || page.TryGetProperty("chance", out _))
                 {
@@ -937,15 +959,24 @@ public sealed class ModFolder
                 var no = ReadTarget(page, "otherwise", where, overrides);
                 return yes is null || no is null ? null : new DataPage(id, -1, null, [], effects, yes, no) { Test = test };
             }
-            if (page.TryGetProperty("battle", out var battleValue))
+            // a dungeon page ends in the same four results as a battle page
+            var isDungeon = page.TryGetProperty("dungeon", out var dungeonValue);
+            if (isDungeon && page.TryGetProperty("battle", out _))
             {
+                return Fail<DataPage>($"{where}: a page has a \"battle\" or a \"dungeon\", not both");
+            }
+            if (page.TryGetProperty("battle", out var battleValue) || isDungeon)
+            {
+                var fight = isDungeon ? "dungeon" : "battle";
                 if (page.TryGetProperty("text", out _) || page.TryGetProperty("options", out _) || page.TryGetProperty("chance", out _)
                     || page.TryGetProperty("do", out _) || page.TryGetProperty("next", out _) || page.TryGetProperty("otherwise", out _))
                 {
-                    return Fail<DataPage>($"{where}: a battle page has no text, options, chance, \"do\", \"next\" or \"otherwise\" "
+                    return Fail<DataPage>($"{where}: a {fight} page has no text, options, chance, \"do\", \"next\" or \"otherwise\" "
                         + "(it fights, then goes on at \"won\", \"fled\", \"beaten\" or \"surrendered\")");
                 }
-                if (ReadBattle(battleValue, $"{where}, \"battle\"") is not { } battle)
+                var battle = isDungeon ? null : ReadBattle(battleValue, $"{where}, \"battle\"");
+                var dungeon = isDungeon ? ReadDungeon(dungeonValue, $"{where}, \"dungeon\"") : null;
+                if (battle is null && dungeon is null)
                 {
                     return null;
                 }
@@ -958,7 +989,8 @@ public sealed class ModFolder
                 {
                     return null;
                 }
-                return new DataPage(id, -1, null, [], effects, null, null) { Battle = battle, Results = new BattleResults(won, fled, beaten, surrendered) };
+                return new DataPage(id, -1, null, [], effects, null, null) 
+                    { Battle = battle, Dungeon = dungeon, Results = new BattleResults(won, fled, beaten, surrendered) };
             }
             if (page.TryGetProperty("chance", out var chanceValue))
             {
@@ -1057,7 +1089,7 @@ public sealed class ModFolder
             }
             if (!gives)
             {
-                Problems.Add($"{_where}: {where}: \"ifNoRoom\" goes with a \"giveItem\" in its \"do\"");
+                Problems.Add($"{_where}: {where}: \"ifNoRoom\" goes with a \"giveItem\" in its \"do\", or a \"payReward\" whose quest promises an item");
                 return false;
             }
             target = ReadTarget(holder, "ifNoRoom", where, overrides);
@@ -1260,7 +1292,7 @@ public sealed class ModFolder
                 return null;
             }
             var text = at is null ? $"state.{value.Name}" : $"state.{value.Name}({at})";
-            var expression = CardExpression.Parse(text, condition: true, out _, state, quests)!;
+            var expression = CardExpression.Parse(text, condition: true, out _, state, quests, NewPlaceNumber)!;
             return new CardTest.Expression(expression);
         }
 
@@ -1353,7 +1385,7 @@ public sealed class ModFolder
         /// </summary>
         private int? NewRecord(string kind, string id, string where)
         {
-            var what = kind switch { "item" => "item", "enemy" => "enemy type", "formula" => "potion", _ => "saint" };
+            var what = kind switch { "item" => "item", "enemy" => "enemy type", "formula" => "potion", "place" => "place", _ => "saint" };
             var colon = id.IndexOf(':', StringComparison.Ordinal);
             if (!Content.Records.NewItems.IsPlainName(id[(colon + 1)..]))
             {
@@ -1623,7 +1655,7 @@ public sealed class ModFolder
         /// <summary>An expression's text (see <see cref="ReadExpression"/>), with the mod's declared state.</summary>
         private CardExpression? ReadExpressionText(string text, string where, bool asCondition)
         {
-            if (CardExpression.Parse(text, asCondition, out var problem, state, quests) is not { } expression)
+            if (CardExpression.Parse(text, asCondition, out var problem, state, quests, NewPlaceNumber) is not { } expression)
             {
                 return Fail<CardExpression>($"{where}: \"{text}\" {problem}");
             }
@@ -1671,6 +1703,11 @@ public sealed class ModFolder
             ["startQuest"] = ["expires", "entry"],
             ["journal"] = ["entry"],
             ["endQuest"] = ["outcome", "entry", "forget"],
+            ["payReward"] = [],
+            ["later"] = ["in"],
+            ["cancelLater"] = [],
+            ["cityState"] = ["at", "for"],
+            ["endCityState"] = ["at"],
         };
 
         /// <summary>The longest a card may pass in days.</summary>
@@ -1918,7 +1955,16 @@ public sealed class ModFolder
                 case "startQuest":
                 case "journal":
                 case "endQuest":
+                case "payReward":
                     return ReadQuestAction(effects, value, key, where, at);
+                // an event of the mod in some days, or called off (docs/MODS.md "Events on a date")
+                case "later":
+                case "cancelLater":
+                    return ReadLaterAction(effects, value, key, where, at);
+                // a city or a village enters a state of the mod, or leaves it (docs/MODS.md "City states")
+                case "cityState":
+                case "endCityState":
+                    return ReadCityStateAction(effects, value, key, where, at);
                 // after a battle: the members away come back, or leave for good (docs/MODS.md "Battles")
                 case "rejoin":
                 case "dropAway":
@@ -1942,6 +1988,10 @@ public sealed class ModFolder
             if (ReadStateName(name, at) is not { } value || ReadStatePlace(effects, value, where, out var place) is false)
             {
                 return null;
+            }
+            if (CityStateNames.Contains(value.Name))
+            {
+                return Fail<CardAction>($"{at}: \"{value.Name}\" is one of the mod's \"cityStates\": it begins with \"cityState\" and ends with \"endCityState\"");
             }
             if (key == "clear")
             {
@@ -1988,8 +2038,8 @@ public sealed class ModFolder
 
         /// <summary>
         /// <c>startQuest</c> (with <c>expires</c>, <c>entry</c>), <c>journal</c> (with <c>entry</c>) or <c>endQuest</c> (with
-        /// <c>outcome</c>, <c>entry</c>, <c>forget</c>): a quest the mod declared in its <c>quests</c>. <c>expires</c> is
-        /// <c>{ "days": N }</c> or <c>{ "hours": N }</c>, at most a year; <c>entry</c> names one of the quest's journal entries;
+        /// <c>outcome</c>, <c>entry</c>, <c>forget</c>), or <c>payReward</c>: a quest the mod declared in its <c>quests</c>. <c>expires</c>
+        /// is <c>{ "days": N }</c> or <c>{ "hours": N }</c>, at most a year, the quest's own deadline when left out; <c>entry</c> names one of the quest's journal entries;
         /// <c>outcome</c> is "done" or "failed", needed unless <c>forget</c> is true.
         /// </summary>
         private CardAction? ReadQuestAction(JsonElement effects, JsonElement id, string key, string where, string at)
@@ -2013,21 +2063,16 @@ public sealed class ModFolder
             {
                 case "startQuest":
                 {
-                    int? hours = null;
-                    if (effects.TryGetProperty("expires", out var time))
+                    var hours = quest.DeadlineHours;
+                    if (effects.TryGetProperty("expires", out var time) && (hours = ReadDeadline(time, $"{where}: \"expires\"")) is null)
                     {
-                        var only = time.ValueKind == JsonValueKind.Object ? time.EnumerateObject().Count() : 0;
-                        long? count = only != 1 ? null
-                            : time.TryGetProperty("days", out var d) && TryReadInt(d, out var n) ? n * 24L
-                            : time.TryGetProperty("hours", out var h) && TryReadInt(h, out var m) ? m : null;
-                        if (count is not { } c || c < 1 || c > QuestDeclaration.MaxDeadlineHours)
-                        {
-                            return Fail<CardAction>($"{where}: \"expires\" must be {{ \"days\": N }} (1 to 365) or {{ \"hours\": N }} (1 to {QuestDeclaration.MaxDeadlineHours})");
-                        }
-                        hours = (int)c;
+                        return null;
                     }
                     return new CardAction.StartQuest(quest, hours, entry ?? quest.Entries[0].Name);
                 }
+                case "payReward":
+                    return quest.Reward is not null ? new CardAction.PayReward(quest)
+                        : Fail<CardAction>($"{at}: the quest \"{quest.Id}\" promises no \"reward\"");
                 case "journal":
                     return entry is null
                         ? Fail<CardAction>($"{where}: \"journal\" needs \"entry\", the journal entry the quest moves on to")
@@ -2059,7 +2104,10 @@ public sealed class ModFolder
             }
         }
 
-        /// <summary>A place: <c>"here"</c>, <c>"city:N"</c> (0 to 91) or <c>"place:N"</c> (0 to 413).</summary>
+        /// <summary>
+        /// A place: <c>"here"</c>, <c>"city:N"</c> (0 to 91), <c>"place:N"</c> (0 to 413), or a mod's new place by its id,
+        /// <c>"old-mill:mill"</c> (docs/MODS.md "New places").
+        /// </summary>
         private CardPlace? ReadPlace(JsonElement value, string where)
         {
             if (value.ValueKind == JsonValueKind.String && value.GetString() == "here")
@@ -2073,7 +2121,23 @@ public sealed class ModFolder
             {
                 return ReadId(value, kind, count, where) is { } index ? new CardPlace(index) : null;
             }
-            return Fail<CardPlace>($"{where} must be \"here\", \"city:0\" to \"city:{Core.World.Location.CityCount - 1}\", or \"place:0\" to \"place:{CardPlace.PlaceCount - 1}\"");
+            if (Content.Records.NewItems.IsNewId(word))
+            {
+                return NewPlace(word, where);
+            }
+            return Fail<CardPlace>($"{where} must be \"here\", \"city:0\" to \"city:{Core.World.Location.CityCount - 1}\", \"place:0\" to \"place:{CardPlace.PlaceCount - 1}\", "
+                + "or a mod's new place by its id, as \"old-mill:mill\"");
+        }
+
+        /// <summary>A mod's new place by its id, or null with the problem. Read without the played mods it has no number yet.</summary>
+        private CardPlace? NewPlace(string id, string where) => NewRecord("place", id, where) is { } number
+            ? new CardPlace(number == UnnumberedNewRecord ? CardPlace.Unnumbered : number) { NewPlaceId = id } : null;
+
+        /// <summary>A mod's new place an expression names (<c>at(old-mill:mill)</c>): its number, or null when no played mod adds it.</summary>
+        private int? NewPlaceNumber(string id)
+        {
+            newRecordsNamed.Add(new NewRecordId("place", id));
+            return newRecordNumber is null ? CardPlace.Unnumbered : newRecordNumber("place", id);
         }
 
         /// <summary>florins, groschen and pfennigs of an object as one sum of pfennigs (each may be negative).</summary>
@@ -2101,6 +2165,16 @@ public sealed class ModFolder
             }
             return (int)total;
         }
+
+        /// <summary>A card a page names: a number, or another mod's new card, <c>"other-mod:366"</c>; null when it is neither.</summary>
+        private static CardTarget.Card? ReadCard(JsonElement value) =>
+            value.ValueKind == JsonValueKind.String ? OtherModsCard(value.GetString()!) : TryReadInt(value, out var number) ? new CardTarget.Card(number) : null;
+
+        // (a game card has no owner: "other-mod:12" is no card)
+        private static CardTarget.Card? OtherModsCard(string word) =>
+            word.Split(':') is [var other, var card] && ModInfo.IsValidId(other)
+            && int.TryParse(card, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var number)
+            && number is > CardRegistry.LastOriginalCard and <= CardRegistry.LastModCard ? new CardTarget.Card(number, other) : null;
 
         private CardTarget? ReadTarget(JsonElement holder, string key, string where, bool overrides)
         {
@@ -2154,7 +2228,8 @@ public sealed class ModFolder
 
         private T? Fail<T>(string why) where T : class
         {
-            Problems.Add($"{_where}: {why}");
+            // an event's or a city state's problem names the mod and the entry itself: no card is at fault
+            Problems.Add(why.StartsWith(mod + ": ", StringComparison.Ordinal) ? why : $"{_where}: {why}");
             return null;
         }
 
@@ -2162,7 +2237,7 @@ public sealed class ModFolder
 
         private int? FailNumber(string why)
         {
-            Problems.Add($"{_where}: {why}");
+            Fail<string>(why);
             return null;
         }
     }

@@ -52,21 +52,23 @@ internal sealed partial class RecordsView
         return Tips.Set(button, tip + " Choose the card; its settings open at \"Where the player finds it\".");
     }
 
-    // the two references of the format, as buttons that open them in the web browser
+    // a button that opens a part of the format's reference in the web browser
+    private Button ReferenceLink(string words, string address)
+    {
+        var link = WorkshopTheme.Ghost(new TextBlock { Text = words, FontSize = 12.5 });
+        link.Click += (_, _) => _ = TopLevel.GetTopLevel(this)?.Launcher.LaunchUriAsync(new Uri(address));
+        return Tips.Set(link, "Opens the format's reference in your web browser: " + address);
+    }
+
+    // the references of the format
     private Control GuideLinks()
     {
-        Button Link(string words, string address)
-        {
-            var link = WorkshopTheme.Ghost(new TextBlock { Text = words, FontSize = 12.5 });
-            link.Click += (_, _) => _ = TopLevel.GetTopLevel(this)?.Launcher.LaunchUriAsync(new Uri(address));
-            return Tips.Set(link, "Opens the format's reference in your web browser: " + address);
-        }
         return new StackPanel
         {
             Orientation = Orientation.Horizontal,
             Spacing = 6,
             Margin = new Thickness(0, 4, 0, 8),
-            Children = { Words("The format, in the reference:", 12, WorkshopTheme.Muted), Link("Encounters", WorkshopLinks.EncountersReference), Link("Lines on the game's menus", WorkshopLinks.LinesReference) },
+            Children = { Words("The format, in the reference:", 12, WorkshopTheme.Muted), ReferenceLink("Encounters", WorkshopLinks.EncountersReference), ReferenceLink("Spots on the map", WorkshopLinks.MapEventsReference), ReferenceLink("Events on a date", WorkshopLinks.EventsReference), ReferenceLink("Lines on the game's menus", WorkshopLinks.LinesReference) },
         };
     }
 }

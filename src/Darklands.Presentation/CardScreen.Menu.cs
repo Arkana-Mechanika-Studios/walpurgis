@@ -623,7 +623,7 @@ public sealed partial class CardScreen
         // with a translation pack the box is built as codes too, its names in the pack's words (Not in the original: the 1.1 translations)
         var translated = ui.Language is not null;
         Func<int, string> entryName = saints
-            ? k => translated ? ui.Name(Content.DataNames.SaintShort(k), OptionPopupText.SaintName(c, k)) : OptionPopupText.SaintName(c, k)
+            ? k => translated ? ui.Name(c.World.Names.SaintShort(k), OptionPopupText.SaintName(c, k)) : OptionPopupText.SaintName(c, k)
             : k => translated ? ui.ItemName(k, c.World.ItemName(k)) : c.World.ItemName(k);
         var text = OptionPopupText.Build(c.OpenPopup(saints), entryName, ui.CardWindowText, _darkPicture, translated);
         var layout = new CardTextLayout(ui.Text);

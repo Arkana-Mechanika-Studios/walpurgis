@@ -24,6 +24,9 @@ internal enum BoardKind
     /// <summary>A fight ("Battle").</summary>
     Battle,
 
+    /// <summary>A castle or a mine to go through ("Dungeon").</summary>
+    Dungeon,
+
     /// <summary>On the story map: a way in (a place of the game's menus, the road) that leads to cards of the mod.</summary>
     Entrance,
 
@@ -49,8 +52,8 @@ internal enum BoardKind
 /// <param name="LinkTo">The key of the box of this card it leads to, or null.</param>
 /// <param name="Pill">The words of the pill for a way out of the card (or for a way that leads nowhere), or null.</param>
 /// <param name="Broken">The way leads nowhere the game can go: not set yet, or to a page the card does not have.</param>
-/// <param name="Implied">The way is not written, and the game takes another one in its place (a battle's "fled" is "beaten").</param>
-/// <param name="Sub">The row is a second way out of a choice (its test failed, packs full), drawn indented under it.</param>
+/// <param name="Implied">The way is not written, and the game takes another one in its place (a battle's "fled" is "beaten", a party with no room goes on as usual).</param>
+/// <param name="Sub">The row is a second way out of a choice (its test failed, no room for an item), drawn indented under it.</param>
 internal sealed record BoardRow(int Page, int? Option, string Field, string Label, string? Condition, PageTarget Target, string? LinkTo, string? Pill, bool Broken, bool Implied, bool Sub);
 
 /// <summary>
@@ -125,7 +128,7 @@ internal static class StoryBoard
     /// <summary>The key of a page's box (the key its place is kept under in workshop-layout.json).</summary>
     public static string PageKey(string id) => "page:" + id;
 
-    /// <summary>The coloured tag a kind of page has on the board and in the drawer: "Text", "Choices", "If…", "Skill test", "Chance", "Battle".</summary>
+    /// <summary>The coloured tag a kind of page has on the board and in the drawer: "Text", "Choices", "If…", "Skill test", "Chance", "Battle", "Dungeon".</summary>
     public static (BoardKind Kind, string Tag) KindOf(PageKind kind) => kind switch
     {
         PageKind.Text => (BoardKind.Text, "Text"),
@@ -133,6 +136,7 @@ internal static class StoryBoard
         PageKind.Condition or PageKind.PreviousCard => (BoardKind.If, "If…"),
         PageKind.Test => (BoardKind.Test, "Skill test"),
         PageKind.Chance => (BoardKind.Chance, "Chance"),
+        PageKind.Dungeon => (BoardKind.Dungeon, "Dungeon"),
         _ => (BoardKind.Battle, "Battle"),
     };
 
@@ -150,13 +154,15 @@ internal static class StoryBoard
     /// <param name="placed">Where the modder put boxes, by key (EditorLayout); the others are laid out in columns.</param>
     /// <param name="names">The names of the game's and the mod's items, saints and so on, for a choice's condition.</param>
     /// <param name="arrival">Where the card is reached from, or null when nothing leads to it yet.</param>
+    /// <param name="quests">The mod's quests: paying a reward with an item has a way for a party with no room.</param>
     public static StoryBoardLayout Of(ModCard card, IReadOnlyCollection<int>? ownCards = null, Func<int, string?>? titles = null,
-        IReadOnlyDictionary<string, (double X, double Y)>? placed = null, CardWords.Names? names = null, Arrival? arrival = null)
+        IReadOnlyDictionary<string, (double X, double Y)>? placed = null, CardWords.Names? names = null, Arrival? arrival = null,
+        IReadOnlyList<QuestName>? quests = null)
     {
         var ids = card.Pages.Select(p => p.Id).ToHashSet(StringComparer.Ordinal);
         // (two pages of one id, which the game refuses, are drawn as one)
         var pages = card.Pages.GroupBy(p => p.Id).Select(g => g.First()).ToList();
-        var drafts = pages.Select(p => Draft(p, ids, ownCards, titles, names, arrival)).ToList();
+        var drafts = pages.Select(p => Draft(p, ids, ownCards, titles, names, arrival, quests)).ToList();
         return Arrange(drafts, placed, "Start" + (arrival is null ? "" : " · " + arrival.From));
     }
 
@@ -187,10 +193,11 @@ internal static class StoryBoard
 
     // ---- one page as a box ----
 
-    private static BoardBox Draft(ModPage page, HashSet<string> ids, IReadOnlyCollection<int>? ownCards, Func<int, string?>? titles, CardWords.Names? names, Arrival? arrival)
+    private static BoardBox Draft(ModPage page, HashSet<string> ids, IReadOnlyCollection<int>? ownCards, Func<int, string?>? titles, CardWords.Names? names, Arrival? arrival,
+        IReadOnlyList<QuestName>? quests)
     {
         var (kind, tag) = KindOf(page.Kind);
-        var rows = RowsOf(page, ids, ownCards, titles, names, arrival);
+        var rows = RowsOf(page, ids, ownCards, titles, names, arrival, quests);
         var question = page.ShowsText ? null : CardWords.Question(page, names) is { Length: > 0 } q ? q : null;
         var width = kind == BoardKind.Choices ? ChoicesWidth : BoxWidth;
         var text = page.ShowsText ? page.Text : null;
@@ -198,7 +205,8 @@ internal static class StoryBoard
     }
 
     // a page's rows: its own ways out, or one per choice (and a second per way a choice has besides)
-    private static List<BoardRow> RowsOf(ModPage page, HashSet<string> ids, IReadOnlyCollection<int>? ownCards, Func<int, string?>? titles, CardWords.Names? names, Arrival? arrival)
+    private static List<BoardRow> RowsOf(ModPage page, HashSet<string> ids, IReadOnlyCollection<int>? ownCards, Func<int, string?>? titles, CardWords.Names? names, Arrival? arrival,
+        IReadOnlyList<QuestName>? quests)
     {
         var rows = new List<BoardRow>();
         PageTarget Where(string field, ModPage p) => p.Exits.FirstOrDefault(e => e.Field == field)?.Target ?? new PageTarget(TargetKind.Missing);
@@ -218,11 +226,9 @@ internal static class StoryBoard
                     {
                         Add(option.Index, "otherwise", "if the test fails", null, Of("otherwise"), sub: true);
                     }
-                    if (option.Exits.Any(e => e.Field == "ifNoRoom"))
-                    {
-                        Add(option.Index, "ifNoRoom", "if the packs are full", null, Of("ifNoRoom"), sub: true);
-                    }
+                    AddNoRoom(option.Index, option.Json["do"], option.Exits, sub: true);
                 }
+                AddNoRoom(null, page.Effects, page.Exits, sub: false);
                 break;
             case PageKind.Condition or PageKind.PreviousCard:
                 Add(null, "next", "Yes", null, Where("next", page));
@@ -236,21 +242,32 @@ internal static class StoryBoard
                 Add(null, "next", ChanceWords(page), null, Where("next", page));
                 Add(null, "otherwise", "Otherwise", null, Where("otherwise", page));
                 break;
-            case PageKind.Battle:
+            case PageKind.Battle or PageKind.Dungeon:
                 Add(null, "won", "Won", null, Where("won", page));
-                AddBattle(page, "fled", "Fled");
+                AddBattle(page, "fled", page.Kind == PageKind.Dungeon ? "Left early" : "Fled");
                 Add(null, "beaten", "Beaten", null, Where("beaten", page));
                 AddBattle(page, "surrendered", "Gave up");
                 break;
             default:
                 Add(null, "next", "Then", null, Where("next", page));
-                if (page.Exits.Any(e => e.Field == "ifNoRoom"))
-                {
-                    Add(null, "ifNoRoom", "Packs full", null, Where("ifNoRoom", page));
-                }
+                AddNoRoom(null, page.Effects, page.Exits, sub: false);
                 break;
         }
         return rows;
+
+        // the way for a party with no room for what is given: written, or offered where an item is given (the game then goes on as usual)
+        void AddNoRoom(int? option, System.Text.Json.Nodes.JsonNode? effects, IReadOnlyList<PageExit> exits, bool sub)
+        {
+            var label = sub ? "if no room" : "No room";
+            if (exits.FirstOrDefault(e => e.Field == "ifNoRoom") is { } written)
+            {
+                Add(option, "ifNoRoom", label, null, written.Target, sub);
+            }
+            else if (CardPhrases.GivesItem(effects, quests))
+            {
+                rows.Add(new BoardRow(page.Index, option, "ifNoRoom", label, null, new PageTarget(TargetKind.Missing), null, "goes on as usual", false, true, sub));
+            }
+        }
 
         // a battle's way a modder need not write: the game takes the other one, which the row says
         void AddBattle(ModPage p, string field, string label)
@@ -299,6 +316,8 @@ internal static class StoryBoard
                 return "⟲ back " + (arrival is null ? "where the party came from" : "to " + arrival.Back);
             case TargetKind.Original:
                 return "→ the game's own card";
+            case TargetKind.OtherModsCard:
+                return "→ " + target.Page;
             case TargetKind.Page:
                 return $"no page “{target.Page}”";
             case TargetKind.Card:

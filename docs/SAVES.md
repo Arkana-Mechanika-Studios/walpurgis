@@ -245,11 +245,30 @@ in step. Saved games are inspected with `SaveFile` / `OriginalSaves` in tests.
 A game played with mods ([MODS.md](MODS.md)) is saved in the same format: a mod's new card (a number above 365) is never
 written into the header; its `savesAs`, one of the game's cards, takes its place (`OriginalSaves.Write`, `savedCardOf`; any
 other number above 365 becomes the map, 12), so the original game loads the file. Without mods every word is written as it is. `ModdedSaves` writes `DKSAVEn.MODS.JSON` beside it: the mods, the real card numbers of
-+82, +86, +88, +8A and the SHA-256 of the .SAV (a companion file whose .SAV was replaced is ignored). Loaded without its
++82, +86, +88, +8A and the SHA-256 of the .SAV (a companion file whose .SAV was replaced is ignored). One with a damaged part (cut
+short, or a value of the wrong kind) is not used at all: the game loads as the plain saved game, and a line in the log names the part. Loaded without its
 mods, the game goes on from the header's cards after a message naming them. Since 1.3 the companion file also holds the
 game's quest journal (`journal`: the tellings the party heard, [QUESTS.md](QUESTS.md)), so a game played without mods writes one
 too once its journal has an entry; such a file has no mods and does not mark the game as modded on the load screen. A game with
 neither mods nor a journal writes no companion file, and the .SAV is the same either way.
+
+A mod's [new places](MODS.md#new-places) (numbered from 414 while the game runs) are never in the .SAV, which always holds the 414. A party
+in one is written as standing on the map at its square (location −1, card 12), a character left there as in the nearest city. The companion file's
+`newPlaces` says where the party stood and keeps each place's reputation, marks and events, by the place's id ([PLACES.md](PLACES.md));
+a brew of a mod's potion begun there is among the events as its base's, and named beside them by the potion's id (`brews`), whatever number the
+potion has when the game is loaded.
+The things left there are in the `.SAV`'s item stores under a number no place of the game names, so the game without the mod never
+shows them and drops that store when it next writes the stores. `newPlaces` therefore lists them too (`store`: each thing's `code`,
+`quality` and `count`; for a mod's new item its id, `item`, and how many of them it is, `items`, when not all). Loaded with the mod, the
+place takes its store (`cacheHandle`) back if it is still the same and nobody else's; otherwise the listed things go into a new one. A character left there (`characters`) is named by the roster's number, the city the `.SAV`
+has them in and both names, and goes back only if still that person, still in that city and not in the party.
+When a mod's event on a date runs there, `interrupted` has `"arrival": true`: the card to go back to is the one the place opens with, whatever
+its number is when the game is loaded.
+
+A game with mods that has been in a mod's dungeon ([MODS.md](MODS.md#dungeons)) also keeps there each such dungeon as the party left
+it (`dungeons` in the mod's state: the battle file's parts, packed) and, when saved inside one, which card sent the party there
+(`dungeon`). `DungeonSaves` writes them; the `.BSV` then names only the game's own enemies and items, so that the game loads it
+without the mod: the party plays on and comes out at the card's `savesAs`.
 
 Since 1.3.0-rc2 it also holds the **names the player typed** with a translation pack on (`names`; GitHub issue 20,
 [LOCALISATION.md](LOCALISATION.md#party-names-and-typing)): a name with letters the record cannot hold (a Cyrillic name) is

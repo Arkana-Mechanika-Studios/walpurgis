@@ -46,6 +46,20 @@ Two things to keep in mind:
   numbers live in a sheet other types share. The dialog says when this happens, before Apply. Read it.
 * If two enemy types of one kind are given different values for one field, only the last plays. The check warns you.
 
+## Moving a place on the map
+
+**Places** shows a village's, a castle's or another place's spot on the whole travel map, with a pin on it.
+
+* **Drag** the map to move it, turn the **mouse wheel** (or press **−** and **+**) to zoom, **Whole map** to see all of it,
+  **To the spot** to come back to the pin. **Go to a city or a place…** moves the map to a name.
+* **Click a square** to put the place there. The line under the map says the square in words. **Dark squares cannot be
+  picked**: water, a bridge, a city's ground, the map's edge, an island the party never comes to. The line says which.
+* With the keys: the **arrows** move over the squares (**Shift**: ten at a time), **Enter** picks, **+** and **−** zoom,
+  **0** shows the whole map, **Home** goes back to the pin.
+
+A city and a dragon's lair do not move; their map only shows where they are. The same map is used wherever your mod puts
+something on it.
+
 ## Trying a change
 
 The toolbar's **Try in the game ▾** is lit while a record is open when the record has a place in the game: an item at a

@@ -70,6 +70,9 @@ internal sealed class ModShell : UserControl
         Records.ModChanged += ModChanged;
         Records.Navigate += key => Show(key);
         Records.OpenCardSettings += OpenCardSettings;
+        // the new places' page: their conditions in the card editor's phrases, their arrival cards opened there
+        Records.PlaceCondition = (key, after) => ModCardEditor().PlaceCondition(key, after);
+        Records.OpenCard += card => GoTo(new ShellMessage("", MessageLevel.Note, new ProblemPlace(ShellPart.CardsKey, card)));
         _checkPill = new Border
         {
             CornerRadius = new CornerRadius(9),
@@ -353,6 +356,7 @@ internal sealed class ModShell : UserControl
                 ShellPart.OverviewKey => Overview(),
                 ShellPart.StateKey => StatePage(),
                 ShellPart.RoadKey => RoadPage(),
+                ShellPart.CitiesKey => CitiesPage(),
                 ShellPart.PicturesKey => Media(MediaKind.Pictures),
                 ShellPart.SoundsKey => Media(MediaKind.Sounds),
                 ShellPart.CardsKey when Project is not null => ModCardEditor(),
@@ -386,6 +390,12 @@ internal sealed class ModShell : UserControl
     private Control RoadPage()
     {
         Records.ShowRoad();
+        return Records;
+    }
+
+    private Control CitiesPage()
+    {
+        Records.ShowCityStates();
         return Records;
     }
 
@@ -665,9 +675,21 @@ internal sealed class ModShell : UserControl
     /// <summary>Saves the mod's files (Ctrl+S, Save).</summary>
     internal void Save()
     {
+        KeepTyped();
         Records.Save();
         Refresh();
         RefreshPage();
+    }
+
+    // the words being typed are kept when their box is left: Ctrl+S leaves the keyboard in it, so it is left first, or they would miss the file
+    private void KeepTyped()
+    {
+        if (TopLevel.GetTopLevel(this)?.FocusManager is { } focus && focus.GetFocusedElement() is TextBox)
+        {
+            // (nothing has the keyboard then: the window hands the shell its keys, OnKey. The shell itself never takes it, or a click on a
+            //   button made to leave the keyboard in a box, as the word buttons are, would take it out of the box)
+            focus.ClearFocus();
+        }
     }
 
     /// <summary>Takes back the last change (Ctrl+Z, Undo); returns what was taken back, or null.</summary>
@@ -733,6 +755,78 @@ internal sealed class ModShell : UserControl
             ShowPackedDialog(zip);
         }
         return zip;
+    }
+
+    // ---- leaving the mod ----
+
+    /// <summary>The mod open has changes its files do not have; words still being typed are taken into it first, so they count.</summary>
+    internal bool HasUnsavedChanges()
+    {
+        KeepTyped();
+        return Project is { Dirty: true };
+    }
+
+    /// <summary>
+    /// Every way out of a mod comes through here (another mod, the start page, another game folder, a translation, the window's close,
+    /// the system's shutdown): with nothing unsaved <paramref name="go"/> is done at once; else a dialog asks "Save the changes to …?"
+    /// and does it after Save (once the files are written) or Don't save. Cancel and Esc stay; so does a save that fails, the dialog
+    /// saying why. Asked again while the question is open, only the newest way out counts.
+    /// </summary>
+    internal void Leaving(Action go)
+    {
+        if (HasUnsavedChanges())
+        {
+            AskToSave(go, null);
+        }
+        else
+        {
+            go();
+        }
+    }
+
+    // the mod's name as players see it; its folder's when the mod.json cannot be read now
+    private static string NameOf(RecordsProject project)
+    {
+        try
+        {
+            return project.About.Name;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
+        {
+            return project.Id;
+        }
+    }
+
+    // the question, with the reason the last answer "Save" did not work (null: not tried)
+    private void AskToSave(Action go, string? notSaved)
+    {
+        var project = Project!;
+        var changes = project.UnsavedChanges;
+        var body = new StackPanel { Spacing = 6 };
+        body.Children.Add(Words($"{changes.ToString(System.Globalization.CultureInfo.InvariantCulture)} change{(changes == 1 ? " is" : "s are")} not in the mod's files yet.", 13.5));
+        if (notSaved is not null)
+        {
+            body.Children.Add(Words("Not saved: " + notSaved, 13.5, WorkshopTheme.Bad));
+        }
+        var save = DialogButton("Save", "Writes the changes to the mod's files, then goes on.", () =>
+        {
+            CloseDialog();
+            if (Records.Save() is { } why)
+            {
+                AskToSave(go, why);
+                return;
+            }
+            go();
+        }, main: true);
+        // Enter saves: the button has the keyboard as soon as it is shown
+        save.AttachedToVisualTree += (_, _) => save.Focus();
+        OpenDialog(ShellDialog.Make($"Save the changes to {NameOf(project)}?", body, save,
+            DialogButton("Don't save", "Goes on without the changes: they are lost.", () =>
+            {
+                CloseDialog();
+                go();
+            }),
+            DialogButton("Cancel", "Stays in the mod, nothing saved and nothing lost (Esc).", CloseDialog)));
     }
 
     // ---- the dialog layer ----
@@ -888,7 +982,7 @@ internal sealed class ModShell : UserControl
         menu.Items.Add(Item("The game's cards as a map", "cards", () => _page.Content = GameCards(), Tips.MenuGameCards));
         menu.Items.Add(Item("Modding guide", "book", () => _ = TopLevel.GetTopLevel(this)?.Launcher.LaunchUriAsync(new Uri(WorkshopLinks.Guide)), Tips.MenuGuide));
         menu.Items.Add(Item("Report a problem…", "alert", () => ReportProblem?.Invoke(), Tips.MenuReport));
-        menu.Items.Add(Item("Back to the start page", "chevron-right", () => Leave?.Invoke(), Tips.MenuStart));
+        menu.Items.Add(Item("Back to the start page", "chevron-right", () => Leaving(() => Leave?.Invoke()), Tips.MenuStart));
         return menu;
     }
 
@@ -932,15 +1026,24 @@ internal sealed class ModShell : UserControl
         {
             return;
         }
+        LeaveFor(() => NewMod(dialog.Folder, dialog.ModName));
+    }
+
+    /// <summary>
+    /// Leaves the mod open for another one (<paramref name="open"/> opens or makes it), its changes asked about first
+    /// (<see cref="Leaving"/>); a folder that cannot be read or made is said in the status bar, and the mod open stays.
+    /// </summary>
+    internal void LeaveFor(Action open) => Leaving(() =>
+    {
         try
         {
-            NewMod(dialog.Folder, dialog.ModName);
+            open();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             Say(e.Message, WorkshopTheme.Bad);
         }
-    }
+    });
 
     /// <summary>Open a mod…: a folder with a mod.json.</summary>
     internal async Task AskOpenMod()
@@ -959,24 +1062,30 @@ internal sealed class ModShell : UserControl
             Say($"{folder} has no mod.json: New mod… makes one.", WorkshopTheme.Bad);
             return;
         }
-        try
-        {
-            OpenMod(folder);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            Say(e.Message, WorkshopTheme.Bad);
-        }
+        LeaveFor(() => OpenMod(folder));
     }
 
     /// <summary>A message in the status bar (the window's own: a report made, a refusal).</summary>
     internal void Say(string text, Color colour) => Heard(new ShellReport([new ShellMessage(text, ShellMessage.LevelOf(text, colour))]));
+
+    /// <summary>A key nothing in the shell had the keyboard for (the window's): the shell's own keys work all the same.</summary>
+    internal void KeyFromWindow(KeyEventArgs e) => OnKey(this, e);
 
     // Ctrl+S, Ctrl+Z, Ctrl+Y, F8 (a text box's own Ctrl+Z undoes its typing first: it handles the key)
     private void OnKey(object? sender, KeyEventArgs e)
     {
         if (e.Handled)
         {
+            return;
+        }
+        if (DialogShown)
+        {
+            // a question over the page: Esc is its Cancel, and the page's keys wait for the answer
+            if (e.Key == Key.Escape)
+            {
+                CloseDialog();
+                e.Handled = true;
+            }
             return;
         }
         var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);

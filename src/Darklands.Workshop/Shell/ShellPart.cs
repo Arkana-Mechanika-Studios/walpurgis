@@ -1,4 +1,6 @@
+using Darklands.Content;
 using Darklands.Content.Records;
+using Darklands.Simulation.Mods;
 using Darklands.Workshop.RecordsPage;
 
 namespace Darklands.Workshop.Shell;
@@ -6,10 +8,10 @@ namespace Darklands.Workshop.Shell;
 /// <summary>
 /// One part of a mod in the shell's sidebar (WSUI-2; the review's §4.1): its key (how the shell, the problems and the tests name it),
 /// its group heading, its words and icon, and the count beside it. The parts of a mod: Overview; Story (Cards, Quests and state, On
-/// the road and at gates); New in this mod (Items, Saints, Enemy types, Potions); Changes to the game (one per kind of record); Pictures
+/// the road and at gates, City states); New in this mod (Items, Saints, Enemy types, Potions); Changes to the game (one per kind of record); Pictures
 /// and sounds. Without a mod (the game's records, read only) only the game's cards and records.
 /// </summary>
-/// <param name="Key">"overview", "cards", "state", "road", "new:item", "kind:enemy", "pictures", "sounds".</param>
+/// <param name="Key">"overview", "cards", "state", "road", "cities", "new:item", "kind:enemy", "pictures", "sounds".</param>
 /// <param name="Group">The heading the part is listed under ("" for the Overview, which has none).</param>
 /// <param name="Count">The number beside it ("" for none): what the mod holds, or "8 changed" for a kind it changes.</param>
 /// <param name="Changed">The part holds changes of the mod (a gold count).</param>
@@ -19,6 +21,10 @@ internal sealed record ShellPart(string Key, string Group, string Words, string 
     public const string CardsKey = "cards";
     public const string StateKey = "state";
     public const string RoadKey = "road";
+    public const string CitiesKey = "cities";
+
+    /// <summary>The title of the page of the states cities and villages may be in, in the sidebar and everywhere else.</summary>
+    public const string CitiesTitle = "City states";
 
     /// <summary>The road part's one title, in the sidebar, the problems panel, the page's heading and the guide (the newcomers' trip 4: it was named three ways).</summary>
     public const string RoadTitle = "On the road, at gates";
@@ -34,12 +40,13 @@ internal sealed record ShellPart(string Key, string Group, string Words, string 
     /// <summary>The key of a kind's part under Changes to the game ("kind:item").</summary>
     public static string KindKey(string word) => "kind:" + word;
 
-    /// <summary>The key of the mod's new things of a kind ("new:item"), null for a kind a mod adds none of (cities, places, templates).</summary>
+    /// <summary>The key of the mod's new things of a kind ("new:item"), null for a kind a mod adds none of (cities, templates).</summary>
     public static string? NewKeyOf(string word) => NewThings.FirstOrDefault(n => n.Word == word) is { Word.Length: > 0 } n ? "new:" + n.Word : null;
 
-    /// <summary>The kinds of things a mod adds, with their sidebar words and icons: items, saints, enemy types, potions.</summary>
+    /// <summary>The kinds of things a mod adds, with their sidebar words and icons: places, items, saints, enemy types, potions.</summary>
     public static readonly IReadOnlyList<(string Word, string Words, string Icon, NewThing Thing)> NewThings =
     [
+        ("place", "Places", "pin", NewThing.Places),
         ("item", "Items", "sword", NewThing.Items),
         ("saint", "Saints", "person", NewThing.Saints),
         ("enemy", "Enemy types", "shield", NewThing.EnemyTypes),
@@ -76,12 +83,14 @@ internal sealed record ShellPart(string Key, string Group, string Words, string 
             new(CardsKey, StoryGroup, "Cards", "cards", N(project.ModCardList.Count), project.CardsChanged),
             new(StateKey, StoryGroup, "Quests and state", "book", c.Quests + c.Values == 0 ? "" : $"{c.Quests} · {c.Values}"),
             new(RoadKey, StoryGroup, RoadTitle, "road", N(c.Encounters)),
+            new(CitiesKey, StoryGroup, CitiesTitle, "flag", N(CardEditor.StoryWays.CityStates(project.Story).Count)),
         };
         parts.AddRange(NewThings.Select(n => new ShellPart("new:" + n.Word, NewGroup, n.Words, n.Icon, N(n.Thing switch
         {
             NewThing.Items => project.AddedItems.Count,
             NewThing.Saints => project.AddedSaints.Count,
             NewThing.EnemyTypes => project.AddedEnemies.Count,
+            NewThing.Places => project.AddedPlaces.Count,
             _ => project.AddedPotions.Count,
         }))));
         foreach (var kind in kinds.Where(k => k.CanPatch))
@@ -113,6 +122,9 @@ internal sealed record ModContents(int Cards, int Quests, int Values, int Encoun
     /// <summary>Nothing: a new mod.</summary>
     public static readonly ModContents Empty = new(0, 0, 0, 0, 0, 0);
 
+    /// <summary>The states it declares for cities and villages.</summary>
+    public int CityStates { get; init; }
+
     /// <summary>Counts what the mod's folder holds (its cards, quests and values, encounters and menu lines, pictures, sounds).</summary>
     public static ModContents Of(RecordsProject project)
     {
@@ -120,8 +132,9 @@ internal sealed record ModContents(int Cards, int Quests, int Values, int Encoun
         {
             var (state, quests, cards) = project.Declared();
             var media = MediaPage.ModMedia.Read(project.Folder);
-            return new ModContents(cards.Count, quests.Count, state.Count, project.Encounters().Encounters.Count + project.Attachments().Attachments.Count,
-                media.Pictures.Count, media.Sounds.Count);
+            var mod = ModFolder.From(ModFolders.Read(project.Folder));
+            return new ModContents(cards.Count, quests.Count, state.Count, mod.Encounters.Count + mod.MapEvents.Count + mod.Events.Count + project.Attachments().Attachments.Count,
+                media.Pictures.Count, media.Sounds.Count) { CityStates = mod.CityStates.Count };
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidDataException)
         {
@@ -130,7 +143,7 @@ internal sealed record ModContents(int Cards, int Quests, int Values, int Encoun
         }
     }
 
-    /// <summary>The mod holds nothing yet: no cards, quests, values, encounters, pictures or sounds.</summary>
+    /// <summary>The mod holds nothing yet: no cards, quests, values, encounters, city states, pictures or sounds.</summary>
     public bool IsEmpty => this == Empty;
 
     /// <summary>
@@ -139,6 +152,6 @@ internal sealed record ModContents(int Cards, int Quests, int Values, int Encoun
     /// itself).
     /// </summary>
     public static bool HoldsNothing(RecordsProject project) =>
-        project.Patches.Count == 0 && project.AddedItems.Count + project.AddedEnemies.Count + project.AddedSaints.Count + project.AddedPotions.Count == 0
+        project.Patches.Count == 0 && project.AddedItems.Count + project.AddedEnemies.Count + project.AddedSaints.Count + project.AddedPotions.Count + project.AddedPlaces.Count == 0
         && Of(project).IsEmpty;
 }

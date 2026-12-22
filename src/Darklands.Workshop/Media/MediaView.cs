@@ -249,7 +249,7 @@ internal sealed class MediaView : UserControl
         foreach (var name in Listed)
         {
             var used = _kind == MediaKind.Pictures
-                ? Media!.Pictures.First(p => p.Name == name).Cards.Count > 0
+                ? Media!.Pictures.First(p => p.Name == name).IsUsed
                 : Media!.Sounds.First(s => s.Name == name).Uses.Count > 0;
             var shown = name[(name.IndexOf('/') + 1)..];
             _files.Items.Add(new ListBoxItem
@@ -301,7 +301,12 @@ internal sealed class MediaView : UserControl
     {
         var page = new StackPanel { Spacing = 10 };
         page.Children.Add(Heading(picture.Name));
-        var use = picture.Cards.FirstOrDefault().Use;
+        if (picture.OnlyOnTheMap)
+        {
+            MapPictureDetail(page, media, picture);
+            return page;
+        }
+        var use = picture.Use;
         Pic? small = null;
         string? problem = null;
         if (ModPictures.Check(picture.Path, out var why) is { } size)
@@ -343,9 +348,17 @@ internal sealed class MediaView : UserControl
         }
         // what goes with it in the cards that show it
         var uses = new StackPanel { Spacing = 3 };
-        if (picture.Cards.Count == 0)
+        if (!picture.IsUsed)
         {
             uses.Children.Add(None("No card of the mod shows it yet. A card does with the line below in its mod.json."));
+        }
+        foreach (var where in picture.OnTheMap)
+        {
+            uses.Children.Add(Words($"On the travel map: {where}. The game draws it one square large (16x12), as its form shows it.", 12.5));
+        }
+        foreach (var (state, _) in picture.States)
+        {
+            uses.Children.Add(Words($"Behind a menu while the city state “{state}” lasts (Story › City states)", 12.5));
         }
         foreach (var (number, entry) in picture.Cards)
         {
@@ -356,6 +369,30 @@ internal sealed class MediaView : UserControl
         page.Children.Add(CopyLine(ModMedia.PictureLine(picture.Name)));
         page.Children.Add(Findings(media.CheckPicture(picture)));
         return page;
+    }
+
+    // a picture of the travel map only: itself, what it is there, and its check (its form shows it on the map)
+    private void MapPictureDetail(StackPanel page, ModMedia media, MediaPicture picture)
+    {
+        Previews = (null, null, picture.Path);
+        if (MapPicture.Check(picture.Path, out _) is var (width, height))
+        {
+            try
+            {
+                var image = PngCodec.Read(picture.Path);
+                page.Children.Add(Shot(new ArgbImage(image.Width, image.Height, image.Argb), Math.Max(1, Math.Floor(320.0 / width)), $"The picture as made, {width}x{height}"));
+            }
+            catch (Exception e) when (e is InvalidDataException or IOException)
+            {
+                // the check below says why
+            }
+        }
+        page.Children.Add(Panel("In the mod", new StackPanel
+        {
+            Spacing = 3,
+            Children = { Words($"On the travel map: {string.Join(", ", picture.OnTheMap)}. The game draws it one square large ({MapPicture.Width}x{MapPicture.Height}); its form shows it there.", 12.5) },
+        }));
+        page.Children.Add(Findings(media.CheckPicture(picture)));
     }
 
     // a sound: its length and size, where the cards play it, the lines a card needs, its check; Play opens it in the system's player

@@ -1,8 +1,12 @@
 using System.Diagnostics;
 using Darklands.Content;
 using Darklands.Core.Rules;
+using Darklands.Core.Time;
 using Darklands.Presentation;
 using Darklands.Simulation;
+using Darklands.Simulation.Mods;
+using Darklands.Simulation.Overland;
+using Darklands.Workshop.CardEditor;
 
 namespace Darklands.Workshop.RecordsPage;
 
@@ -244,6 +248,155 @@ internal static class RecordsTry
     };
 
     /// <summary>
+    /// The scenario of a map event (docs/MODS.md "Map events"): the game opens on the travel map with the party in the open country a few
+    /// steps outside the circle of the spot, at noon, or at ten at night for one that waits for the night. <paramref name="city"/> is where
+    /// the values kept per place were set.
+    /// </summary>
+    public static GameScenario MapEvent(MapSquares squares, int column, int row, int within, bool night, int city, string mod)
+    {
+        var (startColumn, startRow) = Beside(squares, column, row, within);
+        return new()
+        {
+            Title = $"the travel map beside column {column}, row {row}, where a card of the mod {mod} comes up, by {(night ? "night" : "day")}",
+            Card = Darklands.Simulation.CardDispatcher.OverlandMap,
+            Place = city,
+            MapSquare = [startColumn, startRow],
+            Hour = night ? 22 : 12,
+            Notes = ["Started by the Workshop (Try): the party stands a few steps from the spot; walk to it to meet the card."],
+        };
+    }
+
+    /// <summary>
+    /// The scenario of a new place of the mod (docs/MODS.md "New places"): the travel map with the party a few steps beside it at noon, the
+    /// values and quests its condition asks for set, so that the place is there.
+    /// </summary>
+    public static GameScenario NewPlace(MapSquares squares, int column, int row, System.Text.Json.Nodes.JsonNode? condition, int city, string mod)
+    {
+        var clauses = condition is null ? [] : CardPhrases.Clauses(condition);
+        return MapEvent(squares, column, row, 1, night: false, city, mod) with
+        {
+            Title = $"the travel map beside a new place of the mod {mod}, at column {column}, row {row}",
+            ModValues = [.. clauses.Where(c => CardPhrases.Str(c["kind"]) == "flag" && !Not(c)).Select(c => new ScenarioValue { Mod = mod, Name = CardPhrases.Str(c["name"])!, Value = 1 })],
+            ModQuests = [.. clauses.Where(c => CardPhrases.Str(c["kind"]) == "quest" && StatusToSet(c) is not null)
+                .Select(c => new ScenarioQuest { Mod = mod, Id = CardPhrases.Str(c["quest"])!, Status = StatusToSet(c)! })],
+            Notes = ["Started by the Workshop (Try): the party stands a few steps from the new place; walk onto it to arrive."],
+        };
+    }
+
+    /// <summary>The Try of a new place can make its condition hold: it asks only yes-or-no values of the whole game and where quests stand.</summary>
+    public static bool CanHold(System.Text.Json.Nodes.JsonNode condition) => CardPhrases.Clauses(condition).All(c => CardPhrases.Str(c["kind"]) switch
+    {
+        "comment" => true,
+        "flag" => !c.ContainsKey("at"),
+        "quest" => CardPhrases.Str(c["status"])?[0] == '!' || StatusToSet(c) is not null,
+        _ => false,
+    });
+
+    private static bool Not(System.Text.Json.Nodes.JsonObject clause) => clause["negate"] is System.Text.Json.Nodes.JsonValue v && v.TryGetValue<bool>(out var not) && not;
+
+    // the status a quest must be given for the clause to hold; null: it holds as a new game is, or no status says it
+    private static string? StatusToSet(System.Text.Json.Nodes.JsonObject clause) => CardPhrases.Str(clause["status"]) switch
+    {
+        "active" or "started" => "active",
+        "done" => "done",
+        "failed" => "failed",
+        "expired" => "expired",
+        _ => null,
+    };
+
+    /// <summary>
+    /// <paramref name="scenario"/> (<see cref="MapEvent"/>, beside a square) with quest <paramref name="quest"/> of the mod under way and leading to that
+    /// square: an event "where the quest leads" waits only then. What the Try already says of the quest is kept but its status.
+    /// </summary>
+    public static GameScenario Leading(GameScenario scenario, string mod, string quest, (int Column, int Row) spot)
+    {
+        var known = (scenario.ModQuests ?? []).FirstOrDefault(q => q.Id == quest) ?? new ScenarioQuest { Mod = mod, Id = quest };
+        return scenario with
+        {
+            ModQuests = [.. (scenario.ModQuests ?? []).Where(q => q.Id != quest), known with { Status = "active", Destination = null, DestinationSquare = [spot.Column, spot.Row] }],
+        };
+    }
+
+    /// <summary>
+    /// The scenario of an event on a date (docs/MODS.md "Events on a date"): the game opens where the event may start (a city's square, a
+    /// village's, or the travel map beside the city), on its day and at its hour, with the event due: at a menu its card starts at once,
+    /// on the map after the party's first step. An event of every year is tried in 1400, the year a new game starts in. One that waits for a
+    /// new place of the mod (<paramref name="own"/>) opens on the map beside it: the card starts as the party walks in.
+    /// </summary>
+    public static GameScenario Event(GameData game, EventEntry entry, int city, StoryPlace? own = null)
+    {
+        var on = entry.Trigger as EventTrigger.OnDay;
+        var year = on?.Year ?? 1400;
+        var hour = on?.Hour ?? 12;
+        var day = TimeOfDay.IsDaylight(hour);
+        if (own?.Square is var (column, row))
+        {
+            return NewPlace(MapSquares.For(game), column, row, own.Json["if"], city, entry.Mod) with
+            {
+                Title = $"the travel map beside {own.Name}, where card {entry.Card} of the mod {entry.Mod} starts by itself (its event \"{entry.Id}\")",
+                Hour = hour,
+                Year = on is null ? null : year,
+                DayOfYear = CardEditor.EventWords.DayOfYear(entry.Trigger, year, game),
+                ModEvents = [new ScenarioModEvent(entry.Mod, entry.Id)],
+                Notes = [$"Started by the Workshop (Try): the event is due and waits for {own.Name}; walk onto it and its card starts."],
+            };
+        }
+        var road = entry.Where == EventGround.Road;
+        var way = Darklands.Simulation.Mods.WayIn.Named(entry.Where == EventGround.Village ? "villageSquare" : "citySquare")!;
+        var place = entry.Where == EventGround.Village ? CardEditor.MenuPlaces.WhereToTry(CardEditor.MenuPlaces.Of(way.Name)!, city, game.World) : city;
+        var outside = MapSquares.For(game).OutsideCity(city);
+        return new()
+        {
+            Title = $"the day card {entry.Card} of the mod {entry.Mod} starts by itself (its event \"{entry.Id}\")",
+            Card = road ? Darklands.Simulation.CardDispatcher.OverlandMap : !day && way.NightCard is { } night ? night : way.DayCard,
+            Place = place,
+            MapSquare = road ? [outside.Column, outside.Row] : null,
+            Hour = hour,
+            Year = on is null ? null : year,
+            DayOfYear = CardEditor.EventWords.DayOfYear(entry.Trigger, year, game),
+            ModEvents = [new ScenarioModEvent(entry.Mod, entry.Id)],
+            Notes = [road ? "Started by the Workshop (Try): the event is due; the card starts after the party's first step on the map."
+                : "Started by the Workshop (Try): the event is due, so its card starts before the place's menu."],
+        };
+    }
+
+    /// <summary><paramref name="scenario"/> with the quest the event waits for as it is when the event comes: under way, or past its deadline.</summary>
+    public static GameScenario QuestOf(GameScenario scenario, EventEntry entry)
+    {
+        var (quest, status) = entry.Trigger switch
+        {
+            EventTrigger.AfterQuest after => (after.Quest, "active"),
+            EventTrigger.Deadline late => (late.Quest, "expired"),
+            _ => (null, ""),
+        };
+        if (quest is null)
+        {
+            return scenario;
+        }
+        var known = (scenario.ModQuests ?? []).FirstOrDefault(q => q.Id == quest) ?? new ScenarioQuest { Mod = entry.Mod, Id = quest };
+        return scenario with { ModQuests = [.. (scenario.ModQuests ?? []).Where(q => q.Id != quest), known with { Status = status, DaysLeft = null }] };
+    }
+
+    /// <summary>
+    /// A square of free land two or three squares outside the circle of <paramref name="within"/> squares round a spot, from which the party can
+    /// walk into it: the nearest, one to the west or east first (a straight walk with one key). The spot's own when there is none.
+    /// </summary>
+    internal static (int Column, int Row) Beside(MapSquares squares, int column, int row, int within)
+    {
+        // the first square of the circle the party can stand on, and all it can walk to from there
+        var into = squares.Circle(column, row, within).Where(s => squares.WayTo(s.Column, s.Row) != SquareWay.None)
+            .OrderBy(s => Math.Abs(s.Column - column) * 4 + Math.Abs(s.Row - row)).Cast<(int Column, int Row)?>().FirstOrDefault();
+        if (into is not { } goal)
+        {
+            return (column, row);
+        }
+        return squares.Circle(column, row, within + 4)
+            .Where(s => !MapSquares.Within(column, row, s.Column, s.Row, within + 1) && squares.KindOf(s.Column, s.Row) == SquareKind.Land && squares.CanWalkTo(s.Column, s.Row, goal))
+            .OrderBy(s => Math.Abs(s.Row - row)).ThenBy(s => Math.Abs(s.Column - column))
+            .Append(goal).First();
+    }
+
+    /// <summary>
     /// The scenario of a way in (release 1.3 V8): the game opens on the game's card <paramref name="card"/> (a city gate, square, street,
     /// inn or church) in city <paramref name="city"/>, at noon or at ten at night, where the mod's line is shown with the card's own.
     /// </summary>
@@ -255,6 +408,54 @@ internal static class RecordsTry
         Hour = night ? 22 : 12,
         Notes = ["Started by the Workshop's Records page (Try): the game's card with the mod's line; the cards before were skipped."],
     };
+
+    /// <summary>
+    /// The scenario of a city state (docs/MODS.md "City states"), on as if a card had just started it: the game opens on the menu of
+    /// <paramref name="menu"/>, by day or at night, in city <paramref name="city"/> or the nearest place that has such a menu.
+    /// </summary>
+    public static GameScenario CityState(GameData game, string mod, string state, CardEditor.MenuPlace menu, int city, bool night)
+    {
+        var way = Darklands.Simulation.Mods.WayIn.Named(menu.Way)!;
+        var place = CardEditor.MenuPlaces.WhereToTry(menu, city, game.World);
+        var dark = night && way.Hours != WayHours.DayOnly;
+        return new()
+        {
+            Title = $"{menu.Words} by {(dark ? "night" : "day")}, with the state \"{state}\" of the mod {mod}",
+            Card = dark && way.NightCard is { } card ? card : way.DayCard,
+            Place = place,
+            Hour = dark ? 22 : 12,
+            CityStates = [new ScenarioCityState(mod, state, place)],
+            Notes = ["Started by the Workshop (Try): the state lasts in this one place, until a card of the mod ends it."],
+        };
+    }
+
+    /// <summary>The same with the party on the travel map beside the city, by day: it walks in and sees what the state shows on arriving.</summary>
+    public static GameScenario CityStateArrival(GameData game, string mod, string state, int city)
+    {
+        var outside = MapSquares.For(game).OutsideCity(city);
+        return new()
+        {
+            Title = $"the travel map beside a city with the state \"{state}\" of the mod {mod}",
+            Card = Darklands.Simulation.CardDispatcher.OverlandMap,
+            Place = city,
+            MapSquare = [outside.Column, outside.Row],
+            Hour = 12,
+            CityStates = [new ScenarioCityState(mod, state, city)],
+            Notes = ["Started by the Workshop (Try): the state lasts in the city beside the party; walk into it to arrive there."],
+        };
+    }
+
+    /// <summary>The same beside a new place of the mod, where a card of it begins the state.</summary>
+    public static GameScenario CityStateArrival(GameData game, string mod, string state, StoryPlace own, int city)
+    {
+        var (column, row) = own.Square!.Value;
+        return NewPlace(MapSquares.For(game), column, row, own.Json["if"], city, mod) with
+        {
+            Title = $"the travel map beside {own.Name} with the state \"{state}\" of the mod {mod}",
+            CityStates = [new ScenarioCityState(mod, state, -1, NewPlace: own.Id)],
+            Notes = [$"Started by the Workshop (Try): the state lasts in {own.Name}, beside the party; walk onto it to arrive there."],
+        };
+    }
 
     /// <summary>
     /// The scenario of a formula (release 1.3 step R4): the game opens on the map with the alchemy bench of the first member, who knows
@@ -393,6 +594,18 @@ internal static class RecordsTry
         {
             return $"try-battle-{battle.NewEnemy?[(battle.NewEnemy.IndexOf(':') + 1)..] ?? N(battle.Type)}.json";
         }
+        if (scenario.ModEvents is [var dated, ..])
+        {
+            return $"try-date-{dated.Id}.json";
+        }
+        if (scenario.CityStates is [var state, ..])
+        {
+            return $"try-state-{state.State}{(scenario.MapSquare is null ? $"-{scenario.Card:X2}" : "-arriving")}.json";
+        }
+        if (scenario.MapSquare is [var column, var row])
+        {
+            return $"try-map-{N(column)}-{N(row)}.json";
+        }
         var kind = scenario.Screen switch
         {
             "LoadGameScreen" => "saved-games",
@@ -434,6 +647,8 @@ internal static class RecordsTry
             // a real day of the year unless the Try sets one (rough spot S7 of the tutorial: the bare state's day 0 showed in the
             //   saved games as "0 January 1400")
             scenario = scenario.DayOfYear is null ? scenario with { DayOfYear = FirstDayOfYear } : scenario;
+            // a mod's card goes by its number in the mod (a mod's id is its folder's name)
+            scenario = withMod ? scenario with { CardMod = Path.GetFileName(Path.TrimEndingDirectorySeparator(modFolder)) } : scenario;
             var file = Path.Combine(Folder, FileName(scenario));
             File.WriteAllText(file, scenario.ToJson());
             var start = new ProcessStartInfo(program) { UseShellExecute = false };

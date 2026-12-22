@@ -80,6 +80,22 @@ public static class ShopKinds
         _ => null,
     };
 
+    /// <summary>Traders in potions and their ingredients only: no new item is sold there, but a city state may close them.</summary>
+    public const string Herbalist = "herbalist", Physician = "physician", Alchemist = "alchemist";
+
+    /// <summary>The shops a city state may close (docs/MODS.md "City states"): every kind a city has, with the traders in potions.</summary>
+    // Not in the original: the 1.3 mods' city states.
+    public static IReadOnlyList<string> Closable { get; } = [.. All.Where(k => k.InCity).Select(k => k.Kind), Herbalist, Physician, Alchemist];
+
+    /// <summary>The closable kind (<see cref="Closable"/>) of the shop a card opens, or null: one no state closes (as <see cref="Of"/>).</summary>
+    public static string? ClosableOf(int shop, long categories, int card) => (shop, card) switch
+    {
+        (9, _) => Physician,
+        (-1, 0x15) when categories == 0x400 => Herbalist,
+        (-1, 0x59) => Alchemist,
+        _ => Of(shop, categories, card) is { } kind && Closable.Contains(kind) ? kind : null,
+    };
+
     /// <summary>Whether shops of <paramref name="kind"/> stand in a city (so a mod's list of cities restricts them).</summary>
     public static bool IsInCity(string kind) => All.FirstOrDefault(k => k.Kind == kind).InCity;
 }

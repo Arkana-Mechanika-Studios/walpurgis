@@ -1,13 +1,54 @@
 # New in this mod
 
-Under **New in this mod** you make things the game never had: an **item**, a **saint**, an **enemy type**, a **potion**.
+Under **New in this mod** you make things the game never had: a **place** on the map, an **item**, a **saint**, an **enemy type**, a **potion**.
 Each has its own part in the sidebar and works the same way.
 
 * The page lists what your mod has. At the top of the list, the button **New …** (*Add a new item*, *Add a new saint*, and so
   on) shows the form that adds one. A new thing needs a **name** and a **base**: the game's own thing it starts as.
-* A new thing is the game's thing with your name and numbers. A saved game holds the base, so a game saved with your
+* A new thing (a place apart) is the game's thing with your name and numbers. A saved game holds the base, so a game saved with your
   thing still loads in the game without your mod. The mod's cards give, teach or fight the new thing by its **id**.
 * Every page has a **Try in the game** for the thing, and a note says what the Try starts ([chapter 10](10-trying.md)).
+
+## Places
+
+A place is somewhere the party can walk to on the travel map: a village, a castle, a cave, a hermitage, a ruin, or a town made of your
+cards. Press **New place…**, type its name, say what it is, and press **Add the place**. Its page asks the rest from top to bottom:
+
+* **Name**: up to 20 letters. The small name beside it (`old-mill:mill`) is what your story and saved games know the place by; it stays the
+  same when you change the name.
+* **Where**: the whole travel map. Drag it, turn the wheel to zoom, and click where the place stands. Dark squares cannot be picked. Under
+  the map, *Picked* names the square where the place stands, and a second line the square under the pointer, or why your click was refused. Your other places are outlined in white.
+* **What it is**, and how it looks on the map. Choose **one of the game's icons** and click a small picture: they come from your own copy of
+  the game, and the player sees them from theirs; your mod holds none. Or choose **a picture of my own** ([below](#a-picture-of-your-own)). Under
+  either you see the place at its square on the real travel map, in summer and in winter, just as the game draws it: some of the
+  game's icons are half hidden by the land in front of them.
+* **On arrival**: a plain page with the place's name, or one of your cards. **Make a new card for it** adds a card and opens it.
+* **Its name**: how near the party must be to read the name at the top of the travel map. Untick it for a place that must be found.
+* **When it is there**: always, or only while a condition holds, written with the same phrases as a card's. For a mill that burns
+  down, make two places on the same square, the mill and its ruin, each with its condition.
+* **Try**: **Start a few steps beside it** saves, checks and starts the game on the travel map near the place, by day. Walk onto it.
+
+The page cannot make a whole new city with the game's shops and menus. The game's own quests never lead to your place; your quests
+([chapter 6](06-quests-state-ways-in.md)), conditions, city states, cards on a date and spots on the map can. **Take this place out** is refused while one of them names it, and says which.
+
+A player who already has a game under way finds the place there too. A game saved in your place still loads without your mod: the party
+stands on the map at that spot.
+
+### A picture of your own
+
+Under **a picture of my own**, click one of your mod's pictures, press **Choose a picture from my disk…**, or drop a PNG file on the form. It is copied into
+your mod.
+
+* Draw it **16 pixels wide and 12 high**, one square of the map, on a **transparent background**. 32x24 or 64x48 shows finer drawing in a
+  window. A larger picture is made smaller, up to 512x512; beyond that it is refused, with the reason.
+* On the map it is tiny: one plain shape in strong colours reads best. Look at the two previews, summer and winter.
+* It is always seen whole, on top of the land, and keeps its colours all year.
+* If the file is missing in the game, the map shows the game's icon for that kind of place. **Check** tells you before that, and warns when nothing of the
+  picture is transparent.
+
+The mark of a card's spot on the map ([chapter 4](04-story-map.md)) has the same choice: **a small red pennant** or **a picture of my own**.
+
+More: [New places](../MODS.md#new-places) and [A picture of your own on the map](../MODS.md#a-picture-of-your-own-on-the-map) in MODS.md.
 
 ## Items
 
@@ -100,7 +141,7 @@ each band, that you give your own numbers.
 * Its page lists the sheets with the numbers to change; a box says which sheet the numbers go on (every sheet, or the first,
   second…). Boxes that the game would refuse say why.
 * **Fight a band** starts a battle on the road against the new type.
-* A **Battle** page of a card can name it, in its groups of foes.
+* A **Battle** or a **Dungeon** page of a card can name it among its foes, or as a dungeon's leader.
 * A mod that gives two types of one kind different numbers for the same field is warned: only the last one plays.
 
 **The battle's E screen.** The game's equipment screen shows armour and weapons with a *grade word* beside them. Read it as

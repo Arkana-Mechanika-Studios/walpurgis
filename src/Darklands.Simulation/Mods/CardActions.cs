@@ -145,7 +145,8 @@ public sealed record CardMeasure(bool IsSkill, int Index)
 
 /// <summary>
 /// A place whose standing a card reads or changes: where the party is (<see cref="Here"/>; on the road the nearest city, as the
-/// game's road cards do), or one of the game's locations by number (<c>city:N</c> is location N, cities being the first 92).
+/// game's road cards do), or one of the game's locations by number (<c>city:N</c> is location N, cities being the first 92). A played
+/// mod's new place has a number after the game's (docs/MODS.md "New places").
 /// </summary>
 /// <param name="Index">The location's number; −1 for <see cref="Here"/>.</param>
 public sealed record CardPlace(int Index)
@@ -155,10 +156,16 @@ public sealed record CardPlace(int Index)
     /// <summary>How many locations the game has (CITIES and the other places together: <c>place:0</c> to <c>place:413</c>).</summary>
     public const int PlaceCount = 414;
 
+    /// <summary>A mod's new place read without the played mods, which alone give it a number: a card so read is checked, never played.</summary>
+    public const int Unnumbered = -2;
+
     /// <summary>The location it means now: never the open country (the game's −1), which the reputation rules read as a null record.</summary>
     public int Location(CardContext c) => Index >= 0 ? Index : c.NearestCityToParty();
 
-    public override string ToString() => Index < 0 ? "here" : Index < Core.World.Location.CityCount ? $"city:{Index}" : $"place:{Index}";
+    /// <summary>The id of a mod's new place ("old-mill:mill"), or null for the game's places and <see cref="Here"/>.</summary>
+    public string? NewPlaceId { get; init; }
+
+    public override string ToString() => NewPlaceId ?? (Index < 0 ? "here" : Index < Core.World.Location.CityCount ? $"city:{Index}" : $"place:{Index}");
 }
 
 /// <summary>

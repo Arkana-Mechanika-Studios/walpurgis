@@ -253,7 +253,7 @@ internal sealed partial class CardEditorView
         var remove = WorkshopTheme.Ghost(WorkshopTheme.IconText("x", "Remove this card", 14));
         remove.HorizontalAlignment = HorizontalAlignment.Left;
         remove.Click += (_, _) => RemoveCard();
-        Tips.Set(remove, "Takes this card out of the mod. Refused while a line at a place, an encounter or another card leads to it. Ctrl+Z puts it back.");
+        Tips.Set(remove, "Takes this card out of the mod. Refused while something still leads to it: a line at a place, an encounter, a spot on the map, a date, arriving at a city or a new place, or another card. Ctrl+Z puts it back.");
         panel.Children.Add(remove);
         return panel;
     }

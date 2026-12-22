@@ -1,0 +1,318 @@
+{
+  "spec": 1,
+  "id": "grey-keep",
+  "name": "The Grey Keep",
+  "version": "1.0.0",
+  "description": "A letter, a silent forester and a robber captain in his keep: a small storyline from the first card to the last.",
+  "authors": ["Walpurgis contributors"],
+  "licence": "MIT",
+  "engine": ">=1.3.0 <2.0.0",
+  "kinds": ["records", "pictures", "cards", "world"],
+  "cards": [
+    {
+      "number": 366,
+      "title": "The clerk's errand",
+      "name": "$Mod366",
+      "savesAs": 26,
+      "pages": [
+        {
+          "id": "start",
+          "text": "A young clerk waits at the corner of the lane, turning a sealed letter in her hands.",
+          "options": [
+            { "text": "...ask what troubles her.", "next": "told", "do": { "startQuest": "letter" } },
+            { "text": "...walk on.", "next": "previous" }
+          ]
+        },
+        {
+          "id": "told",
+          "text": "\"I am $letterGiver,\" she says. \"This letter must reach my cousin in $letterDestination within $letterDays days. He will give you $letterReward.\"",
+          "options": [ { "text": "...take the letter and go.", "next": "previous" } ]
+        }
+      ]
+    },
+    {
+      "number": 367,
+      "title": "The letter delivered",
+      "name": "$Mod367",
+      "savesAs": 6,
+      "pages": [
+        {
+          "id": "start",
+          "text": "The cousin is a grey-haired notary. He breaks the seal and reads, and his face grows dark.",
+          "options": [
+            {
+              "text": "...hold out a hand for the reward.",
+              "next": "paid",
+              "do": { "payReward": "letter" },
+              "ifNoRoom": "full"
+            },
+            { "text": "...come back later.", "next": "previous" }
+          ]
+        },
+        {
+          "id": "full",
+          "text": "\"Your packs are full to the brim,\" says the notary. \"Make some room, then come back to me.\"",
+          "next": "previous"
+        },
+        {
+          "id": "paid",
+          "text": "He gives you $letterReward. \"One thing more,\" he says. \"A forester keeps watch for us in the wild. He has not sent word for weeks.\"",
+          "options": [
+            { "text": "...offer to look for him.", "next": "where", "do": { "startQuest": "watch" } },
+            { "text": "...wish him luck and leave.", "next": "previous" }
+          ],
+          "do": { "endQuest": "letter", "outcome": "done", "entry": "step2" }
+        },
+        {
+          "id": "where",
+          "text": "\"Look for the smoke of his fire,\" says the notary. \"It should be $watchDestination.\"",
+          "next": "previous"
+        }
+      ]
+    },
+    {
+      "number": 368,
+      "title": "The forester's fire",
+      "name": "$Mod368",
+      "savesAs": 12,
+      "pages": [
+        {
+          "id": "start",
+          "text": "A thin fire burns under the trees. The forester lies beside it with an arrow in his leg.",
+          "options": [
+            {
+              "text": "...bind his wound and hear him out.",
+              "next": "told",
+              "do": [
+                { "endQuest": "watch", "outcome": "done", "entry": "step2" },
+                { "startQuest": "keep" },
+                { "cityState": "underSiege", "for": { "days": 60 }, "at": ["city:64", "city:65"] }
+              ]
+            },
+            { "text": "...leave him to his fire.", "next": 12 }
+          ]
+        },
+        {
+          "id": "told",
+          "text": "\"The Red Captain did this,\" he says. \"His men lie before Ulm and Augsburg, and he sits in Grey Keep with the seal of Ulm. Take it from him, and they will scatter.\"",
+          "next": 12
+        }
+      ]
+    },
+    {
+      "number": 369,
+      "title": "Before Grey Keep",
+      "name": "$Mod369",
+      "savesAs": 12,
+      "pages": [
+        {
+          "id": "start",
+          "text": "Grey Keep stands on its rock. Smoke rises from one tower, and a red flag hangs over the gate.",
+          "options": [
+            { "text": "...climb the path and force the gate.", "next": "inside" },
+            { "text": "...turn back.", "next": 12 }
+          ]
+        },
+        {
+          "id": "inside",
+          "dungeon": {
+            "kind": "castle",
+            "foes": [ { "enemy": "enemy:7", "count": { "from": 1, "to": 3 }, "quality": 2 } ],
+            "guard": "few",
+            "leader": { "enemy": "enemy:33", "quality": 4 },
+            "object": { "item": "grey-keep:town-seal" },
+            "loot": [ { "item": "item:61", "count": 1 } ]
+          },
+          "won": "won",
+          "fled": "fled",
+          "beaten": "beaten",
+          "surrendered": "yielded"
+        },
+        {
+          "id": "won",
+          "text": "The captain is down and the seal of Ulm is yours. His men throw down their arms and set fire to the hall as they run.",
+          "next": 12,
+          "do": [
+            { "set": "keepFallen", "to": true },
+            { "endQuest": "keep", "outcome": "done", "entry": "step2" },
+            { "endCityState": "underSiege", "at": "everywhere" }
+          ]
+        },
+        {
+          "id": "fled",
+          "text": "You slip out by the gate and down the rock. The captain still holds the keep.",
+          "next": 12
+        },
+        {
+          "id": "beaten",
+          "text": "You wake in a ditch below the rock, bruised and lighter of purse. They did not think you worth a grave.",
+          "next": 12,
+          "do": { "groschen": -40 }
+        },
+        {
+          "id": "yielded",
+          "text": "The captain laughs, takes a ransom and has you thrown out of the gate.",
+          "next": 12,
+          "do": { "groschen": -80 }
+        }
+      ]
+    },
+    {
+      "number": 370,
+      "title": "The ruin",
+      "name": "$Mod370",
+      "savesAs": 12,
+      "pages": [
+        {
+          "id": "start",
+          "text": "Only black walls are left of Grey Keep. Crows sit where the red flag hung.",
+          "next": 12
+        }
+      ]
+    },
+    {
+      "number": 371,
+      "title": "Before the besieged city",
+      "name": "$Mod371",
+      "savesAs": 4,
+      "pages": [
+        {
+          "id": "start",
+          "text": "Tents and fires ring the walls of $PlaceName. A guard of the besiegers bars the road, then shrugs and holds out his palm.",
+          "options": [
+            { "text": "...pay him two groschen and go to the gate.", "next": "hour", "do": { "groschen": -2 } },
+            { "text": "...turn away.", "next": 12 }
+          ]
+        },
+        { "id": "hour", "if": "night", "next": 3, "otherwise": 2 }
+      ]
+    },
+    {
+      "number": 372,
+      "title": "Too late",
+      "name": "$Mod372",
+      "savesAs": 12,
+      "pages": [
+        {
+          "id": "start",
+          "text": "A rider passes and calls out: \"The notary has left. Nobody waits for that letter any more.\"",
+          "next": "previous",
+          "do": { "journal": "letter", "entry": "step3" }
+        }
+      ]
+    },
+    {
+      "number": 373,
+      "title": "Midsummer fires",
+      "name": "$Mod373",
+      "savesAs": 12,
+      "pages": [
+        {
+          "id": "start",
+          "text": "It is Saint John's day. Fires burn in every square, and nobody sleeps tonight.",
+          "next": "previous"
+        }
+      ]
+    }
+  ],
+  "places": {
+    "grey-keep": {
+      "name": "Grey Keep",
+      "kind": "castle",
+      "at": [107, 787],
+      "icon": "mod:grey-keep/pictures/keep.png",
+      "if": "quest.keep.started and not state.keepFallen",
+      "card": 369
+    },
+    "ruin-of-grey-keep": {
+      "name": "Ruin of Grey Keep",
+      "kind": "ruinedCastle",
+      "at": [107, 787],
+      "if": { "state": "keepFallen" },
+      "icon": "mod:grey-keep/pictures/ruin.png",
+      "card": 370
+    }
+  },
+  "attachments": [
+    {
+      "at": "craftsQuarter",
+      "when": "day",
+      "card": 366,
+      "text": "...speak to the clerk at the corner.",
+      "if": "at(city:64) and not quest.letter.started"
+    },
+    {
+      "at": "mainStreet",
+      "when": "day",
+      "card": 367,
+      "text": "...bring the letter to the clerk's cousin.",
+      "if": "quest.letter.active and quest.letter.atDestination"
+    }
+  ],
+  "mapEvents": [
+    {
+      "id": "card368",
+      "at": { "quest": "watch" },
+      "within": 2,
+      "card": 368,
+      "when": "any",
+      "repeat": { "days": 1 },
+      "mark": "mod:grey-keep/pictures/smoke.png"
+    }
+  ],
+  "events": [
+    { "id": "card372", "deadline": "letter", "card": 372 },
+    { "id": "card373", "on": { "day": 24, "month": 6 }, "card": 373, "where": "city" }
+  ],
+  "state": { "keepFallen": { "kind": "flag" } },
+  "quests": {
+    "letter": {
+      "title": "A letter for $letterDestination",
+      "giver": { "draw": "merchantWoman" },
+      "destination": { "random": ["city"], "distance": "near" },
+      "reward": { "florins": [3, 6], "item": "item:61", "reputation": [2, 4] },
+      "expires": { "days": 20 },
+      "journal": {
+        "start": "$letterGiver of $letterFrom gave us a letter for her cousin in $letterDestination.",
+        "step2": "The letter is delivered. We were given $letterReward.",
+        "step3": "We were too slow. The letter is worth nothing now."
+      }
+    },
+    "watch": {
+      "title": "The silent forester",
+      "giver": { "name": "the notary" },
+      "destination": { "random": "spot", "distance": "near" },
+      "journal": {
+        "start": "A forester has sent no word for weeks. We should look for his fire: $watchDestination.",
+        "step2": "We found the forester wounded, and heard of the Red Captain."
+      }
+    },
+    "keep": {
+      "title": "The Red Captain",
+      "giver": { "name": "the forester" },
+      "destination": { "place": "grey-keep:grey-keep" },
+      "journal": {
+        "start": "The Red Captain sits in $keepDestination with the seal of Ulm. His men besiege Ulm and Augsburg.",
+        "step2": "The captain is beaten and the seal is ours. The siege is broken."
+      }
+    }
+  },
+  "cityStates": {
+    "underSiege": {
+      "title": "Under siege",
+      "conditions": ["siege"],
+      "arrival": 371,
+      "prices": { "buy": 180 },
+      "closedShops": ["foreign-trader"],
+      "menus": [
+        {
+          "at": "marketplace",
+          "when": "day",
+          "hide": ["foreignTraders"],
+          "text": "Half the stalls of $PlaceName are bare, and what is left costs dear.",
+          "picture": "mod:grey-keep/pictures/camp.png"
+        }
+      ]
+    }
+  }
+}

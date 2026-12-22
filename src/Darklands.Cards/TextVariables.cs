@@ -126,11 +126,12 @@ public static class TextVariables
     private static byte[] Evaluate(List<byte> name, CardContext c) => GameTextCodec.Encode(ValueShown(GameTextCodec.Decode([.. name]), c));
 
     /// <summary>
-    /// The words a $-word is drawn with: a translation pack's pronoun, the game's value, a pack's own variable, else "$" and the name
+    /// The words a $-word is drawn with: a translation pack's pronoun, the game's value, a word of the mod whose text it is
+    /// (<see cref="CardContext.ModWord"/>; none in a game card), a pack's own variable, else "$" and the name
     /// as written (a name the game does not know). Reads the game; the only thing it may move is the event log's last-visited slot (a
     /// sabbat's word scans the log), which the quest journal's recorder puts back when it asks again (Presentation's TellingRecorder).
     /// </summary>
-    public static string ValueShown(string name, CardContext c) => PronounOfPack(name, c) ?? Value(name, c) ?? PackValue(name, c) ?? "$" + name;
+    public static string ValueShown(string name, CardContext c) => PronounOfPack(name, c) ?? Value(name, c) ?? c.ModWord?.Invoke(name) ?? PackValue(name, c) ?? "$" + name;
 
     // a translation pack's own variable, for a name the game does not know (null: none, or no pack, as the original: "$name" stays)
     private static string? PackValue(string name, CardContext c) =>
@@ -219,7 +220,7 @@ public static class TextVariables
             "CityLordTitle" => LordTitle(c, name),
             "CityLocation" => Names(c, city, c.Variables.CityLocation),
             "LocName" => LocationName(c, c.Variables.Location),
-            "ItemName" => Shown(c, DataNames.Item(c.Variables.Item), c.World.ItemName(c.Variables.Item)),   // DIVERGENCE: an item code the list lacks gives "item N" (the original indexes item-definition-table unchecked)
+            "ItemName" => Shown(c, c.World.Names.Item(c.Variables.Item), c.World.ItemName(c.Variables.Item)),   // DIVERGENCE: an item code the list lacks gives "item N" (the original indexes item-definition-table unchecked)
             "NearestCity" => NearestCityName(c),
             "Direction" => DirectionFromHere(c),
             "Direction2" => DirectionBetweenLocations(c),
@@ -296,9 +297,14 @@ public static class TextVariables
     private static string Shown(CardContext c, string? key, string original) =>
         key is not null && c.Translation?.Invoke(key) is { } translated ? translated : original;
 
-    private static string PlaceShown(CardContext c, int index)
+    internal static string PlaceShown(CardContext c, int index)
     {
         var stored = c.State.Locations[index].Name;
+        // Not in the original: a mod's new place has a text key of the mod's own (docs/MODS.md "New places")
+        if (c.State.Locations[index].ModPlace is { } added)
+        {
+            return c.ModText?.Invoke(added.NameKey) ?? stored;
+        }
         return stored == c.World.FileLocationName(index) ? Shown(c, DataNames.Location(index), stored) : stored;
     }
 

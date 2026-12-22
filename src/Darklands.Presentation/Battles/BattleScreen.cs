@@ -519,7 +519,7 @@ public sealed partial class BattleScreen : ITacticalView
         //   the field: the dirty-tile redraw order of the registered whole-view redraw, see Draw). Only a save with the card set by hand away from the fortress, or a missing .BSV, reaches the case below.
         // DIVERGENCE: the original goes back onto whatever battlefield its files hold; here a revisit needs the last battlefield to have
         // been fought at the same place (else a new one is built), and mode 3's level is kept within the battlefield's levels.
-        if (request.Mode != 0 && _owner.LastField is null && _state.BattleFile is { Levels.Count: > 0 } held)
+        if (request.Mode != 0 && request.Field is null && _owner.LastField is null && _state.BattleFile is { Levels.Count: > 0 } held)
         {
             // C: after a load the level files are the battle file's (the restore R003+0x0CE8 wrote them back): the last battlefield is that one.
             _owner.LastField = TacticalBattle.FromBattleFile(held,
@@ -538,9 +538,10 @@ public sealed partial class BattleScreen : ITacticalView
                 }
             }
         }
-        var reuse = request.Mode != 0 && _owner.LastField is { } last && _owner.LastFieldLocation == _state.CurrentLocation;
-        var field = reuse ? _owner.LastField! : BattlefieldBuilder.Build(context, request.BattlefieldType, request.Seed, request.Groups);
-        if (!reuse && _state.BattleFile is { } before)
+        // Not in the original: request.Field is a mod's dungeon, made or kept before (docs/MODS.md "Dungeons"); null in the game's own battles
+        var reuse = request.Field is null && request.Mode != 0 && _owner.LastField is { } last && _owner.LastFieldLocation == _state.CurrentLocation;
+        var field = request.Field ?? (reuse ? _owner.LastField! : BattlefieldBuilder.Build(context, request.BattlefieldType, request.Seed, request.Groups));
+        if (!reuse && !field.Store.Prepared && _state.BattleFile is { } before)
         {
             // C: DS:C7A4 (the chests' loot file offsets) is not cleared for a new battlefield: the preparation sets the offsets of its
             //   chests, the others keep the last battle's or the .BSV's values, which the loot take (R014+0xE7C8) still moves down or sets
@@ -574,7 +575,7 @@ public sealed partial class BattleScreen : ITacticalView
         _framesOverHatching = false;
         _battle = new TacticalBattle(battle, field, furniture, _library, this)
         {
-            ProgramMemory = _owner.GenerationMemory, BattlefieldType = request.BattlefieldType, Seed = request.Seed, CursorKeys = _owner.CursorKeys,
+            ProgramMemory = _owner.GenerationMemory, BattlefieldType = request.BattlefieldType, Seed = request.Seed, CursorKeys = _owner.CursorKeys, ModDungeon = request.Dungeon,
             StaleFlags = _state.BattleFile is { } program ? [.. Enumerable.Range(0, Combatant.Count).Select(i => (ushort)(program.Variables[BattleVariables.Flags + 2 * i] | program.Variables[BattleVariables.Flags + 2 * i + 1] << 8))] : null,
             StalePaths = _state.BattleFile is { } heldFile ? (heldFile.Variables[BattleVariables.Paths..(BattleVariables.Paths + Combatant.Count * Combatant.PathLength)],
                 heldFile.Variables[BattleVariables.PathIndex..(BattleVariables.PathIndex + Combatant.Count)]) : null,
@@ -649,7 +650,7 @@ public sealed partial class BattleScreen : ITacticalView
         _framesOverHatching = false;
         _battle = new TacticalBattle(battle, field, furniture, _library, this)
         {
-            ProgramMemory = _owner.GenerationMemory, BattlefieldType = request.BattlefieldType, Seed = request.Seed, CursorKeys = _owner.CursorKeys,
+            ProgramMemory = _owner.GenerationMemory, BattlefieldType = request.BattlefieldType, Seed = request.Seed, CursorKeys = _owner.CursorKeys, ModDungeon = request.Dungeon,
         };
         TakePanelSelection(battle);
         _battle.TakeOrderMode(_ui.PanelOrderMode.On);

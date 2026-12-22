@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Darklands.Content.Records;
 using Darklands.Simulation.Mods;
+using Darklands.Workshop.CardEditor;
 using static Darklands.Workshop.CardsPage.CardsUi;
 
 namespace Darklands.Workshop.RecordsPage;
@@ -23,7 +24,7 @@ internal sealed partial class RecordsView
             body.Children.Add(AddWayButton("Add a line…", "Adds a line to one of the game's menus that leads to one of the mod's cards."));
             return Panel("Lines on the game's menus", body);
         }
-        body.Children.Add(Words("Each line comes after the card's own lines; at most 3 mods' lines fit on one card. Choosing it moves on to the mod's "
+        body.Children.Add(Words("Each line comes after the card's own lines, with every other mod's that holds; a long menu is shown in pages. Choosing it moves on to the mod's "
             + "card; \"previous\" leads back, and the game's card runs again from its start.", 11.5, WorkshopTheme.Muted));
         var cities = RecordCatalogue.Kind("city")!.Rows(_data);
         var city = CityChoice(cities);
@@ -37,15 +38,15 @@ internal sealed partial class RecordsView
                 // rough spot S1 of the 1.3 tutorial: the line's condition may ask for a value, a quest or an item this Try does not set
                 block.Children.Add(Words(ConditionTryNote, 11.5, WorkshopTheme.Helper));
             }
-            // a city's way in can be tried in the city chosen below; a village's square is reached from the map
-            if (entry.At.Name != "villageSquare")
+            // tried in the city chosen below, or at the nearest place that has such a menu (the docks, a castle, a village …)
+            if (MenuPlaces.Of(entry.At.Name) is { } place)
             {
                 var row = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 8 };
                 foreach (var card in entry.At.Cards(entry.When))
                 {
-                    var night = card == entry.At.NightCard;
+                    var night = card == entry.At.NightCard || entry.When == AttachmentTime.Night;
                     var play = WorkshopTheme.Outline(new TextBlock { Text = night ? "Try it, by night" : "Try it, by day" });
-                    play.Click += (_, _) => TryAttachment(card, city.City, night);
+                    play.Click += (_, _) => TryAttachment(card, MenuPlaces.WhereToTry(place, city.City, _data.World), night);
                     row.Children.Add(play);
                 }
                 block.Children.Add(row);
@@ -76,7 +77,7 @@ internal sealed partial class RecordsView
         {
             AttachmentTime.Day => " by day",
             AttachmentTime.Night => " by night",
-            _ => entry.At.NightCard is null ? "" : " by day and night",
+            _ => entry.At.Hours is WayHours.Always or WayHours.DayOnly ? "" : " by day and night",
         };
         var condition = entry.If is null ? "" : ", with an if";
         var hint = entry.Hint is { } words ? $", hint \"{words}\"" : "";

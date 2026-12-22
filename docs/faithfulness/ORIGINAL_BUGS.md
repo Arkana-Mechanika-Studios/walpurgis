@@ -27,17 +27,17 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 - **B-126118** `bug`, no fix flag - `src/Darklands.Core/Characters/Creation/CharacterCreation.cs:295` `CharacterCreation.Back`  
   original: `R037+0x4664` (18C8:0004, draft)  
   why: Esc from the childhood attributes goes back to the background list at age 15; a background row then serves the adult occupation of that number (Recruit..Knight), as in the original.
-- **B-047d71** `bug`, flag `FixBankStandingsSaved` - `src/Darklands.Core/GameState.cs:173` `GameState.HanseStanding`  
+- **B-047d71** `bug`, flag `FixBankStandingsSaved` - `src/Darklands.Core/GameState.cs:197` `GameState.HanseStanding`  
   original: `R037+0x2ACE` (1462:2ACE, draft), `R037+0x8ED4` (1C7D:0D24, matched), `R039+0x715A` (165C:51BA, matched)  
   why: so the party's standing with the Fugger, the Medici and the Hanse is lost by saving: a load keeps the last game's (or the start's 0). Fixed (FixBankStandingsSaved): the three are kept in the save's spare header words behind a marker (+0xA7..+0xAE; DKED keeps them, the original's own save clears them). Decision: fix, in Fixed (the user's choice, 2026-11-25, F-1 set 1b).
   decision: fix: in Fixed (the user's choice, 2026-11-25, F-1 set 1b)
-- **B-85e0e4** `bug`, flag `FixCacheStoreLimit`, `FixInnCacheRewrite` - `src/Darklands.Core/Items/ItemStores.cs:147` `ItemStores.Close`  
+- **B-85e0e4** `bug`, flag `FixCacheStoreLimit`, `FixInnCacheRewrite` - `src/Darklands.Core/Items/ItemStores.cs:191` `ItemStores.Close`  
   original: `R035+0x04BC` (1462:04BC, matched), `R035+0x1468` (1462:1468, matched)  
   why: OriginalBehaviour.FixInnCacheRewrite - a known store's rewrite (stash-store R035+0x1468) lays the file out with a 101-byte header over offsets of a 198-byte one.
-- **B-3de49c** `bug`, flag `FixCacheStoreLimit`, `FixInnCacheRewrite` - `src/Darklands.Core/Items/ItemStores.cs:148` `ItemStores.Close`  
+- **B-3de49c** `bug`, flag `FixCacheStoreLimit`, `FixInnCacheRewrite` - `src/Darklands.Core/Items/ItemStores.cs:192` `ItemStores.Close`  
   original: `R035+0x04BC` (1462:04BC, matched), `R035+0x1468` (1462:1468, matched)  
   why: OriginalBehaviour.FixCacheStoreLimit - the append (stash-store(-1) R035+0x1468, the offset written at R035+0x1532) has no limit: the 99th store's offset lands at 198..199, over store 1's count byte and its first item.
-- **B-cf6bdb** `bug`, flag `FixCacheStoreLimit`, `FixInnCacheRewrite` - `src/Darklands.Core/Items/ItemStores.cs:277` `ItemStores.Rewrite`  
+- **B-cf6bdb** `bug`, flag `FixCacheStoreLimit`, `FixInnCacheRewrite` - `src/Darklands.Core/Items/ItemStores.cs:322` `ItemStores.Rewrite`  
   original: `R035+0x04BC` (1462:04BC, matched), `R035+0x1468` (1462:1468, matched)  
   why: the rewrite finds store 1 by the signed low byte of its offset (p = buf + (signed char)buf[2], cbw R035+0x1615 after the load at R035+0x15A2): with store 1 at 0x80 or later (a table of 128 bytes or more, the 198-byte one of a game's file too) the other stores are copied from the wrong bytes; and it reopens the file without truncating it (R035+0x15DD, mode 1), so bytes left after a shrunk store stay and a store appended after them is later copied into an earlier one. The compact layout (126-byte table, store 1 at 126) avoids the first; the second is reproduced. Decision: covered, by the data-safety switches FixInnCacheRewrite and FixCacheStoreLimit, on in Original and Fixed (the user's choice, 2026-11-25).
   decision: covered: by the data-safety switches FixInnCacheRewrite and FixCacheStoreLimit, on in Original and Fixed (the user's choice, 2026-11-25)
@@ -57,11 +57,11 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 - **B-630527** `bug`, no fix flag - `src/Darklands.Core/Rules/CampStay.cs:184` `CampStay.Teacher`  
   original: `R036+0x08EC` (1462:08EC, draft), `R036+0x1858` (1462:1858, draft), `R036+0x147A` (1462:147A, draft)  
   why: event-search (R029+0x3B62, called at R036+0x156E and by key T and the day's cost) returns the lowest matching slot: with two teachers of one skill here (the alchemist and the university both teach Alchemy) the one in the lower slot always gives the lesson, its fee and its level, whichever row is chosen.
-- **B-c0e7af** `bug`, flag `FixTeacherAbilityLimit` - `src/Darklands.Core/Rules/CampStay.cs:491` `CampStay.DoTheActivity`  
+- **B-c0e7af** `bug`, flag `FixTeacherAbilityLimit` - `src/Darklands.Core/Rules/CampStay.cs:502` `CampStay.DoTheActivity`  
   original: `R036+0x147A` (1462:147A, draft)  
   why: no limit at the teacher's ability, which a guild text says a pupil "cannot progress beyond" (MSGFILES): any teacher can take a skill to 99. Fixed (FixTeacherAbilityLimit): at a guild's teacher (the event the guild audience marked), a pupil whose skill is at or above the teacher's ability (the event's Extra) gains nothing that day; the fee is paid as now. Universities, monasteries and alchemists: no limit (their texts promise none). Decision: fix, in Fixed (the user's choice, 2026-11-27, F-1 set 3, Q6). The guild masters' audience now tells the ability before the party pays (its texts 9 and 10, F-1 set 3b, the user's choice of 2026-11-28, Q0 = 1 / Q2c = 2: the held mark of set 3 is lifted).
   decision: fix: in Fixed (the user's choice, 2026-11-27, F-1 set 3, Q6). The guild masters' audience now tells the ability before the party pays (its texts 9 and 10, F-1 set 3b, the user's choice of 2026-11-28, Q0 = 1 / Q2c = 2: the held mark of set 3 is lifted)
-- **B-8a1b71** `bug`, no fix flag - `src/Darklands.Core/Rules/CampStay.cs:552` `CampStay.GrowRisk`  
+- **B-8a1b71** `bug`, no fix flag - `src/Darklands.Core/Rules/CampStay.cs:563` `CampStay.GrowRisk`  
   original: `R036+0x1B80` (1462:1B80, draft)  
   why: the weapon-skill test reads +0x57, +0x5C, +0x59, +0x5A, +0x5B, +0x5D: Impact Weapons (+0x58) is not among them.
 - **B-af3f91** `bug`, no fix flag - `src/Darklands.Core/Rules/CityPolitics.cs:88` `CityPolitics.ConflictOutcome`  
@@ -100,16 +100,16 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 - **B-d0865f** `bug`, no fix flag - `src/Darklands.Core/Rules/Inventory.cs:234` `Inventory.AddStack`  
   original: `R031+0x4A04` (18E7:01B4, draft)  
   why: a 65th stack is dropped without a word (quest items too): nothing tries another member, and the callers do not test the pack.
-- **B-e458c5** `bug`, flag `FixKeepItemsOffByOne` - `src/Darklands.Core/Rules/Inventory.cs:427` `Inventory.KeepEach`  
+- **B-e458c5** `bug`, flag `FixKeepItemsOffByOne` - `src/Darklands.Core/Rules/Inventory.cs:431` `Inventory.KeepEach`  
   original: `R031+0x5308` (18E7:0AB8, draft)  
   why: i starts at nitems (FixKeepItemsOffByOne).
-- **B-42ba6c** `bug`, flag `FixRecordedListShift`, `FixShopSetSwap` - `src/Darklands.Core/Rules/LocationRules.cs:148` `LocationRules.Set`  
+- **B-42ba6c** `bug`, flag `FixRecordedListShift`, `FixShopSetSwap` - `src/Darklands.Core/Rules/LocationRules.cs:159` `LocationRules.Set`  
   original: `R029+0x1DFE` (0E76:1DFE, draft)  
   why: 6 writes city-record[0x66] and 11 city-record[0x67] (FixShopSetSwap); 37 overwrites every occupied slot (FixRecordedListShift).
-- **B-55afd6** `bug`, flag `FixHostileUnrestTest` - `src/Darklands.Core/Rules/LocationRules.cs:221` `LocationRules.Hostile`  
+- **B-55afd6** `bug`, flag `FixHostileUnrestTest` - `src/Darklands.Core/Rules/LocationRules.cs:232` `LocationRules.Hostile`  
   original: `R039+0x00BA` (1462:00BA, matched)  
   why: event-at-place(location-now, 0x13) has its arguments swapped (FixHostileUnrestTest); the three tests short-circuit in this order.
-- **B-e63363** `bug`, no fix flag - `src/Darklands.Core/Rules/LocationRules.cs:374` `LocationRules.FarOfType`  
+- **B-e63363** `bug`, no fix flag - `src/Darklands.Core/Rules/LocationRules.cs:385` `LocationRules.FarOfType`  
   original: `R030+0x28F2` (1462:28F2, draft)  
   why: only the icon is tested: a pagan altar the party has purged (its cards closed, 0x62: PaganAltarOnTheHill) is still chosen as an errand's site, which can then never be done; NearestOfType's flag-4 test does not catch it either.
 - **B-dc949d** `bug`, no fix flag - `src/Darklands.Core/Rules/LootSharing.cs:34` `LootSharing.ReplaceFallenLeader`  
@@ -351,16 +351,16 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 - **B-94efea** `bug`, flag `FixSaintLearnedByLeader` - `src/Darklands.Core/Rules/Saints.cs:55` `Saints.Learn`  
   original: `R029+0x1302` (0E76:1302, draft)  
   why: "learn the saint of this place" (R056 19c4) and the teaching saints pass -1 and teach nobody (FixSaintLearnedByLeader). The cathedral half (learning a cathedral's patron saint) cannot be met with the shipped data, no cathedral has one: kept, to revisit with any row that gives cathedrals patron saints (the user's choice, 2026-11-25).
-- **B-7c4eb6** `bug`, no fix flag - `src/Darklands.Core/Rules/Storing.cs:26` `Storing.AddOne`  
+- **B-7c4eb6** `bug`, no fix flag - `src/Darklands.Core/Rules/Storing.cs:27` `Storing.AddOne`  
   original: `R035+0x10D2` (1462:10D2, matched)  
   why: the count has no limit: the 256th item of one kind makes it 0, and the stored items are lost.
-- **B-2cf199** `bug`, no fix flag - `src/Darklands.Core/Rules/Storing.cs:84` `Storing.Get`  
+- **B-2cf199** `bug`, no fix flag - `src/Darklands.Core/Rules/Storing.cs:85` `Storing.Get`  
   original: `R035+0x0A46` (1462:0A46, matched)  
   why: taking from an inn store into a full pack loses the item: the store entry gives it up whatever AddStack did, and with 64 stacks and none that the item joins, AddStack adds nothing.
-- **B-700b91** `bug`, flag `FixShopStockSize` - `src/Darklands.Core/Rules/Trading.cs:249` `Trading.ShopHasItem`  
+- **B-700b91** `bug`, flag `FixShopStockSize` - `src/Darklands.Core/Rules/Trading.cs:274` `Trading.ShopHasItem`  
   original: `R032+0x1D18` (1462:1D18, draft)  
   why: the original compares its uninitialised size slot where location-now was meant (checked against asm 1D72: mov dx,[bp-2]; cmp dx,5Ch; inc dx); OriginalBehaviour.FixShopStockSize uses the city size always.
-- **B-fd421f** `bug`, no fix flag - `src/Darklands.Core/Rules/Trading.cs:356` `Trading.Buy`  
+- **B-fd421f** `bug`, no fix flag - `src/Darklands.Core/Rules/Trading.cs:381` `Trading.Buy`  
   original: `R032+0x0F60` (1462:0F60, draft)  
   why: buying into a full pack loses the money: the price is paid before the item is added and the screen does not test the pack, so with 64 stacks and none that the item joins, AddStack adds nothing and the money is not given back.
 - **B-abb9be** `bug`, no fix flag - `src/Darklands.Simulation/BarterSession.cs:102` `BarterSession.Purchase`  
@@ -699,7 +699,7 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
   original: `R029+0x324C` (0E76:324C, draft)  
   why: asking for kind 0x1C (location facts) also returns the kind 8 events (R029+0x3279..0x3281: `cmp cx,0x1c`, `cmp ax,8`): every fact scan (place-flag, place-flag-value and the like) sees the quests. A city's politics quest (type 0, value = the city's number) answers "fact 0" of that city, which should be the leaning. Seen in play: a dragon quest of sort 1 answers for the blight (the nearest city's number is read and grown instead), the mine statue at $MineT10 never curses in a sort-2 mine, a robber knight's raids start at a city's number. Fixed (FixFactsIgnoreQuests): fact reads and updates skip quests everywhere; ClearFacts and the expiry still take a quest with its facts. Decision: fix, in Fixed (the user's choice, 2026-11-27, F-1 set 3).
   decision: fix: in Fixed (the user's choice, 2026-11-27, F-1 set 3)
-- **B-65b0bf** `bug`, no fix flag - `src/Darklands.Core/Events/EventLog.cs:597` `EventLog.FreeSlot`  
+- **B-65b0bf** `bug`, no fix flag - `src/Darklands.Core/Events/EventLog.cs:602` `EventLog.FreeSlot`  
   original: `R029+0x3144` (0E76:3144, draft)  
   why: the table has 300 slots and only an event's end frees one; nothing limits how many notes a repeated action makes (the tower notes of RobberKnightsTower, R029+0x2930), so a long game can fill the table. With no free slot R029+0x3144 shows the message "EVENT Failure" and the creator is told -1: the new event is lost (a quest does not start, a fact is not recorded) and the caller goes on as if it had been made (for a few callers it then writes through the -1 slot; see DIVERGENCE_REVIEW). A full table is reproduced (the ev300 sessions). Decision: never, 300 live events is not a realistic state without such a repeating source; the rows of the sources are the ones to fix.
   decision: never: 300 live events is not a realistic state without such a repeating source; the rows of the sources are the ones to fix
@@ -714,7 +714,7 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
   why: the block is read through the buffer's flat layout with no bounds check (R030+0x261D..0x2639): a column past 18 is the next row's cell (col + i - 19 of row + j + 1: the west side of the window, one row down) and a row past 49 is the bytes after the buffer (zeros and the stale icons of Fill, then the party icon table). The marker's column is up to 16 and its row up to 47, so up to 9 columns wrap and up to 7 rows fall past the buffer. Reproduced: a settlement there changes the bonus; one in the true cells beyond is not seen.
 - **B-79b8e3** `bug`, no fix flag - `src/Darklands.Simulation/Overland/OverlandTravel.cs:167` `OverlandTravel.Step`  
   original: `R030+0x2AC8` (1462:2AC8, draft)  
-  why: the place entered is the first record by index inside the reach (R030+0x1471..0x14CA, no distance test), not the nearest: with the shipped DARKLAND.LOC three places can never be entered by stepping, 149 Simmern (147 Geldern is taken), 197 Lauf (178 Rammelsburg, four tiles off) and 297 Putten (127 Putten, two rows off).
+  why: the place entered is the first record by index inside the reach (R030+0x1471..0x14CA, no distance test), not the nearest: with the shipped DARKLAND.LOC three places can never be entered by stepping, 149 Simmern (147 Geldern is taken), 197 Lauf (178 Rammelsburg, four tiles off) and 297 Putten (127 Putten, two rows off). Not in the original: a place a mod adds is entered on its own square only, before the game's places are looked at; none without one
 - **B-b69cb8** `bug`, no fix flag - `src/Darklands.Simulation/Overland/RowBuffer.cs:54` `RowBuffer.Load`  
   original: `root 06A1:12DC` (06A1:12DC, asm), `R030+0x1DD4` (1462:1DD4, draft)  
   why: scrolling up moves d slots, not 0x83 - d: slots 2d .. 0x82 keep the rows they held, d rows further down the map than their new place. With the scroll's d = 0x41 only slot 0x82 is stale; when the buffer's top is clamped to row 0 (old top 0x18 or 0x30 from world-map-start, d = old) the rows from slot 2d on are 0x18 / 0x30 rows off until the next scroll down reads them again. Reproduced: the map drawing (and the cell reads of the step and the camp) show those rows (checked by direct calls of 1dd4 in the original).
@@ -805,48 +805,48 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
   original: `R014+0xC75C` (19CD:11EC, draft)  
   why: a path of fewer than 2 steps (a lead whose first step meets its target gives the bare 0xFF) is read before its start: the previous combatant's path bytes 248, 249 (for combatant 0 the last loot pile record's +10, +11, 20A5:6236, which no code writes: 0 here). Decision: fix, the user's choice (2026-12-14, battle Q18): FixGroupMoveShortRoute, a route of fewer than 2 steps faces toward the point. Why: reading before the route is a memory slip of the program, not a rule; the game's own rule for a short move gives the direction to use; the other port left it as harmless, so this is our call; it changes play (where the party lines up, or a move refused), so the Fixed rules only.
   decision: fix: the user's choice (2026-12-14, battle Q18): FixGroupMoveShortRoute, a route of fewer than 2 steps faces toward the point. Why: reading before the route is a memory slip of the program, not a rule; the game's own rule for a short move gives the direction to use; the other port left it as harmless, so this is our call; it changes play (where the party lines up, or a move refused), so the Fixed rules only
-- **B-a0bf7c** `bug`, no fix flag - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:182` `TacticalBattle.PickLock`  
+- **B-a0bf7c** `bug`, no fix flag - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:186` `TacticalBattle.PickLock`  
   original: `R023+0x12C0` (1EF8:12C0, draft)  
   why: the picker DS:E1CA is whoever chose a place action last (R016+0x1590), so a Pick Lock order is rolled with the skill and lock picks of a member who chose another place action after it (R023+0x12C0). Kept as the original (party-split audit row 19c). Decision: never, rare and harmless: only the skill rolled is another member's.
   decision: never: rare and harmless: only the skill rolled is another member's
-- **B-9bc071** `bug`, flag `FixBestLockPicks` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:186` `TacticalBattle.PickLock`  
+- **B-9bc071** `bug`, flag `FixBestLockPicks` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:190` `TacticalBattle.PickLock`  
   original: `R023+0x12C0` (1EF8:12C0, draft)  
   why: R023+0x12C0 (12F8..0309) takes the FIRST record of item 0x40 in the picker's pack and rolls with that record's quality, whatever the others hold: a better set of lock picks further down the pack is never used (chance = Pick Locks + quality - 25 + 1d10). Reproduced as the original. Decision: fix, the user's choice (2026-12-14, battle Q22): FixBestLockPicks, the picker uses the best lock picks he carries. Why: the manual and the clue book make the tools' quality part of the chance, and the game's own item test elsewhere takes a member's best stack; taking the first one found is a search shortcut, not a rule; it changes play, so the Fixed rules.
   decision: fix: the user's choice (2026-12-14, battle Q22): FixBestLockPicks, the picker uses the best lock picks he carries. Why: the manual and the clue book make the tools' quality part of the chance, and the game's own item test elsewhere takes a member's best stack; taking the first one found is a search shortcut, not a rule; it changes play, so the Fixed rules
-- **B-25f2a4** `bug`, flag `FixPlaceActionsOnOwnLevel` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:292` `TacticalBattle.DoPlaceAction`  
+- **B-25f2a4** `bug`, flag `FixPlaceActionsOnOwnLevel` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:296` `TacticalBattle.DoPlaceAction`  
   original: `R014+0x2170` (0E76:2170, draft)  
   why: OriginalBehaviour.FixPlaceActionsOnOwnLevel - the door or chest index of a member on another level is used on the level SHOWN (door-flip, lock-picking, chest-opening, R023+0x153E read the image of DS:11CA): another level's door or chest is toggled, picked, opened or disarmed, and his own is untouched (split audit row 1)
-- **B-afe397** `bug`, flag `FixLeaderKeysOnOtherLevel`, `FixLeaderStairsRecordOfShownLevel`, `FixStairsKeyWithoutSelection` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:424` `TacticalBattle.UseKey`  
+- **B-afe397** `bug`, flag `FixLeaderKeysOnOtherLevel`, `FixLeaderStairsRecordOfShownLevel`, `FixStairsKeyWithoutSelection` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:428` `TacticalBattle.UseKey`  
   original: `R016+0x1182` (1EF8:1182, draft), `R016+0x0000` (1EF8:0000, draft)  
   why: OriginalBehaviour.FixStairsKeyWithoutSelection - R016+0x0165..0x0169 copies entry [DS:A6B2] of the two member tables without testing it: with nobody selected (0xFF) entry -1, DS:C77D = DS:C8B1 (the bytes before the tables).
-- **B-cbc59a** `bug`, flag `FixLeaderKeysOnOtherLevel`, `FixLeaderStairsRecordOfShownLevel` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:447` `TacticalBattle.UseKey`  
+- **B-cbc59a** `bug`, flag `FixLeaderKeysOnOtherLevel`, `FixLeaderStairsRecordOfShownLevel` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:451` `TacticalBattle.UseKey`  
   original: `R016+0x1182` (1EF8:1182, draft), `R016+0x0000` (1EF8:0000, draft)  
   why: OriginalBehaviour.FixLeaderStairsRecordOfShownLevel - with the party split and the battle running, U (R016+0x014E, not paused) sends the LEADER through his stairs-back record number (DS:C8B2[leader]) read on the level SHOWN, not his own: with the view on the lone member's floor (he was selected, then deselected) and the leader with the party on another, the leader leaves through a record of a floor he is not on (GitHub issue 3: from Rotenburg level 3 to level 1; past the count, whatever the generator left there) and the lone member stays. Only paused, with the member selected, does U or Orders > Use Stairs bring the member back (the menu's Use Stairs is greyed while the battle runs).
-- **B-b02169** `bug`, flag `FixLeaderKeysOnOtherLevel` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:495` `TacticalBattle.UseKey`  
+- **B-b02169** `bug`, flag `FixLeaderKeysOnOtherLevel` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:499` `TacticalBattle.UseKey`  
   original: `R016+0x137A` (1EF8:137A, draft), `R016+0x1590` (1EF8:1590, draft)  
   why: OriginalBehaviour.FixLeaderKeysOnOtherLevel - travelling together U sends every able member, on whatever level, through the leader's stairs record (split audit row 3)
-- **B-d71b85** `bug`, flag `FixDissolveKeyMember` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:618` `TacticalBattle.DissolveKey`  
+- **B-d71b85** `bug`, flag `FixDissolveKeyMember` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:622` `TacticalBattle.DissolveKey`  
   original: `R016+0x0F76` (1EF8:0F76, draft), `R014+0xB434` (18BF:0FA4, draft)  
   why: OriginalBehaviour.FixDissolveKeyMember - R016+0x0FAF..0x0FBA: use-up-slot(DS:A6B2, DS:C7CD): the selected member (outside order mode the party member under the pointer, R014+0xB785, else −1, R014+0xB7F5) with member 0's slot byte (absolute, not indexed), no test of either: another member's stack, or the entries before the packs.
-- **B-bdd7dd** `bug`, flag `FixStairsRecordOfShownLevel` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:659` `TacticalBattle.TakeStairsOrder`  
+- **B-bdd7dd** `bug`, flag `FixStairsRecordOfShownLevel` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:663` `TacticalBattle.TakeStairsOrder`  
   original: `R014+0x2170` (0E76:2170, draft), `R014+0x116E` (0E76:116E, draft)  
   why: OriginalBehaviour.FixStairsRecordOfShownLevel - use-exit reads record n of the level SHOWN (R023+0x162B, no count test): a member alone on another level whose order is given with the view back on the party's level (another member selected after Use Stairs, then Space: GitHub issue 3) takes that level's record n, past its count as a rule, whatever the generator left there (zeros: level 0 at (0, 0); another level's record; stale bytes): the wrong place or level, or back by chance (the Rotenburg keep: slot 2 of level 3 holds level 2's record to level 3).
-- **B-2a15e1** `bug`, flag `FixLeaderKeysOnOtherLevel` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:675` `TacticalBattle.LeaderAway`  
+- **B-2a15e1** `bug`, flag `FixLeaderKeysOnOtherLevel` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:679` `TacticalBattle.LeaderAway`  
   original: `R014+0x2170` (0E76:2170, draft), `R014+0x116E` (0E76:116E, draft)  
   why: OriginalBehaviour.FixLeaderKeysOnOtherLevel - the leader's U, O, P and D use his stairs record, door or chest index from the place tests of the level SHOWN: alone on another level he acts on the party's level by remote (split audit row 3)
-- **B-5e9887** `bug`, flag `FixStaleStairsBackRecord` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:714` `TacticalBattle.StaleStairsRecord`  
+- **B-5e9887** `bug`, flag `FixStaleStairsBackRecord` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:718` `TacticalBattle.StaleStairsRecord`  
   original: `R014+0x2170` (0E76:2170, draft), `R014+0x116E` (0E76:116E, draft)  
   why: OriginalBehaviour.FixStaleStairsBackRecord - the stairs-back record number (DS:C8B2) is written after use-exit's level switch: the new level's record when the party came together, 0 for a member who never went alone; Use Stairs then takes record n of his level past its count (a zero record: level 0 at (0, 0), outside the map; split audit row 14)
-- **B-e7ca8e** `bug`, flag `FixExitedMemberStrandsTheRest`, `FixStairsArrivalWithoutPlace`, `FixStairsWallMarkLost` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:765` `TacticalBattle.TakeStairs`  
+- **B-e7ca8e** `bug`, flag `FixExitedMemberStrandsTheRest`, `FixStairsArrivalWithoutPlace`, `FixStairsWallMarkLost` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:769` `TacticalBattle.TakeStairs`  
   original: `R023+0x1618` (1EF8:1618, draft)  
   why: OriginalBehaviour.FixStairsWallMarkLost - the write below goes to the level's buffer, and level-change (R024+0x05B4, called at R023+0x16C7) saves the level it leaves only when DS:D4E4 is set (Levels.Changed: any change of the level sets it; level-change and the battle's end R014+0x069A clear it), which this write does not do: after a switch with DS:D4E4 clear the original reloads the old level without the 0xFF (the levels stay in memory here, the mark is taken back by BattleLevels.SaveOrLoseUnsaved).
-- **B-d4d9e6** `bug`, flag `FixExitedMemberStrandsTheRest`, `FixStairsArrivalWithoutPlace` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:784` `TacticalBattle.TakeStairs`  
+- **B-d4d9e6** `bug`, flag `FixExitedMemberStrandsTheRest`, `FixStairsArrivalWithoutPlace` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:788` `TacticalBattle.TakeStairs`  
   original: `R023+0x1618` (1EF8:1618, draft)  
   why: OriginalBehaviour.FixExitedMemberStrandsTheRest - a member gone through an exit (status 1, floor -99) counts as one on another level: once anyone has left, the party never comes together by the stairs (split audit row 10)
-- **B-fcc034** `bug`, flag `FixStairsArrivalWithoutPlace` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:813` `TacticalBattle.TakeStairs`  
+- **B-fcc034** `bug`, flag `FixStairsArrivalWithoutPlace` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:817` `TacticalBattle.TakeStairs`  
   original: `R023+0x1618` (1EF8:1618, draft)  
   why: OriginalBehaviour.FixStairsArrivalWithoutPlace - when no place around the arrival spot is free, place-nearby fails and he keeps the coordinates of his old level (some generated mines: an arrival spot away from its stairs, amid cells that are not ground; he stands in the void; lockstep of direct use-exit calls, split audit fuzz)
-- **B-4595d9** `bug`, flag `FixArrivalFoesStay` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:849` `TacticalBattle.LeaveLevel`  
+- **B-4595d9** `bug`, flag `FixArrivalFoesStay` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:853` `TacticalBattle.LeaveLevel`  
   original: `R023+0x17D2` (1EF8:17D2, draft)  
   why: OriginalBehaviour.FixArrivalFoesStay - when the last member's stairs bring the party together, the enemies fighting on the level he arrives on count as left behind with the level left (R023+0x17D2): those of a following kind freeze and come again at his arrival spot, the others vanish (party-split audit row 12). Decision: fix, the user's choice (2026-12-14, battle Q23): FixArrivalFoesStay, only the enemies away from the floor the party now stands on count as left behind (LeftBehind); those on it stay where they are and the fight with them goes on (TakeStairs). Why: leaving a floor is what makes its enemies left behind, and the member who rejoins leaves only his own floor; foes the party is fighting where he arrives vanishing or freezing is a slip of that bookkeeping, not a rule; when the whole party leaves a floor its foes are all away from the new one, so nothing changes there.
   decision: fix: the user's choice (2026-12-14, battle Q23): FixArrivalFoesStay, only the enemies away from the floor the party now stands on count as left behind (LeftBehind); those on it stay where they are and the fight with them goes on (TakeStairs). Why: leaving a floor is what makes its enemies left behind, and the member who rejoins leaves only his own floor; foes the party is fighting where he arrives vanishing or freezing is a slip of that bookkeeping, not a rule; when the whole party leaves a floor its foes are all away from the new one, so nothing changes there
@@ -943,10 +943,10 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
   original: `R014+0x4442` (0E76:4442, draft)  
   why: the encounters of the party's level are checked at the places of every member (trigger-check R014+0x4442, only while DS:11CA == DS:C623): a lone member on another level, at the coordinates of an encounter's sight on the party's level, finds it (party-split audit row 23): its enemies appear on the party's level, facing a spot where nobody stands. Decision: fix, the user's choice (2026-12-15, battle Q28): OriginalBehaviour.FixEncountersFoundOnPartyFloor, only members on the party's level find its encounters (Finds). Why: an encounter is found by someone who can see it or come near it, on its own level; a member on another level waking it is the one-level slip again; it changes play, so the Fixed rules.
   decision: fix: the user's choice (2026-12-15, battle Q28): OriginalBehaviour.FixEncountersFoundOnPartyFloor, only members on the party's level find its encounters (Finds). Why: an encounter is found by someone who can see it or come near it, on its own level; a member on another level waking it is the one-level slip again; it changes play, so the Fixed rules
-- **B-6212cc** `bug`, flag `FixWaveOnPartyFloor` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Placement.cs:345` `TacticalBattle.PlaceEnemies`  
+- **B-6212cc** `bug`, flag `FixWaveOnPartyFloor` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Placement.cs:351` `TacticalBattle.PlaceEnemies`  
   original: `R025+0x0000` (1EF8:0000, draft)  
   why: a reinforcement wave (mode 1, after a kill) is placed on the level SHOWN from its .enm (R025+0x0000, DS:A6B4 = DS:11CA): with a lone member's level shown it lands on his level (party-split audit row 8), with that level's enemy kinds, walls and sight: inside walls there, or another kind. Decision: fix as data safety, the user's choice (2026-12-15, battle Q29): OriginalBehaviour.FixWaveOnPartyFloor, the wave is placed on the party's level, the view switched to it for the placement and back (as the followers' switch, fix.battle.followers-shown-level). Why: the same slip in the same placement code as the followers and the woken, both data safety; a wave stuck in a wall keeps the battle from ending, so the party must flee and loses the field's loot.
-- **B-fd4e71** `bug`, flag `FixWokenOnOtherLevel` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Placement.cs:596` `TacticalBattle.PlaceWoken`  
+- **B-fd4e71** `bug`, flag `FixWokenOnOtherLevel` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Placement.cs:604` `TacticalBattle.PlaceWoken`  
   original: `R014+0x0DEE` (0E76:0DEE, draft)  
   why: OriginalBehaviour.FixWokenOnOtherLevel - the free spot is searched with the walls and sight of the level SHOWN, then next to any able member on any level: a member woken on another level can land in a wall of his own (split audit row 15)
 - **B-61f351** `bug`, flag `FixVictoryKeptOnLoad` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Saving.cs:47` `TacticalBattle.WriteBattleFile`  
@@ -956,21 +956,21 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 - **B-b189d0** `bug`, flag `FixFloorsOfResumedBattle` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.cs:362` `TacticalBattle.KeepPlaces`  
   original: `R014+0x9C4C` (14F7:343C, draft)  
   why: OriginalBehaviour.FixFloorsOfResumedBattle - mode 1 keeps each member's x/y but puts everybody on the level shown at the end: a member who was alone on another level stands there at his own level's coordinates (split audit row 17)
-- **B-d94fc5** `bug`, flag `FixGroupMoveAfterExit` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.cs:843` `TacticalBattle.Tick`  
+- **B-d94fc5** `bug`, flag `FixGroupMoveAfterExit` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.cs:844` `TacticalBattle.Tick`  
   original: `R014+0x0F58` (0E76:0F58, draft)  
   why: a member gone through the exit keeps status 1 with floor -99, so after one has left the members are never on one floor and Group / Single file stay greyed (R014+0x0F58, DS:D610; party-split audit row 28). Decision: fix, the user's choice (2026-12-15, battle Q30): OriginalBehaviour.FixGroupMoveAfterExit, a member gone out by the way out is left out of the one-floor test (OnTheField), so Group and Single file come back for those still on the field. Why: the menus are greyed because the party is split over floors; a member who has left the field is on no floor.
   decision: fix: the user's choice (2026-12-15, battle Q30): OriginalBehaviour.FixGroupMoveAfterExit, a member gone out by the way out is left out of the one-floor test (OnTheField), so Group and Single file come back for those still on the field. Why: the menus are greyed because the party is split over floors; a member who has left the field is on no floor
-- **B-6737a3** `bug`, no fix flag - `src/Darklands.Core/Battles/Tactics/TacticalBattle.cs:878` `TacticalBattle.Tick`  
+- **B-6737a3** `bug`, no fix flag - `src/Darklands.Core/Battles/Tactics/TacticalBattle.cs:879` `TacticalBattle.Tick`  
   original: `R014+0x0F58` (0E76:0F58, draft)  
   why: the view follows the active member by his place in the last frame, which is set only for combatants on the level SHOWN (R014+0x99F6): once he is on a level not shown it stops following him. Kept as the original (party-split audit row 21). Decision: never, display only: the view stops following him.
   decision: never: display only: the view stops following him
 
 ### persistence (2)
 
-- **B-1cec30** `bug`, flag `FixSaveWriterSkipsEmptySlots` - `src/Darklands.Persistence/OriginalSaves.cs:478` `OriginalSaves.static`  
+- **B-1cec30** `bug`, flag `FixSaveWriterSkipsEmptySlots` - `src/Darklands.Persistence/OriginalSaves.cs:481` `OriginalSaves.static`  
   original: `R037+0x2ACE` (1462:2ACE, draft)  
   why: OriginalBehaviour.FixSaveWriterSkipsEmptySlots - R037+0x2ACE leaves the record out and writes the full count, so the file is short and the original's loader reads out of step.
-- **B-0c7843** `bug`, flag `FixSaveWriterSkipsEmptySlots` - `src/Darklands.Persistence/OriginalSaves.cs:490` `OriginalSaves.static`  
+- **B-0c7843** `bug`, flag `FixSaveWriterSkipsEmptySlots` - `src/Darklands.Persistence/OriginalSaves.cs:493` `OriginalSaves.static`  
   original: `R037+0x2ACE` (1462:2ACE, draft)  
   why: OriginalBehaviour.FixSaveWriterSkipsEmptySlots - the same for a slot past party-headcount: the writer tests all five ids, and a slot past party-headcount has status 0 (party-headcount is one past the last slot of status != 0), so its record is left out as well.
 
@@ -982,7 +982,7 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
   original: `R014+0x0F58` (0E76:0F58, draft), `R016+0x0A2C` (1EF8:0A2C, draft)  
   why: only the level SHOWN is drawn and has hot spots (R014+0x719E, R014+0x99F6): a member who is pending for order mode (DS:D6F1 / DS:D6ED) and has left the shown level opens order mode later, whenever he is drawn again (R014+0x0F58). Kept as the original (party-split audit row 22). Decision: never, display only: his order mode opens when he is drawn again.
   decision: never: display only: his order mode opens when he is drawn again
-- **B-2a4a58** `bug`, flag `FixCampEmptyRowCleanUp` - `src/Darklands.Presentation/CampScreen.cs:68` `CampScreen.Stay`  
+- **B-2a4a58** `bug`, flag `FixCampEmptyRowCleanUp` - `src/Darklands.Presentation/CampScreen.cs:74` `CampScreen.Stay`  
   original: `R036+0x0082` (1462:0082, draft), `R036+0x082C` (1462:082C, draft)  
   why: a stay left by a click on an empty party row (R036+0x059F returns at once) skips the clean-up and leaves them at 2: Save Game and Load Saved Game stay off (Alt-S / Alt-L do nothing, the menu items grey) until a screen that sets them to 1 is left (a character sheet R031+0x08F6, the inn's roster, barter); seen in the original at the inn and in a camp (vis10 comm-inn-save, comm-camp-save); kept (not data-damaging: no save is lost or changed). Fixed (FixCampEmptyRowCleanUp): that way out ends the stay as the others do (the clean-up runs). Decision: fix, in Fixed (the user's choice, 2026-11-25, F-1 set 1).
   decision: fix: in Fixed (the user's choice, 2026-11-25, F-1 set 1)
@@ -1001,19 +1001,19 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 - **B-c26daf** `bug`, flag `FixSheetSkillValueColumn` - `src/Darklands.Presentation/CharacterSheetScreen.cs:1434` `CharacterSheetScreen.DrawBoxText`  
   original: `R031+0x39C6` (1462:39C6, draft), `R031+0x39A0` (1462:39A0, draft)  
   why: OriginalBehaviour.FixSheetSkillValueColumn - the third group's values (Healing to Woodwise) are printed at the box's x + 3 (0x109), three pixels left of the two groups above (0x10C, DS:2E73 / DS:2E95's columns), so their column stands out of line. Reproduced (the original's frame of vis10 comm-inn is byte-identical to the Faithful C#'s); CharacterSheetSkillColumnTests. Fixed (an evident display fix, every player game, GitHub issue 4): at 0x10C.
-- **B-e60d2a** `bug`, flag `FixDamagedSavedGame`, `FixImpossibleSavedGame` - `src/Darklands.Presentation/DarklandsGame.cs:598` `DarklandsGame.LoadSavedGame`  
+- **B-e60d2a** `bug`, flag `FixDamagedSavedGame`, `FixImpossibleSavedGame` - `src/Darklands.Presentation/DarklandsGame.cs:615` `DarklandsGame.LoadSavedGame`  
   original: `R037+0x8ED4` (1C7D:0D24, matched)  
   why: OriginalBehaviour.FixDamagedSavedGame - R037+0x8ED4 reads a file cut short as far as it goes and plays on from what is left in its buffers (or ends in DOS); the battle file's restore (R003+0x0CE8) ends in DOS on an empty, short or corrupt .BSV.
-- **B-f523d4** `bug`, flag `FixImpossibleSavedGame` - `src/Darklands.Presentation/DarklandsGame.cs:610` `DarklandsGame.LoadSavedGame`  
+- **B-f523d4** `bug`, flag `FixImpossibleSavedGame` - `src/Darklands.Presentation/DarklandsGame.cs:627` `DarklandsGame.LoadSavedGame`  
   original: `R037+0x8ED4` (1C7D:0D24, matched)  
   why: OriginalBehaviour.FixImpossibleSavedGame - R037+0x8ED4 reads the date, location-now and the location table with no check: a hand-edited month above 11 or location-now past the places reads past the original's tables, and the rewrite then throws where it indexes them.
-- **B-14d327** `bug`, flag `FixLoadScreenEscape` - `src/Darklands.Presentation/DarklandsGame.cs:842` `DarklandsGame.LoadInGame`  
+- **B-14d327** `bug`, flag `FixLoadScreenEscape` - `src/Darklands.Presentation/DarklandsGame.cs:859` `DarklandsGame.LoadInGame`  
   original: `R037+0x8B76` (1C7D:09C6, matched)  
   why: OriginalBehaviour.FixLoadScreenEscape - Esc on the load screen goes on with the emptied slots and no events.
-- **B-f7799c** `bug`, no fix flag - `src/Darklands.Presentation/DarklandsGame.cs:1020` `DarklandsGame.FightTheBattle`  
+- **B-f7799c** `bug`, no fix flag - `src/Darklands.Presentation/DarklandsGame.cs:1059` `DarklandsGame.FightTheBattle`  
   original: `root 03A1:000A` (03A1:000A, matched)  
   why: party-member-erase-overlay-entry runs while the events are in events.tmp, so a member who died in the battle keeps the term and "has left" events (kinds 0x43/0x47) it would cancel: they come back with the table.
-- **B-7c20ca** `bug`, flag `FixLoadTwoSlotsOneRecord` - `src/Darklands.Presentation/DarklandsGame.cs:1253` `DarklandsGame.LoadShieldPictures`  
+- **B-7c20ca** `bug`, flag `FixLoadTwoSlotsOneRecord` - `src/Darklands.Presentation/DarklandsGame.cs:1316` `DarklandsGame.LoadShieldPictures`  
   original: `root 03A1:000A` (03A1:000A, matched)  
   why: OriginalBehaviour.FixLoadTwoSlotsOneRecord - after the read the load screen loads the party's shield pictures (R037+0x86DA..0x8754, every slot whose id is not -1): a slot the reader left without its record has the letter 0, "pics\shield.pic" does not open and the program ends (exit 99; lockstep session carry-dup-resave, R037+0x84BA+0x29F). Fixed (DataSafe): the game goes on with the slot empty.
 - **B-587744** `bug`, flag `FixPartyInfoBattleCycles` - `src/Darklands.Presentation/GameScreens2.cs:83` `GameScreens2.WithoutBattleCycles`  
@@ -1022,20 +1022,20 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 - **B-fe596a** `bug`, no fix flag - `src/Darklands.Presentation/Graphics/CardTextLayout.cs:190` `CardTextLayout.Lay`  
   original: `root 0265:0134` (0265:0134, draft)  
   why: the 0x01 / 0x13 branches advance the cursor twice, so a text that ends right after a conditional marker has its zero skipped and the loop runs on past the text's end (reachable in play: card $situa00 block 4 ends with 0x13); what is drawn then is undefined memory (D-0d3a38), so the rewrite registers it and stops at the text's end.
-- **B-eafe33** `bug`, flag `FixPointerHotSpotAfterTheMap` - `src/Darklands.Presentation/OverlandScreen.cs:155` `OverlandScreen.DrawTheHandWhereTheMouseActs`  
+- **B-eafe33** `bug`, flag `FixPointerHotSpotAfterTheMap` - `src/Darklands.Presentation/OverlandScreen.cs:170` `OverlandScreen.DrawTheHandWhereTheMouseActs`  
   original: `root 05BA:00C2` (05BA:00C2, matched), `R030+0x00A8` (1462:00A8, draft)  
   why: OriginalBehaviour.FixPointerHotSpotAfterTheMap - world-map-start R030+0x0242 sets the hot spot to (5, 0) and nothing after the map puts it back (the card engine R043, the camp R036, the inn and the shops set no shape): off the map the hand is drawn 5 pixels left of where the mouse acts, so a card line lights while the hand stands beside its end (GitHub issue 11, senner007). Fixed (an evident display fix, every player game): the drawn hot spot is (0, 0) off the map. Faithful keeps it.
-- **B-983895** `bug`, flag `FixMapQuitFreedBuffers` - `src/Darklands.Presentation/OverlandScreen.cs:465` `OverlandScreen.FreeBuffer`  
+- **B-983895** `bug`, flag `FixMapQuitFreedBuffers` - `src/Darklands.Presentation/OverlandScreen.cs:497` `OverlandScreen.FreeBuffer`  
   original: `root 05BA:00C2` (05BA:00C2, matched), `root 0000:13A0` (0000:13A0, draft), `root 0000:0CAA` (0000:0CAA, draft) +2 more  
   why: OriginalBehaviour.FixMapQuitFreedBuffers - after the map's Alt-Q answered "no" the handles are 0, and the next free of one (a second Alt-Q "M", a portrait click or the camp "S", leaving the map "Map") fails root 05BA:00C2's check (root 044A:0164): root 0000:1354 (the drivers stopped, text mode), "<name> - Buffer dealloc error" by DOS function 9, exit(0) (session tk-map-altq-twice, local/batch/mapquit: the second Alt-Q). Fixed (DataSafe): the buffers are the map's as before.
-- **B-ae98e8** `bug`, no fix flag - `src/Darklands.Presentation/OverlandScreen.cs:630` `OverlandScreen.PlaceParty`  
+- **B-ae98e8** `bug`, no fix flag - `src/Darklands.Presentation/OverlandScreen.cs:666` `OverlandScreen.PlaceParty`  
   original: `R030+0x00A8` (1462:00A8, draft)  
   why: R030+0x01EB..0x0220: with x - 8 < 0 the marker x is 0x82 - (x - 8), one pixel per missing tile instead of 16, and the view column is 0; the party that leaves a place whose column is below 8 stands 2 to 5 tiles east of it (a column of 3 gives 8, a column of 6 gives 8 as well: 0x82 + 5 and 0x82 + 2 pixels read as tile 8) once the map runs (each pass of R030+0x0C44 takes the party's cell from the marker). In the shipped data the places are Nancy and Elberg (their exit points, DARKLAND.CTY, columns 6 and 6) and Valkenberg, Tongeren, Gemert, Helmond, Limberg, Spa and Briey (DARKLAND.LOC columns 5, 5, 5, 3, 6, 3, 3); a column of exactly 8 (Moresnet) is exact. Reproduced as the original. Decision: later, an optional fixed rule after 1.0.
   decision: later: an optional fixed rule after 1.0
-- **B-adc5a4** `bug`, no fix flag - `src/Darklands.Presentation/OverlandScreen.cs:695` `OverlandScreen.Scroll`  
+- **B-adc5a4** `bug`, no fix flag - `src/Darklands.Presentation/OverlandScreen.cs:731` `OverlandScreen.Scroll`  
   original: `R030+0x0C44` (1462:0C44, draft)  
   why: R030+0x1133..0x1154 sets DS:286E to the last 0x83 rows without reading them (no call of R030+0x1DD4 on this path): when the buffer's top was not already there (a top of 0x318 from world-map-start, the party walking south), the row buffer keeps the rows from the old top and the map drawn (and the cells read) from it are (height - 0x83 - old top) rows north of the view's registers until a scroll reads the rows again. Reproduced (map.Rows is left as it is).
-- **B-63df1f** `bug`, flag `FixPartyInfoTownHover` - `src/Darklands.Presentation/PartyInfoScreen.cs:68` `PartyInfoScreen.Show`  
+- **B-63df1f** `bug`, flag `FixPartyInfoTownHover` - `src/Darklands.Presentation/PartyInfoScreen.cs:75` `PartyInfoScreen.Show`  
   original: `R034+0x0EE6` (1550:0006, matched), `R034+0x1A86` (1550:0BA6, matched)  
   why: OriginalBehaviour.FixPartyInfoTownHover - the town under the pointer is sought with another scale than the party marker's (118 against 116 across) and 3 pixels off the pointer, within 10 of the map's distance, while the dots are part of the picture, drawn by hand: the small place that reveals a town drifts off its dot, and with the tip of the hand on its dot 19 of the 92 towns show nothing or a neighbour (Erfurt, Wien, Muenchen, Strassburg...: GitHub issue 8). PartyInfoTownHoverTests. Fixed (an evident display fix, every player game): the dots are found in the picture (SmallMapDots), and the town whose dot is nearest the tip of the hand, within 4 pixels, is shown.
 - **B-0fd1d5** `bug`, flag `FixRosterMissingFigure` - `src/Darklands.Presentation/PartyRosterScreen.cs:248` `PartyRosterScreen.Arrow`  

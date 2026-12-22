@@ -11,7 +11,23 @@ namespace Darklands.Workshop.MediaPage;
 /// <param name="Name">Its public name, mod:&lt;id&gt;/&lt;path&gt;.</param>
 /// <param name="Path">The file.</param>
 /// <param name="Cards">The mod's cards that name it as their picture (and what goes with it there).</param>
-public sealed record MediaPicture(string Name, string Path, IReadOnlyList<(int Card, ModPicture Use)> Cards);
+public sealed record MediaPicture(string Name, string Path, IReadOnlyList<(int Card, ModPicture Use)> Cards)
+{
+    /// <summary>The mod's city states that put it behind a menu, by title (and what goes with it there).</summary>
+    public IReadOnlyList<(string State, ModPicture Use)> States { get; init; } = [];
+
+    /// <summary>What it is on the travel map, in words ("the place Old Mill", "the mark of map event \"hermit\"").</summary>
+    public IReadOnlyList<string> OnTheMap { get; init; } = [];
+
+    /// <summary>A card, a city state or the travel map shows it.</summary>
+    public bool IsUsed => Cards.Count + States.Count + OnTheMap.Count > 0;
+
+    /// <summary>It is shown on the travel map and nowhere else: a card picture's size and proportions are not asked of it.</summary>
+    public bool OnlyOnTheMap => OnTheMap.Count > 0 && Cards.Count + States.Count == 0;
+
+    /// <summary>What goes with it where it is shown, or null: nothing shows it.</summary>
+    public ModPicture? Use => Cards.Select(c => c.Use).Concat(States.Select(s => s.Use)).FirstOrDefault();
+}
 
 /// <summary>One of a mod's sound files and where its cards play it.</summary>
 /// <param name="Name">Its public name, mod:&lt;id&gt;/&lt;path&gt;.</param>
@@ -67,11 +83,19 @@ public sealed class ModMedia
 
         // the pictures: every PNG of the folder, and any a card names that is not there (the check says so)
         var uses = mod.Cards.Where(c => c.PictureFile is not null).Select(c => (c.Number, Use: c.PictureFile!)).ToList();
+        var stateUses = mod.CityStates.SelectMany(s => s.Pictures.DistinctBy(p => p.Name).Select(p => (s.Title, Use: p))).ToList();
+        var mapUses = mod.Places.Where(p => p.PictureFile is not null).Select(p => (Use: $"the place {p.Name}", p.PictureFile!.Path))
+            .Concat(mod.MapEvents.Where(e => e.MarkPicture is not null).Select(e => (Use: $"the mark of map event \"{e.Id}\"", e.MarkPicture!.Path))).ToList();
         var picturePaths = files.Where(f => ModFileNames.PictureExtensions.Contains(Path.GetExtension(f).ToLowerInvariant()))
-            .Concat(uses.Select(u => u.Use.Path)).Concat(uses.Select(u => u.Use.SmallPath).OfType<string>())
+            .Concat(uses.Select(u => u.Use).Concat(stateUses.Select(u => u.Use)).SelectMany(u => new[] { u.Path, u.SmallPath }).OfType<string>())
+            .Concat(mapUses.Select(u => u.Path))
             .Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(p => p, StringComparer.OrdinalIgnoreCase);
         var pictures = picturePaths.Select(p => new MediaPicture(NameOf(p), p,
-            uses.Where(u => string.Equals(Path.GetFullPath(u.Use.Path), p, StringComparison.OrdinalIgnoreCase)).Select(u => (u.Number, u.Use)).ToList())).ToList();
+            uses.Where(u => string.Equals(Path.GetFullPath(u.Use.Path), p, StringComparison.OrdinalIgnoreCase)).Select(u => (u.Number, u.Use)).ToList())
+        {
+            States = [.. stateUses.Where(u => string.Equals(Path.GetFullPath(u.Use.Path), p, StringComparison.OrdinalIgnoreCase)).Select(u => (u.Title, u.Use))],
+            OnTheMap = [.. mapUses.Where(u => string.Equals(Path.GetFullPath(u.Path), p, StringComparison.OrdinalIgnoreCase)).Select(u => u.Use)],
+        }).ToList();
 
         // the sounds: the files of the folder, and the music and sounds the cards name
         var soundUses = new List<(string Path, string Use)>();
@@ -133,9 +157,10 @@ public sealed class ModMedia
     {
         var problems = new List<RecordFinding>();
         var notes = new List<RecordFinding>();
-        var used = picture.Cards.Count > 0;
-        var where = used ? string.Join(", ", picture.Cards.Select(c => $"card {c.Card}")) : "";
-        if (ModPictures.Check(picture.Path, out var why) is not { } size)
+        var used = picture.IsUsed;
+        var where = string.Join(", ", picture.Cards.Select(c => $"card {c.Card}").Concat(picture.States.Select(s => $"city state \"{s.State}\"")).Concat(picture.OnTheMap));
+        string? why;
+        if ((picture.OnTheMap.Count > 0 ? MapPicture.Check(picture.Path, out why) : ModPictures.Check(picture.Path, out why)) is not { } size)
         {
             // a file no card uses is only a note, even when it could not be shown
             (used ? problems : notes).Add(new RecordFinding(picture.Name, where, why ?? "cannot be read"));
@@ -143,7 +168,11 @@ public sealed class ModMedia
         else
         {
             var proportion = (double)size.Width / size.Height;
-            if (Math.Abs(proportion / 1.6 - 1) > ProportionTolerance)
+            if (picture.OnlyOnTheMap)
+            {
+                // a small picture on the map: a card picture's proportions are not asked of it
+            }
+            else if (Math.Abs(proportion / 1.6 - 1) > ProportionTolerance)
             {
                 notes.Add(new RecordFinding(picture.Name, where,
                     $"{size.Width}x{size.Height} is not 16:10 (as 1280x800): the game stretches it over the card, so it will look {(proportion > 1.6 ? "squeezed" : "stretched")} sideways"));
@@ -155,14 +184,18 @@ public sealed class ModMedia
             try
             {
                 // read once, as the game reads it: a broken file is found here rather than in play
-                _ = PngCodec.Read(picture.Path);
+                var image = PngCodec.Read(picture.Path);
+                if (picture.OnTheMap.Count > 0 && image.Argb.All(c => c >> 24 >= 0x80))
+                {
+                    notes.Add(new RecordFinding(picture.Name, where, "nothing of it is transparent, so on the travel map it covers its whole square as a block; give it a transparent background"));
+                }
             }
             catch (Exception e) when (e is InvalidDataException or IOException)
             {
                 (used ? problems : notes).Add(new RecordFinding(picture.Name, where, e.Message));
             }
         }
-        foreach (var small in picture.Cards.Select(c => c.Use.SmallPath).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase))
+        foreach (var small in picture.Cards.Select(c => c.Use).Concat(picture.States.Select(s => s.Use)).Select(u => u.SmallPath).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase))
         {
             var smallSize = ModPictures.Check(small, out var smallWhy);
             if (smallSize != (PictureReducer.Width, PictureReducer.Height))
@@ -171,9 +204,10 @@ public sealed class ModMedia
                     $"its smallPicture {Path.GetFileName(small)} {(smallSize is { } s ? $"is {s.Width}x{s.Height}, not 320x200" : smallWhy)}"));
             }
         }
-        if (!used && !Mod.Cards.Any(c => c.PictureFile?.SmallPath is { } s && string.Equals(Path.GetFullPath(s), picture.Path, StringComparison.OrdinalIgnoreCase)))
+        if (!used && !Mod.Cards.Select(c => c.PictureFile).OfType<ModPicture>().Concat(Mod.CityStates.SelectMany(s => s.Pictures))
+            .Any(p => p.SmallPath is { } s && string.Equals(Path.GetFullPath(s), picture.Path, StringComparison.OrdinalIgnoreCase)))
         {
-            notes.Add(new RecordFinding(picture.Name, "", "no card of the mod shows it"));
+            notes.Add(new RecordFinding(picture.Name, "", "nothing in the mod shows it"));
         }
         return (problems, notes);
     }

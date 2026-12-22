@@ -76,8 +76,9 @@ public sealed class CardExpression
     /// </summary>
     /// <param name="state">The values the mod declared, by name (<c>state.name</c> reads them); null or empty: none.</param>
     /// <param name="quests">The quests the mod declared, by id (<c>quest.id.active</c> reads them); null or empty: none.</param>
+    /// <param name="newPlace">The number of a mod's new place by its id (docs/MODS.md "New places"), or null when no played mod adds it.</param>
     public static CardExpression? Parse(string text, bool condition, out string? problem, IReadOnlyDictionary<string, StateValue>? state = null,
-        IReadOnlyDictionary<string, QuestDeclaration>? quests = null)
+        IReadOnlyDictionary<string, QuestDeclaration>? quests = null, Func<string, int?>? newPlace = null)
     {
         problem = null;
         if (text.Length > MaxLength)
@@ -87,7 +88,7 @@ public sealed class CardExpression
         }
         try
         {
-            var parser = new Parser(text, state ?? new Dictionary<string, StateValue>(), quests ?? new Dictionary<string, QuestDeclaration>());
+            var parser = new Parser(text, state ?? new Dictionary<string, StateValue>(), quests ?? new Dictionary<string, QuestDeclaration>(), newPlace);
             var root = parser.Whole();
             var wanted = condition ? ValueType.Bool : ValueType.Int;
             if (root.Type != wanted)
@@ -185,7 +186,8 @@ public sealed class CardExpression
     /// A recursive-descent parser of the grammar in docs/MODS.md "Expressions" (or, and, not, a comparison, sums, products, a
     /// minus sign, then a number, a name, a call or brackets). Each part is checked for its type as it is read.
     /// </summary>
-    private sealed class Parser(string text, IReadOnlyDictionary<string, StateValue> state, IReadOnlyDictionary<string, QuestDeclaration> quests)
+    private sealed class Parser(string text, IReadOnlyDictionary<string, StateValue> state, IReadOnlyDictionary<string, QuestDeclaration> quests,
+        Func<string, int?>? newPlace)
     {
         private int _at;
         private int _nodes;
@@ -393,12 +395,13 @@ public sealed class CardExpression
         public IReadOnlyList<QuestDeclaration> QuestsRead => _questsRead;
 
         /// <summary>The words after <c>quest.id.</c>: where the quest stands (yes/no), or the days left before its deadline (a number).</summary>
-        private static readonly string[] QuestWords = ["started", "active", "done", "failed", "expired", "daysLeft"];
+        private static readonly string[] QuestWords = ["started", "active", "done", "failed", "expired", "daysLeft", "atDestination", "atGiver"];
 
         /// <summary>
         /// <c>quest.id.word</c>: where a quest the mod declared stands. <c>started</c> (it was started, whatever came after),
         /// <c>active</c>, <c>done</c>, <c>failed</c> and <c>expired</c> say yes or no; <c>daysLeft</c> is the days before its deadline
-        /// while it is active (0 otherwise).
+        /// while it is active (0 otherwise); <c>atDestination</c> and <c>atGiver</c> say whether the party is in the place the quest leads
+        /// to, or was given in (in it, not on the road near it).
         /// </summary>
         private Reader QuestRead(int column)
         {
@@ -422,6 +425,12 @@ public sealed class CardExpression
                 "failed" => Bool(c => quest.Status(c) == QuestStatus.Failed),
                 "expired" => Bool(c => quest.Status(c) == QuestStatus.Expired),
                 "daysLeft" => Int(quest.DaysLeft),
+                "atDestination" => quest.Destination is null
+                    ? throw Error($"\"quest.{id}.atDestination\" needs a \"destination\" in the quest \"{id}\"", column)
+                    : Bool(c => QuestDetails.AtDestination(c.State, quest.Progress(c))),
+                "atGiver" => !quest.HasDetails
+                    ? throw Error($"\"quest.{id}.atGiver\" needs a \"giver\", a \"destination\" or a \"reward\" in the quest \"{id}\": only then is the place remembered", column)
+                    : Bool(c => QuestDetails.AtGiver(c.State, quest.Progress(c))),
                 _ => throw Error($"\"quest.{id}\" is followed by a dot and one of {string.Join(", ", QuestWords)}, e.g. quest.{id}.active", column),
             };
         }
@@ -467,7 +476,7 @@ public sealed class CardExpression
         [
             "skill", "attr", "attrMax", "able", "female", "has", "count", "knows",
             "maxSkill", "minSkill", "avgSkill", "maxAttr", "minAttr", "avgAttr",
-            "reputation", "standingBand", "hasBuilding", "min", "max", "clamp", "abs",
+            "reputation", "standingBand", "at", "hasBuilding", "min", "max", "clamp", "abs",
         ];
 
         /// <summary>The <c>place-query</c> codes an expression reads (<see cref="LocationRules.Query"/>, the original's numbering).</summary>
@@ -507,6 +516,7 @@ public sealed class CardExpression
             "maxAttr" or "minAttr" or "avgAttr" => $"{name}(Agility)",
             "reputation" => "reputation(city:3)",
             "standingBand" => "standingBand(city:3)",
+            "at" => "at(city:3)",
             "hasBuilding" => "hasBuilding(Cathedral)",
             "clamp" => "clamp(1, 99, skill(leader, Healing))",
             "abs" => "abs(reputation)",
@@ -598,6 +608,14 @@ public sealed class CardExpression
                 {
                     var place = Place();
                     result = Int(c => LocationRules.Query(c.State, place.Location(c), PlaceQuery.StandingBand));
+                    break;
+                }
+                case "at":
+                {
+                    // whether "here" (what $PlaceName, reputation and a value per place read) is that place: the city, village or
+                    // other place the party is in, and on the road the nearest city
+                    var place = Place();
+                    result = Bool(c => place.Location(c) == CardPlace.Here.Location(c));
                     break;
                 }
                 case "hasBuilding":
@@ -743,10 +761,17 @@ public sealed class CardExpression
             return k.Evaluate(null!);
         }
 
-        /// <summary>A place for <c>reputation(...)</c>: <c>here</c>, <c>city:N</c> or <c>place:N</c>.</summary>
+        /// <summary>
+        /// A place for <c>reputation(...)</c>, <c>standingBand(...)</c> and <c>at(...)</c>: <c>here</c>, <c>city:N</c>, <c>place:N</c>, or a
+        /// mod's new place by its id (<c>old-mill:mill</c>).
+        /// </summary>
         private CardPlace Place()
         {
             var column = Column;
+            if (NewPlaceId() is { } id)
+            {
+                return newPlace?.Invoke(id) is { } number ? new CardPlace(number) { NewPlaceId = id } : throw Error($"no played mod adds the place \"{id}\"", column);
+            }
             var word = Name();
             if (word == "here")
             {
@@ -757,7 +782,26 @@ public sealed class CardExpression
             {
                 return new CardPlace(k.Evaluate(null!));
             }
-            throw Error($"a place is needed here: here, city:0 to city:{Core.World.Location.CityCount - 1}, or place:0 to place:{CardPlace.PlaceCount - 1}", column);
+            throw Error($"a place is needed here: here, city:0 to city:{Core.World.Location.CityCount - 1}, place:0 to place:{CardPlace.PlaceCount - 1}, or a mod's new place by its id", column);
+        }
+
+        // a mod's id, a colon and a place's name, taken when they are next; null, and nothing taken, for the game's places
+        private string? NewPlaceId()
+        {
+            Skip();
+            var end = _at;
+            while (end < text.Length && (char.IsAsciiLetterLower(text[end]) || char.IsAsciiDigit(text[end]) || text[end] is '-' or ':'))
+            {
+                end++;
+            }
+            var id = text[_at..end];
+            var colon = id.IndexOf(':', StringComparison.Ordinal);
+            if (colon <= 0 || id[..colon] is "city" or "place" || !Content.Records.NewItems.IsPlainName(id[(colon + 1)..]))
+            {
+                return null;
+            }
+            _at = end;
+            return id;
         }
 
         // ---- the small pieces ------------------------------------------------------------------------------------------------

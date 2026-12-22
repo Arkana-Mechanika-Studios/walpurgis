@@ -24,9 +24,9 @@ public sealed partial class DarklandsGame
     public DarklandsGame(IHost host, GameFiles files)
     {
         _host = host;
-        var assets = new GameAssets(files);
-        _ui = new GameUi(host, assets);
-        _files = files;
+        // a view of its own: this game's mods are not those of another game over the same folder
+        _files = files.ForOneGame();
+        _ui = new GameUi(host, new GameAssets(_files));
         SaveDirectory = DefaultSaveDirectory(files.Root);
     }
 
@@ -124,6 +124,7 @@ public sealed partial class DarklandsGame
             _ui.ModTexts = ModTranslations.Of(value, line => Log?.Invoke(line));
             _ui.ModPictures = new Graphics.ModPictures(value.Pictures, line => Log?.Invoke(line),
                 () => _ui.Assets.PictureExists(Graphics.ModPictures.SharedColorsPicture) ? _ui.Assets.Picture(Graphics.ModPictures.SharedColorsPicture).Palette : null);
+            _ui.MapPictures = new Graphics.MapPictures(value.MapPictures, line => Log?.Invoke(line));
             var data = GameData.Use(_files, value.Records, line => Log?.Invoke(line));
             // the mods' battle figures, by the sheet they redraw (only seen: drawn over the game's animations, the fight the game's)
             _ui.Figures = new Battles.BattleFigures(ModFigures.Sheets(value.Played, data, (mod, line) => Log?.Invoke($"{mod}: {line}")),
@@ -137,18 +138,25 @@ public sealed partial class DarklandsGame
     public Action<string>? Log { get; set; }
 
     /// <summary>What the save folder needs of the mods: none (null) without a mod card or record change, so Classic saves as before.</summary>
-    private SaveMods? SaveMods => _mods.Modded
+    private SaveMods? SaveMods => SaveModsOf(_mods, GameData.For(_files));
+
+    /// <summary>What a save folder needs of <paramref name="mods"/>, played over the records of <paramref name="layer"/>; null when they change nothing a save records.</summary>
+    public static SaveMods? SaveModsOf(ModSet mods, GameData layer) => mods.Modded
         ? new SaveMods
         {
-            Active = _mods.Marks,
-            SavedCardOf = n => _mods.Cards.ModCards.TryGetValue(n, out var r) ? r.SavesAs : null,
-            HasCard = _mods.Cards.Contains,
-            Records = [.. _mods.Records.Select(r => (r.ModId, r.Kinds))],
-            State = _mods.State,
-            Quests = _mods.Quests,
-            NewItems = SavedNewItems(GameData.For(_files)),
-            NewSaints = [.. GameData.For(_files).NewSaints.Select(n => new Persistence.SavedNewSaint(n.Number, n.Saint.Id))],
-            NewPotions = [.. GameData.For(_files).NewPotions.Select(n => new Persistence.SavedNewPotion(n.Potion.Id, n.FirstFormula, n.Potion.Base))],
+            Active = mods.Marks,
+            SavedCardOf = n => mods.Cards.ModCards.TryGetValue(n, out var r) ? r.SavesAs : null,
+            HasCard = mods.Cards.Contains,
+            CardId = mods.Cards.IdOf,
+            CardNumber = mods.Cards.NumberOf,
+            Records = [.. mods.Records.Where(r => r.Kinds.Count > 0).Select(r => (r.ModId, r.Kinds))],
+            NewPlaces = mods.NewPlaces,
+            State = mods.State,
+            Quests = mods.Quests,
+            NewItems = SavedNewItems(layer),
+            NewEnemies = SavedNewEnemies(layer),
+            NewSaints = [.. layer.NewSaints.Select(n => new Persistence.SavedNewSaint(n.Number, n.Saint.Id))],
+            NewPotions = [.. layer.NewPotions.Select(n => new Persistence.SavedNewPotion(n.Potion.Id, n.FirstFormula, n.Potion.Base))],
         }
         : null;
 
@@ -156,6 +164,10 @@ public sealed partial class DarklandsGame
     public static IReadOnlyList<Persistence.SavedNewItem> SavedNewItems(GameData layer) =>
         [.. layer.NewItems.Select(n => new Persistence.SavedNewItem(n.Code, n.Item.Id, n.Item.StandIn,
             layer.World.Items.Items[n.Item.StandIn].Weight, layer.World.Items.Items[n.Code].Weight) { Type = layer.World.Items.Items[n.Code].Type })];
+
+    /// <summary>The played mods' new enemy types as a save writes their stand-ins: ids, sheets and the game's sheets they copy.</summary>
+    public static IReadOnlyList<Persistence.SavedNewEnemy> SavedNewEnemies(GameData layer) =>
+        [.. layer.NewEnemies.Select(n => new Persistence.SavedNewEnemy(n.Enemy.Id, n.FirstSheet, n.BaseSheets))];
 
     /// <summary>The card numbers a saved game's header takes for the mods' new cards (the headless host's state writer), null without mods.</summary>
     public Func<int, int?>? SavedCardOf => SaveMods?.SavedCardOf;
@@ -339,7 +351,12 @@ public sealed partial class DarklandsGame
                 break;
             default:
                 // the same clock as the search had, so the planned steps meet the same draws
-                var state = at.NewState(World, newRecordNumber: GameData.For(_files).NewRecordCode);
+                // the scenario names a mod's card by its number in the mod
+                if (at.Scenario is { } scenario)
+                {
+                    at = Presentation.StartAt.FromScenario(scenario.WithCards(_mods.Cards));
+                }
+                var state = at.NewState(World, newRecordNumber: GameData.For(_files).NewRecordCode, quests: [.. _mods.Played.SelectMany(m => m.Quests)]);
                 state.BattleFile = ProgramBattleFile();
                 StartedWithPlaces(state);
                 _starting = at;
@@ -870,7 +887,7 @@ public sealed partial class DarklandsGame
 
     /// <summary>Leaves the current place for the open country and travels until something happens.</summary>
     // orig: world-map-entry R030+0x0000 (1462:0000) draft (bytes match): from a city (location-now < 92) the party starts at the city's exit point, from another place at its position, in the wilderness where it is; then `if (event-begun-flag(0x47)) return following-card = 0xf1;` and `if (!event-begun-flag(0x63)) { copy-protection-overlay-entry(); event-here-test(0x63, 0x3e80); }` before world-map-start
-    private int Travel(GameState state, PartyPanel panel, Action<int> sheet, Action<int> camp, Cards.CardContext context)
+    private int Travel(GameState state, PartyPanel panel, Action<int> sheet, Action<int> camp, Cards.CardContext context, Simulation.Mods.ModEvents? events)
     {
         // the map's buffers are the program's; its place icons are laid at every visit from the game being played (OverlandScreen)
         _map ??= new WorldMap(Content.Formats.Maps.WorldMapData.Decode(_ui.Assets.Files.Read("DARKLAND.MAP")), state.Locations);
@@ -908,6 +925,11 @@ public sealed partial class DarklandsGame
             CharacterSheet = sheet, Camp = camp, Memory = _mapMemory, PlaceNamed = place => _cardVariables.Location = place,
             // Not in the original: the played mods' encounters on the road (release 1.3 V7); none without such a mod
             ModEncounters = _mods.Encounters is { Count: > 0 } encounters ? new Simulation.Mods.ModEncounters(encounters, context) : null,
+            // Not in the original: the played mods' events at spots on the map; none without such a mod
+            ModMapEvents = _mods.MapEvents is { Count: > 0 } mapEvents ? new Simulation.Mods.ModMapEvents(mapEvents, context) : null,
+            ModEvents = events,
+            // Not in the original: the played mods' new places, opened and closed by the story; none without such a mod
+            RefreshNewPlaces = _mods.NewPlaces.Count > 0 ? () => Simulation.Mods.ModNewPlaces.Refresh(context) : null,
         }.Travel(state);
     }
 
@@ -996,6 +1018,15 @@ public sealed partial class DarklandsGame
     // holds (not a battle code after a load); R002+0x0000 takes the battle up from the battle file and clears the bit at its end.
     private int FightTheBattle(GameState state, CardContext context, BattleScreens battles, int code)
     {
+        // Not in the original: a card of a mod sent the party into its dungeon (docs/MODS.md "Dungeons"); null in every battle of the game's own
+        var visit = ModStates.Dungeon(state);
+        Core.Battles.Generation.GeneratedBattlefield? dungeon = null;
+        if (visit is not null && !state.ResumeBattle && (dungeon = battles.OpenDungeon(visit)) is null)
+        {
+            // none could be made that is safe to enter: nobody goes in, and the card is told
+            (visit.Shut, visit.Result) = (true, 2);
+            return visit.Card;
+        }
         // orig: root 03A1:000A calls cards-teardown-overlay-entry (R043+0x054E) before the battle; it ends with sound-start(1) (root 047C:078A)
         state.Events.Shutdown();
         _ui.Audio.PlayMusic(Darklands.Audio.GameSounds.Stop);
@@ -1006,13 +1037,21 @@ public sealed partial class DarklandsGame
         {
             orders.Result = battles.Battle(new BattleRequest(orders.BattlefieldType, orders.Seed,
                 [(-1, orders.EnemyTypes[0], 0), (-1, orders.EnemyTypes[1], 0), (-1, orders.EnemyTypes[2], 0)],
-                orders.Mode, Persistent: true, CombatFlags: orders.Flags, Resume: state.ResumeBattle));
+                // Not in the original: a mod's dungeon the party has been in is entered at its start, as mode 2 enters a level the game keeps
+                dungeon is { Store.Prepared: true } ? 2 : orders.Mode, Persistent: true, CombatFlags: orders.Flags, Resume: state.ResumeBattle)
+            {
+                Field = dungeon, Dungeon = visit is null ? null : BattleScreens.DungeonRules(visit),
+            });
         }
         finally
         {
             // orig: R002+0x0000 masks the combat flags with 0xFE10 at its end (R037+0x8B76 does the same when a load leaves the battle)
             state.ResumeBattle = false;
             orders.Flags &= 0xFE10;
+        }
+        if (visit is not null)
+        {
+            Core.Battles.Dungeons.DungeonVisits.Close(state, visit, orders.Result);
         }
         var members = state.Party.Slots;
         // orig: root 03A1:000A (matched per the byte match): party-member-erase-overlay-entry for each slot of status 3, before cards-setup
@@ -1047,7 +1086,8 @@ public sealed partial class DarklandsGame
         // pass's own end calls it again (03A1:0463, CardDispatcher.FinishPass): two more clock reseeds (lockstep session dungeon-mine-doormsg:
         // the second second of the original's reload took the next clock seed)
         Core.Rules.TimePassage.Advance(state, 0);
-        return battles.LastResultCard;
+        // Not in the original: from a mod's dungeon the party comes back to the card that sent it
+        return visit?.Card ?? battles.LastResultCard;
     }
 
     /// <summary>
@@ -1086,6 +1126,9 @@ public sealed partial class DarklandsGame
         context.PackVariable = (name, female) => CardPackWords.Variable(_ui.Language, name, female);
         context.PackMoney = money => CardPackWords.Money(_ui.Language, money);
         context.ShownMemberName = (member, shortName) => _ui.MemberName(member, shortName);
+        // the words of a mod's quests in its cards' texts (docs/MODS.md "Quest details"); no game card asks for them
+        context.OwnWords = _ui.Words;
+        context.ModText = ModTextShown;
         context.TakeEngineGlobals(_lastCards);
         _lastCards = context;
         // the mods' lines on the game's menus (release 1.3 V8); none without such a mod: every menu is the original's
@@ -1093,6 +1136,13 @@ public sealed partial class DarklandsGame
         {
             context.Attachments = new Simulation.Mods.ModAttachments(attachments, context).At;
         }
+        // Not in the original: the played mods' events on a date; none without such a mod: no menu, step or stay asks anything
+        var events = _mods.Events is { Count: > 0 } dated ? new Simulation.Mods.ModEvents(dated, context) : null;
+        context.DueEvent = events is null ? null : events.AtMenu;
+        // Not in the original: the states the played mods declare for cities; null without such a mod: every rule, menu and price is the original's
+        state.CityStates = _mods.CityStates is { Count: > 0 } cityStates
+            ? Simulation.Mods.ModCityStates.Of(state, cityStates, World.CreateLocations(), GameData.For(_files).Original.World.CreateLocations())
+            : null;
         context.PersonalNames = _personalNames ??= new TablePersonalNames(Content.Formats.Characters.PersonalNamesDecoder.Decode(_ui.Assets.Files.Read("DARKLAND.EXE")));
         SaintPrayerScreen.Attach(context, _ui, panel);
         var battles = new BattleScreens(_ui, () => state, (items, money) => context.Screens.Loot(items, money))
@@ -1161,6 +1211,7 @@ public sealed partial class DarklandsGame
             ChoosePartyOrder = () => new MarchingOrderScreen(_ui, panel, battles.SelectOrdinal).Run(state),
         };
         screens.HotKeys = hotKeys;
+        screens.EventAhead = events is null ? null : events.HoursTo;
         // orig: thunk 09C0:1EE1 = R038+0x0000, opened by R029+0x2246 from the inn card ($Party00)
         context.PartyRosterScreen = screens.PartyRoster;
         _ui.Redraw = null;
@@ -1182,6 +1233,11 @@ public sealed partial class DarklandsGame
         Core.Rules.TimePassage.PartyPerished += Perished;
         try
         {
+            // DIVERGENCE: no original: the mods' new places stand open or closed as the story has them, from the game's first card on
+            if (_mods.NewPlaces.Count > 0)
+            {
+                Simulation.Mods.ModNewPlaces.Refresh(context);
+            }
             if (_starting is { } at)
             {
                 _starting = null;
@@ -1205,14 +1261,15 @@ public sealed partial class DarklandsGame
                 {
                     return;
                 }
-                if (card == CardDispatcher.OverlandMap)
+                // C: a game saved in a battle skips the map's pass too (it is a card of the table, see below): its battle is taken up first
+                if (card == CardDispatcher.OverlandMap && !state.ResumeBattle)
                 {
                     // orig: C / F8 on the map: thunk 09C0:1FF9 = R036+0x0000 (1462:0000) with the party's watch value (R030+0x25BE): the
                     //   wilderness stay with the day's poaching risk (CampScreen.CampInTheWild)
                     // orig: the map is card 0x0C of the table: root 03A1:000A ends its pass as any card's (03A1:0442..0463): the previous-screen
                     //   word becomes 0x0C only after the map returns (a game saved on the map keeps the card before), then pass-hours(0)
                     _ui.CardShown(card);
-                    var afterMap = Travel(state, panel, context.Screens.CharacterSheet, screens.CampInTheWild, context);
+                    var afterMap = Travel(state, panel, context.Screens.CharacterSheet, screens.CampInTheWild, context, events);
                     if (CardDispatcher.IsBattle(afterMap))
                     {
                         CardDispatcher.FinishPass(state, FightTheBattle(state, context, battles, afterMap));
@@ -1233,6 +1290,12 @@ public sealed partial class DarklandsGame
                 if (CardDispatcher.IsBattle(card))
                 {
                     state.CurrentCard = FightTheBattle(state, context, battles, card);
+                    continue;
+                }
+                // Not in the original: a mod's event on a date that has come starts before a place's menu, and leads back to it
+                if (events?.AtMenu(card) is { } eventCard)
+                {
+                    (state.PreviousCard, state.CurrentCard) = (card, eventCard);
                     continue;
                 }
                 _ui.CardShown(card);

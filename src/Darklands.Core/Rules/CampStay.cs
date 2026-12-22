@@ -400,6 +400,19 @@ public sealed class CampStay
     /// <summary>Shows the hourglass while the day's hours pass (the presentation's; null: nothing shown).</summary>
     public Action<int>? Hourglass { get; init; }
 
+    /// <summary>Not in the original: hours pass without a day of the stay being spent (a mod's event on a date is coming), with the stay's hourglass.</summary>
+    public void PassHours(int hours)
+    {
+        if (hours > 0)
+        {
+            TimePassage.Advance(_s, hours, Hourglass);
+        }
+    }
+
+    /// <summary>The hours a day of the stay takes from now: to the next 05:00 at least nine hours away.</summary>
+    // orig: R036+0x147A: pass-hours(hours-remaining-until(5) < 9 ? hours-remaining-until(5) + 24 : hours-remaining-until(5)), with its hourglass
+    public int HoursOfTheDay => TimeOfDay.HoursUntil(_s.Date.Hour, 5) is var hours && hours < 9 ? hours + 24 : hours;
+
     // orig: camp-day-passes = R036+0x147A (1462:147A) draft (unmatched: the member loop's shape), checked against asm
     /// <summary>
     /// The day itself (<c>camp-day-passes</c>): unless the purse cannot pay the day's cost
@@ -425,9 +438,7 @@ public sealed class CampStay
             }
         }
         PayLodging();
-        var hours = TimeOfDay.HoursUntil(_s.Date.Hour, 5);
-        // orig: R036+0x147A: pass-hours(hours-remaining-until(5) < 9 ? hours-remaining-until(5) + 24 : hours-remaining-until(5)), with its hourglass
-        TimePassage.Advance(_s, hours < 9 ? hours + 24 : hours, Hourglass);
+        TimePassage.Advance(_s, HoursOfTheDay, Hourglass);
         for (var i = 0; i < Party.MaxMembers; i++)
         {
             if (Activity[i] == CampActivity.RegainStrength)

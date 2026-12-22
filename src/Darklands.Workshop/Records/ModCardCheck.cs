@@ -69,6 +69,8 @@ internal static class ModCardCheck
             CardAction.Fame fame => $"fame: a cost of size {-fame.Size}",
             CardAction.SetState set => $"sets state.{set.Value.Name} to {set.To}{StateAt(set.Value, set.At)}{For(set.ForHours)}",
             CardAction.ClearState clear => $"clears state.{clear.Value.Name}{StateAt(clear.Value, clear.At)}",
+            CardAction.StartCityState start => $"begins the city state \"{start.State}\" at {string.Join(" and ", start.At.Select(Place))}{(start.ForHours is null ? " until a card ends it" : For(start.ForHours))}",
+            CardAction.EndCityState end => $"ends the city state \"{end.State}\" {(end.At is { } at ? "at " + string.Join(" and ", at.Select(Place)) : "everywhere")}",
             CardAction.Rejoin => "brings back the members who left the battle's field",
             CardAction.DropAway => "lets the members who left the battle's field go for good",
             CardAction.StartQuest start => $"starts the quest \"{start.Quest.Id}\" at its journal entry \"{start.Entry}\""
@@ -77,13 +79,22 @@ internal static class ModCardCheck
             CardAction.EndQuest { Forget: true } end => $"forgets the quest \"{end.Quest.Id}\" (it may be started again)",
             CardAction.EndQuest end => $"ends the quest \"{end.Quest.Id}\" as {Core.ModQuest.Word(end.Outcome)}"
                 + (end.Entry is { } e ? $", its journal at \"{e}\"" : ""),
+            CardAction.PayReward pay => $"pays the reward of the quest \"{pay.Quest.Id}\" ({Reward(pay.Quest.Reward!)}), once",
             _ => null,
         };
+        string Reward(QuestReward reward) => string.Join(", ", new[]
+        {
+            reward.Florins.To > 0 ? $"{Between(reward.Florins)} florins" : null,
+            reward.Item is { } item ? (reward.ItemCount > 1 ? $"{reward.ItemCount} x " : "") + Item(item) : null,
+            reward.Fame > 0 ? $"fame of size {reward.Fame}" : null,
+            reward.Reputation.To > 0 ? $"standing +{Between(reward.Reputation)} where it was given" : null,
+        }.OfType<string>());
+        static string Between((int From, int To) range) => range.From == range.To ? $"{range.From}" : $"{range.From} to {range.To}";
         string StateAt(StateValue value, CardPlace? at) => value.PerPlace ? $" at {Place(at ?? CardPlace.Here)}" : "";
         static string Span(int hours) => hours % 24 == 0 ? $"{hours / 24} day(s)" : $"{hours} hour(s)";
         static string For(int? hours) => hours is { } h ? $" for {Span(h)}" : "";
         // the declared state first, then each page's and option's tests and actions
-        var lines = mod.State.Select(v => $"state: {v}").Concat(mod.Quests.Select(q => $"quest: {q}")).ToList();
+        var lines = OwnValues(mod).Select(v => $"state: {v}").Concat(mod.Quests.Select(q => $"quest: {q}")).ToList();
         foreach (var (where, effects, condition, skillTest) in Places(mod))
         {
             lines.AddRange(condition.Tests.Select(t => $"{where}: {Test(t)}"));
@@ -97,7 +108,30 @@ internal static class ModCardCheck
         {
             lines.Add($"{where}: {BattleWords(battle, game)}; {ResultWords(results)}");
         }
+        foreach (var (where, dungeon, results) in Dungeons(mod))
+        {
+            lines.Add($"{where}: {DungeonWords(dungeon, game)}; {ResultWords(results)}");
+        }
         return lines;
+    }
+
+    /// <summary>
+    /// A card's dungeon in words, its foes named from the player's files: "a small castle: 2 to 3 x enemy:7 (Bandit) at quality 1, led by
+    /// enemy:12 (…) at quality 3, item 58 to find in a chest".
+    /// </summary>
+    internal static string DungeonWords(DataDungeon dungeon, GameData game)
+    {
+        var leader = dungeon.Leader is { } l ? $", led by {EnemyWords(l.Type, game)} at quality {l.Quality}{(dungeon.LeaderWaits == Core.Battles.Dungeons.LeaderPlace.Anywhere ? " waiting anywhere" : "")}" : "";
+        var thing = dungeon.Object is { } o ? $", item {o.Item} to find {(o.OnLeader ? "on the leader" : "in the deepest chest")}" : "";
+        return $"a {dungeon.Size.ToString().ToLowerInvariant()} {dungeon.Kind.ToString().ToLowerInvariant()}: "
+            + string.Join(", ", dungeon.Foes.Select(f => $"{f.Count} x {EnemyWords(f.Type, game)} at quality {f.Quality}")) + leader + thing;
+    }
+
+    // an enemy type by its id and name: a mod's new type (release 1.3 R5a) by its id, a game type by its number
+    private static string EnemyWords(int type, GameData game)
+    {
+        var types = game.Enemies.Types;
+        return (game.NewEnemy(type) is { } added ? added.Enemy.Id : $"enemy:{type}") + $" ({(type >= 0 && type < types.Count ? types[type].Name : "?")})";
     }
 
     /// <summary>
@@ -106,10 +140,7 @@ internal static class ModCardCheck
     /// </summary>
     internal static string BattleWords(DataBattle battle, GameData game)
     {
-        var types = game.Enemies.Types;
-        // a mod's new type (release 1.3 R5a) by its id, a game type by its number
-        string Enemy(int type) => (game.NewEnemy(type) is { } added ? added.Enemy.Id : $"enemy:{type}") + $" ({(type >= 0 && type < types.Count ? types[type].Name : "?")})";
-        var foes = battle.Foes.Select(f => $"{f.Count} x {Enemy(f.Type)} at quality {f.Quality}");
+        var foes = battle.Foes.Select(f => $"{f.Count} x {EnemyWords(f.Type, game)} at quality {f.Quality}");
         var field = DataBattle.NamedFields.Values.Contains(battle.Field)
             ? $"on the {DataBattle.FieldName(battle.Field)} (field 0x{battle.Field:X2})" : $"on field 0x{battle.Field:X2}";
         return $"a battle {field}: {string.Join(", ", foes)}";
@@ -121,7 +152,7 @@ internal static class ModCardCheck
         static string To(CardTarget t) => t switch
         {
             CardTarget.Page p => $"page \"{p.Id}\"",
-            CardTarget.Card c => $"card {c.Number}",
+            CardTarget.Card c => c.ToString(),
             CardTarget.Original => "the game's card",
             _ => "the card before",
         };
@@ -142,6 +173,14 @@ internal static class ModCardCheck
         {
             notes.AddRange(BattleNotes(mod, where, battle, results, game));
         }
+        foreach (var (where, dungeon, _) in Dungeons(mod))
+        {
+            // the example the page keeps, or any one: a dungeon no seed builds would send the party back at the door
+            if (game is not null && new CardEditor.DungeonBench(game).Example(dungeon, dungeon.Example ?? 1) is null)
+            {
+                notes.Add(new RecordFinding(ModFolders.ManifestName, where, "the game finds no way to build this dungeon: the party would find the way in blocked and turn back"));
+            }
+        }
         // a declared value no card sets is always its default; one no card reads changes nothing the player sees
         var set = Places(mod).SelectMany(p => p.Effects.Actions).Select(a => a switch
         {
@@ -150,7 +189,7 @@ internal static class ModCardCheck
             _ => null,
         }).OfType<StateValue>().ToHashSet();
         var read = Expressions(mod).SelectMany(e => e.ReadsState).ToHashSet();
-        foreach (var value in mod.State)
+        foreach (var value in OwnValues(mod))
         {
             var where = $"state \"{value.Name}\"";
             if (!set.Contains(value) && !read.Contains(value))
@@ -167,6 +206,8 @@ internal static class ModCardCheck
             }
         }
         notes.AddRange(QuestNotes(mod));
+        notes.AddRange(QuestWordNotes(mod));
+        notes.AddRange(NoRoomNotes(mod));
         foreach (var (where, effects, _, skillTest) in Places(mod))
         {
             if (effects.Actions.OfType<CardAction.Fame>().Any(f => f.Size < 0))
@@ -244,9 +285,12 @@ internal static class ModCardCheck
         return notes;
     }
 
+    /// <summary>The values the mod declares under <c>state</c>: a city state is kept among them, and has its own page and its own words.</summary>
+    internal static IReadOnlyList<StateValue> OwnValues(ModFolder mod) => [.. mod.State.Where(v => mod.CityStates.All(s => s.Id != v.Name))];
+
     /// <summary>
     /// Whether the party always comes to <paramref name="card"/> carrying item <paramref name="code"/>: the card is reached only by the
-    /// mod's lines and encounters (no card of the mod leads to it, and it replaces no game card), each of which asks for the item with
+    /// mod's lines, encounters and map events (no card of the mod leads to it, and it replaces no game card), each of which asks for the item with
     /// a <c>has</c>, and no page of the card takes or loses items before. Then a page's <c>takeItem</c> of it needs no note (rough spot
     /// S5 of the 1.3 tutorial: the altar reached only by the line that needs the relic).
     /// </summary>
@@ -255,7 +299,12 @@ internal static class ModCardCheck
         static bool Asks(CardCondition? condition, int code) => condition?.Tests.OfType<CardTest.Has>().Any(h => h.Code == code) == true;
         var lines = mod.Attachments.Where(a => a.Card == card.Number).ToList();
         var encounters = mod.Encounters.Where(e => e.Card == card.Number).ToList();
-        if (card.Overrides || lines.Count + encounters.Count == 0 || !lines.All(a => Asks(a.If, code)) || !encounters.All(e => Asks(e.If, code)))
+        var spots = mod.MapEvents.Where(e => e.Card == card.Number).ToList();
+        // (a new place's condition was asked when the map opened, not at the arrival)
+        var dates = mod.Events.Where(e => e.Card == card.Number).ToList();
+        if (card.Overrides || mod.CityStates.Any(s => s.Look.ArrivalCard == card.Number) || mod.Places.Any(p => p.ArrivalCard == card.Number)
+            || lines.Count + encounters.Count + spots.Count + dates.Count == 0 || !lines.All(a => Asks(a.If, code)) || !encounters.All(e => Asks(e.If, code))
+            || !spots.All(e => Asks(e.If, code)) || !dates.All(e => Asks(e.If, code)))
         {
             return false;
         }
@@ -296,9 +345,128 @@ internal static class ModCardCheck
                 .Concat(actions.OfType<CardAction.QuestJournal>().Where(a => a.Quest == quest).Select(a => a.Entry))
                 .Concat(actions.OfType<CardAction.EndQuest>().Where(a => a.Quest == quest).Select(a => a.Entry).OfType<string>())
                 .ToHashSet(StringComparer.Ordinal);
+            if (quest.Reward is not null && !actions.OfType<CardAction.PayReward>().Any(a => a.Quest == quest))
+            {
+                yield return new RecordFinding(ModFolders.ManifestName, where, "promises a reward but no card pays it (the effect \"Pay the reward of a quest\")");
+            }
             foreach (var entry in quest.Entries.Where(e => !reached.Contains(e.Name)))
             {
                 yield return new RecordFinding(ModFolders.ManifestName, $"{where}, journal entry \"{entry.Name}\"", "no card moves the quest to it: its text never shows");
+            }
+        }
+    }
+
+    // a $-word in a card's text
+    private static readonly System.Text.RegularExpressions.Regex DollarWord = new(@"\$[A-Za-z0-9]+");
+
+    /// <summary>
+    /// The notes of the quests' $-words in the mod's texts (docs/MODS.md "Quest details"; they do not stop the mod): a word for a detail
+    /// its quest does not have, which the game shows as written; a word on the very page whose own "do" starts the quest (the text is
+    /// shown first, so it still says "someone"); and a word in a card that neither starts its quest nor asks how it stands, nor is
+    /// reached by a line or an encounter that asks.
+    /// </summary>
+    private static IEnumerable<RecordFinding> QuestWordNotes(ModFolder mod)
+    {
+        if (mod.Quests.Count == 0)
+        {
+            yield break;
+        }
+        // the quests an "if" reads, and those a "do" starts or ends
+        static IEnumerable<QuestDeclaration> Asked(CardCondition? condition) =>
+            condition?.Tests.SelectMany(t => t is CardTest.Not { Test: var inner } ? new[] { t, inner } : [t]).OfType<CardTest.Expression>().SelectMany(e => e.Condition.ReadsQuests) ?? [];
+        static IEnumerable<QuestDeclaration> Started(CardEffects effects) => effects.Actions.OfType<CardAction.StartQuest>().Select(a => a.Quest);
+        // each word of a text that names a quest, with the quest and whether it has that detail
+        IEnumerable<(string Word, QuestDeclaration Quest, bool Has)> Named(string text)
+        {
+            foreach (var word in DollarWord.Matches(text).Select(m => m.Value).Distinct(StringComparer.Ordinal))
+            {
+                foreach (var ending in QuestWords.Endings.Where(e => word.EndsWith(e, StringComparison.Ordinal)))
+                {
+                    if (mod.Quests.FirstOrDefault(q => "$" + q.Id + ending == word) is { } quest)
+                    {
+                        yield return (word, quest, QuestWords.Has(quest, ending));
+                    }
+                }
+            }
+        }
+        static string Lacks(string word, QuestDeclaration quest) =>
+            $"{word} is shown as written: the quest \"{quest.Id}\" "
+            + (word.EndsWith(QuestWords.Giver, StringComparison.Ordinal) ? "has no giver" : word.EndsWith(QuestWords.Destination, StringComparison.Ordinal) ? "has no destination"
+                : word.EndsWith(QuestWords.Reward, StringComparison.Ordinal) ? "has no reward" : "has no giver, destination or reward, so it does not remember where it was given")
+            + " yet (Quests and state, the quest's form)";
+        foreach (var quest in mod.Quests)
+        {
+            foreach (var (where, text) in quest.Entries.Select(e => ($"quest \"{quest.Id}\", journal entry \"{e.Name}\"", e.Text)).Prepend(($"quest \"{quest.Id}\", title", quest.Title)))
+            {
+                foreach (var (word, named, _) in Named(text).Where(w => !w.Has))
+                {
+                    yield return new RecordFinding(ModFolders.ManifestName, where, Lacks(word, named));
+                }
+            }
+        }
+        foreach (var card in mod.Cards)
+        {
+            var effects = card.Pages.SelectMany(p => p.Options.Select(o => o.Effects).Prepend(p.Effects)).ToList();
+            var known = effects.SelectMany(Started)
+                .Concat(card.Pages.SelectMany(p => p.Options.Select(o => o.Condition).Prepend(p.If ?? CardCondition.None)).SelectMany(Asked))
+                .Concat(mod.Attachments.Where(a => a.Card == card.Number).Select(a => a.If).Concat(mod.Encounters.Where(e => e.Card == card.Number).Select(e => e.If))
+                    .Concat(mod.Events.Where(e => e.Card == card.Number).Select(e => e.If)).SelectMany(Asked))
+                // a card that comes some days after a quest's start, or at its deadline, knows the quest was started
+                .Concat(mod.Quests.Where(q => mod.Events.Any(e => e.Card == card.Number && (e.Trigger is EventTrigger.AfterQuest a && a.Quest == q.Id || e.Trigger is EventTrigger.Deadline d && d.Quest == q.Id))))
+                .ToHashSet();
+            var said = new HashSet<QuestDeclaration>();
+            foreach (var page in card.Pages.Where(p => p.Block >= 0))
+            {
+                var where = $"card {card.Number}, page \"{page.Id}\"";
+                foreach (var (word, quest, has) in Named(Encoding.ASCII.GetString(card.Texts.Blocks[page.Block].Text)))
+                {
+                    if (!has)
+                    {
+                        yield return new RecordFinding(ModFolders.ManifestName, where, Lacks(word, quest));
+                    }
+                    else if (Started(page.Effects).Contains(quest))
+                    {
+                        yield return new RecordFinding(ModFolders.ManifestName, where,
+                            $"{word} is written before the page starts the quest \"{quest.Id}\", so it says only \"someone\" or \"a place\" the first time: start the quest on the page or the choice before (the page's drawer has a button that moves it)");
+                    }
+                    else if (!known.Contains(quest) && said.Add(quest))
+                    {
+                        yield return new RecordFinding(ModFolders.ManifestName, where,
+                            $"uses {word}, but this card neither starts the quest \"{quest.Id}\" nor asks how it stands: before the quest starts, the word says only \"someone\" or \"a place\"");
+                    }
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// The notes of the rewards with an item that are paid with no way for a party whose packs are full (<c>ifNoRoom</c>): nothing is
+    /// paid then, and the card goes on as if it had been. They do not stop the mod.
+    /// </summary>
+    private static IEnumerable<RecordFinding> NoRoomNotes(ModFolder mod)
+    {
+        static QuestDeclaration? Paid(CardEffects effects) =>
+            effects.Actions.OfType<CardAction.PayReward>().FirstOrDefault(a => a.Quest.Reward?.Item is not null)?.Quest;
+        static RecordFinding Note(string where, QuestDeclaration quest) => new(ModFolders.ManifestName, where,
+            $"pays the reward of the quest \"{quest.Id}\", which has an item, but says nothing for a party with no room: nothing is paid then, and the card "
+            + "goes on as if it had been. Make a page for it: \"If the party has no room\", under the effect (\"ifNoRoom\")");
+        foreach (var card in mod.Cards)
+        {
+            foreach (var page in card.Pages.Where(p => p.IfNoRoom is null))
+            {
+                var where = $"card {card.Number}, page \"{page.Id}\"";
+                // what the page gives is given when a choice is made, and the choice's own way serves then
+                if (Paid(page.Effects) is { } quest && (page.Options.Count == 0 || page.Options.Any(o => o.IfNoRoom is null)))
+                {
+                    yield return Note(where, quest);
+                }
+                foreach (var (option, i) in page.Options.Select((o, i) => (o, i)))
+                {
+                    if (option.IfNoRoom is null && Paid(option.Effects) is { } paid)
+                    {
+                        yield return Note($"{where}, choice {i + 1}", paid);
+                    }
+                }
             }
         }
     }
@@ -365,6 +533,11 @@ internal static class ModCardCheck
     private static IEnumerable<(string Where, DataBattle Battle, BattleResults Results)> Battles(ModFolder mod) =>
         mod.Cards.SelectMany(card => card.Pages.Where(p => p.Battle is not null)
             .Select(p => ($"card {card.Number}, page \"{p.Id}\"", p.Battle!, p.Results!)));
+
+    /// <summary>Every dungeon page of the mod's cards, with where it is.</summary>
+    private static IEnumerable<(string Where, DataDungeon Dungeon, BattleResults Results)> Dungeons(ModFolder mod) =>
+        mod.Cards.SelectMany(card => card.Pages.Where(p => p.Dungeon is not null)
+            .Select(p => ($"card {card.Number}, page \"{p.Id}\"", p.Dungeon!, p.Results!)));
 
     /// <summary>
     /// The English template of the mod's text keys (Copy keys): one Fluent message per page text and option line, its value the mod's
@@ -450,12 +623,28 @@ internal static class ModCardCheck
                 yield return (line.Key + "-hint", where + ", hint", hint);
             }
         }
+        foreach (var place in mod.Places)
+        {
+            yield return (ModTextKeys.PlaceName(place), $"place \"{place.Key}\", name", place.Name);
+        }
         foreach (var quest in mod.Quests)
         {
             yield return (ModTextKeys.QuestTitle(mod.Source.Id, quest.Id), $"quest \"{quest.Id}\", title", quest.Title);
+            if (quest.Giver?.Name is { } giver)
+            {
+                yield return (ModTextKeys.QuestGiver(mod.Source.Id, quest.Id), $"quest \"{quest.Id}\", who gives it", giver);
+            }
             foreach (var entry in quest.Entries)
             {
                 yield return (ModTextKeys.QuestEntry(mod.Source.Id, quest.Id, entry.Name), $"quest \"{quest.Id}\", journal entry \"{entry.Name}\"", entry.Text);
+            }
+        }
+        // the words a city state puts before a menu's lines: one key for the menu's cards of the day and the night
+        foreach (var state in mod.CityStates)
+        {
+            foreach (var menu in state.Look.Menus.Where(m => m.Opening is not null).DistinctBy(m => m.OpeningKey))
+            {
+                yield return (menu.OpeningKey, $"city state \"{state.Id}\", the words before a menu's lines", CardTextForm.ToWritten(menu.Opening!));
             }
         }
         foreach (var card in mod.Cards)
@@ -515,18 +704,26 @@ internal static class ModCardCheck
                 yield return chance;
             }
         }
-        // an encounter's and a line's own "if" read the state too (rough spot S4 of the 1.3 tutorial: "not state.robbed" on an
+        // an encounter's, a map event's and a line's own "if" read the state too (rough spot S4 of the 1.3 tutorial: "not state.robbed" on an
         //   encounter was said to be read by no card)
-        foreach (var condition in mod.Encounters.Select(e => e.If).Concat(mod.Attachments.Select(a => a.If)).OfType<CardCondition>())
+        foreach (var condition in mod.Encounters.Select(e => e.If).Concat(mod.MapEvents.Select(e => e.If)).Concat(mod.Events.Select(e => e.If)).Concat(mod.Attachments.Select(a => a.If))
+            .Concat(mod.Places.Select(p => p.If)).OfType<CardCondition>())
         {
             foreach (var expression in condition.Tests.SelectMany(Of))
             {
                 yield return expression;
             }
         }
-        foreach (var (_, battle, _) in Battles(mod))
+        foreach (var (_, dungeon, _) in Dungeons(mod))
         {
-            foreach (var foe in battle.Foes)
+            if (dungeon.Leader?.Quality.Expression is { } quality)
+            {
+                yield return quality;
+            }
+        }
+        foreach (var foes in Battles(mod).Select(b => b.Battle.Foes).Concat(Dungeons(mod).Select(d => d.Dungeon.Foes)))
+        {
+            foreach (var foe in foes)
             {
                 foreach (var amount in new[] { foe.Count.Expression, foe.Quality.Expression }.OfType<CardExpression>())
                 {

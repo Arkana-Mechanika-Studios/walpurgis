@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
@@ -9,7 +10,7 @@ namespace Darklands.Workshop.Shell;
 
 /// <summary>
 /// A small panel over the shell's page (a title, some lines, buttons) on a dimmed backdrop: what "Pack to share…" says before it packs
-/// while texts are still placeholders, and after it packed (the zip's path and "Show in folder"). It is a layer of the shell, not a
+/// while texts are still placeholders, and after it packed (the zip's path and "Show in folder"), and "Save the changes?" when a mod is left. It is a layer of the shell, not a
 /// window, so it needs no screen of its own and the tests read it.
 /// </summary>
 // Not in the original: the Workshop's shell.
@@ -40,6 +41,8 @@ internal static class ShellDialog
                 Children = { new TextBlock { Text = title, FontSize = 18, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap }, body, row },
             },
         };
+        // Tab stays among the dialog's buttons: the page under it waits
+        KeyboardNavigation.SetTabNavigation(panel, KeyboardNavigationMode.Cycle);
         return new Grid { Background = B(Color.FromArgb(0xA0, 0, 0, 0)), Children = { panel } };
     }
 

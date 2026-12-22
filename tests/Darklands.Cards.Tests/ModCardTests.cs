@@ -369,7 +369,7 @@ public sealed class ModCardTests
     }
 
     [Fact]
-    public void ACardNameOfTheGamesMessageFilesOrOfAnotherModIsRefused()
+    public void ACardNameOfTheGamesMessageFilesIsRefusedAndTwoModsMayHaveTheSame()
     {
         var mod = ModWith("""{ "cards": [ { "number": 366, "name": "$Qzx00", "savesAs": 2, "pages": [ { "text": "x", "next": 2 } ] } ] }""");
         var lines = new List<string>();
@@ -379,8 +379,9 @@ public sealed class ModCardTests
         var first = ModWith("""{ "cards": [ { "number": 366, "name": "$Same00", "savesAs": 2, "pages": [ { "text": "x", "next": 2 } ] } ] }""", "first");
         var second = ModWith("""{ "cards": [ { "number": 367, "name": "$Same00", "savesAs": 2, "pages": [ { "text": "y", "next": 2 } ] } ] }""", "second");
         var two = LoadMods(first, second);
-        Assert.Equal(["first"], two.Played.Select(m => m.Source.Id));
-        Assert.Contains(two.Log, l => l.Contains("(second)") && l.Contains("already a card name"));
+        // each card's texts are found by a name of its own
+        Assert.Equal(["$Same00", "$Same00@second"], two.Texts.Select(t => t.Name));
+        Assert.Equal("$Same00@second", Assert.IsType<DataCard>(two.Cards.Find(367)).MessageName);
     }
 
     [Fact]

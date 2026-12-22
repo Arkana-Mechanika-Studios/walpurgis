@@ -23,7 +23,7 @@ used.
 | 6 | `aproch2` | 115, 277 | Before the city walls |
 | 7 | `castle1` | no card |  |
 | 8 | `xnw77` | 60 | Night watch |
-| 9 | `dockday` | 31 | Docks |
+| 9 | `dockday` | 31 | the docks by day |
 | 10 | `guard1` | 1, 67, 122 | Challenged by the watch |
 | 11 | `house3` | no card |  |
 | 12 | `knox` | no card |  |
@@ -48,10 +48,10 @@ used.
 | 31 | `xfire2` | 147, 148, 244 | Robber knights tower |
 | 32 | `xtower` | 147, 244 | Robber knights tower |
 | 33 | `robmen2` | 55, 258, 259, 282, 90, 146 and 3 more | Handbill thugs |
-| 34 | `xside` | 26, 124, 257 | Crafts quarter |
+| 34 | `xside` | 26, 124, 257 | the crafts quarter |
 | 35 | `xbowyer` | 85 | Bowyers guild |
-| 36 | `xarmor` | 23, 81 | Military crafts quarter |
-| 37 | `xdamonk` | 54 | Monastery |
+| 36 | `xarmor` | 23, 81 | the arms makers' quarter |
+| 37 | `xdamonk` | 54 | the city's monastery by day |
 | 38 | `deadrob` | 147, 148 | Robber knights tower |
 | 39 | `deadro2` | 149 | Robber knights audience |
 | 40 | `medici` | 69, 71 | Medici bank |
@@ -61,15 +61,15 @@ used.
 | 44 | `xnw` | 60 | Night watch |
 | 45 | `xwatch2` | 60 | Night watch |
 | 46 | `xchase` | 122, 60, 90, 141, 257 | Chased by the city guard |
-| 47 | `xgrove1` | 33, 60, 122 | Grove by day |
-| 48 | `xgrove27` | 34, 36 | Grove at night |
+| 47 | `xgrove1` | 33, 60, 122 | the city's grove by day |
+| 48 | `xgrove27` | 34, 36 | the city's grove by night |
 | 49 | `xnmain` | 8, 97 | the main street by night |
 | 50 | `arive` | 67 | Fugger bank |
 | 51 | `xlandho` | 90 | Arrival by boat |
 | 52 | `atax11` | 147 | Robber knights tower |
 | 53 | `virgin` | 157, 162 | Dragons maiden contest |
 | 54 | `britter` | 147 | Robber knights tower |
-| 55 | `xsid` | 9, 122, 257 | Side street |
+| 55 | `xsid` | 9, 122, 257 | the side street by day |
 | 56 | `din` | 149 | Robber knights audience |
 | 57 | `xvc1` | 147, 148, 149 | Robber knights tower |
 | 58 | `banker` | no card |  |
@@ -78,11 +78,11 @@ used.
 | 61 | `xhunt` | 65, 254, 168, 249, 258, 259 and 2 more | Wild hunt |
 | 62 | `gatex` | no card |  |
 | 63 | `hi-noon` | 256 | Crypt under the ruined church |
-| 64 | `xnmonk` | 56 | Monastery at night |
+| 64 | `xnmonk` | 56 | the city's monastery by night |
 | 65 | `wall` | 99, 252 | Climbing the wall past the guards |
 | 66 | `common` | 99, 244 | Climbing the wall past the guards |
-| 67 | `xkeep` | 242, 244 | Castle on the knoll |
-| 68 | `xdock` | 32, 90 | Docks at night |
+| 67 | `xkeep` | 242, 244 | a castle's gate |
+| 68 | `xdock` | 32, 90 | the docks by night |
 | 69 | `cloth308` | 37 | Clothmakers street |
 | 70 | `cloth307` | no card |  |
 | 71 | `baddalc` | 167 | Alchemists robber pavilion |
@@ -92,7 +92,7 @@ used.
 | 75 | `alcem2` | 89 | Alchemists shop |
 | 76 | `gravs2` | no card |  |
 | 77 | `xfit11` | 149 | Robber knights audience |
-| 78 | `xthanks` | 20, 21, 79, 71 | Business district |
+| 78 | `xthanks` | 20, 21, 79, 71 | the business district |
 | 79 | `xktempdk` | no card |  |
 | 80 | `xkntevil` | no card |  |
 | 81 | `xkntdemo` | 260 | Merchant caravan on the road |
@@ -106,7 +106,7 @@ used.
 | 89 | `xarch` | no card |  |
 | 90 | `xbudlght` | 254, 294, 317, 318 | Pagan altar on the hill |
 | 91 | `armr3` | no card |  |
-| 92 | `xdchurch` | 19, 256 | Church district |
+| 92 | `xdchurch` | 19, 256 | the church district |
 | 93 | `xdchrch2` | 256 | Crypt under the ruined church |
 | 94 | `xghost` | 144, 145 | Robber knight task offered |
 | 95 | `xpain` | 44, 196 | Locked council hall |
@@ -193,7 +193,7 @@ used.
 | 176 | `xaltar2` | 142, 313 | Cult altar on the hill |
 | 177 | `xbandits` | 303, 146, 147, 148, 151, 156 and 4 more | Captured after defeat |
 | 178 | `xhall` | 311, 315 | Tilting floor trap |
-| 179 | `xfortmon` | 245, 298, 246, 297 | Walled monastery approach |
+| 179 | `xfortmon` | 245, 298, 246, 297 | a country monastery's gate |
 | 180 | `xhallhrn` | 310 | Hall of horns |
 | 181 | `xgrv1` | 297, 298 | Templar graveyard |
 | 182 | `xgrv2` | 42, 297, 156, 298 | Village graveyard |
@@ -250,7 +250,7 @@ used.
 | 233 | `xms003` | 137 | Old womans lodging |
 | 234 | `xms004` | 61, 142 | Gargoyles attack |
 | 235 | `xms005` | 142 | Cult altar on the hill |
-| 236 | `xms006` | 27, 32, 69, 132, 141, 244 and 1 more | Fortress by day |
+| 236 | `xms006` | 27, 32, 69, 132, 141, 244 and 1 more | the city's fortress by day |
 | 237 | `xms007` | 157, 159, 161, 151, 154, 156 and 2 more | Dragons maiden contest |
 | 238 | `ms008` | 178 | Shell game swindler |
 | 239 | `xms009` | 61 | Gargoyles attack |
@@ -277,21 +277,21 @@ used.
 | 260 | `xms030` | 243, 147, 148, 244, 287 | Guest of the castle lord |
 | 261 | `xms031` | no card |  |
 | 262 | `xms032` | 246 | Abbots clerk |
-| 263 | `xms033` | 245 | Walled monastery approach |
+| 263 | `xms033` | 245 | a country monastery's gate |
 | 264 | `ms034` | no card |  |
 | 265 | `ms035` | 359 | Baphomets plagues |
 | 266 | `xms036` | 58 | Leaving by the gate |
-| 267 | `xms037` | 28 | Fortress at night |
+| 267 | `xms037` | 28 | the city's fortress by night |
 | 268 | `ms038` | no card |  |
 | 269 | `ms039` | 141 | Public execution |
 | 270 | `ms040` | no card |  |
 | 271 | `ms041` | 129 | Church sanctuary |
 | 272 | `ms042` | no card |  |
-| 273 | `xms043` | 10, 35, 76, 86 | Side street at night |
+| 273 | `xms043` | 10, 35, 76, 86 | the side street by night |
 | 274 | `xms044` | no card |  |
 | 275 | `xms045` | 244 | Night assault on the keep |
 | 276 | `xms046` | no card |  |
-| 277 | `xms047` | 43, 71 | Council hall |
+| 277 | `xms047` | 43, 71 | the town hall by day |
 | 278 | `xms048` | no card |  |
 | 279 | `xms049` | 286, 131, 257 | Prison cells rescue |
 | 280 | `xms050` | 14, 59, 99 | City walls by day |
@@ -304,9 +304,9 @@ used.
 | 287 | `xms057` | 290, 65, 146, 151, 155, 156 and 14 more | Hut of the blonde woman |
 | 288 | `xms058` | 131, 141, 261, 286, 347 | Priest visits the cell |
 | 289 | `xms059` | 132, 134, 165, 253, 258, 259 and 8 more | Prove your worth to the lord |
-| 290 | `xms060` | 49, 180, 139, 243, 245, 246 | University |
+| 290 | `xms060` | 49, 180, 139, 243, 245, 246 | the university |
 | 291 | `xms061` | no card |  |
-| 292 | `xms062` | 245 | Walled monastery approach |
+| 292 | `xms062` | 245 | a country monastery's gate |
 | 293 | `xms063` | 140, 147, 243 | Before the magistrate |
 | 294 | `xms064` | 352 | Lantern in the darkness |
 | 295 | `xms065` | 139, 180 | Village chapel |
@@ -316,7 +316,7 @@ used.
 | 299 | `xms069` | 139, 180 | Village chapel |
 | 300 | `xms070` | 356 | Famine horseman |
 | 301 | `xms071` | no card |  |
-| 302 | `xms072` | 245, 246 | Walled monastery approach |
+| 302 | `xms072` | 245, 246 | a country monastery's gate |
 | 303 | `xms073` | 346 | Burnt ship of lydwina |
 | 304 | `xms074` | 346 | Burnt ship of lydwina |
 | 305 | `xms075` | no card |  |
@@ -327,7 +327,7 @@ used.
 | 310 | `xms080` | 57, 288 | Library of saints |
 | 311 | `xms081` | 344 | Apocalypse castle gate |
 | 312 | `xms082` | 349 | Wormwood honey |
-| 313 | `xms083` | 245 | Walled monastery approach |
+| 313 | `xms083` | 245 | a country monastery's gate |
 | 314 | `xms084` | 351 | Apocalypse dragon |
 | 315 | `xms085` | 351 | Apocalypse dragon |
 | 316 | `xms086` | no card |  |

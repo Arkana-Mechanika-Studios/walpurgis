@@ -326,7 +326,7 @@ public static class RecordCatalogue
     // change what (a city does not move, the lairs stay the game's own) and that a moved place stands on land.
     private static RecordKind Places() => Kind<Location>("place", "Places", "DARKLAND.LOC",
         "All 414 places in full: a saved game never reads the file again, so a change reaches new games only.",
-        d => d.World.CreateLocations(), p => p.Index, p => p.Name,
+        d => d.World.CreateGameLocations(), p => p.Index, p => p.Name,
         [
             C<Location>("name", "Name", "20 letters", FieldEffect.Text, p => p.Name),
             C<Location>("icon", "Map icon", "an icon of the game's places", FieldEffect.NewGamesOnly, p => p.Icon, "how the map draws it; not a city's", WordAt(0x00)),

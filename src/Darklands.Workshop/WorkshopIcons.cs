@@ -53,6 +53,7 @@ internal static class WorkshopIcons
         ["person"] = Circle(12, 7, 4) + "M5 21v-2a7 7 0 0 1 14 0v2",
         ["shield"] = "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z",
         ["flask"] = "M10 2v7.5L4.3 19a2 2 0 0 0 1.7 3h12a2 2 0 0 0 1.7-3L14 9.5V2M8.5 2h7M7 16h10",
+        ["flag"] = "M6 21V4M6 4h12l-3 4 3 4H6",
         ["castle"] = "M4 21V8h3V5h3v3h4V5h3v3h3v13zM10 21v-5a2 2 0 0 1 4 0v5",
         ["pin"] = "M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z" + Circle(12, 10, 3),
         ["undo"] = "M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11",

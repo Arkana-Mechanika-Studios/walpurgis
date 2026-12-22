@@ -39,23 +39,28 @@ public sealed record CardPaging(IReadOnlyList<int[]> Pages, IReadOnlyList<bool> 
     {
         ArgumentNullException.ThrowIfNull(painter);
         ArgumentNullException.ThrowIfNull(block);
-        var text = Resolve(expanded, conditions);
-        var bottom = WindowFoot;
-        var prompt = painter.LineHeight + 1;
-        bool Fits(int[] page, bool first, bool last)
+        return Of(Resolve(expanded, conditions), (page, first, last) => Fits(painter, block, page, last ? options : [], first ? dropCap : null, !last));
+    }
+
+    /// <summary>
+    /// Whether <paramref name="page"/> ends above the foot of the card's text area when laid out at <paramref name="block"/>'s place, with
+    /// its option lines' states <paramref name="options"/>; <paramref name="roomForPrompt"/> keeps the "more" prompt's line free.
+    /// </summary>
+    public static bool Fits(TextPainter painter, Content.MessageBlock block, int[] page, IReadOnlyList<OptionState> options,
+        Func<byte, Content.Formats.Graphics.IndexedImage?>? dropCap, bool roomForPrompt)
+    {
+        ArgumentNullException.ThrowIfNull(painter);
+        ArgumentNullException.ThrowIfNull(block);
+        // measured in colour 15 on a blank canvas (a card's text colour may be 0), as the pack check measures
+        var scratch = new Canvas(new Darklands.Platform.Screen());
+        new CardTextLayout(painter).Draw(scratch, page, CardScreen.WindowX + block.X + 5, block.Y + 5, block.Width - 10, new CardTextLayout.Settings
         {
-            // measured in colour 15 on a blank canvas (a card's text colour may be 0), as the pack check measures
-            var scratch = new Canvas(new Darklands.Platform.Screen());
-            new CardTextLayout(painter).Draw(scratch, page, CardScreen.WindowX + block.X + 5, block.Y + 5, block.Width - 10, new CardTextLayout.Settings
-            {
-                Options = last ? options : [],
-                Color = 15,
-                OptionColor = 15,
-                DropCap = first ? dropCap : null,
-            });
-            return Foot(scratch) < bottom - (last ? 0 : prompt);
-        }
-        return Of(text, Fits);
+            Options = options,
+            Color = 15,
+            OptionColor = 15,
+            DropCap = dropCap,
+        });
+        return Foot(scratch) < WindowFoot - (roomForPrompt ? painter.LineHeight + 1 : 0);
     }
 
     /// <summary>The foot of the card's text area: a page ends above it.</summary>

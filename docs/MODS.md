@@ -84,7 +84,7 @@ With a mod open, the window shows:
   *New mod…*, *Open a mod…*, *Copy the cards' text keys* ([Translating a mod](#translating-a-mod)), *Show file names*,
   *Developer mode*, the game's cards, the guide, *Report a problem…* and the way back to the start page.
 * **The sidebar**: the mod's parts, each with what it holds. *Overview*; **Story**: *Cards*, *Quests and state*, *On the
-  road, at gates*; **New in this mod**: *Items*, *Saints*, *Enemy types*, *Potions* (the mod's [new items](#new-items),
+  road, at gates*, *City states*; **New in this mod**: *Places*, *Items*, *Saints*, *Enemy types*, *Potions* (the mod's [new places](#new-places), [new items](#new-items),
   [saints](#new-saints), [enemy types](#new-enemy-types) and [potions](#new-potions)); **Changes to the game**: one part per
   kind of record, with how many records the mod changes ("8 changed"); **Pictures and sounds**.
 * **The Overview**: what the mod holds (a click goes there), what is still to do before sharing it (its description and
@@ -100,13 +100,13 @@ With a mod open, the window shows:
   and after (for enemy types, with the types not listed that change too); *Apply* is one step of the undo history.
 * **The card editor** (*Story › Cards*, beta.2) in three columns. At the left, the mod's cards, each with how the party
   comes to it (a line at the city gate, met on the road, from another card, or "nothing leads here yet") and its first
-  words; *New card* adds one on the first free number from 366 up (none of the mod's, nor of the mods beside it), and
+  words; *New card* adds one on the mod's first free number from 366 up, and
   *Copy from the game's cards…* opens the game's cards to copy one's shape (below). In the middle, the card: its name, its
   picture (one of the game's by number, or one of the mod's pictures), the card saved games record in its place, said in a
   sentence ("In a saved game this card is recorded as card 12, the travel map, so a game saved here and loaded without
   the mod returns to the map where the party stood"), where the game shows it (its menu lines, encounters, the cards that
   lead to it), and its pages as a graph: a box per page and per way out of the card, a line per way a page or an option
-  leads, with its words on it ("option 2", "if so", "won", "packs full"). *Texts* shows all its words in order, *As written*
+  leads, with its words on it ("option 2", "if so", "won", "no room"). *Texts* shows all its words in order, *As written*
   the card as `mod.json` will hold it. At the right, the page clicked: its id, the page drawn as the game draws it (each
   `$`-word as an example, as `$PlaceName` as a town), its text with the `$`-words it uses explained and a button for each to
   put in, what happens when it shows, its options (each line, what it asks and does, where it leads, moved or taken out;
@@ -120,10 +120,11 @@ With a mod open, the window shows:
   standing, the mod's state, quests, a sound), each effect moved up or down and taken out; a test, a chance and a battle
   (its field, its groups of foes) are phrases too, and *a new value…* and *a new quest…* declare one on the spot. A
   condition written as a formula stays one. In the graph each way out is a dot on its page's box: drag it to another page,
-  to one of the boxes above the graph (back, the map, the six places, the mod's other cards, a game card by number) or to
+  to one of the boxes above the graph (back, the map, the places' menus, the mod's other cards, a game card by number) or to
   empty space for a new page there (a page dropped on a box is moved to the nearest free place); pages are added from the palette above the graph (dragged in or clicked), and boxes
   moved by dragging them (*Lay out again* forgets where): the places are kept in `workshop-layout.json` beside `mod.json`,
-  which the game never reads and *Pack to share…* leaves out. Options are dragged by their handle to reorder them. The card's
+  which the game never reads and *Pack to share…* leaves out. The same file remembers the ids of events, places, city states
+  and cards you took out of a saved mod: a player's saved game still knows them, so the Workshop gives them to nothing new. Options are dragged by their handle to reorder them. The card's
   *title* is a name for you only (the list and the graph show it; the game never reads it), and its menu lines and
   encounters are changed from the card itself (their own conditions as phrases too), each with its own *Try*. *Try from this page…* starts the game on the
   card at the page shown, at a city picked from the list, by day or night, as if the party came from a place or the map,
@@ -146,18 +147,21 @@ With a mod open, the window shows:
 The game moves from card to card: each card returns the number of the next one. The game's cards are numbered 0 to
 365 (`src/Darklands.Cards/CardTable.cs`); 12 is the travel map, 98 the end of the game.
 [modding/CARD-NUMBERS.md](modding/CARD-NUMBERS.md) lists every number with our name for it (the card editor's words, or the
-name of the card's script), what the six places' cards are, and whether a card may be led to, named as a `savesAs` or
+name of the card's script), what the places' cards are, and whether a card may be led to, named as a `savesAs` or
 overridden; it is written from the code, so it never differs from what the game accepts.
 
-* **New cards** take numbers from 366 up (to 32767).
+* **New cards** take numbers from 366 up (to 32767). The number is the mod's own: every mod may begin at 366, and two mods with a card
+  366 play together, each number in a mod naming its own card. Another mod's new card is named with its mod, `"other-mod:366"`
+  ([Where a page leads](#where-a-page-leads-next-otherwise)). While the game runs, a card whose number an earlier mod has too gets a free
+  one (the log says which); saved games and translations go by the mod and its own number.
 * A mod card with one of the game's numbers **overrides** that card, and only when it says so (`"overrides": true`);
   otherwise it is refused. The card under it stays available to the override (`"next": "original"`): the game's own card,
   or the card of a mod it [lays over](#two-mods-on-one-card-or-one-field).
 * The game's table itself is never changed: a registry holds it apart and looks a number up among the mods' cards first,
   then among the game's.
 * Two mods that override the same game card **conflict**: the later one is not played, unless it names the earlier in its
-  `loadAfter` or `requires`; then it lays its card over the earlier's ([below](#two-mods-on-one-card-or-one-field)). Two
-  mods can never add the same new card. (Until 1.3 the later mod won.)
+  `loadAfter` or `requires`; then it lays its card over the earlier's ([below](#two-mods-on-one-card-or-one-field)).
+  (Until 1.3 the later mod won.) A mod cannot replace another mod's new card.
 * 12 (the map), 98 (the end of the game) and negative numbers (battles, quitting) are not cards and cannot be added or
   overridden. A card may still lead to them.
 
@@ -215,7 +219,7 @@ Comments (`//`, `/* */`) and trailing commas are allowed. Since 1.3 a mod.json i
   `rules` and `world`. It must name every kind the mod holds, or the mod is not played: cards in `cards`; record changes in
   `records/`; pictures in `pictures/` or a card's picture of the mod; sound in `sound/` or a card's `music` or `sound`; text
   in `text/`; fonts in `fonts/` or `capitals/`; `interface/`. A kind named with nothing behind it is only a warning.
-  `rules` and `world` are not read yet: a mod that holds or names them is not played. A mod with `cards`, `records`, `rules`
+  `world` is for a mod with [new places](#new-places). `rules`, and files in a `world/` folder, are not read yet: a mod that holds them is not played. A mod with `cards`, `records`, `rules`
   or `world` is a *gameplay* mod: it marks the saves it plays in. The others are *cosmetic*.
 * `requires`: mods that must be played too, at the versions given; this mod is played after them. `loadAfter`: mods it is
   played after when they are played too (nothing is required). `conflicts`: mods it is never played with, at the versions
@@ -247,7 +251,7 @@ out by a mod that only changes records. `state` (optional) declares what the mod
 | `savesAs` | **new cards only, required**: the game's card a saved game names in this card's place (below; the numbers it may take: [modding/CARD-NUMBERS.md](modding/CARD-NUMBERS.md)) |
 | `name` | the card's text name, 1 to 12 characters without spaces (`"$Shrin00"`), not one of the game's; default `$Mod<number>` |
 | `title` | a name for the card in the Workshop only (its card editor shows it in the list and the graph); the game never reads it, so a mod plays the same with or without one; at most 80 characters |
-| `picture` | a card picture: one of the game's by its number ([modding/PICTURE-NUMBERS.md](modding/PICTURE-NUMBERS.md) lists them with the cards that show each, e.g. 4 is `aproch1`, the city gate's) or its name, or a picture of the mod's own, `"mod:<id>/pictures/<file>.png"` (below); default: none (an override takes the picture of the card it replaces) |
+| `picture` | a card picture: one of the game's by its number ([modding/PICTURE-NUMBERS.md](modding/PICTURE-NUMBERS.md) lists them with the cards that show each, e.g. 4 is `aproch1`, the city gate's) or its name, or a picture of the mod's own, `"mod:<id>/pictures/<file>.png"` (below); default: none, a page of pale paper under the words (an override takes the picture of the card it replaces) |
 | `pictureFallback` | with a picture of the mod's own: the game's picture (number or name) shown if the file cannot be used; default: none |
 | `smallPicture` | with a picture of the mod's own: a hand-made 320x200 version of it, `"mod:<id>/pictures/<file>.png"` (below) |
 | `lightText` | with a picture of the mod's own: `true` writes the card's text in white, for a dark picture; default `false` (black) |
@@ -317,7 +321,7 @@ a game shows its card again and its music starts again. The music works with or 
 
 ### Pages
 
-A card runs its pages one after another until one leads to another card. A page is one of seven kinds:
+A card runs its pages one after another until one leads to another card. A page is one of eight kinds:
 
 ```json
 { "id": "start", "text": "Some text.", "next": "more" }
@@ -327,6 +331,7 @@ A card runs its pages one after another until one leads to another card. A page 
 { "id": "light", "if": { "not": { "knows": "saint:22" } }, "next": "saint", "otherwise": "vigil" }
 { "id": "climb", "test": { "attribute": "Agility" }, "next": "top", "otherwise": "fall" }
 { "id": "fight", "battle": { "foes": [ { "enemy": "enemy:7", "count": 4 } ] }, "won": "won", "beaten": "beaten" }
+{ "id": "keep", "dungeon": { "kind": "castle", "foes": [ { "enemy": "enemy:7", "count": 3 } ] }, "won": "won", "beaten": "beaten" }
 ```
 
 * **Text**: shown over the picture; the player reads it and continues to `next`.
@@ -338,6 +343,7 @@ A card runs its pages one after another until one leads to another card. A page 
 * **test**: no text and no `do`; a skill or attribute test ([Skill tests](#skill-tests)): `next` when it passes, else
   `otherwise`.
 * **battle**: no text; a fight, then the page of its result ([Battles](#battles)).
+* **dungeon**: no text; a castle or a mine to go through, then the page of how the party came out ([Dungeons](#dungeons)).
 
 `id` names a page for `next` (default `page1`, `page2` ...). A text page may also set its place on the picture:
 `x`, `y` (pixels from the card window's corner, default 10, 10) and `width` (default 232).
@@ -345,6 +351,10 @@ A card runs its pages one after another until one leads to another card. A page 
 ### Options
 
 (The Workshop calls an option a *choice*, as the player sees it; in `mod.json` it stays `"options"`.)
+
+The game draws the options as its own cards show theirs: a little room (4 pixels) between the text and the first option and 2
+pixels between one option and the next. When that would push the last line past the foot of the card's window, the options
+stand close together. You write nothing for it.
 
 ```json
 { "text": "...drop a groschen into the bowl.", "if": { "groschen": 1 }, "do": { "groschen": -1 }, "next": "gift" }
@@ -372,7 +382,9 @@ A card runs its pages one after another until one leads to another card. A page 
 | `reputation`, `fame` | the party's standing at a place or its fame ([Standing and fame](#standing-and-fame)); one in a `do` object |
 | `set`, `clear` | a value of the mod's own state ([Mod state](#mod-state)); one in a `do` object |
 | `rejoin`, `dropAway` | after a battle, the members who left the field come back, or are lost ([Battles](#battles)); `true`, one in a `do` object |
-| `startQuest`, `journal`, `endQuest` | a quest of the mod starts, moves its journal on, or ends ([Quests](#quests)); one in a `do` object |
+| `startQuest`, `journal`, `endQuest`, `payReward` | a quest of the mod starts, moves its journal on, ends, or pays its reward ([Quests](#quests)); one in a `do` object |
+| `later`, `cancelLater` | a card of the mod comes by itself some days from now, or no longer comes ([Events on a date](#events-on-a-date)); one in a `do` object |
+| `cityState`, `endCityState` | a city or village changes for a time, or is as before again ([City states](#city-states)); one in a `do` object |
 
 A `do` object is done in this order: the money, the hours, then its one action. For more than one action, or
 another order, `do` may be a list of such objects (up to 20), done one after another, with one `sound` in all:
@@ -390,7 +402,8 @@ a sound may be at most 30 minutes long (the Workshop's check says so). The repla
 | value | |
 |---|---|
 | `"gift"` | the page of that id in this card |
-| `366`, `2`, `12` ... | that card (a new card, one of the game's, the map) |
+| `366`, `2`, `12` ... | that card (a new card of this mod, one of the game's, the map) |
+| `"other-mod:366"` | new card 366 of the mod `other-mod`; this mod is then played only with that one (name it in `requires`) |
 | `"original"` | the game's own card this card overrides, as if the mod were not there (overrides only) |
 | `"previous"` | the card shown before this one |
 
@@ -447,6 +460,62 @@ page of a new card (its `savesAs`).
 **In the Workshop.** An enemy type's page (its tab *In the mod's cards*) lists the battles of the open project's cards that fight it, each
 with its field, groups and results and a *Play card* button that starts the card at a city (a scenario, as for a try of
 the type).
+
+### Dungeons
+
+A dungeon page sends the party into a castle or a mine of several floors, built by the game's own builders with the foes, the
+leader, the treasure and the object you choose. When the party comes out, the card goes on at the page of the result.
+
+```json
+{ "id": "keep",
+  "dungeon": {
+    "kind": "castle", "size": "medium",
+    "foes": [ { "enemy": "enemy:7", "count": { "from": 2, "to": 4 }, "quality": 3 } ],
+    "leader": { "enemy": "enemy:12", "quality": 6 },
+    "loot": [ { "item": "item:58", "count": 2 } ],
+    "object": { "item": "wayside-shrine:pilgrim-badge", "in": "chest" }
+  },
+  "won": "won", "fled": "left", "beaten": "beaten", "surrendered": "surrendered" }
+```
+
+| key | |
+|---|---|
+| `kind` | `"castle"` (entered at its gate, its floors joined by stairs) or `"mine"` (entered at its mouth, its levels joined by ladders). Needed |
+| `size` | `"small"` (the default), `"medium"` or `"large"`: a castle of two or three, four, or five floors; a mine of one, seven or eight levels |
+| `foes` | one to six sorts, written as a [battle's](#battles) `foes`; `count` is how many stand together in one room, 1 to 8. Needed |
+| `guard` | how many of the builder's posts are held: `"few"` (a third), `"some"` (two thirds, the default) or `"many"` (all) |
+| `leader` | `{ "enemy": ..., "quality": ..., "waits": "deep" }`: one foe above the others (optional). `waits`: `"deep"` (the default), the farthest walk from the way in among the places where foes stand, on another floor than the way in if there is one; or `"anywhere"`, any of those places |
+| `loot` | up to twelve `{ "item": ..., "count": ... }`, spread over the chests; what finds no room there the leader carries (optional) |
+| `usualLoot` | `false`: the chests hold only what you put in them. `true` (the default): also what the game puts there, but never a relic |
+| `object` | `{ "item": ..., "in": "chest" }`: one thing to find, in the deepest chest (the default) or `"in": "leader"`, carried by him (optional) |
+| `newEachTime` | `true`: built anew at each visit. `false` (the default): what the party did stays done |
+| `example` | 0 to 9999: the same rooms in every game, those the Workshop shows under that number. Left out, each game has its own |
+| `won`, `beaten`, `fled`, `surrendered` | where it leads, as for a battle; without `fled` or `surrendered`, `beaten` |
+
+**When it is won.** With a leader, when he is beaten; with an object, when the party has it; with both, when both are done; with
+neither, when no foe is left. It counts over several visits: a party may beat the leader, rest, and come back for the
+object. A party that walks out before that comes to `fled`. A castle without anything of yours in its chests ends when its
+leader falls, as the game's own does; else the party may go on looking.
+
+**What stays done.** The dead stay dead, emptied chests empty, opened doors open, and foes met but not beaten wait where they
+stood. If you change the `dungeon` in a new version of the mod, it is built anew.
+
+**It can always be done.** Before anybody enters, the game checks that the way out, the leader and the object can be reached
+without finding a secret door, and unlocks the doors on the way to them. A dungeon that fails is thrown away and another
+built. If none can be built, the player reads that the way in is blocked, and the card goes on at `fled`.
+
+**Limits of the builders.** A floor shows two sorts of foe at most (the leader's floor, him and one sort), so a dungeon with
+six sorts spreads them over its floors. A small mine has no chests: its object must be the leader's, and so must its loot, three
+things at most. The game's other builders (the citadel, the tombs, the fortress) belong to its main story and are not
+offered. A dungeon drawn by hand is for a later version: `"kind": "drawn"` and the key `map` are kept for it.
+
+**Saving inside.** The player may save in a mod's dungeon, a castle too, whenever no fight is going on. (In the game's own
+castles saving stays as in the original.) Loaded with the mod, the party stands where it stood, and the card gets its result.
+Loaded without the mod, the party plays on in the same rooms and comes out at the card's `savesAs`; the mod's new enemies and
+items are the game's own they are built on ([Saved games](#saved-games-of-a-modded-game)).
+
+**In the Workshop.** The chip **Dungeon** of a card's storyboard adds the page; its form shows an example of the dungeon from above,
+and **Another example** builds the next ([the storyboard](workshop/05-storyboard.md#a-dungeon)).
 
 ### Items and saints
 
@@ -880,7 +949,7 @@ when it says no, the line is left out):
 | `quality` | `{ "has": "item:58", "quality": 30 }` | ... the best of them at least that quality |
 | `knows` | `{ "knows": "saint:22" }` | the member knows the saint (a game saint, or a mod's [new saint](#new-saints) by its id) |
 | `knowsFormula` | `{ "knowsFormula": "wayside-shrine:pilgrims-draught", "grade": 1 }` | the member knows the formula (a game formula `formula:N`, or a mod's [new potion](#new-potions) by its id with its `grade`) |
-| `state` | `{ "state": "blessed" }`, `{ "state": "blessed", "at": "city:7" }` | a flag of the mod's state is yes (here, or at a place: [Mod state](#mod-state)) |
+| `state` | `{ "state": "blessed" }`, `{ "state": "blessed", "at": "city:7" }` | a flag of the mod's state is yes, or a [city state](#city-states) of the mod is on (here, or at a place: [Mod state](#mod-state)) |
 | `not` | `{ "not": { "knows": "saint:22" } }` | the opposite of one test (`has`, `knows`, `knowsFormula` or `state`) |
 | `who` | `{ "has": "item:58", "who": "anyone" }` | whose: `"leader"` (default), `"anyone"` (one present member has them all), a member's number 1 to 5, `"best:<skill>"`, `"worst:<skill>"` or `"chosen"` |
 
@@ -932,13 +1001,15 @@ and the world through the game's own rules, and changes nothing: it draws no ran
 | `maxSkill(S)`, `minSkill(S)`, `avgSkill(S)`, `maxAttr(A)`, `minAttr(A)`, `avgAttr(A)` | the able members' highest, lowest and average (the game's party queries) |
 | `size`, `fame`, `money` | the members present, the party's fame, the purse in pfennigs |
 | `lore` | the game's lore rating of the party, 1 to 10, with which its own cards size their bands |
-| `hour`, `day`, `month`, `year`, `night`, `difficulty` | the time (`night`: yes or no), and the difficulty 0 (Basic) to 2 (Expert) |
+| `hour`, `day`, `month`, `year`, `night`, `difficulty` | the time (`night`: yes or no), and the difficulty 0 (Basic) to 2 (Expert). **`month` counts from 0**: 0 is January, 5 is June, 11 is December, so midsummer is `month == 5 and day == 24`. Only here: an [event's](#events-on-a-date) `"month"` is 1 to 12, as people count |
 | `reputation`, `reputation(city:3)` | the party's standing here (on the road: the nearest city) or at a place, -99 to 99 |
 | `standingBand`, `standingBand(city:3)` | the game's band of that standing: 0 (51 or more) to 5 (-75 or less) |
+| `at(city:12)`, `at(place:128)` | the party is at that city (`city:0` to `city:91`) or at that village or other place (`place:0` to `place:413`): yes or no. On the road, the nearest city counts, as for `$PlaceName`. On a menu line's `if` it makes the line show in that place only |
 | `inCity`, `citySize`, `festival`, `hasBuilding(Cathedral)` | the party is in a city (yes or no); its size as the game's city record holds it (the Workshop's Cities, Size), its festival is within 14 days, it has the building (`Fortress`, `Docks`, `Slums`, `Mint`, `TownHall`, `Barracks`, `University`, `Monastery`, `Cathedral`, `Pawnshop`); outside a city 0 or no |
 | `today` | the day, as a whole number that grows by 1 each day (for a date: `today - state.lastVisit >= 7`) |
 | `state.visits`, `state.blessed(city:7)` | a value of the mod's own state ([Mod state](#mod-state)) |
 | `quest.pilgrimage.active`, `.started`, `.done`, `.failed`, `.expired`; `quest.pilgrimage.daysLeft` | where a quest of the mod stands (yes or no), and the days left before its deadline ([Quests](#quests)) |
+| `quest.delivery.atDestination`, `quest.delivery.atGiver` | the party is in the place the quest leads to (or near the spot it leads to), or in the one where it was given: yes or no ([Quest details](#quest-details)) |
 | `min(a, b)`, `max(a, b)`, `clamp(low, high, v)`, `abs(v)` | the usual |
 
 A member `m` is `leader`, `chosen`, `member(1)` to `member(5)`, `best(Religion)` or `worst(Agility)`. In an expression
@@ -1054,7 +1125,7 @@ remember besides (which shrines were visited, how many) is the mod's own [state]
 
 | in `do` | example | |
 |---|---|---|
-| `startQuest` | `{ "startQuest": "pilgrimage", "expires": { "days": 40 }, "entry": "asked" }` | the quest starts now, at its journal entry `entry` (default: the first written), with a deadline `expires` (`"days"` 1 to 365 or `"hours"` 1 to 8760; none when left out) |
+| `startQuest` | `{ "startQuest": "pilgrimage", "expires": { "days": 40 }, "entry": "asked" }` | the quest starts now, at its journal entry `entry` (default: the first written), with a deadline `expires` (`"days"` 1 to 365 or `"hours"` 1 to 8760; when left out, the quest's own `expires`, if it has one) |
 | `journal` | `{ "journal": "pilgrimage", "entry": "one" }` | the journal moves on to that entry (while the quest is active, or has expired) |
 | `endQuest` | `{ "endQuest": "pilgrimage", "outcome": "done", "entry": "done" }` | an active quest ends as `"done"` or `"failed"`, its journal at `entry` if one is given |
 | `endQuest` ... `forget` | `{ "endQuest": "pilgrimage", "forget": true }` | the quest goes back to "not started", whatever its status, and nothing of it is kept: it may be started again |
@@ -1069,12 +1140,13 @@ days left before its deadline, rounded up, while it is active (0 otherwise).
 **The deadline.** A quest still active when its deadline comes is **expired** from that hour on: no card has to run, and
 nothing in the game's own clock is changed for it (the game reads the deadline when it reads the quest). An expired quest
 cannot be ended any more, but its journal may still move on, to say how it ended. A mod sees it the next time one of its
-cards runs, with `quest.pilgrimage.expired`, as the pilgrim does when the party comes back too late. A card that starts
-by itself when a deadline passes is not offered yet.
+cards runs, with `quest.pilgrimage.expired`, as the pilgrim does when the party comes back too late. A card can also start
+by itself when the deadline passes: the `deadline` of an [event](#events-on-a-date).
 
 **Where it is kept.** As the mod's state: in the saved game's companion file, under the mod's id (`"quests"`: each started
 quest's status, the hours it started and ends, and its journal entries by name), never in the `.SAV` or the game's own
-table of 300 events. The player follows it through the cards' pages and, with the Comfort interface, on the quest screen
+table of 300 events. What was drawn for a quest with [details](#quest-details) is kept there too, as numbers: its names, places
+and amounts, not their words. The player follows it through the cards' pages and, with the Comfort interface, on the quest screen
 (Alt-J, [QUESTS.md](QUESTS.md)): a started quest is listed with the game's own, its title followed by the mod's name, under
 Tasks while active (with the days left when it has a deadline) and under Done once over, its page showing the journal entry
 reached and the earlier ones paler; the title and entries are the mod's words, its translation's when the language played has
@@ -1085,12 +1157,110 @@ them. The Workshop shows it (below).
 * **Without the mod**, **a save without its companion file** and **a new game**: as for the [state](#mod-state). Without
   the companion file, no quest is started.
 
-**In the Workshop.** The sidebar's **Story › Quests and state** shows each quest with its title and journal entries, the
-cards that start, move and end it, and the check's notes (a quest no card starts, one no card ends, an entry no card
-reaches). Below, the games saved while trying the mod, each with its quests (status, start, deadline, days left, the
+**In the Workshop.** The sidebar's **Story › Quests and state** has a form for each quest: its title, who gives it, where it
+leads, its reward, its deadline and its journal, with an example of the quest screen's page under it
+([the guide's chapter 6](workshop/06-quests-state-ways-in.md)). Then the cards that start, move and end it, and the check's notes
+(a quest no card starts, one no card ends, an entry no card reaches, a reward no card pays). Below, the games saved while trying the mod, each with its quests (status, start, deadline, days left, the
 journal now and before) and values. **Try a quest** starts the game on one of the mod's cards with a quest where you
-choose (not started, active with so many days left, past its deadline, done or failed), its journal at an entry, and the
-mod's values set, as if earlier cards had set them.
+choose (not started, active with so many days left, past its deadline, done or failed), its journal at an entry, its
+destination drawn or chosen, and the mod's values set, as if earlier cards had set them.
+
+### Quest details
+
+A quest may also say **who gives it**, **where it leads**, **what it promises** and **how long the party has**. All four are
+optional, and a quest without them works as it always did:
+
+```json
+"quests": {
+  "delivery": {
+    "title": "A parcel for $deliveryDestination",
+    "giver": { "draw": "merchant" },
+    "destination": { "random": ["city"], "distance": "near" },
+    "reward": { "florins": [5, 10], "item": "item:58", "count": 1, "reputation": [1, 3] },
+    "expires": { "days": 30 },
+    "journal": {
+      "asked": "$deliveryGiver of $deliveryFrom asked us to take a parcel to $deliveryDestination.",
+      "done": "The parcel is delivered. We were paid $deliveryReward."
+    }
+  }
+}
+```
+
+| in the quest | |
+|---|---|
+| `giver` | `{ "name": "Brother Anselm" }`: a name of your own (at most 40 letters the game can show, no `$`). Or `{ "draw": "merchant" }`: a name the game draws from its own lists, one of `man`, `woman`, `merchant`, `merchantWoman`, `manFirstName`, `womanFirstName` |
+| `destination` | `{ "place": "city:12" }` or `"place:128"`: always that place. Or `{ "random": [ ... ], "distance": "near" }`: a place the game chooses among the kinds listed, of `city`, `village`, `castle`, `monastery`, `miningVillage`, and `ownPlace` (the mod's [new places](#new-places)); the distance is `near`, `medium`, `far` or `any` (when left out). Or an empty spot of the travel map: `{ "square": [152, 410] }` (column, row), or `{ "random": "spot", "distance": "near" }`, one the game chooses ([A spot on the map](#a-quest-to-a-spot-on-the-map)) |
+| `reward` | any of `florins` (1 to 1000), `item` (with a `count`), `fame` (a prize of size 1 to 5, as [`fame`](#standing-and-fame)) and `reputation` (1 to 50, in the place where the quest was given). `florins` and `reputation` are a number, or two to draw between. `"hidden": true` keeps the reward off the quest screen until it is paid |
+| `expires` | the deadline `startQuest` gives the quest when it names none: `{ "days": 30 }` or `{ "hours": 12 }` |
+
+**Drawn once.** What is left open (a drawn name, a random place, an amount between two) is drawn when the quest starts, with the
+game's own dice, and stays the same for that quest, also in a saved game and in another language. The place where the quest
+was given is remembered then too; on the road it is the nearest city. A quest forgotten and started again is drawn again.
+
+**How far.** Counted from where the quest starts, by the quickest way and without a stop, `near` is about 2 to 6 days of
+walking, `medium` 7 to 15 and `far` 15 to 30. Give the player more days than that, and twice as many if the party must come back.
+A random place is never the one the party is in, nor one that is destroyed, closed, or cannot be reached on foot. If there
+is no such place, the quest leads nowhere (the Workshop's form counts the places, for the start you choose).
+
+#### A quest to a spot on the map
+
+`"destination": { "random": "spot", "distance": "near" }` leads the party to an empty spot in the open country, another in each
+game; `{ "square": [152, 410] }` leads to the spot you picked. In the texts, `$deliveryDestination` then reads like "a spot in the
+forest, two days north of Ulm", in the player's language.
+
+* **Which spots.** Open land the party can walk to from where the quest starts: never water, a river, a bridge, a city or
+  another place, nor the ground so near a place that arriving there would come first. The check refuses a picked square that is not such land.
+* **When no spot is at the distance**, the game takes among those nearest to it. When the party cannot walk away from where it stands, it
+  takes a spot of the mainland. The spot is drawn once, with two throws of the game's dice, and kept in the companion file as
+  `{ "square": [x, y] }`; a picked spot takes no throw.
+* **Arriving.** `quest.delivery.atDestination` holds on the travel map within three squares of the spot (four rows are as
+  far as one column).
+* **Nothing is there by itself.** Put a card there with a [map event](#map-events) whose `at` is the quest:
+
+```json
+"mapEvents": [
+  { "id": "handover", "at": { "quest": "delivery" }, "within": 2, "card": 369, "mark": true }
+]
+```
+
+The check warns when a quest leads to a spot and no map event is there.
+
+**Its $-words.** The quest's id with an ending names each detail: `$deliveryGiver`, `$deliveryFrom` (where it was given),
+`$deliveryDestination`, `$deliveryReward` ("7 florins, a candle and a better name in Ulm": the
+item with its article, or its number and plural, its name begun small as in a sentence) and `$deliveryDays` (the days left). They work in the texts and
+options of the mod's cards, in its [lines on the game's menus](#attachments), and in the titles and journals of its quests; not
+in an option's Shift hint. A detail the quest does not have has no word: it shows as written, and the Check says so.
+Before the quest starts they say "someone", "a place", "a reward". **A page's own `do` runs after its text is shown**, so
+start the quest in the option before the page that names the giver, not on that page.
+
+**Where the party is.** `quest.delivery.atDestination` and `quest.delivery.atGiver` hold while the party is inside that
+place: a city, a village, a castle. On the road beside it they do not hold (`at(city:12)` counts the nearest city there); only a
+[spot on the map](#a-quest-to-a-spot-on-the-map) is reached on the road. A quest given
+on the road counts the nearest city as the giver's place. Both ask only about the place, so ask for
+`quest.delivery.active` as well.
+
+**Paying.** Nothing is paid by itself. A card pays the reward:
+
+| in `do` | example | |
+|---|---|---|
+| `payReward` | `{ "payReward": "delivery" }` | the party gets the whole reward of the quest, **once**, while it is active or done; nothing when it failed, expired or was paid already |
+
+```json
+{ "text": "Hand over the parcel.", "if": "quest.delivery.active and quest.delivery.atDestination",
+  "do": { "payReward": "delivery" }, "next": "thanks", "ifNoRoom": "full" }
+```
+
+The item goes to the leader, or to another member with room. When no one has room, nothing at all is paid and the card goes to
+`ifNoRoom`, as for a [`giveItem`](#items-and-saints); the reward can still be paid later. The other actions of the same `do` are
+done all the same, so the example ends the quest on its page `thanks` (`"do": { "endQuest": "delivery", "outcome": "done", "entry":
+"done" }`): a party without room keeps the quest and may come back. The better standing is sure: unlike `reputation` in a `do`, no
+chance is rolled for it.
+
+**On the quest screen** the quest's page says who gave it and where, where it leads, the days left and the reward. A quest done but
+not paid yet is listed under *Rewards waiting* (unless the reward is hidden); a paid one says what was paid.
+
+**A quest already running** when the mod gets details keeps going without them: its words stay "someone" and "a place", and it has
+nothing to pay. A program older than these keys does not play a mod that uses them: name the version in `engine`.
 
 ### Encounters
 
@@ -1142,6 +1312,342 @@ mod's id (`"encountersMet"`), and whether a game was saved in an encounter's car
 its share on each terrain, its days and its `if`, with the check's notes. **Try** starts the game on the encounter's card
 as if it had just been met on the map, at day or night as it asks, so the way back to the map can be tried too.
 
+### Map events
+
+A mod's card can **come up at a spot of the travel map**: the party walks near the spot, and the card opens. Where an
+[encounter](#encounters) is one of the things that may be met on a kind of land, a map event is at one place, and it is
+certain unless you give it a chance. A mod lists its map events at the top of `mod.json`, beside `cards`:
+
+```json
+"mapEvents": [
+  { "id": "hermit", "at": [152, 410], "within": 2, "card": 368, "when": "day", "repeat": "once", "if": "fame >= 50", "mark": true }
+]
+```
+
+| field | | |
+|---|---|---|
+| `id` | required | the event's own name, which a saved game remembers it by: a letter, then letters, digits, `-` and `_` (at most 32) |
+| `at` | required | the square of the travel map, `[column, row]`; the Workshop picks it on the map. Or `{ "quest": "delivery" }`: the spot that quest of the mod leads to; or `{ "place": "old-mill:mill" }`: a [new place](#new-places) of the mod, while it is there |
+| `card` | required | the mod's new card it starts (366 and up) |
+| `within` | 1 | how near the party must come, in squares, 0 (on the very square) to 10; four rows are as far as one column |
+| `when` | `"any"` | `"day"`, `"night"` or `"any"` |
+| `chance` | 100 | how likely it is, in 100, each time the party comes near; 100 is certain |
+| `repeat` | `"once"` | `"once"` in a game, or `{ "days": 30 }`: again after so many days (1 to 365) |
+| `if` | none | what must hold, as a page's [`if`](#conditions-if); no random numbers |
+| `mark` | `false` | `true`: the travel map shows a small red pennant there. Or a [picture of your own](#a-picture-of-your-own-on-the-map): `"mod:old-mill/pictures/smoke.png"` |
+
+A mod has at most 64.
+
+**When it comes up.** The map asks at each step the party takes, after the places (stepping onto a village still enters the
+village) and before the game's own dangers of that step. The first event in the list whose circle the party is in, at its
+hour, with its `if` holding, opens its card; another that is due as well comes at a later step. An event whose hour or `if` does
+not hold yet stays ready: the party may camp there until night. Once it came up, it does not come again before the party has left the
+circle, however soon its days are over, so the way back to the map never starts it twice. A `chance` is thrown once each time
+the party comes near; when it fails, the party must leave and come back for another throw. A certain event (100) throws no
+dice. Without a map event in the played mods, or with the party outside every circle, the game draws exactly as the original.
+
+**Which squares.** The mod check asks the game's own map, with your mod's moved [places](modding/RECORDS.md#places):
+an event the party could never come near is refused (far out at sea, an island without a city). It warns when the square itself is not open
+land (a river, a bridge, the ground of a city, the edge of a place, whose arrival comes first) and when it is on an island that the party
+reaches only by ship.
+
+**At a quest's spot.** With `"at": { "quest": "delivery" }` the event, and its mark, are there only while that quest is active, at the
+spot it [leads to](#a-quest-to-a-spot-on-the-map). When the quest is forgotten and started again, the event may come up again. The check
+refuses a quest that does not lead to a spot.
+
+**Back to the map** works as for an encounter: the nearest place is "here" while the cards run, and `"next": 12` puts the party back
+in the open country where it stood. The card should save as the map (`"savesAs": 12`); the mod check warns about any other.
+
+**The mark** stands while the event can come up (its `if` holds, it is not met, or its days are over), whatever the hour. It is
+drawn over the land and changes nothing of it; picture packs do not replace it yet.
+
+**Where it is kept.** Which events were met and when, and whether the party has left the spot since, in the saved game's companion file
+under the mod's id (`"mapEvents"`), by the event's `id`; nothing in the `.SAV`. Keep an event's `id` when you change the rest: under
+a new one it is a new event, and comes up again.
+
+**In the Workshop.** The card's settings, *Where the player finds it › + At a spot on the map*: the whole map to click on, with the
+circle drawn, and the rest as a sentence. Its **▶** starts the game on the map a few steps beside the spot, at the event's hour. **Story › On the road, at
+gates** lists the spots with the check's notes.
+
+### Events on a date
+
+A mod's card can **start by itself when its time comes**: on a day of the year, on a saint's day, around Easter, some days after a
+quest was started, when a quest's deadline passes, or some days after a choice in another card. A mod lists its events at the top
+of `mod.json`, beside `cards`:
+
+```json
+"events": [
+  { "id": "midsummer", "on": { "day": 24, "month": 6 }, "card": 368, "where": "city" },
+  { "id": "goodFriday", "on": { "easter": -2, "hour": 15 }, "card": 369, "if": "inCity" },
+  { "id": "tooLate", "deadline": "pilgrimage", "card": 370 },
+  { "id": "debt", "card": 371, "within": { "days": 30 } }
+]
+```
+
+| field | | |
+|---|---|---|
+| `id` | required | the event's own name, which a saved game remembers it by: a letter, then letters, digits, `-` and `_` (at most 32) |
+| `card` | required | the mod's new card it starts (366 and up) |
+| `on` | one of these, or none | the day: `{ "day": 24, "month": 6 }` (`month` 1 to 12), `{ "feast": "saint:22" }` (the day the game remembers that saint, a mod's change to it included) or `{ "easter": -2 }` (the days after Easter Sunday, -70 to 70: -2 is Good Friday, 39 Ascension Day). Each may have an `"hour"` (0 to 23; 6 when left out) and a `"year"` (1400 to 1600: only in that one; without it, every year) |
+| `after` | | `{ "quest": "delivery", "days": 5 }`: so many days (1 to 365) after that quest of the mod was started |
+| `deadline` | | `"pilgrimage"`: when that quest's deadline passes while it is still active |
+| *(none of the three)* | | the event waits for a card's `later` |
+| `where` | `"anywhere"` | where the party must be: `"road"` (the travel map), `"city"`, `"village"` (a [new](#new-places) village, mining village or town of a mod counts as one) or `"anywhere"` |
+| `within` | a week for a yearly day; else however late | how long it may still start when it could not on its day: `{ "days": 3 }` or `{ "hours": 12 }` |
+| `if` | none | what must hold, as a page's [`if`](#conditions-if); no random numbers. While it does not hold, the event waits |
+
+A mod has at most 64.
+
+**Some days after a choice.** A card asks for an event that has no `on`, `after` or `deadline` of its own:
+`{ "later": "debt", "in": { "days": 14 } }` (days 1 to 365, or hours). Asked again before it came, it is moved to the new day;
+`{ "cancelLater": "debt" }` calls it off. The event may be asked for as often as you like.
+
+**When it starts.** Never in the middle of something. The game asks before it shows a place's menu and each time that menu comes back,
+in a mod's [new place](#new-places) before the card the place opens with, on the travel map after each step and each rest, and during a stay at an inn or a camp: a stay of two weeks **ends on the day the
+event is due**, and the card starts. (The day that was cut short is not paid for, and gives none of its healing or practice.) In a
+shop, a battle, a dungeon or another card, the event waits until the party is back at a menu or on the map. When several are due, the
+one whose time came first starts first, then the others, one at a time.
+
+**Missed.** A yearly day the party spent at sea or underground still comes for a week, then not before next year; `within` changes
+that. A day that was already past when the mod was first played in this game does not come before next year. An event with a `year`,
+`after`, `deadline` or `later` waits as long as it takes, unless it has a `within`.
+
+**Back to where the party was.** `"next": "previous"` leads back to the menu the card came before, or to the map; a place with
+another menu for the night shows that one if night has fallen. When the event has several cards, `"previous"` in the second one
+leads to the first, as always: keep the way back on the card that started. Give the card `"savesAs": 12`, the map, unless the event is only for
+one kind of place.
+
+**After a quest** the event comes even if the quest has ended by then: add `"if": "quest.delivery.active"` for one that should not. A
+quest's deadline brings its event only if the quest is still active when the time is up; the quest is *expired* when the card shows.
+
+**The calendar.** The game's year always has 365 days, and February 28. Its weekdays are therefore not those of history. Easter is
+right by its date, in the calendar of the time (18 April in 1400).
+
+**Where it is kept.** In the saved game's companion file under the mod's id (`"events"`: when each was first known, last shown, and
+asked for), and which menu a card came before (`"interrupted"`); nothing in the `.SAV`. Without the mod nothing happens on those
+days. No event draws a random number; a game without such a mod asks nothing.
+
+**In the Workshop.** The card's settings, *Where the player finds it › + On a date*: a calendar to click the day on, the saints and the feasts
+round Easter by name. The effect *Later › Another card comes some days later…* makes an event and asks for it; a quest's form has *When
+it passes* beside the deadline. **▶** starts the game on the day, with the card due. The story map draws a clock on the arrow of a card
+that comes later.
+
+### City states
+
+A mod can **change a city or a village for a time**: a siege, a fair, a town making ready for war, or a state of your own, such as a
+plague. While it lasts, the game's own cards there may show it, the shops may charge more or be shut, the menus may lose lines and
+have another picture and other words, and a card of yours may meet the party on arriving. When it ends, or when the mod is taken
+out, the place is as it was. A mod describes its states at the top of `mod.json`, beside `cards`, and a card begins them:
+
+```json
+"cityStates": {
+  "besieged": {
+    "title": "Under siege",
+    "conditions": ["siege"],
+    "arrival": 367,
+    "prices": { "buy": 200 },
+    "closedShops": ["foreign-trader", "stable"],
+    "menus": [
+      { "at": "marketplace", "when": "day", "hide": ["foreignTraders"], "text": "The stalls of $PlaceName are nearly empty." },
+      { "at": "citySquare", "picture": "mod:my-mod/pictures/square.png" }
+    ]
+  }
+}
+```
+
+| field | | |
+|---|---|---|
+| the name | required | what the cards call it: a letter, then letters and digits (at most 32), not also a name in [`state`](#mod-state). At most 32 states |
+| `title` | the name | its name for people, in the Workshop; the player never sees it |
+| `conditions` | none | what the game's own cards should take the place to be (below) |
+| `arrival` | the game's | one of the mod's new cards (366 and up), shown when the party comes to the place from the travel map |
+| `prices` | the game's | in % of the game's: `buy`, what the party pays (50 to 300), and `sell`, what it is paid (50 to 150) |
+| `closedShops` | none | shops shut while it lasts: `blacksmith`, `swordsmith`, `armourer`, `bowyer`, `artificer`, `clothmaker`, `merchant`, `arms-outfitter`, `foreign-trader`, `pawnshop`, `stable`, `herbalist`, `physician`, `alchemist` |
+| `menus` | none | changes to the game's menus there (below) |
+
+**Beginning and ending.** An effect of a card begins a state; the same place may be named again to set a new end:
+
+```json
+{ "cityState": "besieged", "at": ["city:12", "city:40"], "for": { "days": 30 } }
+{ "endCityState": "besieged", "at": "everywhere" }
+```
+
+`at` is `"here"` (when left out; on the road, the nearest city), a city `"city:N"`, any place `"place:N"` (a village), a mod's
+[new place](#new-places) by its id (`"old-mill:mill"`), or a list of them; for `endCityState` also `"everywhere"`. `for` is a number of `days` (1 to 365) or `hours`; without it the state
+lasts until a card ends it. A condition asks for it by its name: `"if": "state.besieged"` (here), `"state.besieged(city:12)"`,
+or `{ "state": "besieged", "at": "city:12" }`.
+
+**Conditions.** They say what the game's own cards show, and only those that already react:
+
+| `conditions` | what the player sees |
+|---|---|
+| `siege` | the city is besieged: hardly a boat leaves the docks, the notices and the gossip speak of it, goods and lodging are dear, and the streets are closely watched |
+| `precautions` | the city prepares for war: the docks are patrolled, the notices and the gossip speak of it, goods are dearer, and the watch looks out. With `siege` too, the siege is what shows |
+| `alert` | the guards are on the alert, as after trouble in the city |
+| `ban` | the guards want the party, as if it were banished |
+| `fair` | the city square and the marketplace show their fair by day, with the player's chance to lose money at it, once a day |
+
+These are the game's own reactions, prices included; `prices` comes on top of them. The game's own story comes first: an uprising stays the game's, and a village its story has changed keeps that change and takes no
+state. The game's texts for war that nothing in it shows stay unseen; write your own with `text`. A village has no fair.
+
+**Prices.** `prices` counts for the goods of the shops there, not for a room at the inn. Whatever the numbers, a shop never pays more for
+a thing than it asks for the same thing at the same quality.
+
+**Menus.** Each entry changes one menu: `at` is one of the [ways in](#attachments), `when` is `"day"`, `"night"` or `"any"` (when left
+out). It needs at least one of:
+
+* `hide`: lines left out, by the names in the table. Lines are the game's own; a mod's [line](#attachments) stays, with its own `if`.
+* `text`: words in place of the game's before the lines; `$PlaceName` is the city's name. Printable ASCII.
+* `picture`: a picture of the game (as a [card's](#a-card)) or of the mod, with `pictureFallback`, `smallPicture` and `lightText` as
+  [for a card](#pictures-picture-of-the-mods-own). One picture has the same three wherever the mod shows it.
+
+Every menu keeps at least one line that leads away at no cost, and from any place the streets lead on to the gate or the wall. A state
+that names a line that stays is refused. (A line marked $ is a shop: `closedShops` shows it in grey instead of leaving it out.)
+
+| menu | lines that can be left out | lines that always stay, and why |
+|---|---|---|
+| `cityGate`, by day | `toll`, `talk`, `sneak`, `potion`, `saint`, `fight` | turn back: it is the way out of this menu |
+| `cityGate`, at night | `hail`, `talk`, `bribe`, `potion`, `saint` | turn back: it is the way out of this menu |
+| `citySquare`, by day | `notices`, `townHall`, `university`, `church`, `market`, `sideStreet` | the prison: a member of the party may be held there; the main street: it is the way out of this menu |
+| `citySquare`, at night | `notices`, `townHall`, `university`, `sideStreet` | the prison: a member of the party may be held there; the main street: it is the way out of this menu |
+| `mainStreet` | `square`, `fortress`, `market`, `church`, `crafts`, `inn`, `docks`, `grove` | a side street: it joins the main street and the side streets, and so the rest of the city to the gate; a city gate: it is the way out of the city |
+| `inn` | `news`, `meal`, `stay`, `stables` ($), `store`, `party`, `sideStreet` | take back things left here: it gives back what the party left here; the main street: it is the way out of this menu |
+| `church`, by day | `mass`, `confession`, `priest`, `alms`, `sanctuary`, `sideStreet` | the main street: it is the way out of this menu |
+| `church`, at night | `mass`, `altarBoy`, `sanctuary` | leave the church: it is the way out of this menu |
+| `villageSquare` | `headman`, `church`, `smithy` ($), `shelter`, `saint` | go on: it is the way out of this menu |
+| `marketplace`, by day | `merchants` ($), `foreignTraders` ($), `herbalist` ($), `fugger`, `medici`, `hanse`, `pawnshop` ($), `sideStreet` | the main street: it is the way out of this menu |
+| `marketplace`, at night | `sneak`, `bribe`, `potion`, `saint`, `fight`, `sideStreet` | the main street: it is the way out of this menu |
+| `sideStreet` | `square`, `fortress`, `market`, `church`, `crafts`, `docks`, `grove`, `otherPlaces` | the main street: it joins the main street and the side streets, and so the rest of the city to the gate; the city wall: it is the way out of the city |
+| `churchDistrict` | `cathedral`, `church`, `monastery`, `university`, `square`, `fortress`, `sideStreet` | the main street: it is the way out of this menu |
+| `businessDistrict` | `armsMakers`, `crafts`, `inn`, `physician` ($), `grove`, `slums`, `sideStreet`, `wall`, `gate` | the main street: it is the way out of this menu |
+| `militaryQuarter` | `armsOutfitter` ($), `blacksmith` ($), `swordsmith` ($), `armourer` ($), `bowyer` ($), `crafts`, `sideStreet` | the main street: it is the way out of this menu |
+| `craftsQuarter` | `physician` ($), `alchemist` ($), `artificer` ($), `clothmaker` ($), `armsMakers`, `sideStreet` | the main street: it is the way out of this menu |
+| `docks`, by day | `ships`, `sideStreet` | the main street: it is the way out of this menu |
+| `docks`, at night | `ships`, `swim`, `sideStreet` | the main street: it is the way out of this menu |
+| `slums` | `rest`, `rumours`, `shanty` | a side street: it is the way out of this menu |
+| `grove` | `hour`, `bell`, `night`, `sideStreet` | the main street: it is the way out of this menu |
+| `fortress`, by day | `audience`, `service`, `saint`, `sideStreet` | the main street: it is the way out of this menu |
+| `fortress`, at night | `sideStreet` | the main street: it is the way out of this menu |
+| `townHall` | `audience`, `service`, `saint`, `training`, `sideStreet` | ask about prisoners, visit them: a member of the party may be held there; the city square: it is the way out of this menu |
+| `university` | `saints`, `formulas`, `stone`, `materials`, `teacher`, `sideStreet` | the main street: it is the way out of this menu |
+| `cityMonastery`, by day | `prayers`, `tutors`, `library`, `healing`, `sanctuary` | leave: it is the way out of this menu |
+| `cityMonastery`, at night | `prayers`, `help`, `sanctuary` | go elsewhere: it is the way out of this menu |
+| `castle` | `gate`, `farmers`, `saint`, `wait` | leave: it is the way out of this menu |
+| `countryMonastery` | `gate`, `fields`, `saint` | leave: it is the way out of this menu |
+
+A line the game does not offer there anyway (a city without docks) stays absent. While the marketplace's merchants are left out or
+shut, an errand they pay for waits until they are back.
+
+**On arriving.** The `arrival` card takes the place of the game's own before the city or the village, for an arrival on foot (by boat the
+party lands at the docks, as always). It must lead on: give it a choice to the gate (2 by day, 3 at night) or a village's
+square (133). For a city that is a page asking the hour, `{ "id": "gate", "if": "night", "next": 3, "otherwise": 2 }`, which the
+Workshop makes for you (*Leads to*, **into the city**). Give it `"savesAs": 4`, the city's outskirts, or 133.
+
+**Two states at once** in one place add up: conditions, lines left out, shops shut. For a picture, words, an arrival card or prices, the
+state of the mod played last wins; within a mod, the one described last.
+
+**Where it is kept.** In the companion file under the mod's id, with when it ends; nothing in the `.SAV`. A game without such a mod asks
+nothing, and no state draws a random number.
+
+**Translating.** A menu's words have the key `mod:<mod>/city-<state>-<way in>-<n>`, *n* the entry's place in `menus` from 1;
+in the translation file that is `mod-<mod>-city-<state>-<way in>-<n>`, in small letters: `mod-walls-city-undersiege-marketplace-1`.
+
+**In the Workshop.** *Story › City states*: ready states to start from, boxes to tick, and the menu as the game draws it. Click a line to
+leave it out, drop a picture on it. *Try this menu* and *Try arriving there* start the game with the state on.
+
+### New places
+
+A mod can put **places of its own on the travel map**: a village, a castle, a cave, a hermitage, a ruin, or a town made of the
+mod's own cards. The party sees the place, walks onto it, and the mod's card opens. The game's 414 places stay as they are. A mod lists
+its places at the top of `mod.json`, by a key of its own:
+
+```json
+"places": {
+  "mill": { "name": "Old Mill", "kind": "village", "at": [152, 410], "card": 366 },
+  "burnt-mill": { "name": "Burnt Mill", "kind": "ruins", "at": [152, 410], "if": { "state": "burnt" } }
+}
+```
+
+| field | | |
+|---|---|---|
+| (the key) | required | a small letter, then small letters, digits and `-`. With the mod's id it is the place's **id**, `old-mill:mill`, which the story and saved games know it by: keep it |
+| `name` | required | what the player reads, at most 20 letters the game's fonts can show |
+| `kind` | required | what it is: `village`, `town`, `castle`, `monastery`, `miningVillage`, `ruins` (a ruined village), `ruinedCastle`, `hermitage`, `shrine`, `cave`, `tomb`, `spring`, `lake`, `altar` |
+| `at` | required | its square on the travel map, `[column, row]`; the Workshop picks it on the map |
+| `icon` | the kind's | another of the map's pictures of places, by its number (1 to 6, 8, 9, 13, 16 to 26: [the places' `icon`](modding/RECORDS.md#places)). The picture is the player's own game's; a mod holds only the number. Or a [picture of your own](#a-picture-of-your-own-on-the-map): `"mod:old-mill/pictures/mill.png"` |
+| `card` | a plain page | the mod's card (366 and up) shown on arrival. Without one, a page says the place's name and leads back to the map |
+| `notice` | 3 | from how many squares away its name shows on the travel map, 0 (never) to 20 |
+| `if` | none | what must hold for the place to be there, as a page's [`if`](#conditions-if); no random numbers |
+
+A mod has at most 64.
+
+**A town, not a city.** A `town` is houses on the map and your cards behind them: its streets, inn and shops are what you write. A whole new
+city, with the game's own shops and menus, cannot be added: the 92 cities stay. A `town` looks like walls and towers on the map (icon 22), the
+clearest of the game's icons for it. A `village` keeps the look of the game's own villages: only its roofs show above the land in front of it.
+
+**A place that comes and goes.** With an `if` the place is on the map only while the condition holds: discovered after a talk, gone
+when burnt. The game asks when the party comes onto the map and at each hour there. A place that is not there is not drawn and not entered. For
+a place that changes, make two on the same square, each with its `if`, as the mill above (which then needs
+`"if": { "not": { "state": "burnt" } }`). An `if` that reads the place the party is in takes the nearest city, as on the road.
+
+**Where it may stand.** On open land the party can walk to: not on water, a road's bridge, a city or another place, nor so near one of
+the game's places that arriving there would come first. The mod check refuses any other square. Two places of the mod too near each
+other are refused too, unless they share a square and each has an `if`. When two mods want the same ground, the later one is not
+played, and the message names both.
+
+**What the game does with it.** Nothing by itself: its own quests, errands, dangers and rumours never choose a mod's place, and with one on
+the map they go exactly as without it. A dark road is no safer beside it. Your story uses it:
+
+* a [condition](#conditions-if) written as text: `at(old-mill:mill)`;
+* a [value per place](#mod-state): `state.visits(old-mill:mill)`, and a place's own reputation, with `reputation` in a `do` there;
+* a [quest's destination](#quest-details): `{ "place": "old-mill:mill" }`, or drawn: `{ "random": ["ownPlace"] }` is any new place of
+  the mod, and `["village"]` counts the mod's villages with the game's. A place that is not there is not drawn. The quest's `$`-words then name it;
+* a [map event](#map-events) near it: `"at": { "place": "old-mill:mill" }`. Arriving on the place itself comes first;
+* an [event on a date](#events-on-a-date) that waits for the party to be there: `"if": "at(old-mill:mill)"`;
+* a [city state](#city-states) that begins there: `{ "cityState": "fair", "at": "old-mill:mill" }`. Its arrival card, prices, shut shops and
+  conditions count there as in a village. Its `menus` show only when a card of yours leads to that menu of the game: the place has none of its own.
+
+On its cards `$PlaceName` is its name. A card that leads to `12` puts the party back on the map, one row below the place; give the arrival card `"savesAs":
+12`. On the party information (F6), a mod's town has a dot like the game's towns, and its other places have none, like the game's villages.
+
+**In saved games.** A game already under way gets the places when the mod is ticked. The `.SAV` always holds the game's 414 places and
+nothing of the mod's: a party standing in a new place is saved as standing on the map at its square, so the game loads without the mod, and
+in the 1992 game, with the party safely in the open country there. The companion file keeps the rest (`"newPlaces"`), by the places' ids:
+that the party was there, the place's reputation, marks and values. With the mod back, all of it is back. A mod's new version may move
+or rename a place; one it took out is gone from the map, a quest that led there says so once, and its values are kept in case it comes back.
+
+**In the Workshop**: *New in this mod › Places*. Click the map to put the place there, choose its picture among the game's or give it one of your
+own, and press **Start a few steps beside it**.
+
+For a programmer: [which code sees them](PLACES.md).
+
+### A picture of your own on the map
+
+A [new place](#new-places) and the mark of a [map event](#map-events) may be drawn with a PNG picture of the mod's own:
+
+```json
+"places": { "mill": { "name": "Old Mill", "kind": "village", "at": [152, 410], "icon": "mod:old-mill/pictures/mill.png" } },
+"mapEvents": [ { "id": "hermit", "at": [160, 420], "card": 368, "mark": "mod:old-mill/pictures/smoke.png" } ]
+```
+
+* **Size.** One square of the map: **16 by 12 pixels** is the advised size, and a picture of that size or smaller is drawn pixel for pixel. A larger
+  one is made smaller to fit, its shape kept; 32x24 or 64x48 keep the shape of the square. A file larger than 512x512, or so
+  thin that nothing of it could be seen, is refused.
+* **Transparent background.** Where the picture is see-through, the land shows. One with no transparent pixel covers its square as a
+  block; the mod check says so.
+* **How to draw one.** Start with an empty 16x12 picture in any program that keeps transparency. Draw one plain shape that fills most of it: a tower, a
+  gate, two roofs. Stand it on the bottom edge, use strong colours (the land is green, and white in winter), and a dark line under or beside it.
+  Look at the preview in the Workshop: it is the real map. Draw it yourself; do not copy the game's pictures into a mod.
+* **It is always whole.** The game draws its own places row by row, so the land in front covers the foot of them. Your picture is drawn on top of the
+  land. The party is drawn in front of it when it stands on its row or below, and behind it when above.
+* **Its colours.** The map has 256 colours, and some change with the season. Your picture takes the nearest of those that never change, so it
+  looks the same all year; no colour of the map changes for it.
+* **The large picture.** With *Mod pictures: Full* ([SETTINGS.md](SETTINGS.md)) a picture larger than 16x12 is also drawn over the small one from its
+  file, sharper in a large window. With a [picture pack](PACKS.md) whose map squares are bigger, yours grows with them.
+* **When it cannot be shown.** A file that is not there or cannot be used is said once in the log; the map then shows the game's icon of the place's kind, or the
+  red pennant. The mod is still played. The mod check calls it a mistake.
+* **Only a look.** The place is entered, seen and passed as one of its kind. The picture is not in saved games.
+
 ### Attachments
 
 A mod can **add a line to a game card's menu**: at the city gate, say, "...stop at the old pilgrim's shrine by the road."
@@ -1159,8 +1665,8 @@ leads to one of the mod's own cards, while the gate's own lines stay as they are
 | `at` | required | the way in, from the table below |
 | `card` | required | the mod's new card the line leads to (366 and up) |
 | `text` | required | the line's words: one line of printable ASCII, up to 120 characters; `$Names` are filled in as in a page's text |
-| `when` | `"any"` | `"day"` (the way in's day card), `"night"` (its night card) or `"any"` (both) |
-| `if` | none | the line is shown only while this holds, as a page's [`if`](#conditions-if); no random numbers. A line whose `if` does not hold is not shown at all |
+| `when` | `"any"` | `"day"`, `"night"` or `"any"` (both): the line is on the way in's day card, its night card or both; at a place with one card, it asks the hour |
+| `if` | none | the line is shown only while this holds, as a page's [`if`](#conditions-if); no random numbers. A line whose `if` does not hold is not shown at all. `"if": "at(city:12)"` shows it in one city only; without it the line shows in every city |
 | `hint` | "Success is assured." | what Shift over the line says |
 
 | way in | day card | night card |
@@ -1170,15 +1676,45 @@ leads to one of the mod's own cards, while the gate's own lines stay as they are
 | `mainStreet` | 6, the main street | 8, the main street at night |
 | `inn` | 29 (0x1D), the inn | 30 (0x1E), the inn at night |
 | `church` | 52 (0x34), the city's church | 53 (0x35), the church at night |
-| `villageSquare` | 133 (0x85), a village's square, by day and night | none |
+| `marketplace` | 21 (0x15), the market | 22 (0x16), the market shut and watched: the line stands among ways to sneak in |
+| `sideStreet` | 9, the side street | 10 (0x0A), the side street at night |
+| `churchDistrict` | 19 (0x13), by day and night | the same |
+| `businessDistrict` | 20 (0x14), by day and night | the same |
+| `militaryQuarter` | 23 (0x17), the arms makers' streets, by day and night | the same |
+| `craftsQuarter` | 26 (0x1A), the other crafts' streets, by day and night | the same |
+| `grove` | 33 (0x21), the city's grove | 34 (0x22), the grove at night |
+| `docks` * | 31 (0x1F), the docks (an hour passes each time the party comes back to the menu) | 32 (0x20), the docks at night |
+| `fortress` * | 27 (0x1B), the city's fortress | 28 (0x1C), the fortress at night |
+| `townHall` * | 43 (0x2B), the town hall | none: it is shut at night, and `"night"` is refused |
+| `university` * | 49 (0x31), by day and night | the same |
+| `cityMonastery` * | 54 (0x36), the monastery in a city | 56 (0x38), the monastery at night (the monks may turn the party away before the menu) |
+| `slums` * | 35 (0x23), by day and night | the same |
+| `villageSquare` | 133 (0x85), a village's square, by day and night | none: the line shows at every hour, and `"night"` is refused |
+| `castle` | 242 (0xF2), the gate of any castle on the map, by day and night | the same |
+| `countryMonastery` | 245 (0xF5), the gate of any monastery outside the cities, by day and night | the same |
 
-**How it is shown.** The line comes after the card's own lines, in their colour, and Shift and the mouse treat it as one of
-them. Several mods' lines go in the order the mods are played, at most 3 on one card; a fourth is left out, and the game's
-log and the mod check name it. When the lines run past the foot of the card's window (the main street at night is nearly
-full, and a translation makes any card longer), the card is shown in pages, as a long translation is: its text on the
-first page, the lines on the last. With no mod line shown, the card is drawn and played exactly as the original.
+\* Only some cities have one. The shops and guilds are no ways in: by day the game opens their trade at once, so their
+menus are hardly ever seen; use the quarter they are in. The text of a castle and of a country monastery changes as the
+talk goes on; the line shows at every stage.
 
-**Choosing it** moves on to the mod's card; no time passes and nothing is rolled (the mod's card passes its own hours).
+**How it is shown.** The line comes after the card's own lines, in their colour and as far apart as they are while there is room, and Shift and the mouse treat it as one of
+them. Several mods' lines go in the order the mods are played, and **every line whose `if` holds is shown**: there is no
+limit. When the lines run past the foot of the card's window (the main street at night is nearly full, and a translation
+makes any card longer), the card is shown in pages, as a long translation is: its text on the first page, the lines on the
+last. When the lines alone are more than a page holds, they are shown in pages of choices, each ending with a line
+"(more choices ...)" that turns to the next page, and from the last one back to the first. A few lines with good
+conditions are kinder to the player than many. With no mod line shown, the card is drawn and played exactly as the
+original.
+
+**Choosing it** moves on to the mod's card; no time passes and the line itself rolls nothing (the mod's card passes its own
+hours). The game's own rolls of the place stay, though, and some come after any choice, a mod's too:
+
+* **A city in unrest.** At `mainStreet`, `citySquare`, `churchDistrict`, `sideStreet` by day and `marketplace` by day, a
+  city whose politics are in a ferment may send the party to one of the game's own events instead of to the mod's card.
+  The line is there again when the party comes back.
+* **Thieves.** At `sideStreet` by night thieves may stop the party first; the mod's card follows them.
+
+So a story should not count on the way to a card being taken at the first try: let the card itself move the quest on.
 The way back is `"previous"` (or the way in's card number): the game's card runs again from its start, as after its own
 sub-cards (the inn's stables, the square's notices), so its entry happens again: the inn plays its music, the square's
 watch may stop the party, the main street may show a notice.
@@ -1189,7 +1725,8 @@ by day still asks its toll), so a line shown at night is best saved as the night
 saved as anything else.
 
 **Translating.** A line's words have the key `mod:<mod>/attach-<way in>-<card>` (a second line of the mod at the same way
-in to the same card adds `-2`), its hint the key with `-hint`, translated as the [mod's texts](#translating-a-mod) are.
+in to the same card adds `-2`), its hint the key with `-hint`, translated as the [mod's texts](#translating-a-mod) are: in the
+translation file `mod-wayside-shrine-attach-citygate-366`.
 
 **An override or an attachment.** An [override](#how-cards-are-found) replaces a game card for everyone who plays the
 mod; a line on a way in only adds a choice and leaves the card as it was, so it sits well beside other mods. A mod that
@@ -1209,8 +1746,8 @@ Every text of a mod's card has a key, made from the mod's id, the card's number 
 `mod-wayside-shrine-card-366-shrine` and `mod-wayside-shrine-card-366-shrine-option-2`. Keys follow the pages' ids, so
 moving pages about keeps them; give a page with text an id of letters, digits, `-` and `_` (an id with a space cannot be
 translated). The text written in `mod.json` stays the mod's own words. A [quest](#quests)'s title is
-`mod-<id>-quest-<quest>-title` and each journal entry `mod-<id>-quest-<quest>-journal-<entry>`; they show only in the
-Workshop for now.
+`mod-<id>-quest-<quest>-title`, each journal entry `mod-<id>-quest-<quest>-journal-<entry>` and a giver's name of your own
+`mod-<id>-quest-<quest>-giver`. The names the game draws, places and items follow the language played by themselves.
 
 A translation is a [Fluent](LOCALISATION.md) file with those keys, in the written form of a card text
 (`<br>` a line break), in either of two places:
@@ -1218,6 +1755,9 @@ A translation is a [Fluent](LOCALISATION.md) file with those keys, in the writte
 * the mod's own folder: `text/<language>/*.ftl` (`text/de/cards.ftl`), shipped with the mod;
 * a [language pack](LOCALISATION.md): any of its `.ftl` files. Where both translate a key, the language pack wins, so a
   translator can correct a mod.
+
+**Keys are written in small letters**, whatever the names in `mod.json` (`craftsQuarter` becomes `craftsquarter`): a key with a capital is
+never found. A mod with a `text/` folder also names it in its mod.json (`"kinds": ["cards", "text"]`), or the whole mod is not played.
 
 They are read for the language pack in use; without one the mod's own words show. A page's translation keeps the mod's
 option lines and `$Names` (the same check as for the game's own card texts); one that does not, or that uses a letter
@@ -1243,15 +1783,15 @@ the game starts without it:
 * a `music` that is not a text, names a file outside the mod's folder, or is not `.ogg`, `.wav` or `.mid` (a file that is simply
   not there only gives a line and the game's own music: the sound is not part of the mod's rules);
 * two cards of the mod with the same `name` (compared without regard to case);
-* a card `name` that is one of the game's message files (also the game's spare texts that no card uses) or another mod's
-  card name;
-* a link to a card number that no card of the game and no played mod defines (a mod that leads to another mod's card is
+* a card `name` that is one of the game's message files (also the game's spare texts that no card uses);
+* a link to a card number that no card of the game and no played mod defines, or that several other mods have and the mod does not say
+  whose it means (`"other-mod:366"`) (a mod that leads to another mod's card is
   played only with that mod, and only when that mod is played);
 * a mistake in its `records` files (an unknown file or field, a value out of range, a record the game does not have:
   [modding/RECORDS.md](modding/RECORDS.md#changing-records-with-a-mod));
 * no cards and no record changes: nothing to play;
 * a spec-1 `mod.json` without its required fields, an id that is not the folder's name, a kind it holds but does not name,
-  a kind not read yet (`rules`, `world`), a `mod.json` larger than 4 MB, a mod larger than 2 GB;
+  a kind not read yet (`rules`; of `world` only the [new places](#new-places) are), a `mod.json` larger than 4 MB, a mod larger than 2 GB;
 * the order: a program outside its `engine`, a mod it `requires` not played or not at a version it accepts, a conflict, a
   cycle, the same mod named twice ([The order of mods](#the-order-of-mods));
 * a card or a record field another mod changes before it, when it does not name that mod
@@ -1284,7 +1824,7 @@ The game's cards and records are the bottom layer; each mod lays over the ones p
   value is laid over the earlier's, and a line says so.
 * An override's `"next": "original"` goes to the card under it: the earlier mod's card when it lays over one, else the
   game's.
-* Two mods can never add the same new card, whatever they say.
+* New cards never conflict: each mod's numbers are its own.
 * Different fields of the same record from two mods both apply.
 
 With one mod nothing of this changes anything.
@@ -1522,9 +2062,9 @@ A saved game stays in the original format, so the original game (and this progra
 * No card number above 365 goes into a `.SAV`. Where the game stands on a new card (or remembers one), the `.SAV` holds
   the card's `savesAs` instead (any other number above 365, which a played mod cannot reach, as the map, 12).
 * Beside it, `DKSAVE<n>.MODS.JSON` (the companion file) records the mods loaded when it was saved, every mod the game was
-  ever played with (each with its version and, since 1.3, its *content hash*: a checksum of its files), the real card
-  numbers, the kinds of record each mod changes (`"records"`), and each mod's own state
-  (`"state"`: its values that are not at their defaults and its started [quests](#quests), under the mod's id; [Mod state](#mod-state)). It carries the SHA-256 of its `.SAV`: if the `.SAV` was replaced since
+  ever played with (each with its version and, since 1.3, its *content hash*: a checksum of its files), the real cards (a mod's new card as `"wayside-shrine:366"`), the kinds of record each mod changes (`"records"`), and each mod's own state
+  (`"state"`: its values that are not at their defaults and its started [quests](#quests), under the mod's id; [Mod state](#mod-state); and since 1.3 the [events](#events-on-a-date) shown or asked for and the
+  [city states](#city-states) that are on, with their ends). It carries the SHA-256 of its `.SAV`: if the `.SAV` was replaced since
   (deleted and saved again by the original game), the file is ignored. Deleting a save in the load screen deletes it too.
 * Loaded **with** its mods, the game goes on where it was, on the mod's card.
 * Loaded with a mod at another version, or whose files changed since (another content hash), a message names it with
@@ -1557,8 +2097,15 @@ slot holds the save item's type and quality, as the game keeps it, and the compa
 Loaded with the mod, each new item is back in its place, with its own type and weight, and equipped again where it was; a
 place where the save item is no longer found is left as it is, with a line in the log. A new version of the mod that made
 an item another kind brings it back from the item it was saved as (the log says so). Loaded without the mod, the save items
-stay: the original game, and this program without the mod, see the iron spike. A game loaded without the mod and saved
-again keeps the save items for good (the companion file no longer lists them).
+stay: the original game, and this program without the mod, see the iron spike. A game loaded without the mod and saved again
+still remembers which of them were the mod's (`"count"`: how many of the stack), wherever a member, a store or the last
+battlefield holds them, and those come back with the mod. What was sold or used meanwhile is gone, and a spike the party
+bought itself stays a spike: when some of a mixed stack are given away, the mod's count as gone first. Saved by the original
+game, the save items stay for good.
+
+A mod's [dungeon](#dungeons) is in the `.BSV` file (the battle's) while the party is in it, in the original's format, with
+the game's enemies and items in the place of the mod's new ones. The companion file says which card sent the party there
+(`"dungeon"`) and keeps every dungeon the party has been in as it left it (`"dungeons"` in the mod's `"state"`).
 
 A mod's [new saint](#new-saints) is never in a `.SAV` either: when the game is saved, the played mods' saints are taken out of
 each character's known saints, and the companion file lists who knows which (`"saints"`: the character's record and the
@@ -1579,10 +2126,15 @@ the card's `savesAs` in the `.SAV`, and the companion file the mod's number (`"p
 with a line in the log. A game card that later changes the place's card (a village burnt down) wins: the companion file
 no longer lists it.
 
+A mod's [new place](#new-places) is never in a `.SAV`: a party standing in one is saved on the map at its square, and a character left
+there is in the nearest city. The companion file (`"newPlaces"`) keeps where they were and each place's own values, by the place's id, and the
+things left there: they are nowhere to be found while the game is played without the mod, and lie there again with it. The
+character is there again too, unless meanwhile taken along or left somewhere else.
+
 A mod's [new potion](#new-potions) is in a `.SAV` as its base, as a new item is as its stand-in. Its formulae are never in a
 `.SAV`: the companion file lists who knows which (`"formulae"`: the character's record, the potion's id and the grade), and
 a brew under way of a new potion is written as its base's formula of the same grade, the companion file noting it
-(`"brews"`). Loaded with the mod, each member knows the formulae again and the brew makes the new potion; loaded without
+(`"brews"`, also for a brew begun in a mod's new place, there with the place). Loaded with the mod, each member knows the formulae again and the brew makes the new potion; loaded without
 it, the member does not know them (later saves keep the list), and the brew ends as the base potion, with its chance and
 risk, a line in the log saying so.
 
@@ -1604,9 +2156,11 @@ whole `CardContext`: the party, the events, the battles, the screens. Such a car
 
 ## Not yet
 
-Data cards cannot yet fight a battle kept on the disk (the game's castles and mines, fought from the main loop), start a card at a date or when time passes (a quest's deadline is read when the quest is read; a card started by it may come later),
-be met on a river trip, in a street at night or in camp (only on the travel map: [encounters](#encounters)), add a line on the travel map or in camp (only on the six [ways in](#attachments)), show a mod's quests in the game itself (the Workshop shows them), or
-change the game's own events and place flags, add places (it changes the game's own, for new games: [modding/RECORDS.md](modding/RECORDS.md#places)), and add items only as [new items](#new-items) of a kind (a new item
+The game's own war, which would besiege cities by itself, is not something a mod switches on: bringing it back belongs to the
+[Restored](RESTORED.md) rules. A mod sets its own sieges, city by city, with [city states](#city-states).
+
+Data cards cannot yet send the party into a [dungeon](#dungeons) drawn by hand, or into the game's own castle of a place on the map, be met on a river trip, in a street at night or in camp (only on the travel map: [encounters](#encounters) and [map events](#map-events); a card can come [on a date](#events-on-a-date)), add a line on the travel map or in camp (only on the [ways in](#attachments)), or
+change the game's own events and place flags, add a whole city (it adds other [places](#new-places)), and add items only as [new items](#new-items) of a kind (a new item
 cannot be drawn by loot, nor named in an expression); expressions have no random numbers. A mod's own pictures are pictures of cards and
 [battle figures drawn over the game's animations](modding/FIGURES.md); animations with frames, steps or sizes of their own,
 and the party's figures, come later.

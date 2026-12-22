@@ -260,34 +260,16 @@ internal sealed partial class CardEditorView
     /// </summary>
     internal string? UseOwnPicture(string file)
     {
-        if (!string.Equals(Path.GetExtension(file), ".png", StringComparison.OrdinalIgnoreCase))
+        var (name, why) = CardEditor.OwnPictures.Bring(_project.Folder, _project.Id, file);
+        if (name is null)
         {
-            return _refused = $"{Path.GetFileName(file)}: only PNG pictures can be used.";
-        }
-        if (ModPictures.Check(file, out var why) is null)
-        {
-            _refused = $"{Path.GetFileName(file)}: {why}.";
+            _refused = why;
             RefreshAround();
             return _refused;
         }
-        var folder = Path.Combine(_project.Folder, "pictures");
-        Directory.CreateDirectory(folder);
-        var target = Path.Combine(folder, Path.GetFileName(file));
-        for (var n = 2; File.Exists(target) && !FileEquals(file, target); n++)
-        {
-            target = Path.Combine(folder, $"{Path.GetFileNameWithoutExtension(file)}-{n}.png");
-        }
-        if (!File.Exists(target))
-        {
-            File.Copy(file, target);
-        }
-        // a spec-1 mod.json names the kinds the mod holds: now pictures
-        RecordsPage.ModManifestKinds.Sync(_project.Folder);
         _pickingFallback = false;
-        return PickPicture(JsonValue.Create($"mod:{_project.Id}/pictures/{Path.GetFileName(target)}"));
+        return PickPicture(JsonValue.Create(name));
     }
-
-    private static bool FileEquals(string a, string b) => new FileInfo(a).Length == new FileInfo(b).Length && File.ReadAllBytes(a).AsSpan().SequenceEqual(File.ReadAllBytes(b));
 
     // "If the picture is missing, show: [thumbnail]" with a button to change it
     private Control FallbackLine(ModCard card)
@@ -419,7 +401,7 @@ internal sealed partial class CardEditorView
     }
 
     // a thumbnail with its name under it, to click; the one in use framed
-    private static Control PictureChip(Control? face, string label, string tip, bool current, Action pick, string? usedBy = null, string? usedByTip = null)
+    internal static Control PictureChip(Control? face, string label, string tip, bool current, Action pick, string? usedBy = null, string? usedByTip = null)
     {
         var inside = new StackPanel { Spacing = 3, Width = 132 };
         inside.Children.Add(new Border

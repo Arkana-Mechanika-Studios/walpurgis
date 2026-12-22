@@ -111,7 +111,7 @@ public sealed partial class ModdingTablesTests
         sb.AppendLine("## The cards a mod names most");
         sb.AppendLine();
         sb.AppendLine("The card editor offers these in its lists (*Saved games record it as*, *Out of the card*) and as boxes above the");
-        sb.AppendLine("graph a way out is dropped on. The six places are the ways in, where a mod's line may be added to the game's menu");
+        sb.AppendLine("graph a way out is dropped on. The places are the ways in, where a mod's line may be added to the game's menu");
         sb.AppendLine("(`\"at\"` of an attachment).");
         sb.AppendLine();
         sb.AppendLine("| Card | Our name | What it is | Lead to | savesAs |");
@@ -122,7 +122,7 @@ public sealed partial class ModdingTablesTests
         {
             var place = CardWords.WayWords(way.Name);
             var at = $"a way in (`\"at\": \"{way.Name}\"`)";
-            sb.AppendLine($"| {N(way.DayCard)} | {CardWords.GameCard(way.DayCard)} | the game's menu of {place}{(way.NightCard is null ? ", by day and by night" : " by day")}; {at} | {LeadsTo(way.DayCard)} | {SavesAs(way.DayCard)}: a card reached from its menu{(way.NightCard is null ? "" : " by day")} |");
+            sb.AppendLine($"| {N(way.DayCard)} | {CardWords.GameCard(way.DayCard)} | the game's menu of {place}{(way.NightCard is not null || way.Hours == WayHours.DayOnly ? " by day" : ", by day and by night")}; {at} | {LeadsTo(way.DayCard)} | {SavesAs(way.DayCard)}: a card reached from its menu{(way.NightCard is null ? "" : " by day")} |");
             if (way.NightCard is { } night)
             {
                 sb.AppendLine($"| {N(night)} | {CardWords.GameCard(night)} | the game's menu of {place} by night; {at} | {LeadsTo(night)} | {SavesAs(night)}: a card reached from its menu by night |");

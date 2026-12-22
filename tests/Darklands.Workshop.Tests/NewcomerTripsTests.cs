@@ -302,6 +302,12 @@ public sealed class NewcomerTripsTests
         story["encounters"] = new JsonArray(new JsonObject { ["card"] = 366, ["terrain"] = new JsonArray("road"), ["when"] = "day", ["weight"] = 1 });
         Assert.Null(StoryWays.SavesAsFollowing(story, 366, 12));
         Assert.Null(StoryWays.SavesAsFollowing(new JsonObject { ["attachments"] = story["attachments"]!.DeepClone() }, 366, 40));
+        // the card a city state shows on arriving: a game saved in it wakes before the city, not at the map's edge
+        story = new JsonObject { ["cityStates"] = new JsonObject { ["siege"] = new JsonObject { ["arrival"] = 366 } } };
+        Assert.Equal(4, StoryWays.SavesAsFollowing(story, 366, 12));
+        Assert.Null(StoryWays.SavesAsFollowing(story, 366, 4));
+        Assert.Null(StoryWays.SavesAsFollowing(story, 366, 40));
+        Assert.Contains("before a city", StoryWays.SavesFollowWords(story, 366, 4), StringComparison.Ordinal);
     }
 
     [Fact]

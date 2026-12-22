@@ -32,6 +32,7 @@ internal sealed partial class RecordsView
             NewThing.Items => (project.AddedItems.Count, key, project.AddedItems.Count == 1 ? "item" : "items"),
             NewThing.Saints => (project.AddedSaints.Count, key, project.AddedSaints.Count == 1 ? "saint" : "saints"),
             NewThing.EnemyTypes => (project.AddedEnemies.Count, key, project.AddedEnemies.Count == 1 ? "enemy type" : "enemy types"),
+            NewThing.Places => (project.AddedPlaces.Count, key, project.AddedPlaces.Count == 1 ? "place" : "places"),
             _ => (project.AddedPotions.Count, key, project.AddedPotions.Count == 1 ? "potion" : "potions"),
         };
     }

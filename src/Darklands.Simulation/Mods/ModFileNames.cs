@@ -22,6 +22,9 @@ public static class ModFileNames
     /// <summary>What every name of a mod's file starts with.</summary>
     public const string Prefix = "mod:";
 
+    /// <summary>What a mod's card without a picture gives the screen as its picture: a page of pale paper, on which the card's black words can be read.</summary>
+    public const string NoPicture = Prefix;
+
     /// <summary>The picture files a card may name.</summary>
     public static readonly IReadOnlyList<string> PictureExtensions = [".png"];
 

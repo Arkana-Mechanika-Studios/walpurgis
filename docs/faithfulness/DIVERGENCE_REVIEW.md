@@ -19,7 +19,7 @@ id); this file is generated from it. Nothing here changes behaviour.
 
 ## Summary
 
-- Part A (not-modelled, deliberate-fix, other in core logic): 60 entries; recommendations: document: 2, justify: 42, keep: 16.
+- Part A (not-modelled, deliberate-fix, other in core logic): 61 entries; recommendations: document: 2, justify: 42, keep: 17.
 - Part B (undefined-memory in core logic): 163 entries; determinism: deterministic: 1, n/a: 83, no: 62, partly: 12, yes: 5.
 - Entries without a recommendation yet: 0.
 
@@ -237,19 +237,19 @@ Each is a core-logic divergence where the C# does something the original does no
 
 #### deliberate-fix (9)
 
-- **D-2a45ce** `deliberate-fix` - `src/Darklands.Core/Items/ItemStores.cs:82` `ItemStores.CanPut`  
+- **D-2a45ce** `deliberate-fix` - `src/Darklands.Core/Items/ItemStores.cs:126` `ItemStores.CanPut`  
   original: `R035+0x1350` (1462:1350, matched)  
   divergence: with OriginalBehaviour.FixCacheStoreLimit (or FixInnCacheRewrite) the original's Put never refuses; here a Put that would need a 63rd live store or a 128th entry of a store is refused when it is made (stash-screen-keys, R035 keys 0x1950/0x1970), the item staying in the member's pack, so that closing the screen cannot lose items.  
   recommendation: **justify** (checked against the original) - Data safety, switchable (OriginalBehaviour.FixCacheStoreLimit): the original's Put never refuses, but the compact layout holds 62 stores and 127 entries a store; Put is refused when it is made so that closing the screen cannot lose items.
-- **D-fefefc** `deliberate-fix` - `src/Darklands.Core/Items/ItemStores.cs:99` `ItemStores.CanPut`  
+- **D-fefefc** `deliberate-fix` - `src/Darklands.Core/Items/ItemStores.cs:143` `ItemStores.CanPut`  
   original: `R035+0x1350` (1462:1350, matched)  
   divergence: data safety (FixCacheStoreLimit): a new entry or store that no layout of the live stores can hold within 16-bit offsets and a file of at most 0xFFFF bytes is refused too (the file is then only ever written in place, see CloseCompact), the item staying in the pack.  
   recommendation: **justify** (checked against the original) - Data safety, switchable (OriginalBehaviour.FixCacheStoreLimit): a new entry or store that no layout of the live stores can hold within 16-bit offsets and a file of at most 0xFFFF bytes (stash-store R035+0x1468 computes the next store position in 16 bits) is refused at Put; the item stays in the pack. Test: CacheStoreLimitTests (a file just under and one over 64 KiB).
-- **D-856386** `deliberate-fix` - `src/Darklands.Core/Items/ItemStores.cs:169` `ItemStores.CloseCompact`  
+- **D-856386** `deliberate-fix` - `src/Darklands.Core/Items/ItemStores.cs:213` `ItemStores.CloseCompact`  
   original: `R035+0x04BC` (1462:04BC, matched), `R035+0x1468` (1462:1468, matched)  
   divergence: with OriginalBehaviour.FixInnCacheRewrite or FixCacheStoreLimit (data safety, switchable; on in the player's game) the append and the rewrite of a known store (stash-store R035+0x1468) are not made: the stores the places refer to are read by their offsets and the file is laid out compactly, the way the original's own stash-store reads and rewrites it without loss: byte 0 = 124, byte 1 the store count, the offsets from 2 (store h at 2h), store 1 at 126, the stores packed in handle order and nothing after the last. At most 62 stores, 127 entries a store; stores no place refers to are dropped and the places' handles (Location +0x18) renumbered. The original lays out a 198-byte table, whose rewrite loses stores (cbw R035+0x1615), and has no limit (the append at R035+0x1532). Put is refused beyond the limits (CanPut). A file the original itself wrote can already hold more than 62 live stores or a store of more than 127 entries: closing in it never fails and loses nothing; the stores are laid out in a table large enough for them (the original's 198-byte one, or byte 0 = half the table with 2 bytes a store), a file beyond what the original's own rewrite handles, as its own files are. A file whose stores cannot be laid out within 16-bit offsets and 0xFFFF bytes at all is never laid out again, see WriteInPlace. A place's handle that names no store (not -1, past the file's count) has nothing to drop: only the handle is reset to -1, which reads an empty store just as the invalid one does.  
   recommendation: **justify** (checked against the original) - Data safety, switchable (OriginalBehaviour.FixCacheStoreLimit and FixInnCacheRewrite, on in the player's game; the testers and the lockstep oracle stay faithful): the original's rewrite of a known store loses or garbles the other stores of the file (it finds store 1 by the signed low byte of its offset), and its append has no limit (the 99th store's offset lands over store 1); fixed, the file is laid out compactly (byte 0 = 124, a 126-byte table, at most 62 stores, 127 entries a store, unreferenced stores dropped and the places' handles renumbered) and the original reads, appends and rewrites it with no loss (emulated runs compact60-*, kept in the tests).
-- **D-02cb31** `deliberate-fix` - `src/Darklands.Core/Items/ItemStores.cs:217` `ItemStores.WriteInPlace`  
+- **D-02cb31** `deliberate-fix` - `src/Darklands.Core/Items/ItemStores.cs:261` `ItemStores.WriteInPlace`  
   original: `R035+0x04BC` (1462:04BC, matched), `R035+0x1468` (1462:1468, matched)  
   divergence: data safety (FixCacheStoreLimit): when no layout keeps every store offset and the file size within 16 bits (a file of at most 0xFFFF bytes: the original computes the next store's position, the file size, in 16 bits at stash-store R035+0x1468, so a size of 0x10000 or more wraps to 0 or low), the file is not laid out again. The store the screen is left from is written over its old bytes when it is no longer than they are (a Get only shrinks it, a Put onto an existing entry changes a count; the stale bytes after a shrunk store stay, as in the original's own rewrite, and no offset moves), else nothing is written. Places' handles stay. No offset past 0xFFFF is ever written; Put of a new entry or store is refused (CanPut, Storing.NoRoomMessage). Opened and left without a change, the file is byte-identical.  
   recommendation: **justify** (checked against the original) - Data safety, switchable (OriginalBehaviour.FixCacheStoreLimit): a file that cannot be laid out within 16-bit offsets and 0xFFFF bytes is not laid out again; the open store is written over its old bytes when no longer than they are (no offset moves, none past 0xFFFF), else nothing is written; the message of a refused Put is the existing own text (D-508756).
@@ -257,11 +257,11 @@ Each is a core-logic divergence where the C# does something the original does no
   original: `R039+0x0558` (1462:0558, matched)  
   divergence: `while (!place-query(loc, d + 3))` loops forever in a city without any shop; here the search stops after seven days.  
   recommendation: **justify** - The original loops for ever when no place has the shop or icon searched for. The bound (seven days; one round) only replaces a hang; reachable only in modified data.
-- **D-553226** `deliberate-fix` - `src/Darklands.Core/Rules/LocationRules.cs:392` `LocationRules.RandomOfType`  
+- **D-553226** `deliberate-fix` - `src/Darklands.Core/Rules/LocationRules.cs:403` `LocationRules.RandomOfType`  
   original: `R039+0x0504` (1462:0504, matched)  
   divergence: the original loops forever when no place has the icon; here the scan stops after one round.  
   recommendation: **justify** - The original loops for ever when no place has the shop or icon searched for. The bound (seven days; one round) only replaces a hang; reachable only in modified data.
-- **D-508756** `deliberate-fix` - `src/Darklands.Core/Rules/Storing.cs:47` `Storing.NoRoomMessage`  
+- **D-508756** `deliberate-fix` - `src/Darklands.Core/Rules/Storing.cs:48` `Storing.NoRoomMessage`  
   original: `R035+0x114A` (1462:114A, matched)  
   divergence: own text (the original has none, its Put never refuses): shown by the item store screen when OriginalBehaviour.FixCacheStoreLimit (data safety) refuses a Put; the item stays in the pack.  
   recommendation: **justify** (checked against the original) - The message of a refused Put: the original has no text for it (its Put never refuses); own text.
@@ -292,19 +292,19 @@ Each is a core-logic divergence where the C# does something the original does no
   original: `R037+0x3B58` (1462:3B58, draft)  
   divergence: the shield picture is the party panel's (loaded on demand).  
   recommendation: **justify** (checked against the original) - party-leave (R037 3b58) frees the slot's shield picture handle; the C# party panel loads shield pictures on demand from Character.ShieldLetter, so no game state differs (presentation resource handling only).
-- **D-18a7b4** `other` - `src/Darklands.Simulation/Mods/DataCard.cs:144` `DataCard.Run`  
+- **D-18a7b4** `other` - `src/Darklands.Simulation/Mods/DataCard.cs:233` `DataCard.RunPages`  
   original: `root 03A1:000A` (03A1:000A, matched), `R136+0xD090` (2DAE:0000, data)  
   divergence: no original: a mod's card (docs/MODS.md, CardRegistry); the game's table holds none, Classic never runs one.  
   recommendation: **keep** (checked against the original) - New code for mods (1.0 pillar 3, docs/MODS.md): a data card runs only when a mod registered it in CardRegistry; Classic registers none, so no game of the game's own cards reaches it. Tests: ModCardTests.
-- **D-e27a0f** `other` - `src/Darklands.Simulation/Mods/DataCard.cs:220` `DataCard.Run`  
+- **D-e27a0f** `other` - `src/Darklands.Simulation/Mods/DataCard.cs:320` `DataCard.RunPages`  
   original: `root 03A1:000A` (03A1:000A, matched), `R136+0xD090` (2DAE:0000, data)  
   divergence: no original: a mod card whose pages lead round in a circle (chance pages only) is ended here.  
   recommendation: **keep** (checked against the original) - New code for mods (1.0 pillar 3): the guard of a mod's data card whose branch pages lead round in a circle; never reached by the game's own cards. Tests: ModCardTests.
-- **D-ba7d34** `other` - `src/Darklands.Simulation/Mods/DataCard.cs:230` `DataCard.BringBackTheAway`  
+- **D-ba7d34** `other` - `src/Darklands.Simulation/Mods/DataCard.cs:330` `DataCard.BringBackTheAway`  
   original: `root 03A1:000A` (03A1:000A, matched), `R136+0xD090` (2DAE:0000, data)  
   divergence: no original: a mod card's battle (docs/MODS.md "Battles"); the game's cards always call one of the two themselves.  
   recommendation: **keep** (checked against the original) - New code for mods (1.3 V5): a data card's battle ends with nobody left away, as the game's own cards end theirs with a rejoin or a drop; never reached by the game's own cards. Tests: ModBattleTests.
-- **D-3129cf** `other` - `src/Darklands.Simulation/Mods/DataCard.cs:249` `DataCard.NameTheItem`  
+- **D-3129cf** `other` - `src/Darklands.Simulation/Mods/DataCard.cs:349` `DataCard.NameTheItem`  
   original: `root 03A1:000A` (03A1:000A, matched), `R136+0xD090` (2DAE:0000, data)  
   divergence: no original: a mod's card (docs/MODS.md "Items and saints"); the game's own cards set their item names themselves.  
   recommendation: **keep** (checked against the original) - New code for mods (1.3, rough spot S2 of the modding tutorial): before a mod card page's text is drawn, $ItemName names the item the page's own do gives or takes; mod data cards only, the game's own cards set their item names themselves. Tests: ModItemNameTests.
@@ -333,7 +333,7 @@ Each is a core-logic divergence where the C# does something the original does no
   original: `R066+0x263E` (19EC:0AFE, matched)  
   divergence: the original sets the card before the previous one (DS:A88F) and earlier-screen (DS:A88D) to the street card (R066+0x271F, R066+0x2732); the main loop then sets DS:A88F = DS:A88D (the street card) and DS:A88D = this card (root 03A1:000A), and DS:A88F has no reader in the EXE (only these two stores), so it is not kept; FinishPass sets PreviousCard as the loop does.  
   recommendation: **justify** (checked against the original) - R066+0x271F / 0x2732 store the street card (9 by day, 10 at night) into DS:A88F and DS:A88D; the main loop (root +0x3E5F..0x3E68) then sets DS:A88F = DS:A88D and DS:A88D = DS:A772. DS:A88F has no reader anywhere in the EXE (absolute references in the root and the 136 overlays: only these two stores), so the 'two cards back' remark of the old note was wrong and nothing can observe it. CardDispatcher.FinishPass sets PreviousCard as the loop does; test NotModelledEvidenceTests.FinishPassMovesTheCardsDown.
-- **D-5dc345** `not-modelled` - `src/Darklands.Simulation/CardDispatcher.cs:93` `UnknownCard`  
+- **D-5dc345** `not-modelled` - `src/Darklands.Simulation/CardDispatcher.cs:95` `UnknownCard`  
   original: `root 03A1:000A` (03A1:000A, matched)  
   divergence: no original: the original calls whatever R136+0xD090[number] holds; every card of the table has a script, so only a number outside it gets here.  
   recommendation: **justify** (checked against the original) - A fallback for a card number outside R136+0xD090[]'s table: test NotModelledEvidenceTests.EveryCardOfTheTableHasAScript shows every card of the table has a script, so the original's call of whatever the slot holds is never reached with a valid number.
@@ -388,7 +388,7 @@ Each is a core-logic divergence where the C# does something the original does no
   original: `R030+0x1300` (1462:1300, draft), `R030+0x0C44` (1462:0C44, draft), `R030+0x02C0` (1462:02C0, draft)  
   divergence: the original keeps the party as three view-relative registers (DS:2866/DS:2868 the marker inside the 260x184 view, DS:286A/DS:286C/DS:286E the view's column and row offsets into the scrolling G[][] terrain buffer); this class works on absolute map pixels and cells (WorldMap.CellAt). The cell under the marker is the same one (the formulas of 1300: row = (y + 11) / 4, column from x + 16 or x + 24 by the row's parity, are those of CellAt); the terrain read through G is one cell off at the view's column 0 / row 0, as in the original (WorldMap.BufferOffset, View).  
   recommendation: **justify** - Different representation (absolute pixels and cells against view-relative registers) with the same cell under the marker, per the note, which gives the formulas. Covered by the path/travel oracle where present; verify scrolling clamps at the map edge against 1300/0C44 (OverlandScreen has the original's jumps).
-- **D-2a7fc2** `other` - `src/Darklands.Simulation/Overland/OverlandTravel.cs:224` `OverlandTravel.ArriveAt`  
+- **D-2a7fc2** `other` - `src/Darklands.Simulation/Overland/OverlandTravel.cs:242` `OverlandTravel.ArriveAt`  
   original: `R030+0x0C44` (1462:0C44, draft)  
   divergence: the city record and description are not read here: GameState.City loads the working copy for the current location on first use, and TextVariables takes the description from WorldData.  
   recommendation: **justify** - The city record and description are loaded lazily when first used instead of at arrival; the only observable difference is the stale record between arrival and first use, which GameState.City models by loading for the current location.
@@ -405,11 +405,11 @@ Each is a core-logic divergence where the C# does something the original does no
   original: `R014+0x199C` (0E76:199C, draft), `R014+0x465E` (0E76:465E, draft)  
   divergence: not reproduced, the original then works on undefined memory: the knock-back test reads record -1's target byte (DS:9C1F, only for a heavy hit), queued damage[-1] (DS:D70A) and, when it is above 0, writes was-hit[-1] (DS:D4F1); damage-resolve(-1) (R014+0xAE1E) and the test after it read record -1's status byte (DS:9BE9, the menu bar's sub-menu item records), which act only for a value of 1, 2 or 3  
   recommendation: **keep** (checked against the original) - R014+0x199C with target -1 and a hit exchange (the cave dragon after the victim draw found nobody): asm R014+0x1A80..0x1B9B reads [bx-0x6361] (DS:9C1F) only for exchange 2, [bx-0x28F4] with bx=-2 (DS:D70A), writes [si-0x2B0E] with si=-1 (DS:D4F1) when above 0, calls R014+0xAE1E(-1), which acts only when DS:9BE9 is 1 (else it returns at 0xAE36), and tests DS:9BE9 for 2/3. These bytes are not modelled (menu bar sub-menu records and the bytes before two tables); fight cave60 agrees in all 1,204 ticks and in sound with them left out. The sound and the action state are reproduced.
-- **D-d384d4** `not-modelled` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:175` `TacticalBattle.PickLock`  
+- **D-d384d4** `not-modelled` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:179` `TacticalBattle.PickLock`  
   original: `R023+0x12C0` (1EF8:12C0, draft)  
   divergence: DS:E1CA is set by every place choice (R016+0x1590), 0xFF with nobody selected (H outside order mode, R016+0x101E): a member's Pick Lock given before and carried out after it reads combatant record -1, its inventory and DS:D68D[-1] (the bytes before the tables, not modelled) at R023+0x12C0 and ORs the skill-use bits into the word before DS:D68D. Here the lock is not picked and the no-lock-picks message shows, as when that inventory holds no item 0x40 (split audit row 19).  
   recommendation: **keep** - lock-picking R023+0x12C0 with DS:E1CA = 0xFF (a Pick Lock order carried out after H with nobody selected set the picker, R016+0x1590) reads combatant record -1, its inventory and DS:D68D[-1]: bytes before the tables, fixed in the program's data image but not modelled; the C# threw IndexOutOfRange there. Not reproduced in lockstep (no locked-door session yet): the lock stays and the no-lock-picks message shows, the likely outcome (record -1's inventory holds no item 0x40). Test DungeonTests.APickLockOrderAfterHaltWithNobodySelectedLeavesTheLock.
-- **D-726d7c** `not-modelled` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:744` `TacticalBattle.TakeStairs`  
+- **D-726d7c** `not-modelled` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:748` `TacticalBattle.TakeStairs`  
   original: `R023+0x1618` (1EF8:1618, draft)  
   divergence: a record past the level image (stairsRecord > 77, 0x2FB8 + 14 × stairsRecord beyond its 0x33FC bytes) would read what follows the image in segment 20A5; not reproduced (no caller gives such a record: the tables hold record numbers of up to the six slots, and 0xFF is tested before, R016+0x014E).  
   recommendation: **keep** (checked against the original) - use-exit R023+0x1618 copies record n of the level image with no count test (fixed here, GitHub issue 3); an n past the image (over 77) reads the bytes after the level image in segment 20A5. No caller gives one: the record tables hold up to the six slots and 0xFF is tested first (R016+0x014E). Not reproduced, keep the guard.
@@ -421,7 +421,7 @@ Each is a core-logic divergence where the C# does something the original does no
   original: `R014+0xB434` (18BF:0FA4, draft)  
   divergence: member −1's count byte DS:9C53 (before the party's records) is not held by the battle: not modelled.  
   recommendation: **justify** (checked against the original) - use-up-slot's removal with m = -1 decrements the count byte DS:9CD3 - 0x80 = DS:9C53, two bytes before the party records (DS:9C55); no shift happens for k = 255 (count - 1 > 255 never holds). That byte is not part of the battle state: not modelled. Reached only by the Dissolve key with nobody selected, member 0's slot 0xFF and member 2's entry 63 holding a count of 0 or 1; faithful mode only.
-- **D-63478f** `not-modelled` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Saving.cs:448` `TacticalBattle.Resume`  
+- **D-63478f** `not-modelled` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Saving.cs:453` `TacticalBattle.Resume`  
   original: `R014+0x0000` (0E76:0000, draft)  
   divergence: after an earlier battle of the same program the original's records 5..12 are that battle's enemies; here they are empty records (their kinds 5/6 and weapons are not kept).  
   recommendation: **document** (checked against the original) - b32 (local/batch/b32/a7-l5): a battle taken up from a save starts from the program's DS:A532 modifiers; records 5..12 of an earlier battle of the same program are not kept (the original's are that battle's enemies, R002+0x1830 clears only their status). Effect only when such an enemy's modifier was still running at that battle's end and a battle save is then loaded in the same program: its weapon-ready at the first tick writes another walking file name into a slot. Fresh programs (the common case, session dungeon-king-ladder) agree. Round refight (carry sessions): the later city battles that pointed here (gen-carry-09, -16, -21, -31: the stale destinations and targets of slots 5..11) agree in every tick and state since the per-battle baselines (round spawn) and the enemies' turn rotation DS:E237 (round reload), live with coverage; no carry session reads the stale records in a way that changes the game, so they are left unmodelled (carrying whole records broke gen-carry-36 and -21 in round carry).
@@ -432,7 +432,7 @@ Each is a core-logic divergence where the C# does something the original does no
   original: `R007+0x1D78` (15AF:1D78, draft)  
   divergence: gives up after 1000 draws and keeps the last room.  
   recommendation: **justify** - The original draws until the room differs from the gate room and never ends when only the gate room can be drawn (see the BUG note at the same function), so giving up after 1000 draws replaces an infinite loop; it keeps the same room.
-- **D-cbae26** `deliberate-fix` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:612` `TacticalBattle.DissolveKey`  
+- **D-cbae26** `deliberate-fix` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:616` `TacticalBattle.DissolveKey`  
   original: `R016+0x0F76` (1EF8:0F76, draft), `R014+0xB434` (18BF:0FA4, draft)  
   divergence: with the fix (data safety, switchable; on in the player's game) the leader's Eater-Water is used up, as by his Dissolve Lock order (his own slot byte; the stale-slot fix applies as there).  
   recommendation: **justify** (checked against the original) - Data safety, switchable (OriginalBehaviour.FixDissolveKeyMember, on in the player's game; the testers stay faithful): outside the pause the Dissolve key R016+0x0F9A..0x0FBA calls use-up-slot (18BF:0FA4 = R014+0xB434) with member = DS:A6B2 (cbw) and slot = the absolute byte DS:C7CD (member 0's slot, not indexed), no test of either. Outside order mode DS:A6B2 is the party member under the pointer (R014+0xB785) or 0xFF (R014+0xB7F5), so the pointer on another member uses up that member's stack at member 0's slot (another item, or the stale entry past his count: his last stack lost), and nobody selected writes before the packs (with member 0's slot 0xFF: member 2's entry 63, inside them). The fix uses up the leader's Eater-Water, as his Dissolve Lock order does (UseUpDissolveSlot of the leader). Tests: OrderModeLeadsTests.TheDissolveKeyUsesMemberZerosSlotOfTheSelectedMember (both modes).
@@ -459,7 +459,7 @@ Each is a core-logic divergence where the C# does something the original does no
   original: `R025+0x09A6` (1EF8:09A6, draft), `R025+0x0A84` (1EF8:0A84, draft)  
   divergence: when a higher slot's buffer lies above this one in memory the original frees both enemy slots and sets every enemy's current pose again keeping its frame (a heap-layout case); here the plain branch is always taken.  
   recommendation: **keep** (checked against the original) - enemy-sprite-load (R025 09A6) takes the reload branch when a higher enemy slot's buffer has a higher segment than this slot's: it frees both slots, reallocates them and sets every enemy's current pose again with the frame kept (DS:C3CC), instead of setting the moving enemy's walking pose. Which branch runs depends on the order the DOS heap handed out the buffers over the whole program run (other screens allocate and free in between), which the C# does not model; the plain branch is the one taken when the slots were allocated in order.
-- **D-8db4e5** `other` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:162` `TacticalBattle._doorsBeforeSearch`  
+- **D-8db4e5** `other` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:166` `TacticalBattle._doorsBeforeSearch`  
   original: `R014+0x481A` (12F7:000A, draft), `R014+0x4B5A` (12F7:034A, draft)  
   divergence: the original never clears DS:E0C0 (nor saves it with the battle): a battle starts with what the last enemy search of an earlier battle of the session kept there, which matters only when an enemy's first search fails at its goal (see PathFinder.Find). Here each battle starts with every flag 0.  
   recommendation: **keep** (checked against the original) - DS:E0C0 has two references only (R014+0x48DE copies the open flags into it, R014+0x4B5A copies it back), so it carries over between battles and saved games within one run of the program. It matters only when an enemy search fails at its goal test before any enemy search of this battle has opened the doors; a per-battle buffer avoids process-wide state. The whole fights agree with it.
@@ -476,7 +476,7 @@ Each is a core-logic divergence where the C# does something the original does no
   divergence: a ninth cloud slot (the bytes after the array, DS:A33B) reads as an empty cloud at (0, 0).  
   recommendation: **keep** (checked against the original) - cloud-on-line-test reads one cloud past the array at DS:A33B, which is the far pointer of COMMONSP's lit panel edge (DS:A33B, a DOS segment from request-work-buffer): heap layout, not reproducible. The slot is read as an empty cloud; the residue of the missed box test (bug 0029) is reproduced separately.
 
-### persistence (6)
+### persistence (7)
 
 #### not-modelled (1)
 
@@ -487,18 +487,18 @@ Each is a core-logic divergence where the C# does something the original does no
 
 #### deliberate-fix (1)
 
-- **D-1ebf76** `deliberate-fix` - `src/Darklands.Persistence/OriginalSaves.cs:479` `OriginalSaves.static`  
+- **D-1ebf76** `deliberate-fix` - `src/Darklands.Persistence/OriginalSaves.cs:482` `OriginalSaves.static`  
   original: `R037+0x2ACE` (1462:2ACE, draft)  
   divergence: with the fix (data safety, switchable; on in the player's game) the record of the status-0 slot is written like the others and the count is true.  
   recommendation: **justify** (checked against the original) - Data safety, switchable (OriginalBehaviour.FixSaveWriterSkipsEmptySlots, on in the player's game): the original writes a short file for a party slot of status 0 (the Wild Hunt) that it can crash loading; fixed, every roster record is written and the count is true. The faithful short file is reproduced (D-be90b2).
 
-#### other (4)
+#### other (5)
 
-- **D-c7cfbb** `other` - `src/Darklands.Content/WorldData.cs:100` `WorldData.Load`  
+- **D-c7cfbb** `other` - `src/Darklands.Content/WorldData.cs:107` `WorldData.Load`  
   original: `R043+0x0100` (1462:0100, matched)  
   divergence: the original reads one city record and one description (those of location-now) and keeps them as city-record / city-description; here every city is decoded and the working copy comes from GameState.City; the events.tmp file is the saved game's event list (Persistence).  
   recommendation: **justify** - Representation difference: the original reads one city record and keeps the location records in its heap and in locs.tmp; this program decodes all cities up front and restores fields through Persistence. Equivalent as long as GameState.City and the save restore give the same bytes (covered by the persistence tests).
-- **D-22b44f** `other` - `src/Darklands.Content/WorldData.cs:108` `WorldData.CreateLocations`  
+- **D-22b44f** `other` - `src/Darklands.Content/WorldData.cs:123` `WorldData.CreateLocations`  
   original: `R043+0x0100` (1462:0100, matched), `R136+0xE9EE` (2E38:10BE, data)  
   divergence: the original keeps the records in its own heap and writes them to locs.tmp when the card engine shuts down (cards-teardown R043+0x054E); a new game starts from the file here, a saved game restores the fields through Persistence.  
   recommendation: **justify** - Representation difference: the original reads one city record and keeps the location records in its heap and in locs.tmp; this program decodes all cities up front and restores fields through Persistence. Equivalent as long as GameState.City and the save restore give the same bytes (covered by the persistence tests).
@@ -506,10 +506,14 @@ Each is a core-logic divergence where the C# does something the original does no
   original: `R003+0x0CE8` (0E76:0CE8, draft), `R003+0x19CA` (0E76:19CA, draft), `R003+0x19E8` (0E76:19E8, draft)  
   divergence: the original ends the program with those messages; here the read fails with them.  
   recommendation: **justify** - Host difference: the original shuts the game down and returns to DOS with the message ("EOF-" or "Corrupt file-" and the block's name); here the load fails with an exception carrying the same text and the caller reports it. Only damaged battle files reach it.
-- **D-12437c** `other` - `src/Darklands.Persistence/OriginalSaves.cs:510` `OriginalSaves.static`  
+- **D-12437c** `other` - `src/Darklands.Persistence/OriginalSaves.cs:517` `OriginalSaves.static`  
   original: `R037+0x2ACE` (1462:2ACE, draft)  
   divergence: the original always writes 414 records; a state with another number of places (tests) writes what it has.  
   recommendation: **justify** - Only tests use a state with another number of places; the game always has 414.
+- **D-6051e1** `other` - `src/Darklands.Persistence/SaveFolder.cs:231` `SaveFolder.WriteFiles`  
+  original: `R037+0x8896` (1C7D:06E6, matched)  
+  divergence: no original: a game saved inside a mod's dungeon writes the game's enemies and items for the mods' (DungeonSaves)  
+  recommendation: **keep** (checked against the original) - New code for mods (1.3 S6): inside a mod's dungeon the battle file names the game's own enemies and items in place of the mod's while it is written, and they are put back after; without a mod's dungeon the files are written as before. Tests: ModDungeonSaveTests.
 
 ## Part B. Undefined memory: is the original outcome deterministic?
 
@@ -517,15 +521,15 @@ Where the original reads or writes outside its defined data, the outcome can sti
 
 ### rules (42)
 
-- **D-92e987** `undefined-memory` - `src/Darklands.Core/Items/ItemStores.cs:47` `ItemStores.Open`  
+- **D-92e987** `undefined-memory` - `src/Darklands.Core/Items/ItemStores.cs:91` `ItemStores.Open`  
   original: `R035+0x1350` (1462:1350, matched)  
   divergence: a store read past the file's end reads the heap after its buffer in the original (handle 0's offset is bytes 0..1, a handle past the table a zero offset word or the stores' bytes); an empty store here.  
   deterministic: **no** (checked against the original); action: **keep** - stash-load (R035+0x1350) reads the store at the offset word 2h of a buffer of the file's size (request-work-buffer(ft.size)); an offset or a count that goes past the file's end reads the heap after the buffer. Handles are -1 or what stash-store assigned (1..ncache), whose offsets are inside the file, so it needs a file damaged by the 99th-store overwrite or edited by hand. Keep the empty store.
-- **D-7ca3a3** `undefined-memory` - `src/Darklands.Core/Items/ItemStores.cs:281` `ItemStores.Rewrite`  
+- **D-7ca3a3** `undefined-memory` - `src/Darklands.Core/Items/ItemStores.cs:326` `ItemStores.Rewrite`  
   original: `R035+0x04BC` (1462:04BC, matched), `R035+0x1468` (1462:1468, matched)  
   divergence: a store copied from bytes outside the file (that read before the buffer, or past its end) copies heap memory in the original; here such a store is written as its offset reads it. With only the store being saved (one store, the usual first revisit) nothing is copied and the file is the original's; once the header is 101 bytes p starts at store 1 and the copies read the file.  
   deterministic: **partly** (checked against the original); action: **keep** - stash-store of a known store (R035+0x1468) starts its copy at buf + (char)buf[2]: for the 198-byte header of a new or loaded game's file (0xC6) that is offset 0xFFC6 of the buffer's segment, heap memory; every store but the one saved is then copied from there (merle's inn cache bug, groups.io #3470/#3471). With one store nothing is copied and the file is the original's (lockstep cache-revisit agrees); once the header is 101 bytes the copy reads the file. With two or more stores at the first rewrite the copied bytes are heap residue: written here as each store's offset reads it.
-- **D-05b2a4** `undefined-memory` - `src/Darklands.Core/Items/ItemStores.cs:337` `ItemStores.Put`  
+- **D-05b2a4** `undefined-memory` - `src/Darklands.Core/Items/ItemStores.cs:393` `ItemStores.Put`  
   original: `R035+0x04BC` (1462:04BC, matched), `R035+0x1468` (1462:1468, matched)  
   divergence: a write past the file's end (an offset word of a file shorter than its offset area) leaves DOS's undefined bytes before it; zeros here.  
   deterministic: **no** (checked against the original); action: **keep** - stash-store writes offset words at (i+1)*2 / (ncache+1)*2 through fseek; a file shorter than that (only a saved game whose tail was cut or edited) is extended by DOS with whatever the clusters held. Zeros here.
@@ -541,7 +545,7 @@ Where the original reads or writes outside its defined data, the outcome can sti
   original: `R036+0x08EC` (1462:08EC, draft), `R036+0x1858` (1462:1858, draft), `R036+0x147A` (1462:147A, draft)  
   divergence: with no teacher of the skill here (the list's rows stale: TeacherList) R036+0x08EC (key T) and R036+0x1858 (the day's cost) read the fee of events[-1] unguarded (1462:0BAF, 1462:18ED: les bx, es:[bx+1B2C] with bx = -4): the far pointer at 2E38:1B28, the tail of text-slot-named[4], 0 in play, so the fee is the word at 0000:001E (the INT 7 vector's segment, F000 under DOSBox: the "-4096pfs" players see); here no fee is shown or added. The day itself (R036+0x147A) finds no teacher and the member relaxes.  
   deterministic: **no** (checked against the original); action: **keep** - event-search==-1 (stale DS:8A38 teacher skill from another town/stay; the C# keeps that stale list like the original) leads to R136+0xF458[0]->f1e, i.e. events[-1] = the far pointer at 2e38:1B28 = last 4 bytes of text-slot-named[4] (the $NamedFiveName buffer, bytes 26..29; zero unless a name >= 27 chars was copied there). With a null pointer it reads the interrupt table at 0000:001E (INT 7 vector segment word) as the fee: shown as 'Npfs' (line ~579) and added to the day's cost (1858, no guard); that depends on the DOS/BIOS environment, not on game state. Only the practice step (843) has the e!=-1 guard. Keep 'no fee'.
-- **D-a91d14** `undefined-memory` - `src/Darklands.Core/Rules/CampStay.cs:503` `CampStay.DoTheActivity`  
+- **D-a91d14** `undefined-memory` - `src/Darklands.Core/Rules/CampStay.cs:514` `CampStay.DoTheActivity`  
   original: `R036+0x147A` (1462:147A, draft)  
   divergence: a teacher whose skill is no skill (the Bowyers' guild master hires one of skill 0x80, B-08941b) teaches nothing in a player's game (FixBowyersTeacherSkill on: the audience no longer hires him, an older saved game's teacher is such): the original practises byte 0x80 of the skills, the next member's Edged Weapons; here that would index past the member's skills (an exception that ended the game: the crash guard, every mode). Behind the switch (Faithful, the oracle) the original's own lesson runs: MemberRules reads and writes the next record's skill 0 (the fifth member's next record is combat memory no saved game holds: dropped) and the notice and the camp's teacher box name the word the program reads at that index (OriginalWords.SkillNames past its table). Decision: fix, the 1992 behaviour exact behind the switch (the user's choice, 2026-11-28, F-1 set 3b).  
   deterministic: **yes** (checked against the original); action: **keep** - The Bowyers' guild master's teacher (event type 0x80, B-08941b) is exact behind FixBowyersTeacherSkill (Faithful, the oracle): the lesson practises byte 0x80 of the pupil's skills = skill 0 (Edged Weapons) of the NEXT party record (MemberRules.Skill / ChangeSkill past the skills). Replayed against the original (scratch/set3b/replays, camp sessions on the saved game of a guild-8 audience, one pupil at a time with the teacher's ability 100): pupil slot 1 raised slot 2's Edged Weapons 92 to 95 in 8 days, slot 2 raised slot 3's, slot 3 raised slot 4's (86 to 89), slot 0's lesson raised nothing because slot 1's Edged was already 99, and the fifth member's lesson changed no record of the saved game. With the switch on (every player mode) the audience hires a teacher of the Bowyers' own journeyman's skill instead; a teacher of 0x80 from an older saved game teaches nothing (the crash guard, the exception was ours), which is the divergence kept here.
@@ -569,11 +573,11 @@ Where the original reads or writes outside its defined data, the outcome can sti
   original: `R031+0x4A04` (18E7:01B4, draft)  
   divergence: (-2) the original returns party[5].nitems (a byte after the records); here the last member's count.  
   deterministic: **no** (checked against the original); action: **document** - give-item-record-form(-2) loops the five records and after the loop reads [bx-632Dh] with bx=5<<7, i.e. party[5].nitems = DS:9F53 = combatants[5]+0x7E (the first enemy's item count in the battle table; party records are combatants+0x14): battle leftovers, not modelled. No caller uses the result for -2 (give-one-item-form/give-several-items(-2,..) in R047/s053 discard AX), so it is unobservable; keep.
-- **D-4d44dd** `undefined-memory` - `src/Darklands.Core/Rules/Inventory.cs:317` `Inventory.RemoveStack`  
+- **D-4d44dd** `undefined-memory` - `src/Darklands.Core/Rules/Inventory.cs:321` `Inventory.RemoveStack`  
   original: `R031+0x4EB8` (18E7:0668, draft)  
   divergence: (-2) with nobody carrying the code the original returns the uninitialised r; here -1.  
   deterministic: **no** (checked against the original); action: **document** - r is assigned only when some present member carries the code; otherwise AX = the stale stack slot of the frame. The callers with who=-2 (R047 seg 1852 with 40h, R107 seg 1838 with [E896]) ignore the result, so it is unobservable. Keep -1.
-- **D-b8a875** `undefined-memory` - `src/Darklands.Core/Rules/Inventory.cs:470` `Inventory.Equipped`  
+- **D-b8a875** `undefined-memory` - `src/Darklands.Core/Rules/Inventory.cs:474` `Inventory.Equipped`  
   original: `R031+0x5D06` (18E7:14B6, draft)  
   divergence: slot-item does not resolve -1 (party[-1] is the bytes before the records); here -1 is the leader.  
   deterministic: **n/a** (checked against the original); action: **document** - slot-item (14b6, vector thunk 09C0:1E9B) reads party[who] fields directly (record base 9C69+who*0x80); with -1 it would read DS:9BE9.., a mix of 22-byte menu-item records (from DS:9BE5, stride 0x16) and combatants[-1], i.e. unmodelled UI/battle state. All callers found (R031 seg 1462 literal slots with a member in [bp+8], R029 loops over di, R044/s053/s077/s082/s101 si/ax member variables) pass concrete members; no literal -1 push (the ax-passing sites were not traced to the end). Keep the leader mapping.
@@ -673,7 +677,7 @@ Where the original reads or writes outside its defined data, the outcome can sti
   original: `R136+0xC02B` (290E:399B, data)  
   divergence: rows below −1 (a negative city size word, never in DARKLAND.CTY) read further before the table in the original; taken as row 0 here.  
   deterministic: **n/a** (checked against the original); action: **document** - Row = city size word; sizes come from DARKLAND.CTY (>=0). Row -1 is the 12 static bytes before R136+0xC02B (ff fe fe ff ff fe fe ff ff ff 00 00, already in the C#); below that the data is also static EXE data (row -2 = fe fe ff ff fe fe ff ff 00 00 00 ff at 290e:3983..398E, continuing into the previous table). Deterministic, but a negative size cannot occur.
-- **D-857176** `undefined-memory` - `src/Darklands.Core/Rules/Trading.cs:374` `Trading.Sell`  
+- **D-857176** `undefined-memory` - `src/Darklands.Core/Rules/Trading.cs:399` `Trading.Sell`  
   original: `R032+0x0F60` (1462:0F60, draft)  
   divergence: the original tests the 0x80 flag and prices item-definition-table[id] with the unmasked code (marker bits above 0xFFF read outside the item table); the code is masked here.  
   deterministic: **no** (checked against the original); action: **keep** - The S key indexes item-definition-table[data-file-handle[..].id] with the raw 16-bit id; item-definition-table is the far-pointer table at 2e38:0890 (4 bytes each), so ids with marker bits >= 0x1000 read 2e38:(0x890+4*id) modulo 64K - other tables/records of the 2e38 segment - and the resulting far pointer's flags/price are garbage (arbitrary physical memory), not a modelled value. Other code consistently masks with 0xFFF, so marker ids presumably exist; I did not find which cards set them. Keep the masked code.
@@ -736,7 +740,7 @@ Where the original reads or writes outside its defined data, the outcome can sti
   original: `R029+0x2116` (0E76:2116, draft)  
   divergence: a saint outside the table (an empty pop-up slot) gives 0, as for SaintChanceLow (R029+0x2116 calls through the same far table).  
   deterministic: **n/a** (checked against the original); action: **document** - Same as D-90c7b3 for saint-odds-high: only an empty pop-up slot (never listed by the box) passes -1.
-- **D-ea107a** `undefined-memory` - `src/Darklands.Cards/CardMenu.cs:389` `CardMenu.SlotHint`  
+- **D-ea107a** `undefined-memory` - `src/Darklands.Cards/CardMenu.cs:402` `CardMenu.SlotHint`  
   original: `R043+0x21D4` (150B:1744, draft)  
   divergence: a slot the card's reset installs no handler for keeps an earlier card's (null since start-up: the original then calls 0000:0000); a click or a Shift hint only reaches the slots the card lists items or saints in, but Enter rates line k with slot k % 4, which can be such a slot. The card's box handler (or the line's pop-up) answers for every slot here.  
   deterministic: **no** (checked against the original); action: **document** - A choice in an item or saint box leaves the box layout (DS:EA64, copied from DS:EB5A / DS:EC50 when the box opens, R043+0x239C) as the menu layout DS:E96E (R043+0x246B), so card-option-handler DS:EA14 is the box handler table: Enter in the box returns with popup-menu-box 0 (R043+0x1C8A) and the card loop calls card-option-handler[k], the box handler of row k / 4, slot k % 4. A card installs item-handler-table / saint-handler-table only for the slots it fills (e.g. the city gate R044+0x1A50: item slots 0..2, saint slots 0..1; R110 and R132: slots 0..1), the others keep an earlier card handler (a code pointer into whatever overlay was loaded then) or 0000:0000 since start-up: undefined, as D-bd2879. The C# answers with the card box handler for the slot (its own function folded over MenuSlot). Click and Shift hint reach only listed slots; only Enter on a line k whose k % 4 is an unlisted slot meets it.
@@ -916,55 +920,55 @@ Where the original reads or writes outside its defined data, the outcome can sti
   original: `R133+0x169E` (1971:030E, matched)  
   divergence: a bounds guard the C does not have (it would read/write outside the location table).  
   deterministic: **n/a** (checked against the original); action: **document** - The C# Place() guard covers locations[location-now], [location-now+1] and [location-now-4] of the Baphomet card, which runs only at one of the five last-castle sites 189..193 (LOC data: indices 185..194 are all valid), so the guard never fires and the C# equals the original. Document only.
-- **D-9654eb** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:167` `TextVariables.Value`  
+- **D-9654eb** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:168` `TextVariables.Value`  
   original: `R043+0x1316` (150B:0886, draft)  
   divergence: elsewhere (the enemy combatants of the last battle, the globals after them, the stale tail of text-bank-file's 6000 bytes past the file, the word DS:A893 before it) the original reads memory that is not game state; "" here.  
   deterministic: **no** (checked against the original); action: **keep** - The deterministic part is reproduced (TextVariables.OutsideName: party[k].name = DS:9C93 + 0x80k lies in text-bank-file DS:A895 for k from 25 to the file's end; card 0x6C with the least agile member's Agility 29, card oracle local/batch/cards1o). The rest is not game state: k 5..12 the enemy combatant records of the last battle, 13..23 other DGROUP globals, 24 the word DS:A893 before text-bank-file, past the file the stale tail of text-bank-file's 6000-byte buffer.
-- **D-2fec6e** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:202` `TextVariables.Value`  
+- **D-2fec6e** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:203` `TextVariables.Value`  
   original: `R043+0x1316` (150B:0886, draft)  
   divergence: no party gives "" (the original reads party[leader])  
   deterministic: **n/a** (checked against the original); action: **document** - Case 10 is strcpy(name, party[leader].name) with leader (DS:907B, a byte, initially 0) always naming a present slot while a game runs; only $WITCD09 and $WITCD30 print $LeaderName, both sabbat-site cards. A card cannot run without a party, so the empty case does not occur (with no party it would print the zeroed or stale slot-0 name).
-- **D-6bb57f** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:222` `TextVariables.Value`  
+- **D-6bb57f** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:223` `TextVariables.Value`  
   original: `R043+0x1316` (150B:0886, draft)  
   divergence: an item code the list lacks gives "item N" (the original indexes item-definition-table unchecked)  
   deterministic: **n/a** (checked against the original); action: **document** - Case 55 is _fstrcpy(name, item-definition-table[text-slot-item]); item-definition-table (2E38:0890) is filled by world-read for the 200 entries of DARKLAND.LST (count byte 200, 0x2E bytes each), slot 200 and up are NULL pointers (interrupt-table bytes), index -1 is the last 4 bytes of saints-learned[4] (2E38:088C). Only $CATHE00, $MCGUF12, $MEDIC00 and $MERCH02 use $ItemName and their scripts set text-slot-item from real item codes (quest items 0x78..0x8A etc.), so an unknown code cannot occur; keep 'item N'.
-- **D-afa579** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:235` `TextVariables.Value`  
+- **D-afa579** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:236` `TextVariables.Value`  
   original: `R043+0x1316` (150B:0886, draft)  
   divergence: a month outside 0..11 wraps (the original reads past its table)  
   deterministic: **n/a** (checked against the original); action: **document** - Case 67 is R136+0xA3D3[month-now]; the table is not 12 entries but a longer fixed pointer table (the months, then alchemy terms 'Calcination', 'Solution', 'Sublimation', ... 'Water', 'Silver', 'Sulphur', 'Mercury'), so a month 12.. would give fixed shipped strings. month-now is always 0..11 (date arithmetic normalises it) and none of the 419 MSGFILES texts contains $MonthName, so it cannot occur.
-- **D-be4932** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:290` `TextVariables.LocationName`  
+- **D-be4932** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:291` `TextVariables.LocationName`  
   original: `R043+0x1316` (150B:0886, draft)  
   divergence: an index outside the 414 locations gives "" (the original reads whatever the far table holds).  
   deterministic: **n/a** (checked against the original); action: **document** - Cases 54/70 are _fstrcpy(name, locations[text-slot-place]->name) (record +0x26). text-slot-place/text-slot-place-two come from quest events (valid sites), closest-place-of-kind (returns a real site or location-now) and closest-city (never -1 on the shipped map); index -1 would read the NULL-pointer record at 2E38:10BA and >=414 the virtue-label-table pointers at 2E38:1736. Not reachable, so '' is a harmless guard.
-- **D-6c5593** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:314` `TextVariables.PlaceName`  
+- **D-6c5593** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:320` `TextVariables.PlaceName`  
   original: `R043+0x1316` (150B:0886, draft)  
   divergence: a place past the location table (here >= 414) gives "" here; the original reads the far table's memory after its last record. (R043+0x133E: the far pointer es:[10BE + 4 x location-now], es = DS:7EE6, then the name at +0x26 of what it points to.) Not reached in play: every writer of location-now (DS:907E) stores -1, a constant below 414, a city index, a city record's +0x4A..+0x52 word (-1..91 in DARKLAND.CTY) or the result of a search over the 414 places (-1..413).  
   deterministic: **n/a** (checked against the original); action: **keep** - Re-derived from the EXE (capstone): case 0 (R043+0x132C) takes the city record for location-now (DS:907E) < 0x5C, else the far pointer es:[10BE + 4 x location-now] (es = DS:7EE6) and the name at +0x26, unchecked; past 413 it reads a pointer after the 414-entry table. Every writer of DS:907E: constants -1, 0x22, 0xB9; roll-below(0x5A) at start (root 03A1:01B2); nearest-city searches over the 92 cities (R030+0x132D, R082+0x1560, R109+0x0AB0/0x2102, R133+0x181A); the travel searches over i < 414 (R030+0x158E, +0x1684) and the nearest place of a type (R060+0x10CA, -1..413 or location-now); the city record's +0x4A..+0x52 words (R051, R066; -1..91 in all 92 records of DARKLAND.CTY); the saved game's header (written from the same variable). Not reached in play (only an edited save could hold more); keep.
-- **D-869de6** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:331` `TextVariables.Standing`  
+- **D-869de6** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:337` `TextVariables.Standing`  
   original: `R136+0xA813` (290E:2183, data)  
   divergence: in the wilderness (no location) the original indexes locations[-1]; here the standing band of an unknown place, 2, is used ("unknown").  
   deterministic: **n/a** (checked against the original); action: **document** - Case 16 is kg=place-query(location-now,1) (band from locations[location-now]->rep at +0x12) and R136+0xA813[kg] (a fixed table: local hero, respected, unknown, suspected, wanted, hunted, Day Laborer, Beggar). With location-now=-1 the pointer is NULL (tail of enemy-loot) and rep is the word at 0000:0012 = INT 4 vector segment, host dependent. $PlaceAttitude appears only in $CITYE00/01/03 and $VILLA02, whose scripts also call place-query(location-now,..)/event-at-place(..,location-now), so they run only at a place: cannot occur.
-- **D-09000b** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:346` `TextVariables.LordTitle`  
+- **D-09000b** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:352` `TextVariables.LordTitle`  
   original: `R136+0xA813` (290E:2183, data)  
   divergence: no location counts as not risen (the original reads locations[-1])  
   deterministic: **n/a** (checked against the original); action: **document** - Case 51 reads locations[location-now]->flags & 0x80 (+0x14) to pick city-record->f58/f5a and the name; with -1 that would be the byte at 0000:0014 (INT 5 vector, host dependent). The 24 texts that use $CityLordTitle ($CITYE*, $REVOL*, $NOBLE00, $COUNC00 ...) are city cards run at a place, so location-now>=0 and the guard never fires.
-- **D-f7cab9** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:358` `TextVariables.Support`  
+- **D-f7cab9** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:364` `TextVariables.Support`  
   original: `R136+0xB1EB` (290E:2B5B, data)  
   divergence: a value outside -1..1 gives "" (the original indexes its table unchecked and copies whatever string the neighbouring pointer gives).  
   deterministic: **n/a** (checked against the original); action: **document** - R136+0xB1EB is addressed with -1..1: its pointers sit at 290E:2B57 'oppose', 2B5B 'are undecided about', 2B5F 'support' (the C# SupportWords[value+1] is exactly this), followed by unrelated data (index 2 = 0059:004B, physical 0x5DB; indices below -1 hit other tables). All setters yield place-side-read() (-1/0/1) or roll-below(3)-1, so out-of-range values cannot occur; '' is fine.
-- **D-d7c7c6** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:390` `TextVariables.DirectionFromHere`  
+- **D-d7c7c6** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:396` `TextVariables.DirectionFromHere`  
   original: `R136+0xA773` (290E:20E3, data), `R030+0x29BC` (1462:29BC, draft)  
   divergence: the original indexes locations[location-now] and locations[text-slot-place] unchecked  
   deterministic: **n/a** (checked against the original); action: **document** - Case 57 is R136+0xA773[R030+0x29BC(text-slot-place)] = direction (0..7, fixed 8-name table) from locations[location-now] to locations[text-slot-place] using x/y at +4/+6. The nine cards using $Direction ($AFFAI00, $CITYN00, $COUNT05, $MINES00, $RAUBI00, $RESCU00, $SITUA01, $SNUCK00, $SPECI00) are place/quest cards with a valid text-slot-place; with location-now=-1 the x,y would be the words at 0000:0004/0006 (INT 1 vector), host dependent. Not reachable as far as the card scripts show (not all nine were traced).
-- **D-8cf4db** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:403` `TextVariables.DirectionBetweenLocations`  
+- **D-8cf4db** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:409` `TextVariables.DirectionBetweenLocations`  
   original: `R136+0xA773` (290E:20E3, data)  
   divergence: unchecked indexes in the original  
   deterministic: **n/a** (checked against the original); action: **document** - Case 58 is R136+0xA773[R030+0x29FA(locations[text-slot-place-two].x,y, locations[text-slot-place].x,y)]; text-slot-place-two is normally closest-city(locations[text-slot-place]) (never -1 here) and text-slot-place a quest site, in the seven texts that use $Direction2 ($MCGUF12 etc.). An invalid index would read the NULL-pointer record (interrupt table, host dependent); not reachable.
-- **D-09b57b** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:428` `TextVariables.RelativeToNearestCity`  
+- **D-09b57b** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:434` `TextVariables.RelativeToNearestCity`  
   original: `R043+0x1316` (150B:0886, draft)  
   divergence: the original indexes locations[-1] when there is no such place  
   deterministic: **no** (checked against the original); action: **keep** - Case 69 uses kg=thunk 09C0:20FD() = R039+0x1CFE, which returns events[i]->f2a of the sabbat fact (event-search(0x1c,4,..)) and, when none is planned, falls off its end with AX still -1 (asm 1632b-1634b), then reads locations[-1]->x,y (= words 0000:0004/0006, the INT 1 vector) into closest-city and the direction call, so the printed text is host dependent. Cases 71/72 (closest-place-of-kind icons 0x16/0x17) always find a site. No sabbat is planned in play only after a full event log at a planning (D-185ea3) or after 31.12.1499 (forever events end, the quest clears its facts); the start card and each sabbat's begin always plan the next one. The card oracle's start states carry no sabbat quest, so cards 08A 0F7 123 127 132 139 144 14D (and 06C, 091 through other -1 reads) print the oracle's own vectors (F800:0030 in every slot: 'North of Flensburg'; older oracle builds other bytes): tester memory, stray-flagged, not the game's. Keep the C# ''. local/batch/b24text
-- **D-1cbe8f** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:445` `TextVariables.Names`  
+- **D-1cbe8f** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:451` `TextVariables.Names`  
   original: `R043+0x1316` (150B:0886, draft)  
   divergence: an index past the record's 16 names (the record ends at 0x6E + 16 x 0x20 = 0x26E) gives "" here; the original reads the memory after the record (city-record is the far block at DS:9785). Not reached in play: the callers pass 0..15 or -1, and $CityLocation's DS:ED52 is always 0 (see CardVariables.CityLocation).  
   deterministic: **n/a** (checked against the original); action: **keep** - Re-derived from the EXE (capstone, every indexed function): text-slot-expand case 52 (R043+0x13CE) is `mov ax, [DS:ED52]; shl ax, 5; add ax, [DS:9785]` then the names offset, unchecked. That read is the only instruction in the EXE that names DS:ED52; the word 0xED52 occurs nowhere else in the file (no near or far pointer to it); the tables and buffers below it end before it (the handler table at DS:ECF6, 5 x 4 far pointers, ends at DS:ED45; $Money5 is DS:ED46..ED4B, $Number1 DS:ED4C, $Number2 DS:ED50, word stores only). DS:ED52 is in the BSS the start-up clears (DS:83B6..F400), so it is always 0 and $CityLocation is names[0]. The other callers of the names pass 0..15 or -1. Not reached in play; keep.
@@ -1098,11 +1102,11 @@ Where the original reads or writes outside its defined data, the outcome can sti
   original: `R016+0x0E7E` (1EF8:0E7E, draft)  
   divergence: a first byte past the thirteen combatant records (a saved game's bytes) would write past them; here nothing is done.  
   deterministic: **n/a** (checked against the original); action: **justify** - R016+0x0E7E reads DS:C624[0] with cbw and uses it as a record index (imul 0xFA for the path table at 20A5:6238, shl 7 for the 0x80-byte records (status byte DS:9C69)). Every writer of the byte stores a party slot (R016+0x0E2E: status-1 members 0..4; R022+0x07AA: F1..F5 or a member hot spot), so only a saved game written by something else can hold another value; the original would then write past the thirteen records (host memory). Nothing to reproduce.
-- **D-4a7684** `undefined-memory` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:757` `TacticalBattle.TakeStairs`  
+- **D-4a7684** `undefined-memory` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:761` `TacticalBattle.TakeStairs`  
   original: `R023+0x1618` (1EF8:1618, draft)  
   divergence: a record whose level (+6) the battle does not have (a slot past the count with other bytes, never seen in the generated levels: their slots hold zeros or castle and mine records) would make level-change (R024+0x059A) read a level file the battle never wrote; here the order is ignored (nothing written, nobody moved) rather than the program stopped.  
   deterministic: **no** (checked against the original); action: **keep** - use-exit R023+0x1618 takes the level number +6 of the record it reads; with a slot past the count (B-bdd7dd, Faithful) it could name a level the battle does not have, and level-change R024+0x059A would then read a level file never written (the programs data, or an error). The scan of the 138 battlefields (12 seeds each) found no such slot: zeros or castle and mine records only. Not reproduced: the order is ignored, no crash.
-- **D-d2c8b5** `undefined-memory` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:842` `TacticalBattle.LeaveLevel`  
+- **D-d2c8b5** `undefined-memory` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Doors.cs:846` `TacticalBattle.LeaveLevel`  
   original: `R023+0x17D2` (1EF8:17D2, draft)  
   divergence: the encounter record it adds keeps undefined memory, not modelled. Its kinds (+0x08..+0x0A) are the local words of slots 4..6 (bp-0x24), written only for a kind with an able enemy (R023+0x1A04..0x1A1A): the first (no kind 4 exists) and a kind with none left hold the stack's leftovers, with a count of 0 (here -1 for the first, 0 for the others); the reinforcement part +0x14..+0x1D is not written (R023+0x1A27..0x1A9D write +0x00..+0x13 only), so the table slot keeps what it held (here the new group's defaults). These bytes go into a battle file saved after the change; the battle-call adapter of R023+0x17D2 takes the original's bytes there (local/batch/b2).  
   deterministic: **no** (checked against the original); action: **justify** - Undefined memory (audit18, asm of R023+0x19FD..0x1ACA): the record at es:0x47EE + 0x1E x count gets +0x00/+0x02 (the nearest enemy), +0x04 = 0x10, +0x06 = 0xFF, +0x07 = 0, +0x0E..+0x13 from 2E38:0BB0, and its kinds/counts +0x08..+0x0D from the words at bp-0x24 / bp-0x1E (R023+0x1A7D..0x1A8D); the kind words are written only at R023+0x1A17 for an able enemy, so a kind with a count of 0 keeps the stack word; +0x14..+0x1D are never written. The rewrite gives -1 / 0 and the new group defaults. Only these unset bytes differ: the R023+0x17D2 direct calls of round B2 (e11..e13) agree with the adapter taking the original bytes there, but for 6 jobs whose fuzzed state puts an enemy in animation slot 1..3 (its count word overlays a kind word, the C: note in LeaveLevel). Replaces the old inline (DIVERGENCE) note on the first kind, which was not registered.
@@ -1150,7 +1154,7 @@ Where the original reads or writes outside its defined data, the outcome can sti
   original: `R024+0x08F2` (1EF8:08F2, draft)  
   divergence: odd directions read stack garbage in the original; the next even direction's offsets are used.  
   deterministic: **n/a** (checked against the original); action: **document** - place-nearby (R024 1EF8:08F2) takes dir from the exit/activation record (+0xC); in the 143 shipped maps exit dirs are 0,2,4,6 only, and across the generated levels (all battlefield types, 100 seeds each) the only odd value is dir 1 in 7 all-zero placeholder exits of the special mine variants 0x82/0x84-0x86 (area 0,0,0,0, never entered), so the garbage dx/dy path cannot be triggered in play.
-- **D-c1d46b** `undefined-memory` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Placement.cs:341` `TacticalBattle.PlaceEnemies`  
+- **D-c1d46b** `undefined-memory` - `src/Darklands.Core/Battles/Tactics/TacticalBattle.Placement.cs:347` `TacticalBattle.PlaceEnemies`  
   original: `R025+0x0000` (1EF8:0000, draft)  
   divergence: the palettes (ENEMYPAL.DAT ranges) are the screen's; in mode 1 the original adds money from an uninitialised encounter pointer — no money is added here.  
   deterministic: **no** (checked against the original); action: **keep** - enemy-placement-entry mode 1 is called as enemy-placement-overlay-entry(1) from the death handler 0E76:2324 (push 1 only), so enc is the caller's saved SI:DI pair (offset=SI, segment=DI of the death handler's caller) and who the next word; after placing, R136+0xE4E0.pf/gr/fl += enc->pf/gr/fl read through that pseudo-pointer (low memory), i.e. an unpredictable money change depending on register contents and DOS memory. Not reproducible, so adding no money is the sane model (the palette note is a presentation divergence, not memory).

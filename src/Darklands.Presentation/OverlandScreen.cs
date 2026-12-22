@@ -79,6 +79,21 @@ public sealed class OverlandScreen(GameUi ui, PartyPanel panel, WorldMap map)
     // Not in the original: the 1.3 mods' encounters.
     public Simulation.Mods.ModEncounters? ModEncounters { get; init; }
 
+    /// <summary>The played mods' events at spots on the map, or null: none, and the map asks and shows nothing more.</summary>
+    // Not in the original: the mods' map events.
+    public Simulation.Mods.ModMapEvents? ModMapEvents { get; init; }
+
+    /// <summary>The played mods' events on a date (docs/MODS.md "Events on a date"), or null: without them the map is the original's.</summary>
+    // Not in the original: the mods' events on a date.
+    public Simulation.Mods.ModEvents? ModEvents { get; init; }
+
+    /// <summary>
+    /// Opens and closes the played mods' new places as their conditions say now, true when one changed; null without such a mod, and
+    /// the map asks nothing and names nothing.
+    /// </summary>
+    // Not in the original: the mods' new places (docs/MODS.md "New places").
+    public Func<bool>? RefreshNewPlaces { get; init; }
+
     // ---- Walking on (the Interface switch on Comfort, GameUi.ComfortInterface). Not in the original. ----
     // A direction key tapped twice (two make codes within KeyboardDirections.DoubleTapMilliseconds, let go in between) or pressed with
     // Shift (the map's key cases do not tell Shift from no Shift: the BIOS gives the grey keys' same codes, the keyboard interrupt's
@@ -177,6 +192,7 @@ public sealed class OverlandScreen(GameUi ui, PartyPanel panel, WorldMap map)
         // orig: `DS:A891 = 3;` in world-map-start R030+0x00A8 (the map-leave mode, GameState.MapLeaveMode)
         state.MapLeaveMode = 3;
         PlaceParty(state);
+        RefreshNewPlaces?.Invoke();
         // orig: world-map-start R030+0x022B: R030+0x1C76 allocates the row buffer and reads the rows from DS:286E (R030+0x1DD4(file, DS:286E, -1)),
         //   then R030+0x1F30 the pictures
         // C: 1C76 also lays the place icons from the locations as they are now (WorldMap.LayIcons): a village a card burnt down since
@@ -203,10 +219,18 @@ public sealed class OverlandScreen(GameUi ui, PartyPanel panel, WorldMap map)
             var background = _background;
             ApplySeason(state);
             _mapDirty |= _background != background;
+            // Not in the original: a mod's new place that came or went with the hour is laid and drawn at once
+            if (RefreshNewPlaces?.Invoke() == true)
+            {
+                map.LayIcons(state.Locations);
+                _mapDirty = true;
+            }
         };
         travel.PlayCue = tune => ui.PlayMusic(tune);
         travel.PlaceNamed = PlaceNamed;
         travel.ModEncounters = ModEncounters;
+        travel.ModMapEvents = ModMapEvents;
+        travel.ModEvents = ModEvents;
         travel.MapMessage = message =>
         {
             StopWalking("a map message");
@@ -370,6 +394,10 @@ public sealed class OverlandScreen(GameUi ui, PartyPanel panel, WorldMap map)
                             return inPlace.Card;
                         }
                     }
+                    else if (travel.DueEvent(_markerX, _markerY) is { } standing)
+                    {
+                        return standing;
+                    }
                     else if (key != Keys.None)
                     {
                         _markerFrame = (_markerFrame + 1) % 8;
@@ -428,6 +456,10 @@ public sealed class OverlandScreen(GameUi ui, PartyPanel panel, WorldMap map)
             else if (result is { Outcome: StepOutcome.Arrived or StepOutcome.Encounter, Card: > 0 } r)
             {
                 return r.Card;
+            }
+            else if (result.Outcome == StepOutcome.Walked && travel.DueEvent(_markerX, _markerY) is { } onTheWay)
+            {
+                return onTheWay;
             }
             ui.DelayClock(StepClock);
         }
@@ -534,6 +566,10 @@ public sealed class OverlandScreen(GameUi ui, PartyPanel panel, WorldMap map)
             {
                 return result.Card > 0 ? result.Card : null;
             }
+            if (travel.DueEvent(_markerX, _markerY) is { } resting)
+            {
+                return resting;
+            }
             _markerDirection = WaitingDirection;
             Draw(state);
             _markerFrame = (_markerFrame + 1) % 8;
@@ -556,7 +592,7 @@ public sealed class OverlandScreen(GameUi ui, PartyPanel panel, WorldMap map)
         Camp?.Invoke(map.Buffer.CampWatch(state.Party.Slots.Count, row, column));
         DrawTheHandAsTheMapDoes();
         UseMapPalette(state);
-        return travel.AmbushInCamp() is { } card and > 0 ? card : null;
+        return travel.AmbushInCamp() is { } card and > 0 ? card : travel.DueEvent(_markerX, _markerY);
     }
 
     private static bool IsRestKey(int key) => key == Keys.F7 || Keys.IsLetter(key, 'a') && (key >> 8) == 0x1E;
@@ -757,11 +793,39 @@ public sealed class OverlandScreen(GameUi ui, PartyPanel panel, WorldMap map)
     }
 
 
+    // what the marks were last worked out for: the hour, the party's square, the map's colours (new ones after every sheet, message and camp,
+    //   in which anything may have changed: UseMapPalette), the page they were given to and the pictures there are
+    private (int Hour, Core.World.MapPosition At, uint[]? Colours, OverlandPage Page, Graphics.MapPictures Pictures)? _marksFor;
+
+    /// <summary>
+    /// Whether the mods' marks have to be worked out again: a mod may have many, each with conditions of its own, and the map is drawn many
+    /// times between two steps. What they look at changes with the hour, with a step, or while something else than the map is shown.
+    /// </summary>
+    private bool MarksMayHaveChanged(GameState state)
+    {
+        var now = (Core.ModStates.HourNumber(state.Date), state.MapPosition, _unseasoned, _page, ui.MapPictures);
+        if (!_mapDirty && _marksFor is { } last && last == now)
+        {
+            return false;
+        }
+        _marksFor = now;
+        return true;
+    }
+
     // orig: R030+0x20D2 when due (see _mapDirty), then R030+0x16C6 (the party) every pass, as 0c44 ends: the screen keeps what they drew
     private void Draw(GameState state)
     {
         var canvas = ui.Canvas;
         var firstRow = _viewTop + _viewRows;
+        // Not in the original: the marks of the played mods' map events and the mods' own pictures of their places; when they change, the
+        //   map's pictures are drawn anew (the cells the steps read are left as they are)
+        var marksChanged = (ModMapEvents is not null || RefreshNewPlaces is not null) && MarksMayHaveChanged(state)
+            && _page.Mark(OverlandMarks.Of(map, state.Locations, ModMapEvents, name => ui.MapPictures.Find(name, _page.Geometry, _unseasoned ?? ui.Canvas.Screen.Palette)));
+        if (!_mapDirty && marksChanged && _page.Geometry.IsOriginal)
+        {
+            _page.DrawCells(map, _pictures!, _viewColumn, _viewTop, _viewRows, (byte)_background,
+                ui.Assets.PictureExists("mapheada") ? ui.Assets.Picture("mapheada").Image : null, Clock(state));
+        }
         if (_mapDirty)
         {
             _mapDirty = false;
@@ -796,6 +860,13 @@ public sealed class OverlandScreen(GameUi ui, PartyPanel panel, WorldMap map)
         if (_coordinates.Length > 0)
         {
             ui.Text.Draw(canvas, 0x58, 0x1F, _coordinates, Palette.White);
+        }
+        else if (RefreshNewPlaces is not null && Simulation.Mods.ModNewPlaces.NamedAt(state.Locations, state.MapPosition.X, state.MapPosition.Y) is { } near)
+        {
+            // Not in the original: the name of a mod's new place the party is near, with a dark edge to stay readable over any land
+            var name = ui.PlaceName(near);
+            ui.Text.Draw(canvas, 0x59, 0x20, name, 0);
+            ui.Text.Draw(canvas, 0x58, 0x1F, name, Palette.White);
         }
     }
 

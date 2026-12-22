@@ -366,7 +366,10 @@ public static class OriginalSaves
             number <= LastOriginalCard || savedCardOf is null ? number
             : savedCardOf(number) is { } saved && saved is >= 0 and <= LastOriginalCard ? saved
             : MapCard;
-        var cards = (Card(state.CurrentCard), Card(state.SavedCard), Card(state.SavedCard2), Card(state.PreviousCard));
+        // DIVERGENCE: no original: a party inside a place a mod adds stands on the map at its square in the .SAV, which knows the game's 414
+        //   places only; the companion file keeps where it really is (NewPlaceSaves). Without such a place, as the original writes it.
+        var party = NewPlaceSaves.PartyInSave(state, Card(state.CurrentCard));
+        var cards = (party.Card, Card(state.SavedCard), Card(state.SavedCard2), Card(state.PreviousCard));
         int PlaceCard(int number) =>
             number <= LastOriginalCard ? number
             : savedCardOf!(number) is { } saved && saved is >= 0 and <= LastOriginalCard ? saved
@@ -391,9 +394,9 @@ public static class OriginalSaves
         PutMoney(h, PurseAt, state.Party.Purse);
         h.AsSpan(ZeroLongAt, 4).Clear();
         PutWord(h, FameAt, state.Party.Fame);
-        PutWord(h, LocationAt, state.CurrentLocation);
-        PutWord(h, MapXAt, state.MapPosition.X);
-        PutWord(h, MapYAt, state.MapPosition.Y);
+        PutWord(h, LocationAt, party.Location);
+        PutWord(h, MapXAt, party.At.X);
+        PutWord(h, MapYAt, party.At.Y);
         PutWord(h, CardAt, cards.Item1);
         PutWord(h, SavedCardAt, cards.Item2);
         PutWord(h, SavedCard2At, cards.Item3);
@@ -408,7 +411,7 @@ public static class OriginalSaves
         // ResumeBattle is set outside a running battle only between a load and the restarted battle, where no input is taken. It serves the
         // headless host's state writer (no battle argument) in a battle taken up from a save, where the original's DS:907A is 1.
         h[DifficultyAt] = (byte)((int)state.Difficulty & ~InBattleBit | (inBattle is not null || state.ResumeBattle ? InBattleBit : 0));
-        PutWord(h, BattleLocationAt, state.Battlefield.LastLocation);
+        PutWord(h, BattleLocationAt, NewPlaceSaves.IsNew(state, state.Battlefield.LastLocation) ? GameState.Wilderness : state.Battlefield.LastLocation);
         PutWord(h, ClearedLevelsAt, state.Battlefield.ClearedLevels);
         // C: the marching order (DS:C624 / DS:C629) is one global: the header and the battle file's variables (+0x1573) are both
         // C: written from it (GameState.MarchingOrder, which a battle keeps up to date and a battle file's copy replaces on loading).
@@ -481,7 +484,7 @@ public static class OriginalSaves
                 {
                     continue;
                 }
-                file.Characters.Add(fighting ? PartyRecordInBattle(member, inBattle![slot]) : CharacterRecords.Write(member));
+                file.Characters.Add(fighting ? PartyRecordInBattle(member, inBattle![slot]) : NewPlaceSaves.InSave(state, CharacterRecords.Write(member), member));
                 written?.Add(member);
                 nextStoredRecord++;
             }
@@ -494,14 +497,18 @@ public static class OriginalSaves
             else
             {
                 var stored = state.Roster.StoredRecord(nextStoredRecord++);
-                file.Characters.Add(CharacterRecords.Write(stored));
+                file.Characters.Add(NewPlaceSaves.InSave(state, CharacterRecords.Write(stored), stored));
                 written?.Add(stored);
             }
         }
         file.CharacterCount = state.Roster.Characters.Count;
         foreach (var (_, e) in state.Events.All())
         {
-            file.Events.Add(EventRecords.Write(e));
+            // Not in the original: an event at a mod's new place is the companion file's (NewPlaceSaves)
+            if (!NewPlaceSaves.IsNew(state, e.Location))
+            {
+                file.Events.Add(EventRecords.Write(e));
+            }
         }
         if (inBattle is not null)
         {
@@ -511,8 +518,9 @@ public static class OriginalSaves
         // DIVERGENCE: no original: a place leading to a mod's new card (release 1.3 R6) holds the game card the card saves as (or
         //   0x62, no card, for one no mod knows), so the original game loads the file; the companion file keeps the mod's number.
         //   Without mods every number is a game card's and is written as it is.
-        foreach (var l in state.Locations)
+        foreach (var l in state.Locations.Take(state.GamePlaceCount))
         {
+            // (the mods' new places come after these 414: the companion file has them, NewPlaceSaves)
             var record = LocationRecords.Write(l);
             if (savedCardOf is not null && (l.ArrivalCard > LastOriginalCard || l.EncounterCard > LastOriginalCard))
             {

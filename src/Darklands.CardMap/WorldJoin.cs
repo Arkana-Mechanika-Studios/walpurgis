@@ -320,6 +320,12 @@ internal sealed class WorldJoin
                 {
                     case InvocationExpressionSyntax inv when model.GetSymbolInfo(inv).Symbol is IMethodSymbol m:
                         Invocation(inv, m, model, project);
+                        if (project is "Darklands.Core" or "Darklands.Simulation" && StateCatalog.ReadsPlaceFlags(m))
+                        {
+                            // the same read as s.Locations[i].Flags below
+                            RuleReaders.Add((StateCatalog.PlaceFlags, RuleRead(inv, model)));
+                            LocalTests(StateCatalog.PlaceFlags, inv, model);
+                        }
                         break;
                     case AssignmentExpressionSyntax a when model.GetSymbolInfo(a.Left).Symbol is { } target:
                         Assignment(a, target, model, project);

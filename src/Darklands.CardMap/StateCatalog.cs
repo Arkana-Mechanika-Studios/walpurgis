@@ -191,6 +191,13 @@ internal sealed class StateCatalog
         }
     }
 
+    /// <summary>
+    /// Whether a call gives a place's flags as the rules read them (LocationRules.FlagsSeen: the byte, with a mod's city state on it): it
+    /// stands for a read of Location.Flags.
+    /// </summary>
+    public static bool ReadsPlaceFlags(IMethodSymbol m) =>
+        m.Name == "FlagsSeen" && m.ContainingType.ToDisplayString() == "Darklands.Core.Rules.LocationRules";
+
     /// <summary>The state use of a property or field read (null when it is not world state).</summary>
     public StateUse? OfMember(ISymbol s, bool write, string op)
     {

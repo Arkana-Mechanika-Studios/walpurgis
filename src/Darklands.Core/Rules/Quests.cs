@@ -112,7 +112,7 @@ public static class Quests
             log.Create(-2, lair, 0, LocationFact, type, 0, 0, EventLog.OneYear, 0, Dragon);
         }
         var n = 0;
-        for (var i = Location.CityCount; i < s.Locations.Count; i++)
+        for (var i = Location.CityCount; i < s.GamePlaceCount; i++)
         {
             var v = s.Locations[i];
             if (place.X - 40 <= v.X && place.X + 40 > v.X && place.Y - 80 <= v.Y && place.Y + 80 > v.Y && v.Icon == Icons.Village)

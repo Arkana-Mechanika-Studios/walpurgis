@@ -89,7 +89,7 @@ internal sealed partial class RecordsProject
     }
 
     /// <summary>The battle's colours for a template (r, g, b each): the driver's 16, the battlefield's on an open road, the sheet's schemes.</summary>
-    private static byte[] TemplatePalette(GameData game, int sheet)
+    internal static byte[] TemplatePalette(GameData game, int sheet)
     {
         var palette = new byte[768];
         DriverColors.CopyTo(palette, 0);

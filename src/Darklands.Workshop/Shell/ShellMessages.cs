@@ -47,6 +47,11 @@ internal sealed record ProblemPlace(string Part, int? Record = null, string? New
         var file = finding.File.Replace('\\', '/');
         var name = Path.GetFileName(file);
         var newId = NewIdIn(finding.Where, modId) ?? NewIdIn(finding.Message, modId);
+        // a new place, as the check names it: place "mill" (its key in mod.json)
+        if (System.Text.RegularExpressions.Regex.Match(finding.Message, "^place \"([a-z0-9-]+)\"") is { Success: true } place)
+        {
+            return new ProblemPlace("new:place", NewId: $"{modId}:{place.Groups[1].Value}");
+        }
         if (file.StartsWith("pictures/", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
         {
             return new ProblemPlace(ShellPart.PicturesKey);

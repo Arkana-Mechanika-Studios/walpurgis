@@ -340,4 +340,47 @@ public sealed class QuestJournalTests
         Assert.StartsWith(QuestsTexts.Date + "|", told.Date);
         Assert.Equal("Words.", told.Text);
     }
+
+    // the page of a mod's quest with details, its status and what was paid as given; the texts as their keys and values
+    private static QuestRow ModRow(ModQuest progress, ModQuestDetailsShown? details)
+    {
+        progress.Reach("asked");
+        return Assert.Single(QuestsModel.Rows(new QuestsSources
+        {
+            Now = 24 * 400,
+            ModQuests = [new ModQuestShown("M", "q", "T", progress, new Dictionary<string, string> { ["asked"] = "Asked." }) { Details = details }],
+            Words = t => t.Id[(t.Id.LastIndexOf('.') + 1)..] + "|" + string.Join(",", t.Args.OrderBy(a => a.Key).Select(a => a.Value)),
+            PlaceName = i => "P" + i,
+            ItemName = i => "I" + i,
+            MonthName = m => "M" + m,
+            TellingWords = t => t.Text,
+            ValueWords = v => v.Shown,
+        }));
+    }
+
+    /// <summary>A mod's quest with details (docs/MODS.md "Quest details"): who gave it and where, where it leads, what it promises, a line each.</summary>
+    [Fact]
+    public void AModsQuestTellsItsGiverDestinationAndRewardAndWaitsForItsReward()
+    {
+        var full = new ModQuestDetailsShown("Konrad", "Ulm", false, "Bremen", "7 florins", false);
+        var row = ModRow(new ModQuest { StartHour = 24 * 390, Details = new ModQuestDetails() }, full);
+        Assert.Equal(QuestGroup.Tasks, row.Group);
+        Assert.Equal("given-by-in|Konrad,Ulm", row.Page[0].Heading);
+        Assert.StartsWith("date|", row.Page[0].Date);
+        Assert.Equal(["", "destination|Bremen\nreward|7 florins", "Asked."], row.Page.Select(p => p.Text));
+        // on the road, with no giver and no destination
+        Assert.Equal("given-on|the road near Ulm", ModRow(new ModQuest { Details = new ModQuestDetails() }, new(null, "the road near Ulm", true, null, null, false)).Page[0].Heading);
+        // done and not paid: with the rewards waiting; paid: done, and told so
+        Assert.Equal(QuestGroup.RewardsWaiting, ModRow(new ModQuest { Status = QuestStatus.Done, Details = new ModQuestDetails() }, full).Group);
+        var paid = ModRow(new ModQuest { Status = QuestStatus.Done, Details = new ModQuestDetails { Paid = true } }, full);
+        Assert.Equal(QuestGroup.Done, paid.Group);
+        Assert.Contains(paid.Page, p => p.Text == "destination|Bremen\npaid|7 florins");
+        // a reward the mod keeps to itself is told only once it is paid; a failed quest promises nothing any more
+        var secret = ModRow(new ModQuest { Status = QuestStatus.Done, Details = new ModQuestDetails() }, full with { RewardHidden = true });
+        Assert.Equal(QuestGroup.Done, secret.Group);
+        Assert.DoesNotContain(secret.Page, p => p.Text.Contains("reward|", StringComparison.Ordinal));
+        Assert.DoesNotContain(ModRow(new ModQuest { Status = QuestStatus.Failed, Details = new ModQuestDetails() }, full).Page, p => p.Text.Contains("reward|", StringComparison.Ordinal));
+        // a quest without details: its page as it always was
+        Assert.Equal(["Asked."], ModRow(new ModQuest(), null).Page.Select(p => p.Text));
+    }
 }

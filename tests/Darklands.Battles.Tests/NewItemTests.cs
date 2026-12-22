@@ -266,17 +266,13 @@ public sealed class NewItemTests
         }
         var files = new GameFiles(shared.Root);
         var set = ModSet.Load([ModFolders.Read(SampleMod())], game: GameData.For(files));
-        try
-        {
-            GameData.Use(files, set.Records);
-            Assert.Equal("mod:wayside-shrine/item-pilgrim-badge-name", DataNames.Item(200));
-            Assert.Equal("mod:wayside-shrine/item-pilgrim-badge-short", DataNames.ItemShort(200));
-            Assert.Equal("lst:item/60.name", DataNames.Item(IronSpike));
-        }
-        finally
-        {
-            GameData.Use(files, []);
-        }
-        Assert.Equal("lst:item/200.name", DataNames.Item(200));
+        var names = GameData.Use(files, set.Records).Names;
+        Assert.Equal("mod:wayside-shrine/item-pilgrim-badge-name", names.Item(200));
+        Assert.Equal("mod:wayside-shrine/item-pilgrim-badge-short", names.ItemShort(200));
+        Assert.Equal("lst:item/60.name", names.Item(IronSpike));
+        // the cards take them from the world, the same keys
+        Assert.Same(names, GameData.For(files).World.Names);
+        // without the mod nothing of it is left
+        Assert.Equal("lst:item/200.name", GameData.Use(files, []).Names.Item(200));
     }
 }

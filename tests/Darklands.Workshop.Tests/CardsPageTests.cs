@@ -102,6 +102,27 @@ public sealed class CardDatabaseTests(CardDatabaseFixture fixture) : IClassFixtu
         Assert.NotNull(renderer.Thumbnail("main-st"));
     }
 
+    /// <summary>The preview of a mod's page has the room between its choices that the game gives them (ChoiceGaps).</summary>
+    [Fact]
+    public void AModsPageIsPreviewedWithItsChoicesApart()
+    {
+        if (GameFolder.Files is not { } files)
+        {
+            return;
+        }
+        var mod = Darklands.Simulation.Mods.ModFolder.Parse("x", "m", """
+            { "cards": [ { "number": 366, "savesAs": 2, "pages": [ { "text": "A well.", "options": [ { "text": "Drink.", "next": 2 }, { "text": "Go.", "next": 2 } ] } ] } ] }
+            """);
+        var texts = mod.Cards[0].Texts;
+        var block = texts.Blocks[0];
+        var renderer = new CardRenderer(files);
+        // the same words with the marks written in, as the game's own files hold them
+        var apart = new Darklands.Content.MessageFile("x", [block with { Text = Darklands.Presentation.Graphics.ChoiceGaps.Of(block.Text, []) }]);
+        var close = new Darklands.Content.MessageFile("x", [block]);
+        Assert.Equal(renderer.GameCard("", apart, 0).Pixels, renderer.GameCard("", texts, 0).Pixels);
+        Assert.NotEqual(renderer.GameCard("", close, 0).Pixels, renderer.GameCard("", texts, 0).Pixels);
+    }
+
     [Fact]
     public void TheDatabaseIsStoredAndReadBack()
     {

@@ -555,9 +555,9 @@ static int Play(SdlHost host, ResolvedSettings settings, string folder, string v
         }
         // the mods' own card pictures as large as they were made (display.modPictures "full", the default): a layer of the window's
         //   picture under the picture pack's, drawn over the 320x200 picture the game makes from the same file (docs/MODS.md "Pictures")
-        if (settings.ModPictures == Darklands.Platform.ModPictureMode.Full && game.Ui.ModPictures.All.Count > 0)
+        if (settings.ModPictures == Darklands.Platform.ModPictureMode.Full && game.Ui.FullModPictures is { Count: > 0 } fullPictures)
         {
-            var pack = (host.Renderer?.Pack ?? HdPack.Empty).WithLayer(game.Ui.ModPictures.All.Values.Select(p => (p.Name, p.Path)));
+            var pack = (host.Renderer?.Pack ?? HdPack.Empty).WithLayer(fullPictures);
             _ = pack.PreloadAsync();
             host.Renderer = new HdRenderer(pack);
         }
@@ -613,10 +613,10 @@ static int Play(SdlHost host, ResolvedSettings settings, string folder, string v
         var pictures = pictureFolders.Count > 0 ? HdPack.Load(pictureFolders) : HdPack.Empty;
         // (what is found later, when first drawn, goes to the console)
         lines.AddRange(pictures.ReportProblems(Console.Error.WriteLine));
-        var cardPictures = settings.ModPictures == Darklands.Platform.ModPictureMode.Full && game.Ui.ModPictures.All.Count > 0;
+        var cardPictures = settings.ModPictures == Darklands.Platform.ModPictureMode.Full && game.Ui.FullModPictures.Count > 0;
         if (cardPictures)
         {
-            pictures = pictures.WithLayer(game.Ui.ModPictures.All.Values.Select(p => (p.Name, p.Path)));
+            pictures = pictures.WithLayer(game.Ui.FullModPictures);
         }
         // the language and the fonts, from nothing: the settings' packs, else a played mod's
         game.Ui.LeaveTextPacks();

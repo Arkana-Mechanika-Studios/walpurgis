@@ -317,6 +317,12 @@ public sealed partial class TacticalBattle
                     continue;
                 }
                 result = PlaceEnemies(0, rec, found);
+                // Not in the original: in a mod's dungeon a leader who finds no place now waits for the next check (false in the game's own battles)
+                if (LeaderStillWaits(rec))
+                {
+                    k++;
+                    continue;
+                }
                 // orig: R014+0xD2CE (19CD:1D5E) matched (the record removed, the rest moved down)
                 list.RemoveAt(k);
             }
@@ -435,6 +441,8 @@ public sealed partial class TacticalBattle
                 _slotKind[slot] = types[g];
                 _slotFollows[slot] = kind.LevelMask;
                 CombatantSetup.FromEnemy(Battle, si, kind, Levels.ShownIndex, facing, slot, mode == 0);
+                // Not in the original: only a mod's dungeon asks (TacticalBattle.ModDungeon)
+                _placedAs[si] = (Levels.ShownIndex, types[g]);
                 var c = Battle[si];
                 // C: DS:C1C1 of the slot = the kind's base load (only the battle file reads it).
                 c.PlacedBaseLoad = kind.BaseLoad;

@@ -11,7 +11,7 @@ The top row shows, from the left:
 
 * the program's name and a **Beta** mark;
 * the **breadcrumb**, where you are (*Mods › My little shrine*);
-* a gold **unsaved pill** while the mod holds changes that are not saved;
+* a gold **unsaved pill** while the mod holds changes that are not saved (leave the mod with some, and the Workshop asks whether to save them);
 * the **toolbar**.
 
 ### The toolbar
@@ -53,8 +53,8 @@ changed and not saved.
 | Group | Parts | What they are for |
 |---|---|---|
 | (top) | **Overview** | What the mod holds, what is left to do, its name and description. |
-| **Story** | **Cards**, **Quests and state**, **On the road, at gates** | Your own scenes and where the player meets them. Chapters [4](04-story-map.md), [5](05-storyboard.md), [6](06-quests-state-ways-in.md). |
-| **New in this mod** | **Items**, **Saints**, **Enemy types**, **Potions** | Things that did not exist in the game. [Chapter 7](07-new-things.md). |
+| **Story** | **Cards**, **Quests and state**, **On the road, at gates**, **City states** | Your own scenes, where the player meets them, and what changes in a city for a time. Chapters [4](04-story-map.md), [5](05-storyboard.md), [6](06-quests-state-ways-in.md). |
+| **New in this mod** | **Places**, **Items**, **Saints**, **Enemy types**, **Potions** | Things that did not exist in the game. [Chapter 7](07-new-things.md). |
 | **Changes to the game** | one part for each kind of record the game has | Change what already exists: prices, bands of enemies and more. A count says how many you changed. [Chapter 8](08-changes.md). |
 | **Pictures and sounds** | **Pictures**, **Sounds** | The mod's own files. [Chapter 9](09-pictures-sounds.md). |
 

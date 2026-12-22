@@ -37,6 +37,15 @@ public sealed class RcPlayTests
         /// <summary>Called once a frame with the frame number, on the game's thread.</summary>
         public Action<int>? EveryFrame { get; set; }
 
+        /// <summary>Asked once a frame: while it holds, the script waits (a battle a test plays through <see cref="EveryFrame"/>).</summary>
+        public Func<bool>? Hold { get; set; }
+
+        /// <summary>Called for each step <c>x:&lt;value&gt;</c> of the script, with its value: what a test looks at or does at that moment.</summary>
+        public Action<string>? Reached { get; set; }
+
+        /// <summary>Presses a key now, whatever the script is at.</summary>
+        public void Press(int key) => _keys.Enqueue(key);
+
         public int Frames => _frame;
 
         public IVideo Video => this;
@@ -111,6 +120,10 @@ public sealed class RcPlayTests
             _now += 16;
             _frame++;
             EveryFrame?.Invoke(_frame);
+            if (Hold?.Invoke() == true)
+            {
+                return;
+            }
             if (_idle > 0)
             {
                 _idle--;
@@ -155,6 +168,10 @@ public sealed class RcPlayTests
                         {
                             _keys.Enqueue(int.Parse(code, System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture));
                         }
+                        _idle = 2;
+                        break;
+                    case 'x':
+                        Reached?.Invoke(value);
                         _idle = 2;
                         break;
                     case 'w':
@@ -440,7 +457,7 @@ public sealed class RcPlayTests
         var companion = Path.Combine(saves, "DKSAVE0.MODS.JSON");
         Assert.True(File.Exists(companion));
         Assert.True(File.ReadAllText(companion).Contains("wayside-shrine"), File.ReadAllText(companion));
-        Assert.True(File.ReadAllText(companion).Contains("\"current\": 366"), File.ReadAllText(companion));
+        Assert.True(File.ReadAllText(companion).Contains("\"current\": \"wayside-shrine:366\""), File.ReadAllText(companion));
         Assert.All(HeaderCards(File.ReadAllBytes(Path.Combine(saves, "DKSAVE0.SAV"))), n => Assert.InRange(n, 0, 365));
 
         // loaded with the mod: the game goes on at the shrine; no line on the console

@@ -326,7 +326,8 @@ public sealed partial class CardContext
         : Translation is not null && index >= 0 && index < count ? Word(WordsOf(table), index)
         : PersonalNames.Name(table, index);
 
-    private static Darklands.Content.Formats.Text.Strings.WordTable WordsOf(NameTable table) => table switch
+    /// <summary>The word table a translation pack names the entries of a personal-name table by.</summary>
+    public static Darklands.Content.Formats.Text.Strings.WordTable WordsOf(NameTable table) => table switch
     {
         NameTable.MenFirstNames => Darklands.Content.Formats.Text.Strings.OriginalWords.MenFirstNames,
         NameTable.WomenFirstNames => Darklands.Content.Formats.Text.Strings.OriginalWords.WomenFirstNames,

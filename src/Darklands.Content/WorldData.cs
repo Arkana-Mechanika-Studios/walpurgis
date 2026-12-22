@@ -28,6 +28,13 @@ public sealed class WorldData : IGameData
             ? ToDefinition(d) with { NewItem = rules } : ToDefinition(d)).ToList();
     }
 
+    /// <summary>Reads the world map's file (<see cref="GameData"/> sets it; null: there is none).</summary>
+    internal Func<byte[]>? MapFile { get; init; }
+
+    /// <summary>The world map's file (DARKLAND.MAP), read when asked for.</summary>
+    // Not in the original: the 1.3 mods' quest details.
+    public byte[]? WorldMapFile() => MapFile?.Invoke();
+
     public DarklandCities Cities { get; }
 
     public DarklandLocations LocationRecords { get; }
@@ -103,10 +110,26 @@ public sealed class WorldData : IGameData
     /// <summary>The world of a game folder: the data layer's (<see cref="GameData.World"/>), the same object for every caller.</summary>
     public static WorldData Load(GameFiles files) => GameData.For(files).World;
 
-    /// <summary>Fresh, mutable locations for a new game.</summary>
+    /// <summary>The text keys of the names of this world's records (the played mods' new ones by their own).</summary>
+    // Not in the original: the 1.1 translations.
+    public RecordNames Names { get; internal init; } = RecordNames.Game;
+
+    /// <summary>The places the played mods add to the travel map, in load order (docs/MODS.md "New places"); none without such a mod.</summary>
+    // Not in the original: the 1.3 mods' new places.
+    public IReadOnlyList<NewPlace> NewPlaces { get; internal init; } = [];
+
+    /// <summary>Fresh, mutable locations for a new game: the game's 414, then the played mods' new ones.</summary>
     // orig: the location part of world-read R043+0x0100 (1462:0100): the file is a word count and then 0x3A-byte records; locations[i] (far table R136+0xE9EE) points into them
     // DIVERGENCE: the original keeps the records in its own heap and writes them to locs.tmp when the card engine shuts down (cards-teardown R043+0x054E); a new game starts from the file here, a saved game restores the fields through Persistence.
-    public List<Location> CreateLocations() => LocationRecords.Locations.Select(ToLocation).ToList();
+    public List<Location> CreateLocations()
+    {
+        var places = CreateGameLocations();
+        Core.World.NewPlaces.LayOn(places, NewPlaces);
+        return places;
+    }
+
+    /// <summary>The places of DARKLAND.LOC alone, as the played mods' records leave them.</summary>
+    public List<Location> CreateGameLocations() => LocationRecords.Locations.Select(ToLocation).ToList();
 
     /// <summary>The name place <paramref name="index"/> has in DARKLAND.LOC ("" for none): a saved place still named so may be shown translated.</summary>
     // Not in the original: the 1.1 translations (the data files' names).

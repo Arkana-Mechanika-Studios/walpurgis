@@ -211,7 +211,7 @@ public static class Inventory
                 var equal = pack.FindIndex(st => Joins(st, stack));
                 if (equal >= 0)
                 {
-                    pack[equal] = pack[equal] with { Count = pack[equal].Count + stack.Count };
+                    pack[equal] = Join(pack[equal], stack);
                 }
                 // C: n = nitems before the join; `if (n < 0x40) { items[n] = it; nitems++; }` (Pack.Add: n is the count, unchanged by the join).
                 if (equal < 0 || !s.Behaviour.FixPartyItemsAddedTwice)
@@ -226,7 +226,7 @@ public static class Inventory
         var join = own.FindIndex(st => Joins(st, stack));
         if (join >= 0)
         {
-            own[join] = own[join] with { Count = own[join].Count + stack.Count };
+            own[join] = Join(own[join], stack);
             return own.Stacks;
         }
         // C: appended while nitems < 0x40 (signed): a count of -1 (item-keep-percent on an empty pack) writes entry -1, which is the
@@ -247,6 +247,10 @@ public static class Inventory
         var pack = Pack(s, member);
         return pack.FindIndex(st => Joins(st, stack)) >= 0 || pack.Stacks < MaxStacks;
     }
+
+    // the two stacks as one, with what each holds of a mod's items not played now (none in a game without mods)
+    private static ItemStack Join(ItemStack st, ItemStack add) =>
+        st with { Count = st.Count + add.Count, Absent = AbsentItems.Joined(st.Absent, add.Absent) };
 
     private static bool Joins(ItemStack st, ItemStack add) =>
         st.Code == add.Code && st.Type == add.Type && st.Quality == add.Quality && st.Count + add.Count <= MaxCount;

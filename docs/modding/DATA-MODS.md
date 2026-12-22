@@ -164,10 +164,64 @@ them, and with no mod encounter that applies the game draws exactly as before. W
 map (`"next": 12`), the party is back in the open country. Give such a card `"savesAs": 12`. The full rules are in
 [MODS.md](../MODS.md#encounters).
 
+## On a date
+
+A mod's card can start by itself: on a day of the year, a saint's day, around Easter, some days after a quest was started or when its
+deadline passes, or some days after a choice (`later`). List it in `events`, beside `cards`:
+
+```json
+"events": [ { "id": "midsummer", "on": { "day": 24, "month": 6 }, "card": 366, "where": "city" } ]
+```
+
+It starts at the next menu or step on the map, never in the middle of another card, and a stay at an inn ends on that day. The full
+rules are in [MODS.md](../MODS.md#events-on-a-date).
+
+## A city changes for a time
+
+A mod can besiege a city, hold a fair in it, or put it in a state of your own. Describe the state in `cityStates`, beside `cards`, and
+let a card begin it with an effect:
+
+```json
+"cityStates": { "plague": { "title": "Plague", "prices": { "buy": 150 }, "menus": [ { "at": "citySquare", "hide": ["market"] } ] } }
+```
+
+```json
+"do": { "cityState": "plague", "at": "city:12", "for": { "days": 30 } }
+```
+
+The conditions, the menus' lines and the rest are in [MODS.md](../MODS.md#city-states).
+
+## At a spot on the map
+
+A mod's card can also come up when the party walks to one spot of the travel map. List it in `mapEvents`, beside `cards`:
+
+```json
+"mapEvents": [ { "id": "hermit", "at": [152, 410], "within": 2, "card": 366, "when": "day", "repeat": "once", "mark": true } ]
+```
+
+`at` is the square's column and row; the Workshop's card settings pick it on the whole map. The card comes up when the party is
+within so many squares (`within`, 0 to 10), once in a game or again after some days (`{ "days": 30 }`), always or with a
+`chance`; `mark` shows a pennant on the player's map, or [a small picture of your own](../MODS.md#a-picture-of-your-own-on-the-map). Saved games remember it by its `id`. Give the card `"savesAs": 12`. The
+full rules are in [MODS.md](../MODS.md#map-events).
+
+## A place of your own on the map
+
+A mod can put a village, a castle, a cave or a town of its own cards on the travel map. List it in `places`, by a key of your own:
+
+```json
+"places": { "mill": { "name": "Old Mill", "kind": "village", "at": [152, 410], "card": 366 } }
+```
+
+The party walks onto it and card 366 opens; without a `card` a plain page says the name. `if` makes the place come and go with your
+story, a quest can lead there (`"destination": { "place": "old-mill:mill" }`), and games already begun get it too. A saved game loads without
+the mod: the party then stands on the map at that square. The Workshop's *New in this mod › Places* picks the square on the map and the
+picture among the game's. The full rules are in [MODS.md](../MODS.md#new-places).
+
 ## A line on the game's menus
 
-A mod can add a line to one of the game's menus, leaving the card's own lines as they are: at the city gate, the city
-square, the main street, the inn, the city's church or a village's square, by day or night. List it in `attachments`:
+A mod can add a line to one of the game's menus, leaving the card's own lines as they are: in eighteen
+places of a city (the gate, the main street, the market, the inn, the church, the docks ...), a village's square, a castle
+or a country monastery, by day or night. List it in `attachments`:
 
 ```json
 "attachments": [ { "at": "cityGate", "when": "day", "card": 366, "text": "...stop at the old pilgrim's shrine by the road." } ]
@@ -175,7 +229,7 @@ square, the main street, the inn, the city's church or a village's square, by da
 
 The line comes after the card's own, in their colour; an `if` shows it only while something holds. Choosing it moves on to
 your card, and `"previous"` leads back: the game's card runs again from its start. Give such a card the way in's card as
-`"savesAs"` (2 for the gate). At most 3 mods' lines fit on one card; a card that grows too long is shown in pages. The full
+`"savesAs"` (2 for the gate). There is no limit to the lines; a menu that grows too long is shown in pages. The full
 rules are in [MODS.md](../MODS.md#attachments).
 
 ## A first mod: a card of your own
@@ -609,8 +663,8 @@ record. The check refuses what would break a place: a city cannot move (its squa
 dragon lairs stay the game's, and a moved place stands on land inside the map. It warns when a moved place stands next to
 another, as the party arriving there may enter either. A place's name is words, changed by a language pack.
 
-In the Workshop, *Places* shows a piece of the map around each place: click a square to put the place there; the check
-of that square is shown below it, and *New game at this place* starts a game with the mod standing there. The example is
+In the Workshop, *Places* shows the whole travel map with a pin where the place stands: drag it, turn the wheel to zoom,
+and click a square to put the place there (dark squares cannot be picked); the check of that square is shown below it, and *New game at this place* starts a game with the mod standing there. The example is
 [`docs/mods/moved-village`](../mods/moved-village/mod.json); [RECORDS.md](RECORDS.md#places) has every field and rule.
 
 ## Saved games
@@ -624,10 +678,9 @@ A game once played with a mod stays marked, even after the mod is gone.
 
 ## What a data mod cannot do yet
 
-Data cards cannot yet fight a battle kept on the disk (a card's own battle they can: [MODS.md](../MODS.md#battles)), start
-a card at a date or when time passes, be met on a river trip, in a street at night or in camp (only on the map), add a line on the map or in camp (only on the six ways in), show a mod's [quests](../MODS.md#quests) in the game itself (the Workshop shows
+Data cards cannot yet fight a battle kept on the disk (a card's own battle they can: [MODS.md](../MODS.md#battles)), be met on a river trip, in a street at night or in camp (only on the map), add a line on the map or in camp (only on the [ways in](../MODS.md#attachments)), show a mod's [quests](../MODS.md#quests) in the game itself (the Workshop shows
 them), or change the game's own events and place flags. A mod adds items only as [new items](#new-items) of a kind, enemy types as [new types](#new-enemy-types) on a
-game type, saints as [new saints](#new-saints) on a game saint, and formulae as [new potions](#new-potions) on a game potion; it cannot yet add cities, set how many foes a band has, or add places (it [moves and changes](#moving-a-place) the game's own, for new games). A mod's own
+game type, saints as [new saints](#new-saints) on a game saint, and formulae as [new potions](#new-potions) on a game potion; it cannot add cities, nor yet set how many foes a band has. A mod's own
 pictures are still pictures of cards only: battle figures and animations of your own come later. A checker for mods
 and a launcher row for mods are planned for release 1.3, the mods release ([SPEC-DRAFT.md](SPEC-DRAFT.md)). If you build the program yourself you can write cards in C#:
 [MODS.md](../MODS.md#cards-in-c) and [CARD_SCRIPTS.md](../CARD_SCRIPTS.md). The program does not load compiled code from mod folders.

@@ -191,6 +191,27 @@ internal sealed partial class RecordsProject
         }
     }
 
+    /// <summary>
+    /// One click that needs several changes (a new card and what leads to it): made in order, one step called <paramref name="label"/>. When one
+    /// is refused, those before it are taken back as if the click had not been. Returns why, or null.
+    /// </summary>
+    public string? Together(string label, params IReadOnlyList<Func<string?>> changes)
+    {
+        var before = Current();
+        return InOneStep(label, () =>
+        {
+            foreach (var change in changes)
+            {
+                if (change() is { } refused)
+                {
+                    Restore(before);
+                    return refused;
+                }
+            }
+            return null;
+        });
+    }
+
     // the history starts at the state the mod was opened in, which is also the state saved
     private void StartHistory()
     {

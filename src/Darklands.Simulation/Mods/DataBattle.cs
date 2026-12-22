@@ -52,6 +52,10 @@ public sealed record BattleResults(CardTarget Won, CardTarget? Fled, CardTarget 
         _ => Beaten,
     };
 
+    /// <summary>The same results with every way changed by <paramref name="change"/>.</summary>
+    public BattleResults With(Func<CardTarget, CardTarget> change) =>
+        new(change(Won), Fled is null ? null : change(Fled), change(Beaten), Surrendered is null ? null : change(Surrendered));
+
     /// <summary>Every page it can lead to.</summary>
     public IEnumerable<CardTarget> All => new[] { Won, Fled, Beaten, Surrendered }.OfType<CardTarget>();
 }

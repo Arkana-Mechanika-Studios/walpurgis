@@ -37,6 +37,16 @@ public static class SmallMapDots
     }
 
     /// <summary>
+    /// The towns the played mods add that stand open now: their numbers among the places, and where their dots go on the screen (the
+    /// party marker's scale). Their other places have no dot, as the game's villages and castles have none.
+    /// </summary>
+    // Not in the original: the 1.3 mods' new places (docs/MODS.md "New places").
+    public static List<(int Place, int X, int Y)> NewTowns(GameState state) =>
+        [.. state.Locations.Skip(Core.World.Location.GameCount)
+            .Where(p => p.ModPlace?.Kind == Simulation.Mods.NewPlaceKind.Town && p.ArrivalCard != Core.World.NewPlace.Closed)
+            .Select(p => (p.Index, (int)(116L * p.X / 327) + 0xC8, (int)(106L * p.Y / 931) + 0x46))];
+
+    /// <summary>
     /// The dots in a window of the canvas (exclusive bounds, as the screen's map test), in reading order: lone pixels of
     /// <see cref="DotColor"/> and the centres of its 3 × 3 rings.
     /// </summary>
@@ -109,11 +119,11 @@ public static class SmallMapDots
         return result;
     }
 
-    /// <summary>The town whose dot is nearest the point, if within <see cref="Reach"/> (the first such town on a tie), or −1.</summary>
-    public static int TownAt(IReadOnlyList<(int X, int Y)> townDots, int x, int y)
+    /// <summary>The town whose dot is nearest the point, if within <paramref name="reach"/> (the first such town on a tie), or −1.</summary>
+    public static int TownAt(IReadOnlyList<(int X, int Y)> townDots, int x, int y, int reach = Reach)
     {
         var best = -1;
-        var bestDistance = Reach * Reach + 1;
+        var bestDistance = reach * reach + 1;
         for (var t = 0; t < townDots.Count; t++)
         {
             var dx = townDots[t].X - x;

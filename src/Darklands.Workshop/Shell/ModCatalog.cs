@@ -20,6 +20,7 @@ internal static class ModCatalog
     private static readonly IReadOnlyDictionary<string, string> Shows = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["wayside-shrine"] = "story, quest, saint",
+        ["grey-keep"] = "a storyline, place, siege",
         ["tougher-band"] = "enemies",
         ["dearer-roads"] = "prices",
         ["feast-and-brew"] = "potions",

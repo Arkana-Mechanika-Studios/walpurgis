@@ -290,6 +290,71 @@ public sealed class NewPotionTests
     }
 
     /// <summary>
+    /// A brew of a mod's potion begun in a mod's new place is remembered by the potion's id: loaded after another mod's potion came before it
+    /// (its number is then the other's), it is the same potion's brew; without the potion it ends as the base's. A file of before, which
+    /// has the number only, is read as it was.
+    /// </summary>
+    [Fact]
+    public void ABrewInANewPlaceIsRememberedByThePotionsId()
+    {
+        if (GameFolder.Files is not { } files || !File.Exists(Path.Combine(files.Root, "SAVES", "DKSAVE1.SAV")))
+        {
+            return;
+        }
+        var folder = TempCopies.Create("darklands-place-brew-");
+        File.Copy(Path.Combine(files.Root, "SAVES", "DKSAVE1.SAV"), Path.Combine(folder, "DKSAVE1.SAV"));
+        ModManifest mill = new("x", "old-mill", """
+            { "spec": 1, "id": "old-mill", "name": "Old Mill", "version": "1.0.0", "engine": ">=1.3.0 <2.0.0", "kinds": ["cards", "world"],
+              "cards": [ { "number": 366, "savesAs": 12, "pages": [ { "id": "a", "text": "A mill.", "next": 12 } ] } ],
+              "places": { "mill": { "name": "Old Mill", "kind": "village", "at": [152, 410], "card": 366 } } }
+            """, null);
+        var shrine = ModFolders.Read(Mod("shrine", "{ " + Potion("shrine:draught", 115) + " }"));
+        var other = ModFolders.Read(Mod("abbey", "{ " + Potion("abbey:cordial", 112) + " }"));
+        (SaveFolder Saves, GameData Layer) With(params ModManifest[] played)
+        {
+            var set = ModSet.Load(played, game: GameData.For(files));
+            Assert.True(set.Played.Count == played.Length, string.Join("\n", set.Log));
+            return (new SaveFolder(folder) { Mods = ModDungeonSaveTests.SaveMods(files, set) }, GameData.With(files, set.Records));
+        }
+
+        var (saves, layer) = With(mill, shrine);
+        var state = saves.Load("DKSAVE1.SAV", layer.World).State;
+        var place = Core.World.NewPlaces.Find(state.Locations, "old-mill:mill")!.Value;
+        state.Events.Create(0, place, 9, EventKinds.LocationFact, 5, 50, 0, 0, 0, 0);
+        var slot = state.Events.Create(0, place, 2, EventKinds.Brew, 67, 50, (int)ExpiryHandler.AlchemyResult, 0, 1, 0);
+        var name = saves.Save(state, "brewing", true, true);
+        Assert.Equal(67, state.Events[slot]!.Type);
+        var file = Path.Combine(folder, ModdedSaves.CompanionOf(name));
+        var companion = JsonNode.Parse(File.ReadAllText(file))!;
+        var kept = companion["newPlaces"]!["places"]!["old-mill:mill"]!.AsObject();
+        Assert.Equal("""[{"event":1,"potion":"shrine:draught","grade":2}]""", kept["brews"]!.ToJsonString());
+        Assert.Equal(61, EventRecords.Read(Convert.FromHexString((string)kept["events"]![1]!)).Type);
+
+        static int Brewing(SaveFolder from, GameData records, string saved)
+        {
+            var loaded = from.Load(saved, records.World).State;
+            var mill = Core.World.NewPlaces.Find(loaded.Locations, "old-mill:mill")!.Value;
+            return Assert.Single(loaded.Events.All(), e => e.Event.Kind == EventKinds.Brew && e.Event.Location == mill).Event.Type;
+        }
+        Assert.Equal(67, Brewing(saves, layer, name));
+        // the abbey's potion has the numbers from 66 now, the shrine's those from 69
+        var (both, second) = With(other, mill, shrine);
+        Assert.Equal(70, second.NewRecordCode("formula", "shrine:draught") + 1);
+        Assert.Equal(70, Brewing(both, second, name));
+        // the shrine is gone: the base's brew, not the abbey's
+        var (without, third) = With(other, mill);
+        Assert.Equal(61, Brewing(without, third, name));
+
+        // a file of before: the number in the event, no list
+        var record = EventRecords.Read(Convert.FromHexString((string)kept["events"]![1]!));
+        record.Type = 67;
+        kept["events"]![1] = Convert.ToHexString(EventRecords.Write(record));
+        kept.Remove("brews");
+        File.WriteAllText(file, companion.ToJsonString());
+        Assert.Equal(67, Brewing(saves, layer, name));
+    }
+
+    /// <summary>
     /// A member throws a new potion on the Sunburst: its line follows the game's in the Throw list, by its item code; thrown, the Sunburst's
     /// effect lands and the new potion's own stack is used up, though the game's Sunburst has the same type and quality; a game Sunburst
     /// thrown after it is taken from the game's stack.

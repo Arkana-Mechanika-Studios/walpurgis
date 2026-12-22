@@ -1,3 +1,4 @@
+using Darklands.Core.Items;
 namespace Darklands.Core.Characters;
 
 /// <summary>The seven attributes, in the game's order.</summary>
@@ -76,7 +77,25 @@ public readonly record struct EquippedItem(int Type, int Quality, int NewCode = 
 }
 
 /// <summary>A stack of identical items in a pack.</summary>
-public sealed record ItemStack(int Code, int Type, int Quality, int Count, int Weight);
+public sealed record ItemStack(int Code, int Type, int Quality, int Count, int Weight)
+{
+    private readonly int _count = Count;
+
+    /// <summary>How many items the stack holds.</summary>
+    public int Count
+    {
+        get => _count;
+        init
+        {
+            Absent = AbsentItems.After(Absent, _count, value);
+            _count = value;
+        }
+    }
+
+    /// <summary>Those of its items that are a mod's, whose mod is not played now; null for none.</summary>
+    // Not in the original (docs/MODS.md "Saved games of a modded game"): no rule reads it.
+    public AbsentItems? Absent { get; init; }
+}
 
 /// <summary>A party member.</summary>
 // orig: party DS:9C69

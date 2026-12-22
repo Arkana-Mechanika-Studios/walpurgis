@@ -61,6 +61,12 @@ public sealed class CampScreen(GameUi ui, PartyPanel panel, IReadOnlyList<Formul
     /// <summary>Sets the Save Game and Load Saved Game items of the hot keys and the menu bar (1 on, 2 off).</summary>
     public Action<int>? SaveAndLoad { get; set; }
 
+    /// <summary>
+    /// Not in the original: asked before and after a day is spent, the hours until a mod's event on a date starts here within so many hours
+    /// (the second argument: a camp in the wild), or null (none). Null itself without such a mod.
+    /// </summary>
+    public Func<int, bool, int?>? EventAhead { get; set; }
+
     /// <summary>A stay as cards open it (<see cref="CampPlace"/> numbering).</summary>
     // orig: R036+0x0082 (1462:0082) draft; the clean-up R036+0x082C (1462:082C) draft
     // C: the stay begins with DS:9920 = DS:9934 = 2 (no Save Game, no Load Saved Game while the stay is up) and its clean-up R036+0x082C
@@ -371,7 +377,19 @@ public sealed class CampScreen(GameUi ui, PartyPanel panel, IReadOnlyList<Formul
 
     private bool SpendADay()
     {
+        // Not in the original: a mod's event on a date that comes before the day is over ends the stay at its hour (DATES-1); the day is
+        //   not spent, so nothing is paid or gained for it
+        if (EventAhead?.Invoke(_stay.HoursOfTheDay - 1, Wild) is { } hours)
+        {
+            _stay.PassHours(hours);
+            return true;
+        }
         if (_stay.SpendDay() == StayEnd.Over)
+        {
+            return true;
+        }
+        // Not in the original: one that comes as the day ends
+        if (EventAhead?.Invoke(0, Wild) is not null)
         {
             return true;
         }

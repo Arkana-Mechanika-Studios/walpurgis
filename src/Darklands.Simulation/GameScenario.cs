@@ -29,6 +29,21 @@ public sealed record GameScenario
     [JsonPropertyName("card")]
     public int Card { get; init; }
 
+    /// <summary>
+    /// The mod whose new card <see cref="Card"/> (and <see cref="PreviousCard"/>) is, by its number in the mod: the card may run under another
+    /// (<see cref="Mods.ModCardNumbers"/>). Null: a card of the game. Null is not written to the file.
+    /// </summary>
+    [JsonPropertyName("cardMod")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? CardMod { get; init; }
+
+    /// <summary>The scenario with the numbers the mod's cards run under now.</summary>
+    public GameScenario WithCards(CardRegistry cards)
+    {
+        int Running(int card) => CardMod is { } mod && card > CardRegistry.LastOriginalCard ? cards.NumberOf(mod, card) ?? card : card;
+        return this with { CardMod = null, Card = Running(Card), PreviousCard = PreviousCard is { } before ? Running(before) : null };
+    }
+
     /// <summary>The card the party came from (PreviousCard: some cards read it); null leaves the Quick Start's.</summary>
     [JsonPropertyName("previousCard")]
     public int? PreviousCard { get; init; }
@@ -108,11 +123,32 @@ public sealed record GameScenario
     public List<ScenarioValue>? ModValues { get; init; }
 
     /// <summary>
+    /// The mods' events on a date that have come as the game opens (the Workshop's Try of an event): each starts at the first menu or
+    /// step where it may. Null (none) is not written to the file.
+    /// </summary>
+    [JsonPropertyName("modEvents")]
+    public List<ScenarioModEvent>? ModEvents { get; init; }
+
+    /// <summary>
+    /// The city states of the mods that are on as the game opens (the Workshop's Try of a state): each as if a card had just started it.
+    /// Null (none) is not written to the file.
+    /// </summary>
+    [JsonPropertyName("cityStates")]
+    public List<ScenarioCityState>? CityStates { get; init; }
+
+    /// <summary>
     /// The card opens as a mod's encounter just met on the road (the Workshop's encounter Try, release 1.3 V7): leading back to the
     /// map, the party is in the open country (ModEncounters.AfterCard). Null (no) is not written to the file.
     /// </summary>
     [JsonPropertyName("modEncounter")]
     public bool? ModEncounter { get; init; }
+
+    /// <summary>
+    /// The square of the travel map the party stands on, <c>[column, row]</c>, in the open country (the Workshop's Try of a map event, with
+    /// <see cref="Card"/> the map). Null: at <see cref="Place"/>. Null is not written to the file.
+    /// </summary>
+    [JsonPropertyName("mapSquare")]
+    public int[]? MapSquare { get; init; }
 
     /// <summary>
     /// The page of the mod card <see cref="Card"/> the game opens at, by its id, instead of the card's first (the card editor's "Try
@@ -136,6 +172,10 @@ public sealed record GameScenario
     /// </summary>
     [JsonPropertyName("dayOfYear")]
     public int? DayOfYear { get; init; }
+
+    /// <summary>The year the game opens in (an event of one year). Null: the Quick Start's year.</summary>
+    [JsonPropertyName("year")]
+    public int? Year { get; init; }
 
     /// <summary>The formulae the first member knows besides the Quick Start's (formula numbers). Null: none added.</summary>
     [JsonPropertyName("formulas")]
@@ -221,8 +261,9 @@ public sealed record GameScenario
     /// Sets <paramref name="state"/> as the scenario says (the Quick Start party's state, before the game opens at the card).
     /// <paramref name="newRecordNumber"/> gives the number of a played mod's new record by its kind and id (release 1.3 R5, R5a), for an
     /// item the scenario names by id; null, or an id no played mod adds: that item is not given.
+    /// <paramref name="quests"/>: the played mods' quests, so one the scenario starts gets its giver, destination and reward as in play.
     /// </summary>
-    public void Apply(GameState state, Content.Records.NewRecordNumber? newRecordNumber = null)
+    public void Apply(GameState state, Content.Records.NewRecordNumber? newRecordNumber = null, IReadOnlyList<Mods.QuestDeclaration>? quests = null)
     {
         ArgumentNullException.ThrowIfNull(state);
         if (Place is int place && place >= 0 && place < state.Locations.Count)
@@ -230,6 +271,12 @@ public sealed record GameScenario
             state.CurrentLocation = place;
             var at = state.Locations[place];
             state.MapPosition = new MapPosition(at.X, at.Y);
+        }
+        if (MapSquare is [var column, var row])
+        {
+            state.CurrentLocation = GameState.Wilderness;
+            // the map stands the party one row south of the point it leaves from (OverlandScreen.PlaceParty)
+            state.MapPosition = new MapPosition(column, row - 1);
         }
         if (PlaceFlags is int flags && state.Here is { } here)
         {
@@ -243,6 +290,10 @@ public sealed record GameScenario
         {
             state.Date = state.Date with { Month = (short)Core.Rules.Quests.MonthOf(day), Day = (short)Core.Rules.Quests.DayOfMonth(day) };
         }
+        if (Year is int year)
+        {
+            state.Date = state.Date with { Year = (short)Math.Clamp(year, 1400, 1600) };
+        }
         // facts and plain events before quests: a fact scan also sees the quests (EventLog.Next, the original's), and a quest of
         //   type 0 would answer a group's fact 0 before the fact set here
         foreach (var e in Events.OrderBy(e => e.Kind == EventKinds.Quest ? 1 : 0))
@@ -254,19 +305,37 @@ public sealed record GameScenario
         {
             state.PreviousCard = previous;
         }
+        // before the quests: one that starts on the road is given there
+        if (ModEncounter is true)
+        {
+            ModStates.SetEncounterUnderWay(state, true);
+        }
         // a mod's own state, after the place and the hour: a deadline counts from the hour the game opens at
         var now = ModStates.HourNumber(state.Date);
         foreach (var q in ModQuests ?? [])
         {
-            ModStates.Of(state, q.Mod).Quests[q.Id] = q.Progress(now);
+            var progress = q.Progress(now);
+            if (quests?.FirstOrDefault(d => d.Mod == q.Mod && d.Id == q.Id) is { } declared)
+            {
+                progress.Details = q.Details(state, declared);
+            }
+            ModStates.Of(state, q.Mod).Quests[q.Id] = progress;
         }
         foreach (var v in ModValues ?? [])
         {
             ModStates.Of(state, v.Mod).Write(v.Name, v.Place, v.Value, null);
         }
-        if (ModEncounter is true)
+        foreach (var e in ModEvents ?? [])
         {
-            ModStates.SetEncounterUnderWay(state, true);
+            ModStates.Of(state, e.Mod).Events.Due[e.Id] = now;
+        }
+        foreach (var s in CityStates ?? [])
+        {
+            // a mod's new place by its id; none when no played mod adds it
+            if ((s.NewPlace is { } id ? NewPlaces.Find(state.Locations, id) : s.Place) is { } where)
+            {
+                ModStates.Of(state, s.Mod).Write(s.State, where, 1, s.Days is { } days ? now + days * 24 : null);
+            }
         }
         if (CardPage is { } page)
         {
@@ -365,6 +434,16 @@ public sealed record ScenarioBattle
 }
 
 /// <summary>
+/// A city state a scenario starts: the mod's id, the state's name, the place's number, for how many days (null: until it is ended), and in
+/// place of the number the id of a mod's new place ("old-mill:mill"), whose number depends on the mods played.
+/// </summary>
+public sealed record ScenarioCityState([property: JsonPropertyName("mod")] string Mod, [property: JsonPropertyName("state")] string State,
+    [property: JsonPropertyName("place")] int Place, [property: JsonPropertyName("days")] int? Days = null, [property: JsonPropertyName("newPlace")] string? NewPlace = null);
+
+/// <summary>A mod's event on a date a scenario makes due: the mod's id and the event's own.</summary>
+public sealed record ScenarioModEvent([property: JsonPropertyName("mod")] string Mod, [property: JsonPropertyName("id")] string Id);
+
+/// <summary>
 /// A mod's quest a scenario sets (release 1.3 V6): <see cref="Status"/> "active" (its deadline <see cref="DaysLeft"/> days away, or
 /// none), "expired" (its deadline just passed), "done" or "failed", at the journal entries <see cref="Entries"/> (the last one shown).
 /// The names are the mod's; the game checks them when it plays the mod's cards, not here.
@@ -394,6 +473,45 @@ public sealed record ScenarioQuest
     /// <summary>The journal entries reached, oldest first.</summary>
     [JsonPropertyName("entries")]
     public List<string> Entries { get; init; } = [];
+
+    /// <summary>The place the quest leads to, by number, or null: drawn as when a card starts it (a quest with a destination only).</summary>
+    [JsonPropertyName("destination")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? Destination { get; init; }
+
+    /// <summary>The square of the travel map the quest leads to, <c>[column, row]</c>, or null (as <see cref="Destination"/>, which it goes before).</summary>
+    [JsonPropertyName("destinationSquare")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int[]? DestinationSquare { get; init; }
+
+    /// <summary>The reward was paid already.</summary>
+    [JsonPropertyName("paid")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Paid { get; init; }
+
+    /// <summary>
+    /// The quest's giver, destination and reward, drawn with the game's generator as a card's <c>startQuest</c> draws them, given where
+    /// the scenario opens. When it opens at the destination itself, the quest was given in the city nearest to it: nobody sends the
+    /// party to the place it is in.
+    /// </summary>
+    public ModQuestDetails? Details(GameState state, Mods.QuestDeclaration quest)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        ModQuestTarget? chosen = DestinationSquare is [>= 0 and var column, >= 0 and var row] ? new ModQuestTarget.Square(column, row)
+            : Destination is int d && d >= 0 && d < state.Locations.Count ? new ModQuestTarget.Place(d) : null;
+        var details = Mods.QuestDetails.Draw(state, state.Random.Below, quest, chosen);
+        if (details is null)
+        {
+            return null;
+        }
+        if (Mods.QuestDetails.AtDestination(state, new ModQuest { Details = details }))
+        {
+            var (x, y) = state.Here is { } here ? (here.X, here.Y) : (state.MapPosition.X, state.MapPosition.Y);
+            (details.From, details.OnRoad) = (Core.Rules.LocationRules.NearestCity(state, x, y), false);
+        }
+        details.Paid = Paid && details.Reward is not null;
+        return details;
+    }
 
     /// <summary>The quest's progress at the absolute hour <paramref name="now"/> (<see cref="ModStates.HourNumber"/>).</summary>
     public ModQuest Progress(int now)

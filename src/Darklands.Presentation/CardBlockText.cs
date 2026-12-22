@@ -61,6 +61,52 @@ public sealed class CardBlockText(GameUi ui, bool report = true)
     }
 
     /// <summary>
+    /// Puts a city state's words (<see cref="Core.World.CityMenu.Opening"/>, or their translation) in the place of the words before a
+    /// block's first option line. The option lines stay the game's, in the language they are shown in.
+    /// </summary>
+    /// <param name="menu">What the state changes on the menu.</param>
+    /// <param name="original">The block's own bytes.</param>
+    /// <param name="translated">The translation's bytes, or null; then the block to draw, unless <paramref name="codes"/> is.</param>
+    /// <param name="codes">The translation's codes, or null; then the block to draw in codes when its letters need them.</param>
+    public void WithOpening(Core.World.CityMenu menu, byte[] original, ref byte[]? translated, ref int[]? codes)
+    {
+        ArgumentNullException.ThrowIfNull(menu);
+        ArgumentNullException.ThrowIfNull(original);
+        var ownWords = ui.Language is { } pack ? ui.ModTexts.Get(pack, menu.OpeningKey)?.Trim() : null;
+        var bytes = translated ?? original;
+        // each byte is one code, so the opening ends at the same place in either
+        var block = codes ?? Darklands.Core.TextCodes.OfBytes(bytes);
+        var end = OpeningEnd(block);
+        if (codes is null && ownWords is null)
+        {
+            translated = [.. menu.Opening!, .. bytes[end..]];
+            return;
+        }
+        int[] opening = ownWords is not null ? Darklands.Core.TextCodes.OfText(ownWords) : Darklands.Core.TextCodes.OfBytes(menu.Opening!);
+        codes = [.. opening, .. block[end..]];
+    }
+
+    /// <summary>
+    /// Where the words before a block's option lines end: at the first option marker, or before the line and paragraph breaks that lead to
+    /// it (they stay, so the lines keep their places). The whole block when it has no option line.
+    /// </summary>
+    public static int OpeningEnd(ReadOnlySpan<int> block)
+    {
+        for (var i = 0; i < block.Length; i++)
+        {
+            if (Graphics.CardTextLayout.IsOptionMarker(block[i]))
+            {
+                while (i > 0 && block[i - 1] is > 0 and < ' ')
+                {
+                    i--;
+                }
+                return i;
+            }
+        }
+        return block.Length;
+    }
+
+    /// <summary>
     /// The block's words as codes in the language being played (the translation's, else the original's bytes), before its $-words are
     /// filled in.
     /// </summary>

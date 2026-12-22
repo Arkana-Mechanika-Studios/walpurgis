@@ -46,7 +46,33 @@ public sealed class OverlandTiles
                     geometry.PartyWidth, geometry.PartyHeight);
             }
         }
+        EventMark = Named(new IndexedImage(16, TileHeight, MarkPixels()), MapIcons.EventMark, geometry.CellWidth, geometry.CellHeight);
     }
+
+    // the mark: a small red pennant on a pole, the size of a cell, in colours of the map's palette that no season changes
+    private static readonly string[] MarkDrawing =
+    [
+        "....kkkkk.......",
+        "....kwrrrkkk....",
+        "....kwrrrrrrkk..",
+        "....kwrrrrrrrrk.",
+        "....kwrrrrrrkk..",
+        "....kwrrrkkk....",
+        "....kwkkk.......",
+        "....kwk.........",
+        "....kwk.........",
+        "....kwk.........",
+        "...kkwkk........",
+        "...kkkkk........",
+    ];
+
+    private const byte MarkBlack = 5, MarkRed = 32, MarkWhite = 15;
+
+    private static byte[] MarkPixels() => [.. string.Concat(MarkDrawing).Select(c => c switch { 'k' => MarkBlack, 'r' => MarkRed, 'w' => MarkWhite, _ => (byte)0 })];
+
+    /// <summary>The mark of a mod's event on the map (docs/MODS.md "Map events").</summary>
+    // Not in the original: the mods' map events.
+    public IndexedImage EventMark { get; }
 
     /// <summary>The size the pictures are drawn at.</summary>
     public TileGeometry Geometry { get; }
@@ -97,6 +123,29 @@ public sealed class OverlandTiles
         }
         return new IndexedImage(width, height, pixels);
     }
+}
+
+/// <summary>
+/// Something a played mod puts over a square of the travel map: the mark of a map event, or the mod's own picture of a new place. It is
+/// drawn whole, over the rows below that would cover a place of the game's, and is never one of the map's cells, which the steps read.
+/// </summary>
+/// <param name="Column">The map column.</param>
+/// <param name="Row">The map row.</param>
+/// <param name="Picture">The mod's own picture (<see cref="Graphics.MapPictures"/>); null: the red pennant.</param>
+/// <param name="Ground">For a place: the terrain it stands on, drawn in its square in place of the game's icon, and the party walks in
+/// front of its picture, as before a place of the game's. Null for an event's mark, which stays in front of the party.</param>
+// Not in the original: the mods' map events and new places.
+public readonly record struct OverlandMark(int Column, int Row, IndexedImage? Picture = null, int? Ground = null)
+{
+    /// <summary>The pennant on a square.</summary>
+    public static implicit operator OverlandMark((int Column, int Row) square) => new(square.Column, square.Row);
+
+    /// <summary>The pennant on a square.</summary>
+    public static OverlandMark FromValueTuple((int Column, int Row) square) => square;
+
+    // the picture, and where in the square's cell its corner is: in the middle, its foot on the cell's
+    internal (IndexedImage Image, int X, int Y) In(OverlandTiles tiles) =>
+        Picture is { } own ? (own, (tiles.Geometry.CellWidth - own.Width) / 2, tiles.Geometry.CellHeight - own.Height) : (tiles.EventMark, 0, 0);
 }
 
 /// <summary>
@@ -196,6 +245,47 @@ public sealed class OverlandPage
     /// <summary>The map's pictures in the order the last <see cref="DrawParty"/> or <see cref="DrawScaled"/> drew them (null before).</summary>
     public MapLayer? Layer { get; private set; }
 
+    // ---- the marks of the mods' map events and the mods' own pictures of places (Not in the original) ----
+    // A mark is a picture over its cell, never one of the map's cells, which the steps and the camp read. It is drawn once the two rows
+    //   below its own are, as their pictures reach over it, and by the same rule in the party's rectangle, so nothing of it is lost
+    //   as the party passes. A place's own picture is drawn the same way, but the party standing before it is drawn once more over it.
+
+    /// <summary>How many rows below its own are drawn before a mark: the ones whose pictures reach over its cell.</summary>
+    private const int MarkAfterRows = 2;
+
+    private IReadOnlyList<OverlandMark> _marks = [];
+
+    // the map column and row of the cell buffer's first drawn cell, as DrawCells drew it: where a mark's cell stands in the buffer
+    private int _bufferColumn;
+    private int _bufferRow;
+
+    /// <summary>Sets what the mods put on the map from the next drawing on, in drawing order; true when it is not what was there before.</summary>
+    public bool Mark(IReadOnlyList<OverlandMark> marks)
+    {
+        if (marks.SequenceEqual(_marks))
+        {
+            return false;
+        }
+        _marks = marks;
+        _ground.Clear();
+        foreach (var mark in marks)
+        {
+            if (mark.Ground is > 0 and var ground)
+            {
+                _ground[(mark.Column, mark.Row)] = ground;
+            }
+        }
+        return true;
+    }
+
+    // the terrain drawn in place of the game's icon, by the map squares where a picture of a mod's own stands
+    private readonly Dictionary<(int Column, int Row), int> _ground = [];
+
+    // the party is drawn again over a place's own picture when it stands on the place's row or before it, and the two overlap
+    private static bool Before(OverlandMark mark, int partyRow, (int X, int Y, int Width, int Height) picture, int x, int y, IndexedImage sprite) =>
+        mark.Ground is not null && partyRow >= mark.Row
+        && picture.X < x + sprite.Width && x < picture.X + picture.Width && picture.Y < y + sprite.Height && y < picture.Y + picture.Height;
+
     private static int BackgroundOwner => ScreenOwners.IdOf(MapIcons.Background);
 
     /// <summary>The page's pixels (only the columns from <see cref="Left"/> on are drawn).</summary>
@@ -247,6 +337,7 @@ public sealed class OverlandPage
         _cellItems.Clear();
         viewColumn = Math.Max(viewColumn, 1);
         var firstRow = viewTop + Math.Max(viewRows, 1);
+        (_bufferColumn, _bufferRow) = (viewColumn, firstRow);
         FillBackground(background);
         for (var y = 1; y <= 48; y++)
         {
@@ -258,9 +349,28 @@ public sealed class OverlandPage
                     DrawClipped(TileAt(tiles, y, x, odd), Left - BufferCrop + (x - 1) * 16 + odd * 8, AreaY - BufferCrop + (y - 1) * 4, y);
                 }
             }
+            DrawMarks(y);
+        }
+        // the marks at the area's bottom, whose rows below are out of it
+        for (var y = 49; y <= 48 + MarkAfterRows; y++)
+        {
+            DrawMarks(y);
         }
         DrawChrome(header, clock);
+
+        void DrawMarks(int y)
+        {
+            foreach (var (x, markY, mark) in MarksAfter(y))
+            {
+                var (image, dx, dy) = mark.In(tiles);
+                DrawClipped(image, Left - BufferCrop + (x - 1) * 16 + (firstRow + markY - 1) % 2 * 8 + dx, AreaY - BufferCrop + (markY - 1) * 4 + dy, y);
+            }
+        }
     }
+
+    // the marks drawn once row y of the cell buffer is, by their column and row in the buffer
+    private IEnumerable<(int X, int Y, OverlandMark Mark)> MarksAfter(int y) => _marks.Count == 0 ? []
+        : _marks.Where(m => m.Row - _bufferRow + 1 + MarkAfterRows == y && m.Column - _bufferColumn is >= 0 and < 17).Select(m => (m.Column - _bufferColumn + 1, m.Row - _bufferRow + 1, m));
 
     /// <summary>The header picture at (60, 0) and the clock (DrawMap's last two pictures; a pack's geometry draws the area alone).</summary>
     public void DrawChrome(IndexedImage? header, IndexedImage? clock)
@@ -327,6 +437,8 @@ public sealed class OverlandPage
         Array.Fill(_patchOwners, BackgroundOwner);
         Array.Fill(_patchTexels, 0);
         var sprite = tiles.Party(direction, frame);
+        // the rows after which a mod's own picture was drawn over the party standing before it (Not in the original)
+        var before = new HashSet<int>();
         for (var r = row - 6; r <= row + 3; r++)
         {
             var odd = (firstRow + r - 1) % 2;
@@ -343,6 +455,11 @@ public sealed class OverlandPage
             {
                 Patch(sprite, parity * 8 + fx + 10, fy - lift + 18);
             }
+            PatchMarks(r);
+        }
+        for (var r = row + 4; r <= row + 3 + MarkAfterRows; r++)
+        {
+            PatchMarks(r);
         }
         var sx = (parity + 1) * 8 + fx;
         var sy = fy - lift + 14;
@@ -369,7 +486,7 @@ public sealed class OverlandPage
         }
         // Not in the original: the map's pictures in drawing order, the sprite after the rows DrawnAfter names (the map layer)
         var spriteItem = Item(sprite, x + 0x34 + 2, y - lift + 9);
-        var after = Enumerable.Range(row - 6, 10).Where(r => DrawnAfter(row, r, terrain, fy)).ToList();
+        var after = Enumerable.Range(row - 6, 10).Where(r => DrawnAfter(row, r, terrain, fy) || before.Contains(r)).ToList();
         var items = new List<MapLayerItem>(_cellItems.Count + 2);
         var k = 0;
         foreach (var (cellRow, item) in _cellItems)
@@ -385,6 +502,26 @@ public sealed class OverlandPage
             items.Add(spriteItem);
         }
         Layer = new MapLayer(background, items, Season, OwnPalette);
+
+        // the marks over the same cells as DrawCells puts them (Not in the original)
+        void PatchMarks(int r)
+        {
+            var (partyX, partyY) = (parity * 8 + fx + 10, fy - lift + 18);
+            foreach (var (markX, markRow, mark) in MarksAfter(r))
+            {
+                var (image, dx, dy) = mark.In(tiles);
+                var (atX, atY) = ((firstRow + markRow - 1) % 2 * 8 + (markX - column + 1) * 16 + dx, (markRow - row + 6) * 4 + dy);
+                Patch(image, atX, atY);
+                if (Before(mark, partyRow, (atX, atY, image.Width, image.Height), partyX, partyY, sprite))
+                {
+                    before.Add(r);
+                }
+            }
+            if (before.Contains(r))
+            {
+                Patch(sprite, partyX, partyY);
+            }
+        }
     }
 
     private static MapLayerItem Item(IndexedImage image, int x, int y) =>
@@ -401,18 +538,23 @@ public sealed class OverlandPage
     //   only themselves; icons (50 and up) have no mask
     private IndexedImage TileAt(OverlandTiles tiles, int row, int column, int odd)
     {
-        var code = CellAt(row, column);
+        var code = SeenAt(row, column);
         if (code >= Core.World.Terrain.FirstPlaceIcon)
         {
             return tiles.Icon(code);
         }
         var mask = 0;
-        if (Continues(code, CellAt(row - 1, column - 1 + odd))) mask |= 1;
-        if (Continues(code, CellAt(row - 1, column + odd))) mask |= 2;
-        if (Continues(code, CellAt(row + 1, column - 1 + odd))) mask |= 4;
-        if (Continues(code, CellAt(row + 1, column + odd))) mask |= 8;
+        if (Continues(code, SeenAt(row - 1, column - 1 + odd))) mask |= 1;
+        if (Continues(code, SeenAt(row - 1, column + odd))) mask |= 2;
+        if (Continues(code, SeenAt(row + 1, column - 1 + odd))) mask |= 4;
+        if (Continues(code, SeenAt(row + 1, column + odd))) mask |= 8;
         return tiles.Tile(code, mask);
     }
+
+    // the buffer's cell as it is drawn: under a mod's own picture of a place the land, which the land round it continues (Not in the original)
+    private int SeenAt(int row, int column) => Seen(CellAt(row, column), _bufferColumn + column - 1, _bufferRow + row - 1);
+
+    private int Seen(int cell, int mapColumn, int mapRow) => _ground.Count > 0 && _ground.TryGetValue((mapColumn, mapRow), out var ground) ? ground : cell;
 
     private static bool Continues(int code, int neighbour) => code switch
     {
@@ -470,7 +612,7 @@ public sealed class OverlandPage
                 var cell = map.Cell(column, row);
                 if (cell != 0)
                 {
-                    var image = cell >= Core.World.Terrain.FirstPlaceIcon ? tiles.Icon(cell) : tiles.Tile(cell, map.NeighbourMask(column, row));
+                    var image = Picture(cell, column, row);
                     DrawClipped(image, TileGeometry.AreaX - g.CropX + (column - _cameraColumn) * g.CellWidth + odd * g.OddShift, y, row);
                 }
             }
@@ -478,6 +620,14 @@ public sealed class OverlandPage
             {
                 DrawClipped(sprite, spriteX, spriteY, row);
             }
+            if (DrawMarks(row))
+            {
+                DrawClipped(sprite, spriteX, spriteY, row);
+            }
+        }
+        for (var row = _cameraRow + g.Rows; row < _cameraRow + g.Rows + MarkAfterRows; row++)
+        {
+            DrawMarks(row);
         }
         // Not in the original (display only, DESIGN-canopy-travel-art): the rows just below the area listed for the map layer and not drawn,
         //   so that a picture pack's taller terrain picture whose cell starts below the area can show its top in it; the frame, the game's
@@ -491,7 +641,7 @@ public sealed class OverlandPage
                 var cell = map.Cell(column, row);
                 if (cell != 0)
                 {
-                    var image = cell >= Core.World.Terrain.FirstPlaceIcon ? tiles.Icon(cell) : tiles.Tile(cell, map.NeighbourMask(column, row));
+                    var image = Picture(cell, column, row);
                     _cellItems.Add((row, new MapLayerItem(ScreenOwners.IdOf(image.AssetName, image.Width, image.Height),
                         TileGeometry.AreaX - g.CropX + (column - _cameraColumn) * g.CellWidth + odd * g.OddShift, y, image.Width, image.Height)));
                 }
@@ -499,6 +649,25 @@ public sealed class OverlandPage
         }
         items.AddRange(_cellItems.Select(c => c.Item));
         Layer = new MapLayer(background, items, Season, OwnPalette);
+
+        // a cell's picture: a place's icon or the terrain's; the land under a mod's own picture
+        IndexedImage Picture(int cell, int column, int row) => Seen(cell, column, row) is var seen && seen >= Core.World.Terrain.FirstPlaceIcon ? tiles.Icon(cell)
+            : tiles.Tile(seen, WorldMap.NeighbourMask(column, row, (c, r) => Seen(map.Cell(c, r), c, r)));
+
+        // the marks of the mods' map events and the mods' own pictures of places, after the rows whose pictures reach over their cells
+        //   (Not in the original); true when the party stands before one of these and is drawn again
+        bool DrawMarks(int row)
+        {
+            var before = false;
+            foreach (var mark in _marks.Where(m => m.Row + MarkAfterRows == row && m.Column >= _cameraColumn && m.Column < _cameraColumn + g.Columns))
+            {
+                var (image, dx, dy) = mark.In(tiles);
+                var (x, y) = (TileGeometry.AreaX - g.CropX + (mark.Column - _cameraColumn) * g.CellWidth + (mark.Row & 1) * g.OddShift + dx, FrameY(mark.Row * WorldMap.RowHeight) + dy);
+                DrawClipped(image, x, y, row);
+                before |= Before(mark, partyRow, (x, y, image.Width, image.Height), spriteX, spriteY, sprite);
+            }
+            return before;
+        }
     }
 
     // a map pixel's place on the frame at the page's geometry: the area's corner less the crop, the camera's first cell at it

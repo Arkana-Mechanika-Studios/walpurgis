@@ -28,6 +28,7 @@ internal sealed partial class RecordsView
         NewThing.Items => ("New items", "New item…", "Search the mod's new items", "The mod adds no item yet. New item… adds one."),
         NewThing.Saints => ("New saints", "New saint…", "Search the mod's new saints", "The mod adds no saint yet. New saint… adds one."),
         NewThing.EnemyTypes => ("New enemy types", "New enemy type…", "Search the mod's new enemy types", "The mod adds no enemy type yet. New enemy type… adds one."),
+        NewThing.Places => ("New places", "New place…", "Search the mod's new places", "The mod adds no place yet. New place… adds one."),
         _ => ("New potions", "New potion…", "Search the mod's new potions", "The mod adds no potion yet. New potion… adds one."),
     };
 
@@ -37,6 +38,7 @@ internal sealed partial class RecordsView
         NewThing.Items => [.. project.AddedItems.Select(i => (i.Id, i.Name))],
         NewThing.Saints => [.. project.AddedSaints.Select(s => (s.Id, s.Name))],
         NewThing.EnemyTypes => [.. project.AddedEnemies.Select(e => (e.Id, e.Name))],
+        NewThing.Places => [.. project.AddedPlaces.Select(p => (p.Id, p.Name))],
         _ => [.. project.AddedPotions.Select(p => (p.Id, p.Name))],
     };
 
@@ -106,6 +108,7 @@ internal sealed partial class RecordsView
         {
             NewThing.Items => NewItemBlock(project.AddedItems.First(i => i.Id == id)),
             NewThing.EnemyTypes => NewEnemyBlock(project.AddedEnemies.First(e => e.Id == id)),
+            NewThing.Places => NewPlaceBlock(project.AddedPlaces.First(p => p.Id == id)),
             _ => NewPotionBlock(project.AddedPotions.First(p => p.Id == id)),
         };
         _detail.Content = new StackPanel { Children = { NewHeading(thing), block } };
@@ -121,7 +124,9 @@ internal sealed partial class RecordsView
         Children =
         {
             new TextBlock { Text = NewWords(thing).Title, FontSize = 24, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 0, 4) },
-            ShellUi.Explained(thing switch
+            thing == NewThing.Places ? ShellUi.Explained("Villages, castles, caves, towns made of your cards: places you put on the travel map, beside the game's own.",
+                "The game's own quests never choose them; your cards, quests and spots on the map can. A saved game loads without the mod: the party then stands on the map where the place was.")
+            : ShellUi.Explained(thing switch
             {
                 NewThing.Items => "A new item says what it is, its kind; a saved game holds the kind's plain game item in its place.",
                 NewThing.Saints => "A new saint prays as one of the game's saints, its base, or has help of its own made of the game saints' blocks.",
@@ -148,6 +153,7 @@ internal sealed partial class RecordsView
             NewThing.Items => NewItemsPanel(),
             NewThing.Saints => NewSaintsPanel(proposed),
             NewThing.EnemyTypes => NewEnemiesPanel(proposed),
+            NewThing.Places => NewPlacesPanel(),
             _ => NewPotionsPanel(proposed),
         };
     }

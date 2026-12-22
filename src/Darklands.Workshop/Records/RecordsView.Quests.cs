@@ -16,8 +16,8 @@ namespace Darklands.Workshop.RecordsPage;
 /// The Records page's "State and quests" (release 1.3 V6): what the mod remembers in a saved game. Its declared values and quests
 /// (each quest's title and journal entries, what its cards do with it, the check's notes); the quests and values of the games played
 /// with Try, read from their companion files; and a Try that starts the game on one of the mod's cards with a quest already where
-/// the modder chooses (active with days left, past its deadline, done or failed). A quest shows in the Workshop only: the game
-/// itself has no quest screen (the user's choice, V6 Q6).
+/// the modder chooses (active with days left, past its deadline, done or failed), its destination drawn or chosen. The player reads the
+/// quests on the game's quest screen (Alt-J, docs/QUESTS.md). Each quest's form is in RecordsView.QuestForm.cs.
 /// </summary>
 // Not in the original: the Workshop's Records page.
 internal sealed partial class RecordsView
@@ -42,13 +42,15 @@ internal sealed partial class RecordsView
         var page = new StackPanel();
         page.Children.Add(new TextBlock { Text = "Quests and state", FontSize = 24, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 0, 6) });
         page.Children.Add(Words("What the mod remembers in a saved game, kept in the save's companion file (never in the .SAV): its declared values "
-            + "and its quests. A quest shows in the Workshop only; in the game the player follows it through the cards' own pages.", 12, WorkshopTheme.Muted));
+            + "and its quests. The player reads the quests on the game's quest screen (Alt-J).", 12, WorkshopTheme.Muted));
         page.Children.Add(Rule());
         var uses = project.CardUses();
         var notes = project.CardNotes();
         page.Children.Add(QuestsPanel(project, quests, uses, notes));
         page.Children.Add(ValuesPanel(state, uses, notes));
         page.Children.Add(EncountersPanel(project.Encounters()));
+        page.Children.Add(MapEventsPanel(project));
+        page.Children.Add(EventsPanel(project));
         page.Children.Add(AttachmentsPanel(project.Attachments()));
         page.Children.Add(SavedPanel(project.Id, quests));
         if (cards.Count > 0)
@@ -76,10 +78,12 @@ internal sealed partial class RecordsView
             Children =
             {
                 new TextBlock { Text = Shell.ShellPart.RoadTitle, FontSize = 24, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 0, 4) },
-                Shell.ShellUi.Explained("Where the mod's cards come up: met on the road, and at the gates of the game's places.",
+                Shell.ShellUi.Explained("Where the mod's cards come up: met on the road, at spots on the map, on a date, and at the gates of the game's places.",
                     "This page lists them as the game reads them. You add one in the card editor: open the card, then Card settings › Where the player finds it."),
                 GuideLinks(),
                 EncountersPanel(project.Encounters()),
+                MapEventsPanel(project),
+                EventsPanel(project),
                 AttachmentsPanel(project.Attachments()),
             },
         };
@@ -97,7 +101,7 @@ internal sealed partial class RecordsView
         }
     }
 
-    // each quest: its title and journal as the mod holds them (edited here: Enter or leaving the box keeps it, one step of the history),
+    // each quest: its form as the mod holds it (edited here: one step of the history a change; one form open, the others folded),
     //   the card lines that start, move or end it as saved, and the check's notes
     private Control QuestsPanel(RecordsProject project, IReadOnlyList<QuestDeclaration> saved, IReadOnlyList<string> uses, IReadOnlyList<RecordFinding> notes)
     {
@@ -108,22 +112,12 @@ internal sealed partial class RecordsView
         {
             body.Children.Add(None("The mod has no quests. Make one in the card editor: add an effect “Move a quest's journal on”, then “A new quest…”. Its title and journal are written here."));
         }
+        // one form is open at a time: the quest clicked last, at first the first one
+        var open = _openQuest ?? quests.FirstOrDefault()?.Id;
+        var declared = project.StoryQuests();
         foreach (var quest in quests)
         {
-            var one = new StackPanel { Spacing = 4 };
-            var title = QuestBox(quest.Title, "The quest's title, as the player's journal heads it. Press Enter to keep it.", 420, why,
-                text => project.EditStory(s => StoryWays.SetQuestTitle(s, quest.Id, text)), quest.Title);
-            one.Children.Add(Row(Words("Title", 12.5, WorkshopTheme.Muted), title, Code(quest.Id)));
-            foreach (var entry in quest.Entries)
-            {
-                var text = QuestBox(entry.Text, "What the player's journal says at this step. Press Enter to keep it.", 560, why,
-                    value => project.EditStory(s => StoryWays.SetJournalText(s, quest.Id, entry.Name, value)), entry.Text);
-                one.Children.Add(Row(Words(entry.Name, 12, WorkshopTheme.Muted), text));
-            }
-            var add = WorkshopTheme.Ghost(new TextBlock { Text = "+ Add a journal entry" });
-            Tips.Set(add, "Adds a step to the journal, named step2, step3 …; a card's “Move a quest's journal on” chooses it by that name.");
-            add.Click += (_, _) => Change(project.EditStory(s => StoryWays.AddJournalEntry(s, quest.Id)), why);
-            one.Children.Add(add);
+            var one = QuestForm(project, quest, quest.Id == open, why, declared);
             var marker = $"quest \"{quest.Id}\"";
             foreach (var line in uses.Where(u => u.Contains(marker, StringComparison.Ordinal) && !u.StartsWith("quest:", StringComparison.Ordinal)))
             {
@@ -146,16 +140,19 @@ internal sealed partial class RecordsView
         ToolTip.SetTip(box, tip);
         // a placeholder is shown as one: amber, until the maker writes the words
         box.Foreground = B(StoryWays.IsPlaceholderQuestText(text) ? WorkshopTheme.Warn : WorkshopTheme.Text);
-        var cue = EnterCue.Attach(box, () => kept);
+        box.VerticalContentAlignment = VerticalAlignment.Center;
+        EnterCue.Attach(box, () => kept);
+        var last = kept;
         void Apply()
         {
-            if (box.Text == kept)
+            // once for each text: Enter draws the page again, which takes the keyboard from this box and would keep the same text twice
+            if (box.Text == last)
             {
                 return;
             }
-            Change(apply(box.Text ?? ""), why);
+            last = box.Text ?? "";
+            Change(apply(last), why);
         }
-        _ = cue;
         box.AddHandler(KeyDownEvent, (_, e) =>
         {
             if (e.Key == Avalonia.Input.Key.Enter)
@@ -168,7 +165,7 @@ internal sealed partial class RecordsView
         return box;
     }
 
-    // after a quest edit: a refusal is said in red; a change tells the shell (the undo, the dirty mark) and draws the page again
+    // after an edit on a story page: a refusal is said in red; a change tells the shell (the undo, the dirty mark) and draws the page again
     private void Change(string? refused, TextBlock why)
     {
         why.Text = refused ?? "";
@@ -176,7 +173,7 @@ internal sealed partial class RecordsView
         if (refused is null)
         {
             ModHasChanged();
-            ShowModState();
+            Redraw();
         }
     }
 
@@ -275,11 +272,32 @@ internal sealed partial class RecordsView
             entry.SelectedIndex = quest.SelectedIndex >= 0 ? 0 : -1;
         }
         Entries();
-        quest.SelectionChanged += (_, _) => Entries();
+        // where the quest leads, for one that leads somewhere
+        int? destination = null;
+        var leads = Row();
+        void Leads()
+        {
+            // another quest: its own choices, a place's or a spot's, drawn first
+            destination = null;
+            leads.Children.Clear();
+            leads.IsVisible = quest.SelectedIndex >= 0 && quests[quest.SelectedIndex].Destination is not null;
+            if (leads.IsVisible)
+            {
+                leads.Children.Add(Words("the quest leads to", 12.5));
+                leads.Children.Add(new TryDestination(Project!.QuestPlaces(), null, place => destination = place, quests[quest.SelectedIndex].Destination!.IsSpot));
+            }
+        }
+        Leads();
+        quest.SelectionChanged += (_, _) =>
+        {
+            Entries();
+            Leads();
+        };
         var body = new StackPanel { Spacing = 8 };
         body.Children.Add(Words("Starts the game with the mod (saved first) on one of its cards, by day, with the quest already where you choose and the values "
             + "below, as if earlier cards had set them. Its saved games go to the Workshop's own folder, and show above.", 11.5, WorkshopTheme.Muted));
         body.Children.Add(Row(Words("the quest", 12.5), quest, status, Words("days left", 12.5), days, Words("journal at", 12.5), entry));
+        body.Children.Add(leads);
         var boxes = new List<(StateValue Value, TextBox Box)>();
         foreach (var value in state.Where(v => !v.PerPlace))
         {
@@ -294,7 +312,7 @@ internal sealed partial class RecordsView
             var values = boxes.Select(b => (b.Value.Name, int.TryParse(b.Box.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) ? v : 0))
                 .Where(v => v.Item2 != 0).ToList();
             TryQuest(cards[card.SelectedIndex], city.City, quest.SelectedIndex >= 0 ? quests[quest.SelectedIndex].Id : null,
-                status.SelectedIndex, left, entry.SelectedItem as string, values);
+                status.SelectedIndex, left, entry.SelectedItem as string, values, leads.IsVisible ? destination : null);
         };
         body.Children.Add(Row(card, Words("at", 12.5), city, play));
         return Panel("Try a quest", body);
@@ -303,14 +321,17 @@ internal sealed partial class RecordsView
     /// <summary>
     /// Saves the mod, checks it, and starts the game on one of its cards at a city with quest <paramref name="quest"/> as
     /// <see cref="TryStatuses"/>[<paramref name="status"/>] says (<paramref name="daysLeft"/> for an active one, the journal at
-    /// <paramref name="entry"/>) and the mod's whole-game values set (the tests and Try a quest). Returns what happened.
+    /// <paramref name="entry"/>) and the mod's whole-game values set (the tests and Try a quest). <paramref name="destination"/>: the place the quest leads to,
+    /// or <see cref="TryDestination.Here"/>, where the party starts (null: drawn). Returns what happened.
     /// </summary>
-    internal string TryQuest(int card, int city, string? quest, int status, int? daysLeft, string? entry, IReadOnlyList<(string Name, int Value)> values)
+    internal string TryQuest(int card, int city, string? quest, int status, int? daysLeft, string? entry, IReadOnlyList<(string Name, int Value)> values,
+        int? destination = null)
     {
         if (Project is not { } project)
         {
             return "";
         }
+        var atSpot = destination == TryDestination.Here && project.StoryQuests().FirstOrDefault(q => q.Id == quest)?.Destination is { IsSpot: true };
         var word = TryStatuses[Math.Clamp(status, 0, TryStatuses.Count - 1)].Status;
         var set = quest is null || word is null ? null : new ScenarioQuest
         {
@@ -319,7 +340,12 @@ internal sealed partial class RecordsView
             Status = word,
             DaysLeft = word == "active" ? daysLeft : null,
             Entries = entry is null ? [] : [entry],
+            Destination = atSpot ? null : TryDestination.PlaceOf(destination, city),
         };
-        return Try(() => RecordsTry.Quest(card, city, project.Id, set, [.. values.Select(v => new ScenarioValue { Mod = project.Id, Name = v.Name, Value = v.Value })]));
+        return Try(() =>
+        {
+            var start = RecordsTry.Quest(card, city, project.Id, set, [.. values.Select(v => new ScenarioValue { Mod = project.Id, Name = v.Name, Value = v.Value })]);
+            return atSpot ? TryDestination.AtTheSpot(start, quest!, _data.World.CreateLocations()[city]) : start;
+        });
     }
 }

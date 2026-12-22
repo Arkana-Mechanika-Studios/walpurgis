@@ -685,7 +685,8 @@ public sealed partial class TacticalBattle
         }
         c.Flags |= TacticalFlags.DeathSounded;
         _view.Sound(10);
-        if (c.EndsBattleWhenKilled)
+        // Not in the original: a mod's dungeon may go on after its leader's fall (ModDungeon); null in the game's own battles
+        if (c.EndsBattleWhenKilled && ModDungeon?.LeaderEndsTheVisit != false)
         {
             Battle.LeaveAfterVictory = true;
         }

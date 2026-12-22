@@ -20,7 +20,7 @@ format reference: [MODS.md](../MODS.md) and the files in [docs/modding](../moddi
 4. [Story: the Story map](04-story-map.md): all the cards of your mod on one board, and the ways the player gets into them.
 5. [Story: a card's storyboard](05-storyboard.md): pages, choices, tests and battles, linked by dragging; the page drawer, `$`-words, the picture picker.
 6. [Story: quests, mod state, encounters and lines on the menus](06-quests-state-ways-in.md): what a mod remembers, and where the game shows your cards.
-7. [New in this mod](07-new-things.md): your own items, saints, enemy types and potions.
+7. [New in this mod](07-new-things.md): your own places, items, saints, enemy types and potions.
 8. [Changes to the game](08-changes.md): change what the game already has: one record, or many at once.
 9. [Pictures and sounds](09-pictures-sounds.md): the sizes and formats, the fallback picture, music and sound effects.
 10. [Trying it in the game](10-trying.md): every Try button, what it starts, and where the saved games of your tries go.

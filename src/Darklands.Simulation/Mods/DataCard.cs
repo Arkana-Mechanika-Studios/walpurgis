@@ -1,6 +1,7 @@
 using Darklands.Cards;
 using Darklands.Content;
 using Darklands.Core;
+using Darklands.Core.Battles.Dungeons;
 using Darklands.Core.Economy;
 
 namespace Darklands.Simulation.Mods;
@@ -11,8 +12,14 @@ public abstract record CardTarget
     /// <summary>Another page of the same card.</summary>
     public sealed record Page(string Id) : CardTarget;
 
-    /// <summary>A card (the game's or a mod's) by number; CardDispatcher.OverlandMap (12) is the map.</summary>
-    public sealed record Card(int Number) : CardTarget;
+    /// <summary>
+    /// A card (the game's or a mod's) by number; CardDispatcher.OverlandMap (12) is the map. <paramref name="Mod"/>: the mod whose new card it
+    /// is, where the page says so (<c>"other-mod:366"</c>); null: the mod's own (<see cref="ModCardNumbers.Resolve"/>).
+    /// </summary>
+    public sealed record Card(int Number, string? Mod = null) : CardTarget
+    {
+        public override string ToString() => Mod is null ? $"card {Number}" : $"card {Mod}:{Number}";
+    }
 
     /// <summary>The game's own card this card overrides, run as if the mod were not there.</summary>
     public sealed record Original : CardTarget;
@@ -40,7 +47,7 @@ public sealed record CardEffects(int Pfennigs = 0, int Hours = 0)
     public IReadOnlyList<CardAction> Actions { get; init; } = [];
 
     /// <summary>Whether it gives an item (an <c>ifNoRoom</c> needs one).</summary>
-    public bool GivesItem => Actions.Any(a => a is CardAction.GiveItem);
+    public bool GivesItem => Actions.Any(a => a is CardAction.GiveItem or CardAction.PayReward { Quest.Reward.Item: not null });
 }
 
 /// <summary>
@@ -90,7 +97,7 @@ public sealed record DataOption(string Text, int RequiresPfennigs, CardEffects E
 /// <param name="PreviousCards">A branch on the card before: <see cref="Next"/> when it is one of these, else <see cref="Otherwise"/>.</param>
 public sealed record DataPage(string Id, int Block, int? Chance, IReadOnlyList<DataOption> Options, CardEffects Effects, CardTarget? Next, CardTarget? Otherwise)
 {
-    public IReadOnlyList<int>? PreviousCards { get; init; }
+    public IReadOnlyList<CardTarget.Card>? PreviousCards { get; init; }
 
     /// <summary>A branch on an <c>if</c> (items, saints, money): <see cref="Next"/> when it holds, else <see cref="Otherwise"/>.</summary>
     public CardCondition? If { get; init; }
@@ -104,8 +111,23 @@ public sealed record DataPage(string Id, int Block, int? Chance, IReadOnlyList<D
     /// <summary>A battle page: the battle fought when the page is reached (release 1.3 V5); <see cref="Results"/> say where each result leads.</summary>
     public DataBattle? Battle { get; init; }
 
-    /// <summary>Where a <see cref="Battle"/> page leads for each result.</summary>
+    /// <summary>A dungeon page: the dungeon the party goes into when the page is reached (docs/MODS.md "Dungeons"); <see cref="Results"/> as for a battle.</summary>
+    public DataDungeon? Dungeon { get; init; }
+
+    /// <summary>Where a <see cref="Battle"/> or <see cref="Dungeon"/> page leads for each result.</summary>
     public BattleResults? Results { get; init; }
+
+    /// <summary>The page with every way on changed by <paramref name="change"/> (all of <see cref="ModSet.Targets"/>).</summary>
+    public DataPage WithTargets(Func<CardTarget, CardTarget> change)
+    {
+        CardTarget? Way(CardTarget? target) => target is null ? null : change(target);
+        return this with
+        {
+            Next = Way(Next), Otherwise = Way(Otherwise), IfNoRoom = Way(IfNoRoom),
+            Options = [.. Options.Select(o => o with { Next = change(o.Next), IfNoRoom = Way(o.IfNoRoom), Otherwise = Way(o.Otherwise) })],
+            Results = Results?.With(change),
+        };
+    }
 }
 
 /// <summary>
@@ -124,6 +146,11 @@ public sealed class DataCard(int number, string name, string picture, IReadOnlyL
 
     public override int Number => number;
 
+    /// <summary>The card's number in its mod.json, by which a saved game knows it (<see cref="Number"/> is the one of this run).</summary>
+    public int LocalNumber { get => _localNumber ?? number; init => _localNumber = value; }
+
+    private readonly int? _localNumber;
+
     /// <summary>The card's message-file name ("$Shrin00"): its texts are found by it.</summary>
     public string MessageName => name;
 
@@ -135,19 +162,85 @@ public sealed class DataCard(int number, string name, string picture, IReadOnlyL
     /// <summary>The card this one overrides: the card under it (D5: an earlier mod's it lays over, else the game's; null for a new card).</summary>
     public Card? OriginalCard => original;
 
+    /// <summary>The quests of the card's mod, whose $-words its texts may use (docs/MODS.md "Quest details"); none: no word of the kind.</summary>
+    public IReadOnlyList<QuestDeclaration> Quests { get; init; } = [];
+
+    /// <summary>The id of the card's mod, under which its dungeons are kept ("" for a card made without one).</summary>
+    public string ModId { get; init; } = "";
+
+    /// <summary>The game's card a saved game names for this one (<see cref="RegisteredCard.SavesAs"/>); null: the map, or the card overridden.</summary>
+    public int? SavesAs { get; init; }
+
+    /// <summary>
+    /// Runs the card with its own mod's quest words in the texts. What ran before gets its own words back at the end, and the card this
+    /// one overrides runs with none of this mod's.
+    /// </summary>
     public override int Run(CardContext c)
     {
+        ArgumentNullException.ThrowIfNull(c);
+        var before = c.ModWord;
+        try
+        {
+            // the party comes back from a dungeon of a card this one lies over: that card takes its result
+            if (ModStates.Dungeon(c.State) is { Result: not null } visit && visit.Card == number && DungeonPage(visit) is null && original is DataCard under)
+            {
+                return under.Run(c);
+            }
+            c.ModWord = QuestWords.For(Quests, c);
+            return RunPages(c);
+        }
+        finally
+        {
+            c.ModWord = before;
+        }
+    }
+
+    /// <summary>The page of this card that sent the party into the dungeon it comes back from, or null (another card's, or the page is gone).</summary>
+    private DataPage? DungeonPage(DungeonVisit visit) =>
+        visit.Card == number && visit.Mod == ModId ? pages.FirstOrDefault(p => p.Dungeon is not null && p.Id == visit.Page) : null;
+
+    /// <summary>
+    /// The page the party comes back to from a dungeon, by its result; null when it comes from none. The card then goes on as if the
+    /// dungeon had been fought inside it.
+    /// </summary>
+    private CardTarget? BackFromTheDungeon(CardContext c)
+    {
+        if (ModStates.Dungeon(c.State) is not { Result: { } result } visit)
+        {
+            return null;
+        }
+        ModStates.SetDungeon(c.State, null);
+        if (DungeonPage(visit) is not { } page)
+        {
+            return null;
+        }
+        if (visit.Shut)
+        {
+            c.Screen.Tell(GameText.Of(GameTextIds.ModDungeonShut));
+        }
+        // the loop named this card as the one before: "previous" is the card that led here
+        c.State.PreviousCard = visit.PreviousCard;
+        return page.Results!.For(result);
+    }
+
+    private int RunPages(CardContext c)
+    {
         var shown = false;
-        var fought = false;
+        var back = BackFromTheDungeon(c);
+        var fought = back is not null;
         // the first page, or the page the Workshop's "Try from this page" opens at (this once: ModStates.SetStartPage)
         var page = ModStates.TakeStartPage(c.State, number) is { } start && pages.FirstOrDefault(p => p.Id == start) is { } opened ? opened : pages[0];
         // DIVERGENCE: no original: a mod's card (docs/MODS.md, CardRegistry); the game's table holds none, Classic never runs one.
         for (var step = 0; step < MaxSteps; step++)
         {
             CardTarget next;
-            if (page.PreviousCards is { } before)
+            if (back is not null)
             {
-                next = before.Contains(c.State.PreviousCard) ? page.Next! : page.Otherwise!;
+                (next, back) = (back, null);
+            }
+            else if (page.PreviousCards is { } before)
+            {
+                next = before.Any(b => b.Number == c.State.PreviousCard) ? page.Next! : page.Otherwise!;
             }
             else if (page.If is { } condition)
             {
@@ -163,6 +256,11 @@ public sealed class DataCard(int number, string name, string picture, IReadOnlyL
                 fought = true;
                 next = page.Results!.For(battle.Fight(c));
             }
+            else if (page.Dungeon is { } dungeon)
+            {
+                // the main loop fights it, as it does the game's own castles and mines, and runs the card again (BackFromTheDungeon)
+                return dungeon.Enter(c, ModId, (number, LocalNumber), page.Id, SavesAs ?? (number <= CardRegistry.LastOriginalCard ? number : CardDispatcher.OverlandMap));
+            }
             else if (page.Chance is { } chance)
             {
                 next = c.Random(100) < chance ? page.Next! : page.Otherwise!;
@@ -172,7 +270,7 @@ public sealed class DataCard(int number, string name, string picture, IReadOnlyL
                 NameTheItem(c, page.Effects);
                 if (!shown && page.Block >= 0)
                 {
-                    c.Screen.Show(name, picture);
+                    c.Screen.Show(name, picture.Length == 0 ? ModFileNames.NoPicture : picture);
                     shown = true;
                 }
                 PlaySound(c, page.Effects);
@@ -212,6 +310,8 @@ public sealed class DataCard(int number, string name, string picture, IReadOnlyL
                 case CardTarget.Card card:
                     return card.Number;
                 case CardTarget.Original:
+                    // the card under this one speaks for itself: a game card knows no mod's words
+                    c.ModWord = null;
                     return original is null ? c.State.PreviousCard : original.Run(c);
                 default:
                     return c.State.PreviousCard;
@@ -253,6 +353,7 @@ public sealed class DataCard(int number, string name, string picture, IReadOnlyL
             {
                 CardAction.GiveItem give => give.Code,
                 CardAction.TakeItem take => take.Code,
+                CardAction.PayReward pay => pay.Quest.Reward?.Item,
                 _ => (int?)null,
             }).FirstOrDefault(code => code is not null) is { } item)
         {

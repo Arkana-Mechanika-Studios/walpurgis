@@ -137,13 +137,7 @@ public sealed class SaveFolder(string path)
         Used?.Invoke(fileName, true);
         var sav = File.ReadAllBytes(FindIgnoringCase(fileName) ?? throw new FileNotFoundException(fileName));
         var bsv = FindIgnoringCase(BattleFileOf(fileName)) is { } battle ? File.ReadAllBytes(battle) : [];
-        var loaded = OriginalSaves.Read(sav, bsv, fileName, data, running);
-        // DIVERGENCE: no original: with mods that add saints, the .SAV's bits past saint 135 (the original's overflow marks) are set aside
-        //   so they do not read as the mods' saints, and written back into the file by the next save (release 1.3 R5b; NewSaintSaves)
-        if (Mods?.NewSaints is { Count: > 0 })
-        {
-            NewSaintSaves.SetAside(loaded.State);
-        }
+        var loaded = ReadPlain(sav, bsv, fileName, data, running);
         // a game saved with mods: its companion file marks it and gives the mods' card numbers back (ModdedSaves)
         if (FindIgnoringCase(ModdedSaves.CompanionOf(fileName)) is { } companion)
         {
@@ -152,16 +146,34 @@ public sealed class SaveFolder(string path)
             {
                 text = File.ReadAllText(companion);
             }
-            catch (IOException e)
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 return loaded with { Mods = new ModdedLoad([], $"the companion file cannot be read ({e.Message}); the game loads as a plain saved game") };
             }
-            return loaded with { Mods = ModdedSaves.Apply(text, sav, loaded.State, Mods) };
+            var applied = ModdedSaves.Apply(text, sav, loaded.State, Mods);
+            // a file that cannot be used may have been put back in part: the game is read again, so that it is the plain saved game
+            return (applied.Problem is null ? loaded : ReadPlain(sav, bsv, fileName, data, running)) with { Mods = applied };
         }
         // a game saved without mods, loaded with a mod that changes places: it keeps its own places (release 1.3 R6)
         if (ModdedSaves.PlacesLater(Mods, []) is { Count: > 0 } placesLater)
         {
             return loaded with { Mods = new ModdedLoad([], null, [.. placesLater.Select(ModdedSaves.PlacesLaterNote)]) { PlacesLater = placesLater } };
+        }
+        return loaded;
+    }
+
+    // the saved game without its companion file
+    private LoadedGame ReadPlain(byte[] sav, byte[] bsv, string fileName, IGameData data, GameState? running)
+    {
+        var loaded = OriginalSaves.Read(sav, bsv, fileName, data, running);
+        // DIVERGENCE: no original: the loaded mods' new places stand after the game's 414, in a game started without them too
+        //   (docs/MODS.md "New places"); the companion file then gives back what the game remembers of them. None without such a mod.
+        Core.World.NewPlaces.LayOn(loaded.State.Locations, Mods?.NewPlaces ?? []);
+        // DIVERGENCE: no original: with mods that add saints, the .SAV's bits past saint 135 (the original's overflow marks) are set aside
+        //   so they do not read as the mods' saints, and written back into the file by the next save (release 1.3 R5b; NewSaintSaves)
+        if (Mods?.NewSaints is { Count: > 0 })
+        {
+            NewSaintSaves.SetAside(loaded.State);
         }
         return loaded;
     }
@@ -216,6 +228,8 @@ public sealed class SaveFolder(string path)
         var newItems = Mods?.NewItems ?? [];
         var stoodIn = new List<StoodIn>();
         var putBack = newItems.Count > 0 ? NewItemSaves.InBattleFile(state.BattleFile, newItems, stoodIn) : () => { };
+        // DIVERGENCE: no original: a game saved inside a mod's dungeon writes the game's enemies and items for the mods' (DungeonSaves)
+        var putBackDungeon = DungeonSaves.InBattleFile(state, Mods);
         // DIVERGENCE: no original: a brew of a mod's new potion under way is written as its base's formula, and the new formulae the
         //   characters know are never in the .SAV; the companion file lists both (release 1.3 R5c). Without new potions, as before.
         var newPotions = Mods?.NewPotions ?? [];
@@ -231,6 +245,7 @@ public sealed class SaveFolder(string path)
         finally
         {
             putBack();
+            putBackDungeon();
             putBackBrews();
         }
         var knownFormulae = written is null ? [] : NewFormulaSaves.Known(written, newPotions);
@@ -240,6 +255,8 @@ public sealed class SaveFolder(string path)
             // and the new items the characters have equipped, whose numbers ride beside their types in memory only (KINDS-Q2)
             NewItemSaves.EquippedIn(state, newItems, stoodIn);
         }
+        // and the stand-ins of new items whose mod is not played now, so that they come back with it
+        NewItemSaves.AbsentIn(state, stoodIn);
         // DIVERGENCE: no original: a mod's new saint is never in the .SAV; the companion file lists who knows it (release 1.3 R5b)
         var knownSaints = new List<KnownNewSaint>();
         if (Mods?.NewSaints is { Count: > 0 } newSaints)
@@ -260,7 +277,7 @@ public sealed class SaveFolder(string path)
         if (ModdedSaves.ModsUsed(state).Count > 0 || ModdedSaves.HasOwnRecords(state))
         {
             File.WriteAllText(companion ?? System.IO.Path.Combine(folder, ModdedSaves.CompanionOf(name)), ModdedSaves.Write(state, sav, name, cards, active, Mods?.Records, Mods?.State, stoodIn, knownSaints,
-                knownFormulae, brews));
+                knownFormulae, brews, Mods));
         }
         else if (companion is not null)
         {

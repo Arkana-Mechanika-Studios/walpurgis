@@ -99,7 +99,8 @@ public static class QuestJournalSaves
 
     private static JsonObject TellingToJson(QuestTelling t)
     {
-        var one = new JsonObject { ["hour"] = t.Hour, ["at"] = t.At };
+        // (heard in a mod's new place, whose number another run may give to another: the file says on the road)
+        var one = new JsonObject { ["hour"] = t.Hour, ["at"] = t.At < Core.World.Location.GameCount ? t.At : -1 };
         if (t.IsPlain)
         {
             one["item"] = t.PlainItem;

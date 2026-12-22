@@ -306,8 +306,17 @@ public sealed class CardMenu
         // Not in the original: a mod's line answers with its own hint (no card handler is asked for it)
         OptionHint Handler(int k) => Attached(k) is { } attached ? attached.Hint : (_c.OptionHandlers[k] ?? MenuLine.ScrewedUp)();
 
+        var firstRound = true;
         while (_c.Next == _stayOn)
         {
+            // Not in the original: a mod's event on a date that has come while the party was at this menu (a night slept, an hour waited)
+            //   starts before the next round, as if the player had chosen a line leading to it; none without a mod
+            if (!firstRound && _c.DueEvent?.Invoke(_stayOn) is { } dueCard)
+            {
+                _c.Next = dueCard;
+                break;
+            }
+            firstRound = false;
             EachRound?.Invoke();
             if (_c.Next != _stayOn)
             {
@@ -315,6 +324,9 @@ public sealed class CardMenu
             }
             // C: card-option-enabled[k] = (char)option-flag_k for the copied lines and card-option-handler[k] = the card's handler for the lines it installs, every round.
             var states = Enumerable.Range(0, MaxLines).Select(k => _overrides[k] ?? this[k]).ToArray();
+            // Not in the original: a city state (docs/MODS.md "City states") may hide lines of the game's menus, grey those of a closed shop
+            //   and give another picture and opening; null, and nothing touched, in a game without one
+            _c.CityMenu = DrawsOptions ? CityMenuLines.Apply(_c.State, _stayOn, states) : null;
             for (var k = 0; k < lines.Length && k < MaxLines; k++)
             {
                 _c.OptionHandlers[k] = lines[k].AskHint;
@@ -331,6 +343,7 @@ public sealed class CardMenu
             var chosenAttached = Attached(choice);
             _c.AttachedLines = null;
             _c.AttachedFrom = -1;
+            _c.CityMenu = null;
             if (chosenAttached is not null)
             {
                 // the mod's line: on to its card; nothing is rated and no time passes (the mod's card passes its own)

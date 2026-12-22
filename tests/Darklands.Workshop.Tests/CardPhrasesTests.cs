@@ -80,7 +80,7 @@ public sealed class CardPhrasesTests
             """{"florins":2}""", """{"has":"item:58","count":2,"who":"anyone"}""", """{"not":{"knows":"saint:0","who":"best:Religion"}}""",
             """{"knowsFormula":"formula:0","who":"chosen"}""", """{"state":"blessed","at":"here"}""", "\"fame >= 10\"", "\"night and inCity\"",
             "\"quest.pilgrimage.daysLeft < 5\"", "\"(state.visits >= 2 or festival) and money >= 120\"", "\"has(anyone, item:58) and not knows(leader, saint:0)\"",
-            "\"skill(best(Religion), Religion) > 40\"",
+            "\"skill(best(Religion), Religion) > 40\"", "\"at(city:12)\"", "\"not at(place:128) and night\"",
         })
         {
             var condition = JsonNode.Parse(text);
@@ -88,6 +88,25 @@ public sealed class CardPhrasesTests
             Assert.Null(written.Refused);
             Assert.True(JsonNode.DeepEquals(condition, written.Value), $"{text} became {written.Value?.ToJsonString()}");
         }
+    }
+
+    [Fact]
+    public void ALineIsShownInOneCityOnlyFromTheList()
+    {
+        var names = Names with { Cities = [new("city:0", "Test city"), new("city:12", "Other test city")], Villages = [new("place:128", "Test village (village)")] };
+        var clause = CardPhrases.NewClause("place", names, out var refused)!;
+        Assert.Null(refused);
+        // the first city, then another picked from the list, which has the villages after the cities
+        var choice = CardPhrases.ClausePieces(clause, true, names).OfType<HelpChoice>().Last();
+        Assert.Equal(["city:0", "city:12", "place:128"], choice.Options.Select(o => o.Value));
+        var picked = CardPhrases.ChangeClause([clause], 0, "at", JsonValue.Create("city:12"));
+        var written = CardPhrases.WriteCondition(picked).Value;
+        Assert.Equal("at(city:12)", (string?)written);
+        // a Try of the line starts there; one that shows everywhere else names no place
+        Assert.Equal(12, CardPhrases.PlaceAsked(written));
+        Assert.Equal("not at(city:12)", (string?)CardPhrases.WriteCondition(CardPhrases.ChangeClause(picked, 0, "~negate", JsonValue.Create("true"))).Value);
+        Assert.Null(CardPhrases.PlaceAsked(JsonValue.Create("not at(city:12)")));
+        Assert.Null(CardPhrases.PlaceAsked(null));
     }
 
     [Fact]
@@ -140,7 +159,8 @@ public sealed class CardPhrasesTests
 
         // the page's own "do": an effect added of each kind the menu offers, then one moved up and one taken out
         var effects = ModCard.Of(card).Page("shrine")!.Json["do"];
-        foreach (var (_, key, _) in CardPhrases.EffectKinds)
+        // (the example's quest promises no reward to pay: QuestFormTests pays one; no card of it waits to come later: EventEditorTests has them)
+        foreach (var (_, key, _) in CardPhrases.EffectKinds.Where(k => k.Key is not ("payReward" or "later" or "cancelLater" or "cityState" or "endCityState")))
         {
             var added = CardPhrases.AddEffect(effects, key, Names);
             Assert.Null(added.Refused);

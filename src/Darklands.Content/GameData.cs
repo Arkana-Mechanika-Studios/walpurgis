@@ -50,6 +50,7 @@ public sealed class GameData
         Files = files;
         _original = original;
         Mods = mods ?? [];
+        Names = new RecordNames(this);
         Patches = RecordPatchLayers.Resolve(Mods, log);
         NewItems = Records.NewItems.Place(Mods);
         foreach (var kind in RecordPatchFiles.PatchableKinds.Where(k => Patches.Any(p => p.Kind == k.Word)))
@@ -79,7 +80,7 @@ public sealed class GameData
         //   the game's 66, held here, not in the item list's formula names (which the game's cards count)
         NewPotions = Records.NewPotions.Place(Mods);
         ItemCopiesChanged = Patches.Where(p => p.Kind == "item" && p.Field is "type" or "weight").Select(p => p.Index).ToHashSet();
-        _world = new(() => DecodeWorld(files, FileBytes, NewSaints, NewPotions, NewItemRules()));
+        _world = new(() => DecodeWorld(files, FileBytes, NewSaints, NewPotions, NewItemRules(), [.. Mods.SelectMany(m => m.NewPlaces)], Names));
         // through the layer (step R4): a mod's formula numbers reach the alchemy screen and the brewing; without one, the file as it is;
         //   the new potions' formulae (step R5c) after the game's
         _formulas = new(() => [.. FormulaBook.Build(AlchemyDecoder.DecodeBytes(FileBytes("DARKLAND.ALC"), "DARKLAND.ALC"), World),
@@ -107,17 +108,14 @@ public sealed class GameData
     /// leave the layer without mods, so a game with none (Original) reads exactly the files. <paramref name="log"/> receives a line
     /// for each field two mods set (the later wins).
     /// </summary>
+    /// <remarks>
+    /// The mods belong to whatever reads through this one <paramref name="files"/>: give a game a view of its own first
+    /// (<see cref="GameFiles.ForOneGame"/>, as DarklandsGame does), or another game over the same object would get them too.
+    /// </remarks>
     public static GameData Use(GameFiles files, IReadOnlyList<ModRecords> mods, Action<string>? log = null)
     {
         var layer = With(files, mods, log);
         Built.AddOrUpdate(files, layer);
-        // the new items' names are keyed by their own ids (DataNames.Item), so a mod's translations name them
-        DataNames.UseNewItems([.. layer.NewItems.Select(n => n.Item.Id)]);
-        // and the new enemy types' names likewise (step R5a), and the new saints' (step R5b)
-        DataNames.UseNewEnemies([.. layer.NewEnemies.Select(n => n.Enemy.Id)]);
-        DataNames.UseNewSaints([.. layer.NewSaints.Select(n => n.Saint.Id)]);
-        // and the new potions' formulae (step R5c), three to a potion from 66
-        DataNames.UseNewPotions([.. layer.NewPotions.Select(n => n.Potion.Id)]);
         return layer;
     }
 
@@ -130,6 +128,12 @@ public sealed class GameData
         var original = For(files).Original;
         return mods.Any(m => m.ChangesRecords) ? new GameData(files, mods, original, log) : original;
     }
+
+    /// <summary>
+    /// The records of a game's own view of a folder (<see cref="GameFiles.ForOneGame"/>): those of the folder's files, already decoded or
+    /// not, without the mods anyone installed on the folder.
+    /// </summary>
+    internal static void Share(GameFiles folder, GameFiles view) => Built.Add(view, For(folder).Original);
 
     /// <summary>
     /// Builds the layer of <paramref name="files"/> again, so the files are read again: <see cref="GameFiles.Replace"/> calls it (a file
@@ -152,6 +156,9 @@ public sealed class GameData
 
     /// <summary>The mods whose changes this layer holds, in load order (none: the files' records as they are).</summary>
     public IReadOnlyList<ModRecords> Mods { get; }
+
+    /// <summary>The text keys of this layer's names and descriptions, the played mods' new records with keys of their own.</summary>
+    public RecordNames Names { get; }
 
     /// <summary>The changes laid over the files' records: one per changed field, the later mod's value where two set it.</summary>
     public IReadOnlyList<RecordPatch> Patches { get; }
@@ -190,6 +197,8 @@ public sealed class GameData
         "saint" => NewSaints.FirstOrDefault(n => n.Saint.Id == id)?.Number,
         // a new potion's first formula (its grade 1; step R5c): a card that teaches or tests one adds the grade
         "formula" => NewPotions.FirstOrDefault(n => n.Potion.Id == id)?.FirstFormula,
+        // a new place's number: after the game's 414, in load order (docs/MODS.md "New places")
+        "place" => World.NewPlaces.Select((p, i) => (p.Id, Number: (int?)(Core.World.Location.GameCount + i))).FirstOrDefault(p => p.Id == id).Number,
         _ => null,
     };
 
@@ -304,7 +313,7 @@ public sealed class GameData
     //   (<paramref name="saints"/>: the mods' new saints, by number from 136, with their bases (step R5b) and their own help (SAINTS-1))
     //   (<paramref name="potions"/>: the mods' new potions, whose bases their effects and formulae lead to; step R5c)
     private static WorldData DecodeWorld(GameFiles files, Func<string, byte[]> read, IReadOnlyList<PlacedNewSaint> saints,
-        IReadOnlyList<PlacedNewPotion> potions, IReadOnlyDictionary<int, Core.Items.NewItemRules> newItemRules) => new(
+        IReadOnlyList<PlacedNewPotion> potions, IReadOnlyDictionary<int, Core.Items.NewItemRules> newItemRules, IReadOnlyList<Core.World.NewPlace> newPlaces, RecordNames names) => new(
         new DarklandCitiesDecoder().Decode(read("DARKLAND.CTY"), "DARKLAND.CTY"),
         new DarklandLocationsDecoder().Decode(read("DARKLAND.LOC"), "DARKLAND.LOC"),
         DarklandListDecoder.DecodeBytes(read("DARKLAND.LST"), "DARKLAND.LST"),
@@ -319,5 +328,8 @@ public sealed class GameData
         SaintHelps = [.. saints.Select(n => OwnHelp(n.Saint, saints))],
         PotionBases = potions.ToDictionary(p => p.Code, p => p.Potion.Base),
         FormulaPotions = [.. potions.Select(p => p.Code)],
+        MapFile = files.Exists("DARKLAND.MAP") ? () => read("DARKLAND.MAP") : null,
+        NewPlaces = newPlaces,
+        Names = names,
     };
 }

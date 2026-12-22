@@ -139,6 +139,16 @@ public sealed class GameUi
     // Not in the original: a mod's own pictures.
     public Graphics.ModPictures ModPictures { get; set; } = Graphics.ModPictures.None;
 
+    /// <summary>The played mods' own pictures on the travel map: their new places and their events' marks; none without mods. DarklandsGame sets it with the mods.</summary>
+    // Not in the original: the mods' new places and map events.
+    public Graphics.MapPictures MapPictures { get; set; } = Graphics.MapPictures.None;
+
+    /// <summary>
+    /// The mods' own pictures as large as they were made, by the names their drawings have on the screen: what a host lays over the small ones
+    /// the game draws (display.modPictures "full"). Empty when no played mod has any.
+    /// </summary>
+    public IReadOnlyList<(string Asset, string Path)> FullModPictures => [.. ModPictures.All.Values.Select(p => (p.Name, p.Path)), .. MapPictures.Full];
+
     /// <summary>The played mods' battle figures (release 1.3; only seen: the battles' rules never read them).</summary>
     public Battles.BattleFigures Figures { get; set; } = Battles.BattleFigures.None;
 
@@ -257,23 +267,23 @@ public sealed class GameUi
     }
 
     /// <summary>An item's name (<paramref name="original"/>: the data's) as the screens show it.</summary>
-    public string ItemName(int code, string original) => Name(DataNames.Item(code), original);
+    public string ItemName(int code, string original) => Name(Names.Item(code), original);
 
     /// <summary>An item's name as an argument of a sentence (<see cref="Darklands.Core.DataName"/>: its forms go with it).</summary>
-    public Darklands.Core.DataName ItemNameArg(int code, string original) => new(ItemName(code, original), DataNames.Item(code));
+    public Darklands.Core.DataName ItemNameArg(int code, string original) => new(ItemName(code, original), Names.Item(code));
 
     /// <summary>An item's short name as the screens show it.</summary>
-    public string ItemShortName(int code, string original) => Name(DataNames.ItemShort(code), original);
+    public string ItemShortName(int code, string original) => Name(Names.ItemShort(code), original);
 
     /// <summary>A saint's name as the screens show it.</summary>
-    public string SaintName(int index, string original) => Name(DataNames.Saint(index), original);
+    public string SaintName(int index, string original) => Name(Names.Saint(index), original);
 
     /// <summary>A formula's name as the screens show it.</summary>
-    public string FormulaName(int index, string original) => Name(DataNames.Formula(index), original);
+    public string FormulaName(int index, string original) => Name(Names.Formula(index), original);
 
     /// <summary>A formula's short name (DARKLAND.LST, the alchemy screen's batch list) as the screens show it.</summary>
     // Not in the original: the 1.2 translations (the untranslated-text audit, issue 5).
-    public string FormulaShortName(int index, string original) => Name(DataNames.FormulaShort(index), original);
+    public string FormulaShortName(int index, string original) => Name(Names.FormulaShort(index), original);
 
     /// <summary>
     /// A place name a saved game holds (the load screen's lines): translated when it is the name of a place of DARKLAND.LOC, else as
@@ -311,10 +321,10 @@ public sealed class GameUi
 
     /// <summary>A saint's description (DARKLAND.SNT) as the prayer screen shows it (no pack: the original's).</summary>
     // Not in the original: the 1.1.3 translations of the data files' descriptions.
-    public string SaintDescription(int index, string original) => Name(DataNames.SaintDescription(index), original);
+    public string SaintDescription(int index, string original) => Name(Names.SaintDescription(index), original);
 
     /// <summary>A formula's description (DARKLAND.ALC) as the alchemy screens show it (no pack: the original's).</summary>
-    public string FormulaDescription(int index, string original) => Name(DataNames.FormulaDescription(index), original);
+    public string FormulaDescription(int index, string original) => Name(Names.FormulaDescription(index), original);
 
     /// <summary>A place's name as the screens show it: translated while the saved name is still DARKLAND.LOC's (a save keeps the original's).</summary>
     public string PlaceName(Darklands.Core.World.Location place)
@@ -324,11 +334,16 @@ public sealed class GameUi
         {
             return place.Name;
         }
-        return Name(DataNames.Location(place.Index), place.Name, World.FileLocationName(place.Index));
+        // a mod's new place has a text key of the mod's own (docs/MODS.md "New places")
+        return place.ModPlace is { } added ? Name(added.NameKey, place.Name)
+            : Name(DataNames.Location(place.Index), place.Name, World.FileLocationName(place.Index));
     }
 
     // the data layer's world (the mods' changes included), taken from the layer each time: a host installs the mods after the start
     private WorldData World => GameData.For(Assets.Files).World;
+
+    // the text keys of that layer's names (a mod's new items, saints, potions and enemy types have keys of their own)
+    private RecordNames Names => GameData.For(Assets.Files).Names;
 
     /// <summary>
     /// An enemy kind's name as the battle shows it (<paramref name="stored"/>: the battle's own copy, kept in a battle save): translated
@@ -341,14 +356,19 @@ public sealed class GameUi
         {
             return stored;
         }
-        _enemyTypes ??= Assets.Files.Exists("DARKLAND.ENM")
-            ? GameData.For(Assets.Files).Enemies.Types
-                .GroupBy(t => t.Name, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().Index, StringComparer.Ordinal)
-            : [];
-        return _enemyTypes.TryGetValue(stored, out var index) ? Name(DataNames.EnemyType(index), stored) : stored;
+        var data = GameData.For(Assets.Files);
+        if (_enemyTypes.Of != data)
+        {
+            // the first name asked for, or the host has installed other mods since
+            _enemyTypes = (data, Assets.Files.Exists("DARKLAND.ENM")
+                ? data.Enemies.Types.GroupBy(t => t.Name, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().Index, StringComparer.Ordinal)
+                : []);
+        }
+        return _enemyTypes.Indices.TryGetValue(stored, out var index) ? Name(Names.EnemyType(index), stored) : stored;
     }
 
-    private Dictionary<string, int>? _enemyTypes;
+    // the enemy types' numbers by name, and the data layer they were taken from
+    private (GameData? Of, Dictionary<string, int> Indices) _enemyTypes = (null, []);
 
     /// <summary>
     /// The translation pack in use (null: none, the original's English text from the player's files). Set before the game starts;

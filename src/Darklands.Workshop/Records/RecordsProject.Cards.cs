@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Darklands.Content;
 using Darklands.Content.Records;
+using Darklands.Simulation.Mods;
 using Darklands.Workshop.CardEditor;
 
 namespace Darklands.Workshop.RecordsPage;
@@ -57,6 +58,7 @@ internal sealed partial class RecordsProject
         _cards.AddRange(ModCards.Read(Folder));
         _story = StoryWays.Of(DiskManifest());
         _layout = EditorLayout.Read(Folder);
+        _usedIds = UsedIds.From(_layout);
     }
 
     // the cards and story parts written into mod.json when they changed since the last save (an untouched mod.json is never
@@ -66,10 +68,12 @@ internal sealed partial class RecordsProject
         if (CardsChanged)
         {
             ModCards.Write(Folder, _cards, _story);
+            GiveUpIds();
         }
-        if (LayoutChanged)
+        if (LayoutChanged || _usedIdsChanged)
         {
-            EditorLayout.Write(Folder, _layout);
+            EditorLayout.Write(Folder, _layout, _usedIds);
+            _usedIdsChanged = false;
         }
     }
 
@@ -91,6 +95,11 @@ internal sealed partial class RecordsProject
         if (done.Story is not { } story)
         {
             return done.Refused;
+        }
+        if (SameText(story, _story))
+        {
+            // the choice clicked was the one there already: no step that would take nothing back
+            return null;
         }
         _story = story;
         // the card's saved-game place follows its way in in the same step (trip 6: a card reached from the gate saved as the map)
@@ -141,6 +150,10 @@ internal sealed partial class RecordsProject
         {
             return done.Refused;
         }
+        if (place is null && SameText(card, _cards[at]))
+        {
+            return null;
+        }
         _cards[at] = card;
         // a page renamed keeps its place in the graph
         if (done.Renamed is { } renamed)
@@ -154,6 +167,9 @@ internal sealed partial class RecordsProject
         Recorded(done.Label);
         return null;
     }
+
+    // nothing is different in the file (the order of what an object holds counts: mod.json is written in it)
+    private static bool SameText(JsonObject a, JsonObject b) => a.ToJsonString() == b.ToJsonString();
 
     /// <summary>
     /// Adds a card to the mod (a new card, or a copy of one of the game's: the copy-from view). Refused when the mod has a card of
@@ -172,8 +188,9 @@ internal sealed partial class RecordsProject
     }
 
     /// <summary>
-    /// Takes card <paramref name="number"/> out of the mod. Refused while another of its cards, an encounter or a line on the game's
-    /// menus leads to it (they would lead nowhere): those are named. Returns why, or null.
+    /// Takes card <paramref name="number"/> out of the mod. Refused while anything of the mod leads to it (<see cref="ModCards.WhereShown"/>: another of
+    /// its cards, an encounter, a spot on the map, an event on a date, a city state's or a new place's arrival, a line on the game's menus), which would
+    /// lead nowhere: those are named. Returns why, or null.
     /// </summary>
     public string? RemoveCard(int number)
     {
@@ -191,8 +208,15 @@ internal sealed partial class RecordsProject
         return null;
     }
 
-    /// <summary>The number a new card of the mod takes (none of the mod's, nor of the mods beside it).</summary>
-    public int FreeCardNumber() => ModCards.FreeNumber(Folder, ModCardList.Select(c => c.Number));
+    /// <summary>The number a new card of the mod takes: the first free one of the mod that no card taken out had.</summary>
+    public int FreeCardNumber()
+    {
+        var own = ModCardList.Select(c => c.Number).ToList();
+        var taken = own.Concat(UsedBefore(UsedIds.Cards).Select(id => int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : 0)).ToHashSet();
+        var free = ModCards.FreeNumber(taken);
+        // (when every number was used once, that of a card taken out has to do)
+        return taken.Contains(free) ? ModCards.FreeNumber(own) : free;
+    }
 
     /// <summary>
     /// The mod.json as the editor holds it: the file on disk with the story parts the editor holds (its menu lines, encounters, state
@@ -268,7 +292,97 @@ internal sealed partial class RecordsProject
                 sounds.Add(new HelpOption($"mod:{Id}/sound/{Path.GetFileName(file)}", Path.GetFileName(file)));
             }
         }
-        return new PhraseNames(items, saints, formulas, enemies, Rows("city"), StoryWays.State(_story), StoryWays.Quests(_story), sounds);
+        return new PhraseNames(items, saints, formulas, enemies, Rows("city"), StoryWays.State(_story), StoryWays.Quests(_story, NameOf), sounds)
+        {
+            Villages = Villages(), OwnPlaces = OwnPlaces(), Later = LaterNames(), CityStates = [.. StoryWays.CityStates(_story).Select(s => new HelpOption(s.Id, $"“{s.Title}”"))],
+        };
+    }
+
+    // the events a card may ask for, by the title of the card each starts; two events of one card also by where they start
+    private List<HelpOption> LaterNames()
+    {
+        var asked = StoryWays.AllEvents(_story).Select(e => e.Event).Where(e => StoryWays.EventKind(e) == "asked").ToList();
+        return [.. asked.Select(e =>
+        {
+            var card = CardPhrases.Int(e["card"]) ?? 0;
+            var several = asked.Count(o => CardPhrases.Int(o["card"]) == card) > 1;
+            return new HelpOption(CardPhrases.Str(e["id"]) ?? "", $"“{ModCardOf(card)?.Display(40) ?? "card " + CardPhrases.N(card)}”{(several ? EventWords.Where(e) + $" ({CardPhrases.Str(e["id"])})" : "")}");
+        })];
+    }
+
+    /// <summary>
+    /// The places a quest can lead to, by name with their kind ("Ulm (city)"): the game's cities, villages, castles, monasteries and
+    /// mining villages (none when the player's files cannot be read), and the mod's own new places. Each value is the id mod.json writes:
+    /// <c>city:12</c>, <c>place:128</c>, <c>old-mill:mill</c>.
+    /// </summary>
+    public IReadOnlyList<HelpOption> QuestPlaces()
+    {
+        if (GameRows("city") is not { Count: > 0 } cities)
+        {
+            return [];
+        }
+        var kinds = Darklands.Simulation.Mods.QuestDestination.KindIcons.ToDictionary(k => k.Value, k => k.Key == "miningVillage" ? "mining village" : k.Key);
+        return [.. OwnPlaces(), .. Game.World.CreateLocations().Select((place, index) => (place, index)).Where(p => kinds.ContainsKey(p.place.Icon))
+            .Select(p => new HelpOption((p.index < cities.Count ? "city:" : "place:") + p.index.ToString(System.Globalization.CultureInfo.InvariantCulture), $"{p.place.Name} ({kinds[p.place.Icon]})"))
+            .OrderBy(o => o.Words, StringComparer.CurrentCultureIgnoreCase)];
+    }
+
+    /// <summary>The mod's quests as the page holds them, saved or not, read by the game's own reader (one it cannot read is left out).</summary>
+    public IReadOnlyList<QuestDeclaration> StoryQuests() =>
+        ModFolder.Parse(Folder, Id, new JsonObject { ["version"] = "1.0", ["quests"] = _story["quests"]?.DeepClone() ?? new JsonObject() }.ToJsonString(), NumberAlone).Quests;
+
+    /// <summary>
+    /// A dungeon page's <c>dungeon</c> as the game reads it, or null and why (the card editor's example). The page is read alone, with the
+    /// mod's state, so that a mistake elsewhere on the card does not matter here.
+    /// </summary>
+    public (DataDungeon? Dungeon, string Why) ReadDungeon(JsonObject page)
+    {
+        const int number = 1000;
+        var alone = new JsonObject { ["id"] = "dungeon", ["dungeon"] = page["dungeon"]?.DeepClone(), ["won"] = "previous", ["beaten"] = "previous" };
+        var mod = ModFolder.Parse(Folder, Id, new JsonObject
+        {
+            ["version"] = "1.0",
+            ["state"] = _story["state"]?.DeepClone() ?? new JsonObject(),
+            ["cards"] = new JsonArray(new JsonObject { ["number"] = number, ["pages"] = new JsonArray(alone) }),
+        }.ToJsonString(), NumberAlone);
+        var dungeon = mod.Cards.FirstOrDefault()?.Pages.FirstOrDefault()?.Dungeon;
+        // the reader's words without the place, which the form shows already
+        var why = mod.Problems.FirstOrDefault() ?? "";
+        const string place = "\"dungeon\"";
+        return (dungeon, why.IndexOf(place, StringComparison.Ordinal) is >= 0 and var at ? why[(at + place.Length)..].TrimStart(':', ',', ' ') : why);
+    }
+
+    /// <summary>An enemy type's number by its id (<c>enemy:7</c>, or the mod's own as when it is played alone); null when unknown.</summary>
+    public int? EnemyNumber(string id) =>
+        id.StartsWith("enemy:", StringComparison.Ordinal) && int.TryParse(id.AsSpan(6), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var number)
+            ? number : NumberAlone("enemy", id);
+
+    // the builder of examples, kept until the mod's records change
+    private (string Records, CardEditor.DungeonBench Bench)? _dungeonBench;
+
+    /// <summary>The game's castle and mine builders over the player's files and the mod's records (the card editor's example).</summary>
+    public CardEditor.DungeonBench DungeonBench()
+    {
+        var records = string.Join(";", [.. _newEnemies.Select(e => $"{e.Id}={e.Base}"), .. _newItems.Select(i => i.Id), .. Patches.Where(p => p.Kind is "enemy" or "item").Select(p => p.ToString())]);
+        if (_dungeonBench is not { } kept || kept.Records != records)
+        {
+            _dungeonBench = kept = (records, new CardEditor.DungeonBench(Layered));
+        }
+        return kept.Bench;
+    }
+
+    // the game's places whose arrival card is the village square, by name (none when the player's files cannot be read)
+    private List<HelpOption> Villages()
+    {
+        var rows = GameRows("place");
+        if (rows.Count == 0 || Darklands.Simulation.Mods.WayIn.All.FirstOrDefault(w => w.Name == "villageSquare") is not { } square)
+        {
+            return [];
+        }
+        var kind = RecordCatalogue.Kind("place")!;
+        var arrival = kind.Field("arrivalCard")!;
+        return [.. rows.Where((_, index) => kind.Read(Game, index, arrival, null) == square.DayCard)
+            .Select(r => new HelpOption(r.Id, r.Title.Length > 0 ? $"{r.Title} (village)" : r.Id)).OrderBy(o => o.Words, StringComparer.OrdinalIgnoreCase)];
     }
 
     /// <summary>
@@ -323,6 +437,10 @@ internal sealed partial class RecordsProject
         if (_newPotions.FirstOrDefault(p => p.Id == id) is { } potion)
         {
             return potion.Name;
+        }
+        if (AddedPlaces.FirstOrDefault(p => p.Id == id) is { } place)
+        {
+            return place.Name;
         }
         var colon = id.IndexOf(':', StringComparison.Ordinal);
         if (colon < 0 || !int.TryParse(id[(colon + 1)..], NumberStyles.None, CultureInfo.InvariantCulture, out var number))

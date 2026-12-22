@@ -15,6 +15,9 @@ public static class Palette
     public const byte Grey = 7;
     public const byte Blank = 0xFF;
 
+    /// <summary>The colour <see cref="Blank"/> gets for a mod's card without a picture: pale paper under black words. Not in the original.</summary>
+    public static Rgb24 Paper { get; } = new(0xF3, 0xE3, 0xC7);
+
     /// <summary>
     /// Colours 0..15 as the game sets them at start-up and keeps them (pictures define 16..255 only):
     /// the graphics driver's 16 EGA colours taken through the index list {0, 1, 2, 3, 4, 0, 6, 7, ..., 15},

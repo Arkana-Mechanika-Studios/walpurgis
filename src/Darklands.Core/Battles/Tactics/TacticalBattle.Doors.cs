@@ -48,7 +48,11 @@ public sealed partial class TacticalBattle
                         Battle.Alarm = 1;
                         AlarmAt = (ushort)(Scaled(300) + Clock + 300);
                     }
-                    list.RemoveAt(k);
+                    // Not in the original: a mod dungeon's leader who finds no place waits (false in the game's own battles)
+                    if (!LeaderStillWaits(list[k]))
+                    {
+                        list.RemoveAt(k);
+                    }
                     break;
                 }
             }
@@ -908,6 +912,12 @@ public sealed partial class TacticalBattle
             ActivationsEnabled = false;
             GatherLoot();
             Battle.RealCombat = false;
+            return;
+        }
+        // Not in the original: in a mod's dungeon everybody left behind is kept (TacticalBattle.ModDungeon; null in the game's own battles)
+        if (ModDungeon is not null)
+        {
+            FoesStayBehind();
             return;
         }
         var counts = new int[7];

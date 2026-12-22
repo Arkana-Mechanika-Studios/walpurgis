@@ -232,7 +232,7 @@ internal sealed partial class CardEditorView : UserControl
     }
 
     /// <summary>
-    /// Adds a new card on the first free number (none of this mod's, nor of the mods beside it): one page that leads back where the
+    /// Adds a new card on the first free number of the mod: one page that leads back where the
     /// party came from, recorded in saved games as the travel map. Returns its number.
     /// </summary>
     internal int NewCard()
@@ -305,6 +305,7 @@ internal sealed partial class CardEditorView : UserControl
         }
         _problems = _project.CheckCards();
         _names = _project.PhraseNames();
+        (_saintDays, _layered) = (null, null);
         RefreshAround();
         _drawer.IsVisible = !_map && (_settings || _picker || _page is not null);
         _form.Content = _map ? null : _picker ? PictureDrawer() : _settings ? SettingsDrawer() : _page is not null ? PageDrawer() : null;
@@ -384,7 +385,10 @@ internal sealed partial class CardEditorView : UserControl
             tab.Click += (_, _) => Show(number);
             row.Children.Add(Tips.Set(tab, $"Shows card {Num(number)} as its storyboard: {ModCards.HowReached(_project.Manifest(), _project.ModCardList, number)}."));
         }
-        row.Children.Add(NewCardButton());
+        // outside the row that scrolls: with many cards it was past the right edge, out of sight
+        var add = NewCardButton();
+        add.Margin = new Thickness(8, 0, 12, 0);
+        add.VerticalAlignment = VerticalAlignment.Center;
         var tabs = new ScrollViewer { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = row };
 
         var tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
@@ -402,8 +406,10 @@ internal sealed partial class CardEditorView : UserControl
             tools.Children.Add(settings);
             tools.Children.Add(tryCard);
         }
+        var tabsAndNew = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), HorizontalAlignment = HorizontalAlignment.Left, Children = { tabs, add } };
+        Grid.SetColumn(add, 1);
         var bar = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(16, 9) };
-        bar.Children.Add(tabs);
+        bar.Children.Add(tabsAndNew);
         Grid.SetColumn(tools, 1);
         bar.Children.Add(tools);
         return new Border { Background = B(WorkshopTheme.Surface), BorderBrush = B(WorkshopTheme.Line), BorderThickness = new Thickness(0, 0, 0, 1), Child = bar };
@@ -431,7 +437,7 @@ internal sealed partial class CardEditorView : UserControl
     // "+ New card ▾": a new, empty card, or the shape of one of the game's cards
     private Button NewCardButton()
     {
-        var button = AddMenuButton("New card", $"Adds a card to the mod, number {Num(_project.FreeCardNumber())} (the first number from 366 up that neither this mod nor the mods beside it use): a new, empty one, or one that copies the shape of a card of the game.",
+        var button = AddMenuButton("New card", $"Adds a card to the mod, number {Num(_project.FreeCardNumber())} (the mod's own next free number; other mods may use the same): a new, empty one, or one that copies the shape of a card of the game.",
             [("", "new", "A new, empty card"), ("", "copy", "Copy the shape of one of the game's cards…")], kind =>
             {
                 if (kind == "new")

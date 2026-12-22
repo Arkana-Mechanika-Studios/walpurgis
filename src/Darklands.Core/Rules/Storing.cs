@@ -14,9 +14,10 @@ public static class Storing
     /// <summary>
     /// Adds one item to a store: onto the entry of the same code and quality, else as a new
     /// entry. Faithful quirk: the count is a byte, so the 256th item makes it 0.
+    /// <paramref name="absent"/>: the item is a mod's, whose mod is not played now (not in the original).
     /// </summary>
     // orig: stash-put R035+0x10D2 (1462:10D2) matched; tests: TradingAndLootTests
-    public static void AddOne(StoreTable store, int code, int quality)
+    public static void AddOne(StoreTable store, int code, int quality, AbsentItems? absent = null)
     {
         // C: the entry's qual is a char compared with the int argument: for qualities above 127 the signed char never equals it and a new entry is made each time (qualities are 1..99 in play; not reproduced).
         var at = store.FindIndex(e => e.Code == code && e.Quality == (byte)quality);
@@ -24,10 +25,10 @@ public static class Storing
         {
             // C: cnt++ on a char: 255 + 1 wraps to 0.
             // BUG: the count has no limit: the 256th item of one kind makes it 0, and the stored items are lost.
-            store[at] = store[at] with { Count = (byte)(store[at].Count + 1) };
+            store[at] = store[at] with { Count = (byte)(store[at].Count + 1), Absent = AbsentItems.Joined(store[at].Absent, absent) };
             return;
         }
-        store.Add(new StoredItem(code, (byte)quality, 1));
+        store.Add(new StoredItem(code, (byte)quality, 1) { Absent = absent });
     }
 
     /// <summary>Takes one item off entry <paramref name="index"/> (in use or not); an entry reaching 0 is removed (one at 0 wraps to 255).</summary>
@@ -65,7 +66,7 @@ public static class Storing
     {
         var pack = s.Party.Slot(member).Pack;
         // C: stash-put(id & 0xfff, who, qual) evaluates its arguments right to left (no side effects), then item-take-single.
-        AddOne(store, pack[index].Code & 0xFFF, pack[index].Quality);
+        AddOne(store, pack[index].Code & 0xFFF, pack[index].Quality, (pack[index] with { Count = 1 }).Absent);
         return Inventory.TakeAt(s, member, index);
     }
 
@@ -83,7 +84,7 @@ public static class Storing
         var d = s.Item(entry.Code);
         // BUG: taking from an inn store into a full pack loses the item: the store entry gives it up whatever AddStack
         // did, and with 64 stacks and none that the item joins, AddStack adds nothing.
-        var count = Inventory.AddStack(s, member, new ItemStack(entry.Code, (byte)d.Type, entry.Quality, 1, (byte)d.Weight));
+        var count = Inventory.AddStack(s, member, new ItemStack(entry.Code, (byte)d.Type, entry.Quality, 1, (byte)d.Weight) { Absent = (entry with { Count = 1 }).Absent });
         TakeOne(store, index);
         return count;
     }

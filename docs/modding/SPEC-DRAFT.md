@@ -74,7 +74,7 @@ mods/wayside-shrine/
   cards/*.json          cards, encounters, quests                 (cards)
   records/*.json        changes to data records                   (records)    [v1]
   rules.json            rule switches and parameters              (rules)      [reserved]
-  world/     …          the world map and places                  (world)      [reserved]
+  world/     …          the world map                             (world)      [reserved]; new places are in mod.json [now]
   interface/ …          layouts, themes, views                    (interface)  layouts [now] in language packs; the rest [reserved]
   tests/*.json          scenario tests; never loaded by the game  (§11)
   README.md, LICENSE    for people; not read by the game
@@ -138,7 +138,7 @@ Derived, not written: **class** = gameplay if `kinds` holds a gameplay kind, els
 | cards | gameplay | add cards, override the game's cards, encounters, quests; effects | card number, page id | cards v0 **[now]**; vocabulary grows [reserved] |
 | records | gameplay | change fields of items, saints, formulae, cities, places, enemies; add new ones | record kind + id | changes and new items [v1]; other new records [reserved] |
 | rules | gameplay | turn switches of the rule table on or off; rule parameters | switch id | [reserved] |
-| world | gameplay | the world map's terrain, roads, places | tile, place id | [reserved] |
+| world | gameplay | new places (`places` in mod.json); the world map's terrain and roads | place id; tile | places [now]; the rest [reserved] |
 | interface: views | gameplay if it adds behaviour | new or alternative views, built only of the game's own commands | view id | [reserved] |
 
 **Layouts today.** A language pack's `interface/layout.json` holds
@@ -164,7 +164,7 @@ These names are the modding API. They are listed per release in a catalogue, and
 | a font | slot number | `fonts/slot1.json` … `fonts/slot3.json` |
 | a text of the game | text key (`docs/LOCALISATION.md`, "How text is identified") | `msg:$ADDCH00#3`, `exe:DS:2FF2`, `lst:item/42.name`, `cty:3.short` |
 | a text of a mod | `mod-<id>-<name>`, or derived from the card (§7.2) | `mod-wayside-shrine-card-366-shrine` |
-| a card | number; game cards 0–365, new 366–32767 | `366` |
+| a card | number; game cards 0–365, new 366–32767, the mod's own; another mod's new card with its mod's id | `366`, `other-mod:366` |
 | a record | kind + our id | `item:42`, `saint:17`, `formula:5`, `city:3`, `place:211`, `enemy:9` [v1] |
 | a new record | `<id>:<name>` | `wayside-shrine:pilgrim-badge` (new items [v1]; other kinds [reserved]) |
 | a rule switch | switch id (`docs/faithfulness/SWITCHES.md`) | `fix.roster.figure-preview`, `restore.city.physician-street` |
@@ -194,10 +194,11 @@ The base game is the bottom layer; each mod lays over the ones before it. What "
 |---|---|---|
 | pictures, sound | same asset / cue | the later mod wins (the pack the settings choose is the bottom one, under every mod) [v1] |
 | text, fonts | the game's language, its fonts | one language and one set of fonts at a time: the pack the settings choose, else the last mod in the order that gives one; any other is left out, with the reason in the launcher's Mods tab and the check [v1]. Per key and per font slot, the later mod winning [later] |
-| cards | same card number | **conflict** (both cards refused, the second mod left out) unless the later mod lists the earlier one in `loadAfter` or `requires`: then the later wins **(D4)** |
+| cards | the same game card | **conflict** (the second mod left out) unless the later mod lists the earlier one in `loadAfter` or `requires`: then the later wins **(D4)** |
 | records, rules | same field of the same record / same switch | conflict, same rule as cards |
 | records, rules | different fields of the same record | both apply |
-| new things (cards 366+, new records) | same number or id | always a conflict: two mods cannot add the same new thing |
+| new cards (366 and up) | same number | no conflict: the number is the mod's own; another mod's card is named `other-mod:366` [v1] |
+| new records | same id | cannot happen: the id begins with the mod's |
 
 A card override may hand on to the card below it: `"next": "original"` reaches the layer under this mod (another mod's
 card or the game's), not always the game's **(D5)**.
@@ -244,7 +245,7 @@ Spec 1 adds only the folders (`pictures/`, `sound/`) and keeps the rules.
 The rules of `docs/MODS.md` stay. Spec 1 adds:
 - Cards may be in `cards/*.json` (a list of cards per file) or inline in `mod.json`.
 - **Stand-ins**: every new card names `savesAs` (a game card the `.SAV` holds in its place) **[now]**. The same rule will
-  hold for every new thing: a new item names an original item as stand-in, a new place an original place, etc., so the
+  hold for every new thing: a new item names an original item as stand-in, a new place is saved as its square on the map, etc., so the
   `.SAV` stays an original save; the companion file keeps the real ids **(D6)**.
 - Today's effects are money, time, the game's items and saints (1.3 V1), skills, attributes, wounds, days and standing
   and fame (1.3 V2 + V3), and the mod's own state (1.3 V4: declared flags, counters and dates, per game or per place,
@@ -257,10 +258,10 @@ The rules of `docs/MODS.md` stay. Spec 1 adds:
   deadline or none, moved on, ended as done or failed, or forgotten; expired when read past the deadline, with no hook
   on time passing; shown in the Workshop only) **[now]** (`docs/MODS.md`). A mod's state and quests live in the save's
   companion file under the mod's id, never in the `.SAV` or the game's 300-slot event table, and are kept for a mod
-  that is not loaded **(Q16)**. The effect vocabulary grows by spec minor versions (1.1, 1.2 …) in this order: timed
-  events (a card started when a quest's deadline passes among them), battles kept on the disk (fought from the main
-  loop, as the game's castles and mines), encounters, attachments to game cards (with them, perhaps, a quest view in
-  the game's menus). A mod using a
+  that is not loaded **(Q16)**. Built since, in 1.3 too **[now]**: encounters and
+  spots on the travel map, attachments to game cards, events on a date (a quest's deadline among them), and city states (a city
+  or a village changed for a time). The effect vocabulary grows by spec minor versions (1.1, 1.2 …), next with battles kept on the
+  disk (fought from the main loop, as the game's castles and mines). A mod using a
   newer effect declares the `engine` range that has it.
 - The Workshop's Cards page (`docs/CARD-MAP.md`) maps the game's own cards and their links, and its scenario files
   (`darklands-scenario/1`, played with `--scenario`) start a party at a chosen card. They are the place to find the

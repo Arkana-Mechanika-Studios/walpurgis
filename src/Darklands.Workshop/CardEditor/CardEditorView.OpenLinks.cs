@@ -31,6 +31,7 @@ internal sealed partial class CardEditorView
         }
         // the mod's own new records are named by their id
         return _project.AddedItems.Any(i => i.Id == value) ? new ProblemPlace("new:item", NewId: value)
+            : _project.AddedPlaces.Any(p => p.Id == value) ? new ProblemPlace("new:place", NewId: value)
             : _project.AddedSaints.Any(s => s.Id == value) ? new ProblemPlace("new:saint", NewId: value)
             : _project.AddedEnemies.Any(e => e.Id == value) ? new ProblemPlace("new:enemy", NewId: value)
             : _project.AddedPotions.Any(p => p.Id == value) ? new ProblemPlace("new:formula", NewId: value)

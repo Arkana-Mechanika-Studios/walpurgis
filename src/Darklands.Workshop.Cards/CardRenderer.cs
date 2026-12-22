@@ -1,3 +1,4 @@
+using Darklands.Cards;
 using Darklands.Content;
 using Darklands.Platform;
 using Darklands.Presentation;
@@ -7,6 +8,12 @@ namespace Darklands.Workshop.Cards;
 
 /// <summary>An image as ARGB, row by row.</summary>
 public sealed record ArgbImage(int Width, int Height, uint[] Pixels);
+
+/// <summary>Where an option line stands on a drawn card: its number, and its place from the top of the image.</summary>
+public sealed record MenuLineArea(int Line, int Y, int Height);
+
+/// <summary>A menu drawn with the places of its lines; <paramref name="InPages"/>: too long for the card, so its last page, the lines', is drawn.</summary>
+public sealed record MenuDrawing(ArgbImage Image, IReadOnlyList<MenuLineArea> Lines, bool InPages);
 
 /// <summary>
 /// Draws a card as the game's card screen draws it, from the player's own files: its picture, the card window's frame, and a text
@@ -62,6 +69,68 @@ public sealed class CardRenderer(GameFiles files)
     public ArgbImage GameCard(string picture, MessageFile? texts, int? block) =>
         Card(HasPicture(picture) ? _assets.Picture(picture) : null, texts, block, picture.StartsWith('x') ? Palette.White : Palette.Black);
 
+    /// <summary>
+    /// One of the game's menus with a mod's line <paramref name="line"/> after its own, as the card screen draws it: block
+    /// <paramref name="block"/> of <paramref name="file"/> on <paramref name="picture"/>, its text's <c>$</c>-words put by
+    /// <paramref name="words"/>. A menu too long for the window is shown at its last page (<paramref name="inPages"/>), where the line is.
+    /// </summary>
+    public ArgbImage Menu(string picture, string file, int block, string line, Func<string, string> words, out bool inPages)
+    {
+        ArgumentNullException.ThrowIfNull(words);
+        var place = _assets.Messages(file).Blocks[block];
+        // the text's codes as characters, so the words are put in and the control codes stay (every code is a byte); the choices no
+        //   script ever opens hold only their number in the file: left out, as the game leaves them out
+        var text = words(string.Concat(place.Text.TakeWhile(code => code != 0).Select(code => (char)code)));
+        var starts = Enumerable.Range(0, text.Length).Where(i => CardTextLayout.IsOptionMarker(text[i])).ToList();
+        var kept = starts.Count == 0 ? text : text[..starts[0]] + string.Concat(starts.Zip(starts.Skip(1).Append(text.Length), (from, to) => text[from..to])
+            .Where(choice => !choice.All(c => char.IsControl(c) || c is ' ' or '.' || char.IsAsciiDigit(c))));
+        var whole = $"{kept.TrimEnd('\n')}\n{(char)CardTextLayout.PlainOption}{line}";
+        int[] codes = [.. whole.Select(c => (int)c)];
+        var color = picture.StartsWith('x') ? Palette.White : Palette.Black;
+        // the line stands apart as the menu's own do, while all fit (CardScreen.DrawWithAttached)
+        if (ChoiceGaps.Between(codes, 1) is { } spaced && FitsWindow(place, spaced, []))
+        {
+            codes = spaced;
+        }
+        var paging = CardPaging.ForBlock(Painter(), place, codes, Enumerable.Repeat(true, 32).ToList(), [], letter => DropCaps.Get(_assets, letter));
+        inPages = paging is not null;
+        var shown = paging is null ? codes : paging.Pages[^1];
+        return Card(HasPicture(picture) ? _assets.Picture(picture) : null, new MessageFile(file, [place with { Text = [.. shown.Select(c => (byte)c)] }]), 0, color, dropCap: paging is null);
+    }
+
+    /// <summary>
+    /// One of the game's menus as a city state of a mod changes it (docs/MODS.md "City states"), with every line the state may touch still
+    /// drawn, so each can be clicked: the lines in <paramref name="lines"/> of block <paramref name="block"/> of <paramref name="file"/>, after
+    /// the block's own words or <paramref name="opening"/>.
+    /// </summary>
+    /// <param name="file">The game's message file.</param>
+    /// <param name="block">The menu's block in it.</param>
+    /// <param name="picture">The game's picture behind it, when <paramref name="own"/> is null.</param>
+    /// <param name="own">The mod's own picture behind it, or null.</param>
+    /// <param name="lightText">The words are white on the mod's own picture.</param>
+    /// <param name="opening">The state's words before the lines, or null: the game's.</param>
+    /// <param name="lines">The numbers of the option lines shown.</param>
+    /// <param name="words">Puts the <c>$</c>-words of a text.</param>
+    public MenuDrawing CityMenu(string file, int block, string picture, Content.Formats.Graphics.Pic? own, bool lightText, string? opening,
+        IReadOnlyCollection<int> lines, Func<string, string> words)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        ArgumentNullException.ThrowIfNull(words);
+        var place = _assets.Messages(file).Blocks[block];
+        var game = string.Concat(place.Text.TakeWhile(code => code != 0).Select(code => (char)code));
+        // the state's words take the place of the game's where the card screen puts them
+        var lead = CardBlockText.OpeningEnd([.. game.Select(c => (int)c)]);
+        int[] codes = [.. words(opening is null ? game : opening + game[lead..]).Select(c => (int)c)];
+        // the passages the game shows only at times are all shown here, so the lines keep their numbers
+        var conditions = Enumerable.Repeat(true, 32).ToList();
+        List<OptionState> states = [.. Enumerable.Range(0, 32).Select(k => lines.Contains(k) ? OptionState.Enabled : OptionState.Hidden)];
+        var paging = CardPaging.ForBlock(Painter(), place, codes, conditions, states, letter => DropCaps.Get(_assets, letter));
+        var color = own is not null ? lightText ? Palette.White : Palette.Black : picture.StartsWith('x') ? Palette.White : Palette.Black;
+        var shown = new MessageFile(file, [place with { Text = [.. (paging is null ? codes : paging.Pages[^1]).Select(c => (byte)c)] }]);
+        var image = Card(own ?? (HasPicture(picture) ? _assets.Picture(picture) : null), shown, 0, color, out var areas, dropCap: paging is null, options: states);
+        return new MenuDrawing(image, [.. areas.Select(a => new MenuLineArea(a.Option, a.Y, a.Height))], paging is not null);
+    }
+
     /// <summary>The whole 320x200 screen with a picture alone (the party column's place included), in the game's colours.</summary>
     public ArgbImage Screen320(Content.Formats.Graphics.Pic picture)
     {
@@ -81,8 +150,18 @@ public sealed class CardRenderer(GameFiles files)
         return canvas;
     }
 
-    private ArgbImage Card(Content.Formats.Graphics.Pic? picture, MessageFile? messages, int? block, byte color)
+    // the text, every passage shown, ends above the foot of the card's window
+    private bool FitsWindow(MessageBlock block, int[] text, IReadOnlyList<OptionState> options) =>
+        CardPaging.Fits(Painter(), block, CardPaging.Resolve(text, Enumerable.Repeat(true, 32).ToList()), options, letter => DropCaps.Get(_assets, letter), roomForPrompt: false);
+
+    private ArgbImage Card(Content.Formats.Graphics.Pic? picture, MessageFile? messages, int? block, byte color, bool dropCap = true) =>
+        Card(picture, messages, block, color, out _, dropCap);
+
+    // ... with where each option line that can be chosen was drawn, and the lines' states (none: every line is shown)
+    private ArgbImage Card(Content.Formats.Graphics.Pic? picture, MessageFile? messages, int? block, byte color, out List<OptionArea> areas, bool dropCap,
+        IReadOnlyList<OptionState>? options = null)
     {
+        areas = [];
         var canvas = StartupCanvas();
         if (picture is not null)
         {
@@ -90,18 +169,27 @@ public sealed class CardRenderer(GameFiles files)
         }
         else
         {
+            if (color == Palette.Black)
+            {
+                // as the game shows a mod's card without a picture (CardScreen.ShowPicture)
+                canvas.SetColor(Palette.Blank, Palette.Paper);
+            }
             canvas.Fill(0, 0, Screen.Width, Screen.Height, Palette.Blank);
         }
         Frame(canvas);
         if (block is int n && messages is not null && n >= 0 && n < messages.Blocks.Count)
         {
             var b = messages.Blocks[n];
-            new CardTextLayout(Painter()).Draw(canvas, b.Text, CardScreen.WindowX + b.X + 5, b.Y + 5, b.Width - 10, new CardTextLayout.Settings
+            // a mod's page: its choices apart from the text and from each other while all fit (CardScreen.DrawBlock)
+            var text = messages.TextKeys is not null && ChoiceGaps.Of(b.Text, options ?? []) is var spaced
+                && FitsWindow(b, [.. spaced.Select(c => (int)c)], options ?? []) ? spaced : b.Text;
+            areas = new CardTextLayout(Painter()).Draw(canvas, text, CardScreen.WindowX + b.X + 5, b.Y + 5, b.Width - 10, new CardTextLayout.Settings
             {
+                Options = options ?? [],
                 Conditions = Enumerable.Repeat(true, 32).ToList(),
                 Color = color,
                 OptionColor = color,
-                DropCap = letter => DropCaps.Get(_assets, letter),
+                DropCap = dropCap ? letter => DropCaps.Get(_assets, letter) : null,
             });
         }
         return Crop(canvas.Screen, CardScreen.WindowX, 0, Width, Height);

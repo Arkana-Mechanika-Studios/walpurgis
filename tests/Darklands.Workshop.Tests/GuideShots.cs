@@ -54,6 +54,23 @@ internal sealed class GuideShots
         window.CaptureRenderedFrame()?.Save(Path.Combine(_folder!, name + ".png"));
     }
 
+    /// <summary>Saves only the box of a form that <paramref name="title"/> heads, as <paramref name="name"/>.png.</summary>
+    public void SavePart(Window window, string title, string name)
+    {
+        Reveal(window, title, top: true);
+        Settle();
+        if (!On)
+        {
+            return;
+        }
+        var box = window.GetVisualDescendants().OfType<TextBlock>().First(t => t.Text == title && t.IsEffectivelyVisible).GetVisualAncestors().OfType<Border>().First();
+        var size = new PixelSize((int)Math.Ceiling(box.Bounds.Width), (int)Math.Ceiling(box.Bounds.Height));
+        using var picture = new Avalonia.Media.Imaging.RenderTargetBitmap(size);
+        picture.Render(box);
+        Directory.CreateDirectory(_folder!);
+        picture.Save(Path.Combine(_folder!, name + ".png"));
+    }
+
     /// <summary>Scrolls the first control under <paramref name="root"/> whose text holds <paramref name="words"/> into view (a long drawer).</summary>
     public static void Reveal(Control root, string words, bool top = false)
     {

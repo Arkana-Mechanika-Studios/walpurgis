@@ -67,7 +67,8 @@ internal sealed class MapLayerPainter(HdPack pack)
     /// </summary>
     public DrawItem? Item(Screen screen, DisplayRectangle output)
     {
-        if (screen.MapLayer is not { } layer || !layer.Items.Any(item => Picture(item.Owner, layer.Season) is not null))
+        // (a mod's own picture alone is laid over the frame as any other drawing: the map round it stays exactly as it is)
+        if (screen.MapLayer is not { } layer || !layer.Items.Any(item => Picture(item.Owner, layer.Season) is not null && !MapIcons.IsOwn(item.Owner)))
         {
             // off the map (or nothing replaced): the next visit starts with the figure on the marker
             _motion?.Reset();

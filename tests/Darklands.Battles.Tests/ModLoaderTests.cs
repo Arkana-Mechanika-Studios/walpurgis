@@ -243,16 +243,6 @@ public sealed class ModLoaderTests
         Assert.Same(alone.Cards.OriginalOf(2), Assert.IsType<DataCard>(alone.Cards.Find(2)).OriginalCard);
     }
 
-    [Fact]
-    public void TwoModsCannotAddTheSameNewCardEvenWhenTheySaySo()
-    {
-        var first = Folder("first-new", Spec1("first-new", more: """ "cards": [ { "number": 400, "savesAs": 2, "name": "$FIRSTN", "pages": [ { "text": "x", "next": 12 } ] } ]"""));
-        var second = Folder("second-new", Spec1("second-new", more: """ "loadAfter": ["first-new"], "cards": [ { "number": 400, "savesAs": 2, "name": "$SECOND", "pages": [ { "text": "x", "next": 12 } ] } ]"""));
-        var set = Load(first, second);
-        Assert.Equal(["first-new"], set.Played.Select(m => m.Source.Id));
-        Assert.Contains(set.Log, l => l.Contains("two mods cannot add the same new card", StringComparison.Ordinal));
-    }
-
     /// <summary>D4 for records: one field of one record from two mods is a conflict unless the later names the earlier; other fields both apply.</summary>
     [Fact]
     public void TwoModsOnOneRecordFieldConflictUnlessTheLaterSaysSo()
@@ -439,7 +429,7 @@ public sealed class ModLoaderTests
         {
             root = root.Parent;
         }
-        var samples = new[] { "wayside-shrine", "dearer-roads", "feast-and-brew", "tougher-band", "moved-village" }
+        var samples = new[] { "wayside-shrine", "dearer-roads", "feast-and-brew", "tougher-band", "moved-village", "grey-keep" }
             .Select(m => ModFolders.Read(Path.Combine(root!.FullName, "docs", "mods", m))).ToList();
         foreach (var mod in samples.Select(m => ModFolder.From(m)))
         {

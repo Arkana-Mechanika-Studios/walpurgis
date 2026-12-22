@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
+using Darklands.Simulation.Mods;
 
 namespace Darklands.Workshop.CardEditor;
 
@@ -26,6 +27,9 @@ internal enum PageKind
 
     /// <summary>A fight, then the page of its result (<c>won</c>, <c>fled</c>, <c>beaten</c>, <c>surrendered</c>).</summary>
     Battle,
+
+    /// <summary>A castle or a mine of several floors, then the page of how the party came out (the same four results as a battle).</summary>
+    Dungeon,
 }
 
 /// <summary>What a page or an option leads to (docs/MODS.md "Where a page leads").</summary>
@@ -36,6 +40,9 @@ internal enum TargetKind
 
     /// <summary>A card by its number: one of the game's (the map 12 among them) or one of a mod's.</summary>
     Card,
+
+    /// <summary>Another mod's new card, <c>"other-mod:366"</c>: the target's Page holds it as written.</summary>
+    OtherModsCard,
 
     /// <summary><c>"previous"</c>: the card shown before this one.</summary>
     Previous,
@@ -71,6 +78,7 @@ internal readonly record struct PageTarget(TargetKind Kind, string Page = "", in
             {
                 "previous" => Previous,
                 "original" => new PageTarget(TargetKind.Original),
+                _ when IsOtherModsCard(word) => new PageTarget(TargetKind.OtherModsCard, Page: word),
                 _ => new PageTarget(TargetKind.Page, Page: word),
             };
         }
@@ -80,17 +88,23 @@ internal readonly record struct PageTarget(TargetKind Kind, string Page = "", in
     /// <summary>The value written in mod.json for this target.</summary>
     public JsonNode? ToJson() => Kind switch
     {
-        TargetKind.Page => JsonValue.Create(Page),
+        TargetKind.Page or TargetKind.OtherModsCard => JsonValue.Create(Page),
         TargetKind.Card => JsonValue.Create(Card),
         TargetKind.Previous => JsonValue.Create("previous"),
         TargetKind.Original => JsonValue.Create("original"),
         _ => null,
     };
 
+    // "other-mod:366", as the game reads it (docs/MODS.md "Where a page leads")
+    private static bool IsOtherModsCard(string word) =>
+        word.Split(':') is [var mod, var card] && ModInfo.IsValidId(mod) && int.TryParse(card, NumberStyles.None, CultureInfo.InvariantCulture, out var number)
+        && number is >= CardWords.FirstNewCard and <= CardWords.LastCardNumber;
+
     /// <summary>The target as a key for a list ("page:shrine", "card:12", "previous").</summary>
     public string Key => Kind switch
     {
         TargetKind.Page => "page:" + Page,
+        TargetKind.OtherModsCard => "other:" + Page,
         TargetKind.Card => "card:" + Card.ToString(CultureInfo.InvariantCulture),
         TargetKind.Previous => "previous",
         TargetKind.Original => "original",
@@ -231,6 +245,7 @@ internal sealed class ModCard
             : json.ContainsKey("if") ? PageKind.Condition
             : json.ContainsKey("test") ? PageKind.Test
             : json.ContainsKey("battle") ? PageKind.Battle
+            : json.ContainsKey("dungeon") ? PageKind.Dungeon
             : json.ContainsKey("chance") ? PageKind.Chance
             : json.ContainsKey("options") ? PageKind.Options
             : PageKind.Text;

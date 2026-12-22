@@ -262,11 +262,16 @@ internal sealed partial class RecordsView
     /// <summary>
     /// The battles of the mod's own cards (release 1.3 V5), as the card form shows them: each battle page with its field, its groups
     /// (the enemies named from the player's files; the one shown marked) and where each result leads, then the check's notes on it
-    /// and a Try that starts the game on the card. Null when the mod's cards fight no battle.
+    /// and a Try that starts the game on the card; then the cards' dungeons in a line each. Null when the mod's cards fight nowhere.
     /// </summary>
     private Control? CardBattlesPanel(int type)
     {
-        if (Project is not { } project || project.CardBattles() is not { Count: > 0 } battles)
+        if (Project is not { } project)
+        {
+            return null;
+        }
+        var (battles, dungeons) = (project.CardBattles(), project.CardDungeons());
+        if (battles.Count + dungeons.Count == 0)
         {
             return null;
         }
@@ -299,7 +304,21 @@ internal sealed partial class RecordsView
             lines.Children.Add(Row(Words("at", 12.5), city, play));
             body.Children.Add(lines);
         }
-        return Panel("Battles in the mod's cards", body, $"{battles.Count} battle(s)");
+        foreach (var (card, page, dungeon) in dungeons)
+        {
+            var fights = dungeon.Foes.Select(f => f.Type).Append(dungeon.Leader?.Type ?? -1).Any(t => t == type || layered.NewEnemy(t) is { } added && added.Enemy.Base == type);
+            body.Children.Add(new StackPanel
+            {
+                Spacing = 2,
+                Children =
+                {
+                    Words($"Card {card}, page \"{page}\"" + (fights ? "  (this enemy is in it)" : ""), 13, fights ? WorkshopTheme.Accent : WorkshopTheme.Text),
+                    Words(ModCardCheck.DungeonWords(dungeon, layered), 12),
+                    Words("A dungeon, tried from its page on the Cards page.", 12, WorkshopTheme.Muted),
+                },
+            });
+        }
+        return Panel("Battles in the mod's cards", body, $"{battles.Count + dungeons.Count} battle(s)");
     }
 
     /// <summary>Saves the mod, checks it, and starts the game on one of the mod's cards at a city (the tests and Try). Returns what happened.</summary>

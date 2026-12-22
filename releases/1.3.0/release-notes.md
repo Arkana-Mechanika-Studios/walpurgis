@@ -3,7 +3,7 @@
 > fill before the release; remove this banner and the marks then.
 
 Walpurgis 1.3 opens the game to mods. A mod can now add cards, change the game's items, cities, places, enemies,
-formulae and saints, add new items, enemy types, saints and potions, start quests and meet the party on the road, and
+formulae and saints, add new places, items, enemy types, saints and potions, start quests and meet the party on the road, and
 redraw enemies for the battles; the launcher's new **Mods** tab ticks and orders them. Picture packs can redraw the travel
 map, its tiles and the traveller. 1.3 fixes **27 more of the 1992 game's bugs**, almost all of them in battles: 21 in
 the **Fixed** rules, and 6 that damage a game or stop it in every rule set; two mistakes of our own program are mended
@@ -37,10 +37,23 @@ the game is included.
     enemy's strength), without writing a card;
   - add **new items, enemy types, saints and potions** (a new saint may have help of its own, built from the game
     saints' blocks with its own numbers and conditions), give a card skill tests, standing and fame, keep its own state
-    (flags, counters, dates) in the saved game, and run **quests**; a new item says what it is (a trinket, a weapon of a
+    (flags, counters, dates) in the saved game, and run **quests**, each with a giver, a
+    destination (one place, an empty spot on the map, or a random one that is near, medium or far), a reward and a deadline if the mod wants them;
+    a new item says what it is (a trinket, a weapon of a
     category, armour …), a new weapon or armour fights with numbers of its own, and shops can sell new items, the same
     on every visit of a game, without changing the game's own stock;
-  - meet the party with its own **encounters** on the road and add lines to the game's menus (six ways in);
+  - meet the party with its own **encounters** on the road and add lines to the game's menus (21 places, from the city
+    gate and the market to the castles; as many lines as hold, in pages when they are many);
+  - put **new places** on the travel map: a village, a castle, a cave, a ruin or a town made of the mod's cards, which may come and go with
+    the story. Games already under way get them too; the 92 cities stay as they are, and the game's own quests never lead to a mod's place;
+  - bring a card up at a spot of the travel map, once or again after some days, with a mark on the map if the mod wants one, also at the spot a quest leads to;
+  - start a card by itself on a day of the year, a saint's day or around Easter, some days after a choice or a quest's start, or
+    when a quest's deadline passes; a stay at an inn ends on that day;
+  - change a **city or a village for a time** (a siege, a fair, a plague of its own): what the game's cards see there, prices, closed
+    shops, menus with lines left out and other words or pictures, and a card on arriving; all is as before when it ends;
+  - send the party into **castles and mines of its own**, built by the game's own builders, with the mod's foes, leader, treasure
+    and an object to find; what the party did there stays done, and the game can be saved inside whenever no fight is going on
+    (the game's own castles keep the original's rule);
   - fight **battles** from its cards, and **draw enemy types anew** for the battles over the game's animations;
   - be translated: a mod's texts have their own keys, and a language pack can carry them.
 - **Mods together.** A mod can require another or load after it; two mods that change the same card or field conflict,
@@ -233,16 +246,20 @@ why, and which release to download, instead of starting a game that would quit a
 
 - **One window for a mod.** The start page has two doors, **Make a mod** and **Translate the game**. **New mod…** asks
   the mod's name and makes its folder in the game's `mods` folder; **About** edits its name, version, description, authors
-  and licence. A mod opens in one window with a sidebar of its parts (its cards, quests and encounters; its new items,
-  saints, enemy types and potions; its changes to the game; its pictures and sounds), fields under plain labels with their
+  and licence. A mod opens in one window with a sidebar of its parts (its cards, quests and encounters; its new places,
+  items, saints, enemy types and potions; its changes to the game; its pictures and sounds), fields under plain labels with their
   help on hover, **Undo** (Ctrl+Z, Ctrl+Y) and a problems panel at the bottom.
 - **Cards without writing a file.** *Story › Cards* opens on a **story map** of the whole mod: every card, and the ways
   the player comes to it (a line on a menu, an encounter on the road). Each card is a **storyboard**: a box per page,
   linked by dragging, with a drawer to write the page, its choices, tests and battles as plain phrases, and a picture
   picker. A new card can copy the shape of one of the game's cards, with placeholder words to write: the game's own words
   are never copied.
+- **Quests on a form**: who gives it, where it leads, what it promises, how long the party has and what the journal says,
+  with an example of the page the player will read on the quest screen. A name, a place or a reward the game chooses can be
+  named in the mod's texts, and a card pays the reward.
 - **The game's records** (items, cities, places, enemy types, formulae, saints) under readable names: change one, or a
-  field of many by a percentage with a preview first, and add **new items, enemy types, saints and potions**. A new item
+  field of many by a percentage with a preview first, and add **new items, enemy types, saints and potions**; a **new place** is put on the
+  travel map with a click. A new item
   has its kind, a new weapon or armour its own fighting numbers, and you choose the shops that sell it; a new saint's help
   is built block by block.
 - **Check** gives the game's own messages and marks them on the record, the card or the page; **Try in the game** starts

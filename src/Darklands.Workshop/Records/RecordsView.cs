@@ -21,6 +21,9 @@ internal enum NewThing
     /// <summary>The mod's new enemy types.</summary>
     EnemyTypes,
 
+    /// <summary>The mod's new places on the travel map.</summary>
+    Places,
+
     /// <summary>The mod's new potions.</summary>
     Potions,
 }
@@ -363,7 +366,7 @@ internal sealed partial class RecordsView : UserControl
             // the battles of the mod's cards (release 1.3 V5), which fight with what the form changes
             if (Project is not null && CardBattlesPanel(row.Index) is { } battles)
             {
-                tabs.Add("cards", $"In the mod's cards ({Project.CardBattles().Count})", battles);
+                tabs.Add("cards", $"In the mod's cards ({Project.CardBattles().Count + Project.CardDungeons().Count})", battles);
             }
         }
         else
@@ -457,6 +460,10 @@ internal sealed partial class RecordsView : UserControl
         if (ShownThing == NewThing.Saints && ShownNew is { } saint)
         {
             return NewSaintTryPanel(saint);
+        }
+        if (ShownThing == NewThing.Places && Project.AddedPlaces.FirstOrDefault(p => p.Id == ShownNew) is { } place)
+        {
+            return Panel("Try in the game", NewPlaceTry(place));
         }
         if (Shown is not { } row || !_kind.CanPatch || ShownThing is not null)
         {
@@ -1055,23 +1062,27 @@ internal sealed partial class RecordsView : UserControl
         return said;
     }
 
-    /// <summary>Writes the mod's record files (the tests and Save).</summary>
-    internal void Save()
+    /// <summary>Writes the mod's files (the tests and Save); returns why they could not be written, or null when they were.</summary>
+    internal string? Save()
     {
         if (Project is not { } project)
         {
-            return;
+            return null;
         }
+        string? why = null;
         try
         {
             project.Save();
             Say([($"Saved: {project.Patches.Count} field(s){NewItemWords(project)} in {Path.Combine(project.Folder, RecordPatchFiles.Folder)}.", WorkshopTheme.Muted)]);
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
         {
-            Say([("Not saved: " + e.Message, WorkshopTheme.Bad)]);
+            // (the last two: a mod.json changed by hand meanwhile into something that cannot be read)
+            why = e.Message;
+            Say([("Not saved: " + why, WorkshopTheme.Bad)]);
         }
         ModHasChanged();
+        return why;
     }
 
     /// <summary>Takes back the mod's last change (Ctrl+Z, WSUI-6) and shows the page again; returns what was taken back, or null.</summary>

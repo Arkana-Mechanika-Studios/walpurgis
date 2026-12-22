@@ -44,7 +44,7 @@ public sealed class ShellTests
                     Assert.Equal(
                         ["", ShellPart.StoryGroup, ShellPart.NewGroup, ShellPart.ChangesGroup, ShellPart.MediaGroup],
                         shell.Parts.Select(p => p.Group).Distinct());
-                    Assert.Equal(["Items", "Saints", "Enemy types", "Potions"], shell.Parts.Where(p => p.Group == ShellPart.NewGroup).Select(p => p.Words));
+                    Assert.Equal(["Places", "Items", "Saints", "Enemy types", "Potions"], shell.Parts.Where(p => p.Group == ShellPart.NewGroup).Select(p => p.Words));
                     Assert.All(shell.Parts, p => Assert.Equal("", p.Count));
                     Assert.Equal("", shell.UnsavedWords);
 

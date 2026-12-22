@@ -190,19 +190,24 @@ public sealed class RecordPatchTests
         Assert.Same(plainLayer, GameData.For(plainFiles));
         Assert.Empty(plainLayer.Patches);
         Assert.Equal(File.ReadAllBytes(Path.Combine(shared.Root, "DARKLAND.CTY")), plainLayer.FileBytes("DARKLAND.CTY"));
-        // a mod of records: every reader of that folder gets its values
-        var files = new GameFiles(shared.Root);
+        // a mod of records: every reader of that game's files gets its values; the folder's own records stay as they are
+        var folder = new GameFiles(shared.Root);
         var mod = Mod("installed", ("items.json", """{ "item:11": { "value": 777 } }"""));
-        var game = new DarklandsGame(new BattleScreenTests.SilentHost(), files)
+        var game = new DarklandsGame(new BattleScreenTests.SilentHost(), folder)
         {
-            Mods = ModSet.Load([ModFolders.Read(mod)], game: GameData.For(files)),
+            Mods = ModSet.Load([ModFolders.Read(mod)], game: GameData.For(folder)),
         };
+        var files = game.Ui.Assets.Files;
         Assert.Equal(777, GameData.For(files).World.ItemDefinitions[11].Value);
         Assert.Equal(777, WorldData.Load(files).ItemDefinitions[11].Value);
         Assert.Equal(777, new Presentation.Battles.BattleAssets(files).Items[11].Value);
         Assert.NotEqual(777, GameData.For(plainFiles).World.ItemDefinitions[11].Value);
-        // replacing CONFIG.DRK reads the files again and keeps the mods
-        files.Replace("CONFIG.DRK", [0, 0, 0x20, 2, 7, 0, 1, 0]);
+        Assert.NotEqual(777, GameData.For(folder).World.ItemDefinitions[11].Value);
+        // replacing CONFIG.DRK in the folder reads the files again, the game's too, and keeps the game's mods
+        var before = GameData.For(files);
+        folder.Replace("CONFIG.DRK", [0, 0, 0x20, 2, 7, 0, 1, 0]);
+        Assert.NotSame(before, GameData.For(files));
+        Assert.Equal([0, 0, 0x20, 2, 7, 0, 1, 0], files.Read("CONFIG.DRK"));
         Assert.Equal(777, GameData.For(files).World.ItemDefinitions[11].Value);
         GC.KeepAlive(plain);
         GC.KeepAlive(game);

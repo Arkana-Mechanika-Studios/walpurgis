@@ -142,6 +142,24 @@ public sealed class OverlandTests
         Assert.Equal(3, state.CurrentLocation);
     }
 
+    /// <summary>A mod's city state shows its own card on arriving (docs/MODS.md "City states"), at the place it is on only; the place keeps its own.</summary>
+    [Fact]
+    public void ACityStateShowsItsOwnCardOnArriving()
+    {
+        foreach (var (on, card) in new[] { (3, 366), (4, 103) })
+        {
+            var state = State();
+            state.Locations[3] = Place(3, 10, 20);
+            state.CityStates = new CityStates(state, [new CityState("m", "besieged") { ArrivalCard = 366 }], (_, place) => place == on, _ => true);
+            var travel = new OverlandTravel(state, MapOf(100, 60, (_, _) => Terrain.Plains), kind => kind == 0x5D);
+            state.MapPosition = new MapPosition(12, 20);
+            travel.Begin();
+            var (x, y) = PixelOf(12, 20);
+            Assert.Equal(card, travel.Step(x, y).Card);
+            Assert.Equal(103, state.Locations[3].ArrivalCard);
+        }
+    }
+
     [Fact]
     public void ADragonQuestSortThatIsNotAKnownOneEndsTheChainWithoutAnyEncounter()
     {

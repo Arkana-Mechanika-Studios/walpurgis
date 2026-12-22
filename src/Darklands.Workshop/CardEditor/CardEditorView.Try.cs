@@ -29,7 +29,12 @@ internal sealed partial class CardEditorView
     private string? _tryFrom;
     private bool _tryNight;
     private readonly Dictionary<string, int> _tryValues = new(StringComparer.Ordinal);
+
+    // what the Try can set: the mod's values, and its city states, each kept as a yes or no of its place
+    private List<StateName> TryableState => [.. _names.State, .. _names.CityStates.Select(s => new StateName(s.Value, "flag", true))];
     private readonly Dictionary<string, (string? Status, int DaysLeft, string? Entry)> _tryQuests = new(StringComparer.Ordinal);
+    // where a quest leads in the Try (TryDestination: a place's number, or the place the Try starts in; no entry: drawn)
+    private readonly Dictionary<string, int> _tryDestinations = new(StringComparer.Ordinal);
     private readonly List<string> _tryItems = [];
     private readonly List<string> _trySaints = [];
 
@@ -120,6 +125,16 @@ internal sealed partial class CardEditorView
     /// <summary>Sets a quest for the Try (the tests and the panel): its status (null: not started), days left, journal entry.</summary>
     internal void TryQuest(string id, string? status, int daysLeft = 10, string? entry = null) => _tryQuests[id] = (status, daysLeft, entry);
 
+    /// <summary>Where a quest leads in the Try (the tests and the panel): a place's number, <see cref="TryDestination.Here"/>, or null: drawn.</summary>
+    internal void TryQuestDestination(string id, int? destination)
+    {
+        _tryDestinations.Remove(id);
+        if (destination is { } place)
+        {
+            _tryDestinations[id] = place;
+        }
+    }
+
     /// <summary>The items the first member carries in the Try (the ids: <c>item:58</c>, a mod's new item's).</summary>
     internal List<string> TryItems => _tryItems;
 
@@ -133,10 +148,11 @@ internal sealed partial class CardEditorView
         .. WayIn.All.Select(w => (w.Name, CardWords.WayWords(w.Name))),
     ];
 
-    // the way in the party comes from by default: the card's first line on a menu, the road for an encounter, else the city gate
+    // the way in the party comes from by default: the card's first line on a menu, the road for an encounter or a spot on the map, else the city gate
     private string DefaultFrom(int card) =>
         StoryWays.Lines(_project.Story, card) is [var first, ..] && CardPhrases.Str(first.Line["at"]) is { } at ? at
-        : StoryWays.Encounters(_project.Story, card).Count > 0 ? "map" : "cityGate";
+        : StoryWays.Encounters(_project.Story, card).Count > 0 || StoryWays.MapEvents(_project.Story, card).Count > 0
+            || StoryWays.Events(_project.Story, card) is { Count: > 0 } dates && dates.All(d => CardPhrases.Str(d.Event["where"]) == "road") ? "map" : "cityGate";
 
     /// <summary>The scenario the Try starts: card <paramref name="card"/> at its page <paramref name="page"/> with the choices made.</summary>
     internal GameScenario TryScenario(ModCard card, ModPage page)
@@ -163,9 +179,9 @@ internal sealed partial class CardEditorView
     /// carries and the saints the member knows. "Try from this page" and the Trys of a card's lines and encounters (rough spot S1
     /// of the 1.3 tutorial: a line that asks for an item or a quest never showed in its Try) start with them alike.
     /// </summary>
-    internal GameScenario WithTryChoices(GameScenario scenario)
+    internal GameScenario WithTryChoices(GameScenario scenario, int? place = null)
     {
-        var state = _names.State;
+        var state = TryableState;
         var quests = _tryQuests.Where(q => q.Value.Status is not null && _names.Quests.Any(d => d.Id == q.Key)).Select(q => new ScenarioQuest
         {
             Mod = _project.Id,
@@ -173,17 +189,19 @@ internal sealed partial class CardEditorView
             Status = q.Value.Status!,
             DaysLeft = q.Value.Status == "active" && q.Value.DaysLeft > 0 ? q.Value.DaysLeft : null,
             Entries = q.Value.Entry is { } entry ? [entry] : [],
+            Destination = _tryDestinations.TryGetValue(q.Key, out var to) && _names.Quests.First(d => d.Id == q.Key) is { HasDestination: true, LeadsToSpot: false }
+                ? TryDestination.PlaceOf(to, place ?? _tryCity) : null,
         }).ToList();
         var values = _tryValues.Where(v => v.Value != 0 && state.Any(s => s.Name == v.Key)).Select(v => new ScenarioValue
         {
             Mod = _project.Id,
             Name = v.Key,
             Value = v.Value,
-            Place = state.First(s => s.Name == v.Key).PerPlace ? _tryCity : null,
+            Place = state.First(s => s.Name == v.Key).PerPlace ? place ?? _tryCity : null,
         }).ToList();
         var items = _tryItems.Select(id => Number(id, "item") is { } n ? new ScenarioItem { Item = n } : new ScenarioItem { NewItem = id }).ToList();
         var saints = _trySaints.Select(id => Number(id, "saint")).OfType<int>().ToList();
-        return scenario with
+        scenario = scenario with
         {
             ModQuests = quests.Count == 0 ? null : quests,
             ModValues = values.Count == 0 ? null : values,
@@ -191,6 +209,13 @@ internal sealed partial class CardEditorView
             Saints = saints.Count == 0 ? null : saints,
             NewSaint = _trySaints.FirstOrDefault(id => Number(id, "saint") is null),
         };
+        // a quest whose spot is right where the party stands: only on a card, for the map has a Try of its own beside the spot
+        foreach (var quest in quests.Where(q => scenario.MapSquare is null && _tryDestinations.GetValueOrDefault(q.Id) == TryDestination.Here
+                     && _names.Quests.First(d => d.Id == q.Id).LeadsToSpot))
+        {
+            scenario = TryDestination.AtTheSpot(scenario, quest.Id, _project.Game.World.CreateLocations()[place ?? _tryCity]);
+        }
+        return scenario;
     }
 
     /// <summary>
@@ -201,7 +226,7 @@ internal sealed partial class CardEditorView
     {
         var city = _names.Cities.ElementAtOrDefault(_tryCity)?.Words ?? "city " + Num(_tryCity);
         var picked = new List<string>();
-        var values = _tryValues.Count(v => v.Value != 0 && _names.State.Any(s => s.Name == v.Key));
+        var values = _tryValues.Count(v => v.Value != 0 && TryableState.Any(s => s.Name == v.Key));
         var quests = _tryQuests.Count(q => q.Value.Status is not null && _names.Quests.Any(d => d.Id == q.Key));
         if (values > 0)
         {
@@ -222,7 +247,7 @@ internal sealed partial class CardEditorView
         return $"▶ starts the game in {city}"
             + (picked.Count == 0 ? ", with none of the mod's values, quests or items: a line or an encounter that asks for one does not show. "
                 : $", with {string.Join(", ", picked)}. ")
-            + "Pick them with Try from this page… (the toolbar's Try in the game).";
+            + "One that asks for a city or village starts there, and a line at a place the city does not have (the docks, a castle …) starts at the nearest one; a spot on the map starts a few steps beside it, and a date starts on its day. Pick them with Try from this page… (the toolbar's Try in the game).";
     }
 
     // "item:58" → 58; a mod's own id → null
@@ -264,10 +289,12 @@ internal sealed partial class CardEditorView
             "The hour the game starts at: noon, or ten at night (a line shown by night, the night cards).");
         body.Children.Add(TryRow("Where", city, Words("from", 13), came, day));
         // the mod's state
-        if (_names.State.Count > 0)
+
+        var all = TryableState;
+        if (all.Count > 0)
         {
             var values = new StackPanel { Spacing = 4 };
-            foreach (var value in _names.State)
+            foreach (var value in all)
             {
                 var name = value.Name;
                 var now = _tryValues.GetValueOrDefault(name);
@@ -320,6 +347,11 @@ internal sealed partial class CardEditorView
                     };
                     Control[] parts = status == "active" ? [Words("journal at", 13), entries, Words("days left", 13), days] : [Words("journal at", 13), entries];
                     row.Children.Add(TryRow("", parts));
+                    if (quest.HasDestination)
+                    {
+                        row.Children.Add(TryRow("", Words("leads to", 13),
+                            new TryDestination(_project.QuestPlaces(), _tryDestinations.TryGetValue(id, out var to) ? to : null, place => TryQuestDestination(id, place), quest.LeadsToSpot)));
+                    }
                 }
                 quests.Children.Add(row);
             }

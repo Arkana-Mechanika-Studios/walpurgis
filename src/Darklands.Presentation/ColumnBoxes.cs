@@ -63,7 +63,8 @@ public static class ColumnBoxes
         ArgumentNullException.ThrowIfNull(assets);
         var font = new TextPainter(assets.Font(1));
         var formulae = GameData.For(assets.Files).World.Items.Formulae;
-        var columns = formulae.Select(f => new TextBox(DataNames.FormulaShort(f.Index), font.Measure(f.ShortName), FormulaShortRoom, true, 1, null)
+        var names = GameData.For(assets.Files).Names;
+        var columns = formulae.Select(f => new TextBox(names.FormulaShort(f.Index), font.Measure(f.ShortName), FormulaShortRoom, true, 1, null)
         {
             Screens = ["AlchemyScreen"],
             X = ShortNameX,

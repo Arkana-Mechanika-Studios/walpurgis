@@ -47,6 +47,20 @@ public sealed class PlacePanelTests
                     window.CaptureRenderedFrame()?.Save(Path.Combine(shots, "records-20-place.png"));
                 }
 
+                // the map: a click on free land puts the place there and the form follows; back again
+                var guide = new GuideShots();
+                Darklands.Workshop.MapPicker.WorldMapPicker Map() => Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(window).OfType<Darklands.Workshop.MapPicker.WorldMapPicker>().Single();
+                Assert.Equal((269, 415), Map().View.Picked);
+                guide.Save((Avalonia.Controls.Window)Avalonia.Controls.TopLevel.GetTopLevel(window)!, "place-on-the-map");
+                var land = Darklands.Simulation.Overland.MapSquares.Of(GameData.For(files)) is var squares ? squares.FitSquares(squares.MainLand).First(s => s.Row == 425 && s.Column > 262) : default;
+                Assert.True(Map().Choose(land.Column, land.Row), Map().Said);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                Assert.Equal(land, window.PlaceSquare(128, withMod: true));
+                Assert.Equal(land, Map().View.Picked);
+                Assert.False(Map().Choose(0, 415));
+                Assert.Contains("the map's edge", Map().Said);
+                Assert.Equal(land, window.PlaceSquare(128, withMod: true));
+
                 // a click at the map's edge is refused by the check; back on land it stands
                 Assert.Null(window.PickSquare(0, 415));
                 Assert.Contains(window.PlaceCheck(128), l => l.Contains("the map's edge", StringComparison.Ordinal));

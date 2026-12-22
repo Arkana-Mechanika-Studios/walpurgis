@@ -111,12 +111,12 @@ public static class LocationRules
             28 => Contents(CityContents.Monastery),
             29 => Contents(CityContents.Cathedral),
             31 => Contents(CityContents.Pawnshop),
-            32 => (sbyte)s.Locations[loc].Flags,
+            32 => (sbyte)FlagsSeen(s, loc),
             33 => (short)(s.CurrentLocation == GameState.Wilderness ? s.Party.Seed + s.MapPosition.Y + s.MapPosition.X
                 : s.CurrentLocation >= Location.CityCount ? s.CurrentLocation + s.Party.Seed
                 : city.Ordinal + s.Party.Seed),
             34 => city.ExitX,
-            35 => Math.Abs(city.FestivalDay - DaysBeforeThisMonth(s)) <= 14 ? 1 : 0,
+            35 => Math.Abs(city.FestivalDay - DaysBeforeThisMonth(s)) <= 14 || s.CityStates?.FairAt(s.CurrentLocation) == true ? 1 : 0,
             37 => s.Locations[loc].Recorded[0],
             38 => s.Locations[loc].Mark,
             39 => Here().CacheHandle != -1 ? 1 : 0,
@@ -125,6 +125,17 @@ public static class LocationRules
             >= 0 and <= 41 => 0,
             _ => what,
         };
+    }
+
+    /// <summary>
+    /// The location's flags as the rules and cards read them: the place's own byte, with the flags of the city state on there
+    /// (<see cref="CityStates.FlagsSeen"/>). The byte itself is never changed by a state, so none reaches a saved game.
+    /// </summary>
+    // Not in the original: the city states; without one it is the byte.
+    public static int FlagsSeen(GameState s, int loc)
+    {
+        var flags = s.Locations[loc].Flags;
+        return s.CityStates is { } states ? states.FlagsSeen(loc, flags) : flags;
     }
 
     private static int DaysBeforeThisMonth(GameState s)
@@ -340,7 +351,7 @@ public static class LocationRules
     {
         var best = -1;
         var min = 9999;
-        for (var i = 0; i < s.Locations.Count; i++)
+        for (var i = 0; i < s.GamePlaceCount; i++)
         {
             var p = s.Locations[i];
             if (p.Icon != icon || (p.X == x && p.Y == y) || (p.Flags & 4) != 0)
@@ -368,7 +379,7 @@ public static class LocationRules
         var best = -1;
         var reach = s.Random.Below(100);
         var max = 0;
-        for (var i = 0; i < s.Locations.Count; i++)
+        for (var i = 0; i < s.GamePlaceCount; i++)
         {
             var p = s.Locations[i];
             // BUG: only the icon is tested: a pagan altar the party has purged (its cards closed, 0x62: PaganAltarOnTheHill) is
@@ -393,9 +404,9 @@ public static class LocationRules
     public static int RandomOfType(GameState s, int icon)
     {
         var i = s.Random.Below(0x141) + Location.CityCount;
-        for (var tries = 0; tries < s.Locations.Count && s.Locations[i].Icon != icon; tries++)
+        for (var tries = 0; tries < s.GamePlaceCount && s.Locations[i].Icon != icon; tries++)
         {
-            if (++i >= s.Locations.Count)
+            if (++i >= s.GamePlaceCount)
             {
                 i = Location.CityCount;
             }

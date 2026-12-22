@@ -31,6 +31,9 @@ public sealed class CityRecord
     /// <summary>Map x the party leaves to (<c>place-query</c> 34).</summary>
     public int ExitX => Word(0x46);
 
+    /// <summary>Map y the party leaves to (record word 0x48).</summary>
+    public int ExitY => Word(0x48);
+
     /// <summary>The city's ordinal 0..91; plus the party seed it seeds the city's randomness (<c>place-query</c> 33).</summary>
     public int Ordinal => Word(0x56);
 

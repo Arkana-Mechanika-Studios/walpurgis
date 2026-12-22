@@ -6,8 +6,12 @@ using Attribute = Darklands.Core.Characters.Attribute;
 
 namespace Darklands.Workshop.CardEditor;
 
+/// <summary>A place whose menu takes a mod's line, picked from chips (<see cref="PlacePick"/>).</summary>
+internal sealed record PhrasePlace(string Field, string Way) : HelpPiece;
+
 /// <summary>A box of words in a phrase: an expression, a list of card numbers. <see cref="Tip"/> says what it holds.</summary>
-internal sealed record PhraseText(string Field, string Value, string Tip, double Width = 220) : HelpPiece;
+/// <param name="Made">Told the box when it is made (for the buttons that put words in it), or null.</param>
+internal sealed record PhraseText(string Field, string Value, string Tip, double Width = 220, Action<Avalonia.Controls.TextBox>? Made = null) : HelpPiece;
 
 /// <summary>
 /// The names the phrases show their choices with (CARDS-1): the game's items, saints, formulas, enemy types and cities as the
@@ -24,6 +28,21 @@ internal sealed record PhraseNames(
     IReadOnlyList<QuestName> Quests,
     IReadOnlyList<HelpOption> Sounds)
 {
+    /// <summary>The villages of the game with a square (where a mod's line on the village square shows), after the cities in the list of places.</summary>
+    public IReadOnlyList<HelpOption> Villages { get; init; } = [];
+
+    /// <summary>The mod's events that wait for a card to ask for them (docs/MODS.md "Events on a date"), each said by the card it starts: “The debt falls due”.</summary>
+    public IReadOnlyList<HelpOption> Later { get; init; } = [];
+
+    /// <summary>The states the mod declares for cities and villages (docs/MODS.md "City states"), by their titles.</summary>
+    public IReadOnlyList<HelpOption> CityStates { get; init; } = [];
+
+    /// <summary>The mod's own new places (docs/MODS.md "New places"), before the cities in the list of places.</summary>
+    public IReadOnlyList<HelpOption> OwnPlaces { get; init; } = [];
+
+    /// <summary>The places a state may last at: the mod's own, the cities and the villages with a square.</summary>
+    public IReadOnlyList<HelpOption> StatePlaces => [.. OwnPlaces, .. Cities, .. Villages];
+
     /// <summary>No names at all (a phrase still reads, its lists hold only what is written).</summary>
     public static readonly PhraseNames None = new([], [], [], [], [], [], [], []);
 }
@@ -31,8 +50,36 @@ internal sealed record PhraseNames(
 /// <summary>A value the mod declares in its <c>state</c>: its name, its kind (<c>flag</c>, <c>counter</c>, <c>date</c>) and whether it is kept per place.</summary>
 internal sealed record StateName(string Name, string Kind, bool PerPlace);
 
-/// <summary>A quest the mod declares: its id, its title (the mod's own words) and its journal entries' names, in order.</summary>
-internal sealed record QuestName(string Id, string Title, IReadOnlyList<string> Entries);
+/// <summary>
+/// A quest the mod declares: its id, its title (the mod's own words, a $-word of the quest by its name: "A parcel for ‹destination›")
+/// and its journal entries' names, in order.
+/// </summary>
+internal sealed record QuestName(string Id, string Title, IReadOnlyList<string> Entries)
+{
+    /// <summary>The quest's own $-words (docs/MODS.md "Quest details").</summary>
+    public IReadOnlyList<QuestWord> Words { get; init; } = [];
+
+    /// <summary>The $-words it does not have for want of a detail; each one's <see cref="QuestWord.Says"/> is what is missing.</summary>
+    public IReadOnlyList<QuestWord> Missing { get; init; } = [];
+
+    /// <summary>It leads somewhere: the party can be at its destination.</summary>
+    public bool HasDestination { get; init; }
+
+    /// <summary>It leads to a spot on the travel map, where a card can come up.</summary>
+    public bool LeadsToSpot { get; init; }
+
+    /// <summary>It promises a reward a card can pay.</summary>
+    public bool HasReward { get; init; }
+
+    /// <summary>Its reward holds an item, so a party with every pack full cannot take it (<c>ifNoRoom</c>).</summary>
+    public bool RewardHasItem { get; init; }
+
+    /// <summary>It has a giver, a destination or a reward, so the game remembers where it was given.</summary>
+    public bool HasDetails { get; init; }
+
+    /// <summary>Its own deadline in words ("30 days"), used when it is started with none; null: it has none.</summary>
+    public string? Deadline { get; init; }
+}
 
 /// <summary>
 /// One effect of a <c>do</c> as the form lists it: the object it is in (its place in the list; 0 for a <c>do</c> that is one
@@ -95,7 +142,18 @@ internal static class CardPhrases
         ["startQuest"] = ["expires", "entry"],
         ["journal"] = ["entry"],
         ["endQuest"] = ["outcome", "entry", "forget"],
+        ["payReward"] = [],
+        ["later"] = ["in"],
+        ["cancelLater"] = [],
+        ["cityState"] = ["at", "for"],
+        ["endCityState"] = ["at"],
     };
+
+    /// <summary>The group of the effects that change a city for a time.</summary>
+    public const string CityStateGroup = "A city or village changes";
+
+    /// <summary>The group of the effects that bring a card at a later day.</summary>
+    public const string LaterGroup = "Later";
 
     /// <summary>The kinds of effect "Add an effect ▾" offers, by group, in words.</summary>
     public static readonly IReadOnlyList<(string Group, string Key, string Words)> EffectKinds =
@@ -122,6 +180,11 @@ internal static class CardPhrases
         ("Quests", "startQuest", "Start a quest"),
         ("Quests", "journal", "Move a quest's journal on"),
         ("Quests", "endQuest", "End a quest"),
+        ("Quests", "payReward", "Pay the reward of a quest"),
+        (LaterGroup, "later", "A card comes some days later"),
+        (LaterGroup, "cancelLater", "A card that was to come later no longer comes"),
+        (CityStateGroup, "cityState", "A state begins (a siege, a fair, one of your own)"),
+        (CityStateGroup, "endCityState", "A state ends"),
         ("After a battle", "rejoin", "The members who left the field come back"),
         ("After a battle", "dropAway", "The members who left the field are lost"),
         ("Sound", "sound", "Play a sound of the mod"),
@@ -132,11 +195,14 @@ internal static class CardPhrases
     [
         ("money", "The party has an amount of money (else the choice is greyed)"),
         ("compare", "A number compares: the party's money, fame, a skill, the hour, a value of the mod …"),
+        ("place", "The party is at one city or village (on the road: the nearest city)"),
         ("has", "A member carries an item"),
         ("knows", "A member knows a saint"),
         ("knowsFormula", "A member knows a formula"),
         ("flag", "A yes-or-no value of the mod's state is set"),
+        ("cityState", "A state of a city or village lasts, or does not"),
         ("quest", "A quest of the mod stands as …"),
+        ("questPlace", "The party is at a quest's destination, or where it was given"),
         ("is", "It is night, the party is in a city, a festival is near"),
         ("expression", "A formula of your own (an expression)"),
     ];
@@ -228,7 +294,7 @@ internal static class CardPhrases
                 var (low, high) = Pair(o["reputation"]) ?? (1, 3);
                 return [W("Standing"), Choice("~way:reputation", [new("rises", "rises"), new("falls", "falls")], low < 0 ? "falls" : "rises"), W("by"),
                     new HelpRange("~range:reputation", Math.Abs(low), Math.Abs(high), (1, MaxReputationStep)),
-                    Pick("at", [new("here", "here (on the road: at the nearest city)"), .. names.Cities], "here")];
+                    Pick("at", [new("here", "here (on the road: at the nearest city)"), .. names.OwnPlaces, .. names.Cities], "here")];
             case "fame":
                 return [W("Fame:"), Choice("fame", FameSizes, N(Int(o["fame"]) ?? 1))];
             case "set":
@@ -241,6 +307,18 @@ internal static class CardPhrases
                 return QuestPieces(o, names, "journal");
             case "endQuest":
                 return QuestPieces(o, names, "endQuest");
+            case "payReward":
+                return [W("Pay the reward of the quest"), Pick("payReward", QuestsWith(names, q => q.HasReward)), W("(only once)")];
+            case "later":
+                var hours = Int((o["in"] as JsonObject)?["hours"]);
+                return [W("The card"), Pick("later", names.Later), W("comes"), new HelpNumber("~in", hours ?? Int((o["in"] as JsonObject)?["days"]) ?? 7, hours is null ? (1, 365) : (1, 8760)),
+                    Choice("~inUnit", [new("days", "days"), new("hours", "hours")], hours is null ? "days" : "hours"), W("later")];
+            case "cancelLater":
+                return [W("The card"), Pick("cancelLater", names.Later), W("no longer comes")];
+            case "cityState":
+                return [W("The state"), Pick("cityState", names.CityStates), W("begins at"), .. StatePlaces(o, names), .. ForPieces(o, "until a card ends it")];
+            case "endCityState":
+                return [W("The state"), Pick("endCityState", names.CityStates), W("ends"), .. StatePlaces(o, names)];
             case "rejoin":
                 return [W("The members who left the field come back")];
             case "dropAway":
@@ -279,19 +357,81 @@ internal static class CardPhrases
                 pieces.Add(new PhraseText("to", Str(to) ?? "", "An expression that gives a whole number (docs/MODS.md, Expressions), as state.visits * 2. Press Enter."));
             }
         }
-        if (o["for"] is JsonObject time)
+        pieces.AddRange(ForPieces(o, "for good"));
+        pieces.AddRange(PlacePieces(o, names));
+        return pieces;
+    }
+
+    // "for [30] [days]", or the words for no end
+    private static IReadOnlyList<HelpPiece> ForPieces(JsonObject o, string noEnd)
+    {
+        if (o["for"] is not JsonObject time)
         {
-            var days = Int(time["days"]);
-            pieces.Add(new HelpWords("for"));
-            pieces.Add(new HelpNumber("~for", days ?? Int(time["hours"]) ?? 1, days is not null ? (1, 365) : (1, 8760)));
-            pieces.Add(Choice("~forUnit", [new("days", "days"), new("hours", "hours")], days is not null ? "days" : "hours"));
+            return [Choice("~forUnit", [new("", noEnd), new("days", "for a number of days"), new("hours", "for a number of hours")], "")];
+        }
+        var days = Int(time["days"]);
+        return [new HelpWords("for"), new HelpNumber("~for", days ?? Int(time["hours"]) ?? 1, days is not null ? (1, 365) : (1, 8760)),
+            Choice("~forUnit", [new("days", "days"), new("hours", "hours"), new("", noEnd)], days is not null ? "days" : "hours")];
+    }
+
+    /// <summary>The field of the place number <c>n</c> of a city state's effect: <c>~place:0</c>; one after the last adds a place.</summary>
+    internal const string PlaceField = "~place:";
+
+    // "[here]", or "[Ulm] and [Augsburg] [and also at …]": the places a state begins or ends at
+    private static IEnumerable<HelpPiece> StatePlaces(JsonObject o, PhraseNames names)
+    {
+        var places = PlacesOf(o);
+        HelpOption here = new("here", "here (on the road: the nearest city)");
+        HelpOption[] everywhere = o.ContainsKey("endCityState") ? [new("everywhere", "everywhere it lasts")] : [];
+        for (var i = 0; i < places.Count; i++)
+        {
+            if (i > 0)
+            {
+                yield return new HelpWords("and");
+            }
+            // one of several can be taken out again
+            HelpOption[] takenOut = places.Count > 1 ? [new(NotThere, "(not this one)")] : [];
+            yield return Choice(PlaceField + N(i), [.. takenOut, here, .. everywhere, .. names.StatePlaces], places[i]);
+        }
+        if (places[0] != "everywhere")
+        {
+            yield return Choice(PlaceField + N(places.Count), [new("", "and also …"), .. names.StatePlaces], "");
+        }
+    }
+
+    // the value that takes a place out of the list
+    private const string NotThere = "~none";
+
+    // the places a state's effect names, at least one
+    private static List<string> PlacesOf(JsonObject o) => o["at"] switch
+    {
+        JsonArray { Count: > 0 } list => [.. list.Select(p => Str(p) ?? "")],
+        { } one when Str(one) is { Length: > 0 } place => [place],
+        _ => ["here"],
+    };
+
+    // a place of the effect changed, added after the last, or taken out; "everywhere" stands alone
+    private static void SetStatePlace(JsonObject o, int index, string place)
+    {
+        var places = PlacesOf(o);
+        if (place == NotThere)
+        {
+            places.RemoveAt(index);
+        }
+        else if (index < places.Count)
+        {
+            places[index] = place;
         }
         else
         {
-            pieces.Add(Choice("~forUnit", [new("", "for good"), new("days", "for a number of days"), new("hours", "for a number of hours")], ""));
+            places.Add(place);
         }
-        pieces.AddRange(PlacePieces(o, names));
-        return pieces;
+        places = place == "everywhere" ? [place] : [.. places.Distinct()];
+        o.Remove("at");
+        if (places is not ["here"])
+        {
+            o["at"] = places is [var only] ? only : new JsonArray([.. places.Select(p => JsonValue.Create(p))]);
+        }
     }
 
     // a set's value in the form's words: to a number, up or down by one, to today, or a formula of the modder's own
@@ -325,9 +465,13 @@ internal static class CardPhrases
         if (names.State.FirstOrDefault(s => s.Name == name) is { PerPlace: true } || o.ContainsKey("at"))
         {
             yield return new HelpWords("at");
-            yield return Choice("at", [new("here", "here (on the road: the nearest city)"), .. names.Cities], Str(o["at"]) ?? "here");
+            yield return Choice("at", [new("here", "here (on the road: the nearest city)"), .. names.OwnPlaces, .. names.Cities], Str(o["at"]) ?? "here");
         }
     }
+
+    // the quests that have what a phrase needs (a reward to pay, a destination), by title
+    private static IReadOnlyList<HelpOption> QuestsWith(PhraseNames names, Func<QuestName, bool> has) =>
+        [.. names.Quests.Where(has).Select(q => new HelpOption(q.Id, $"“{q.Title}”"))];
 
     // a quest's effects: started (its entry, its deadline), its journal moved on, ended (done, failed or forgotten)
     private static IReadOnlyList<HelpPiece> QuestPieces(JsonObject o, PhraseNames names, string key)
@@ -341,16 +485,18 @@ internal static class CardPhrases
             case "startQuest":
                 var expires = o["expires"] as JsonObject;
                 var days = Int(expires?["days"]);
+                // without a deadline of its own, the effect gives the quest the one of the quest's form, if it has one
+                var without = quest?.Deadline is { } own ? $"with the quest's own deadline ({own})" : "with no deadline";
                 return
                 [
                     new HelpWords("Start the quest"), quests, new HelpWords("at the journal entry"),
                     Choice("entry", entries, Str(o["entry"]) ?? entries.FirstOrDefault()?.Value ?? ""),
                     .. expires is null
-                        ? [Choice("~expiresUnit", [new("", "with no deadline"), new("days", "with a deadline in days"), new("hours", "with a deadline in hours")], "")]
+                        ? [Choice("~expiresUnit", [new("", without), new("days", "with a deadline in days"), new("hours", "with a deadline in hours")], "")]
                         : new HelpPiece[]
                         {
                             new HelpWords("to be done within"), new HelpNumber("~expires", days ?? Int(expires["hours"]) ?? 1, days is not null ? (1, 365) : (1, 8760)),
-                            Choice("~expiresUnit", [new("", "(no deadline)"), new("days", "days"), new("hours", "hours")], days is not null ? "days" : "hours"),
+                            Choice("~expiresUnit", [new("", quest?.Deadline is null ? "(no deadline)" : $"({without})"), new("days", "days"), new("hours", "hours")], days is not null ? "days" : "hours"),
                         },
                 ];
             case "journal":
@@ -448,9 +594,21 @@ internal static class CardPhrases
         {
             Deadline(o, "for", field == "~for" ? Int(value) : null, field == "~forUnit" ? Str(value) : null);
         }
+        else if (field.StartsWith(PlaceField, StringComparison.Ordinal) && int.TryParse(field[PlaceField.Length..], NumberStyles.None, CultureInfo.InvariantCulture, out var nth))
+        {
+            // "and also …" left as it is adds nothing
+            if (Str(value) is { Length: > 0 } place)
+            {
+                SetStatePlace(o, nth, place);
+            }
+        }
         else if (field is "~expires" or "~expiresUnit")
         {
             Deadline(o, "expires", field == "~expires" ? Int(value) : null, field == "~expiresUnit" ? Str(value) : null);
+        }
+        else if (field is "~in" or "~inUnit")
+        {
+            Deadline(o, "in", field == "~in" ? Int(value) : null, field == "~inUnit" ? Str(value) : null);
         }
         else if (field == "~outcome")
         {
@@ -575,7 +733,8 @@ internal static class CardPhrases
     /// The <c>do</c> with an effect of kind <paramref name="key"/> added at its end, made so the game reads it (an item the first of
     /// the list, a value the first the mod declares …). Refused when the mod has nothing to name (no state value, no quest).
     /// </summary>
-    public static PhraseChange AddEffect(JsonNode? effects, string key, PhraseNames names)
+    /// <param name="named">The thing the effect names, or null: the first of the mod's.</param>
+    public static PhraseChange AddEffect(JsonNode? effects, string key, PhraseNames names, string? named = null)
     {
         JsonObject? added = key switch
         {
@@ -608,6 +767,11 @@ internal static class CardPhrases
             "startQuest" when names.Quests.Count > 0 => new JsonObject { ["startQuest"] = names.Quests[0].Id },
             "journal" when names.Quests.Count > 0 && names.Quests[0].Entries.Count > 0 => new JsonObject { ["journal"] = names.Quests[0].Id, ["entry"] = names.Quests[0].Entries[^1] },
             "endQuest" when names.Quests.Count > 0 => new JsonObject { ["endQuest"] = names.Quests[0].Id, ["outcome"] = "done" },
+            "payReward" when names.Quests.FirstOrDefault(q => q.HasReward) is { } paid => new JsonObject { ["payReward"] = paid.Id },
+            "later" when names.Later.Count > 0 => new JsonObject { ["later"] = named ?? names.Later[0].Value, ["in"] = new JsonObject { ["days"] = 7 } },
+            "cancelLater" when names.Later.Count > 0 => new JsonObject { ["cancelLater"] = named ?? names.Later[0].Value },
+            "cityState" when names.CityStates.Count > 0 => new JsonObject { ["cityState"] = names.CityStates[0].Value, ["for"] = new JsonObject { ["days"] = 30 } },
+            "endCityState" when names.CityStates.Count > 0 => new JsonObject { ["endCityState"] = names.CityStates[0].Value },
             "rejoin" => new JsonObject { ["rejoin"] = true },
             "dropAway" => new JsonObject { ["dropAway"] = true },
             _ => null,
@@ -618,6 +782,9 @@ internal static class CardPhrases
             {
                 "set" or "clear" => "The mod declares no value of its own state yet: make one first (the list's “a new value…”, or Story › Quests and state).",
                 "startQuest" or "journal" or "endQuest" => "The mod declares no quest yet: make one first (Story › Quests and state).",
+                "payReward" => "No quest of the mod promises a reward yet: give it one first (Story › Quests and state, the quest's Reward).",
+                "later" or "cancelLater" => "No card of the mod waits to come later yet: choose “Another card comes some days later…” in the same list first.",
+                "cityState" or "endCityState" => NoCityState,
                 "sound" => "The mod has no sound yet: put an .ogg or .wav file in its sound folder (Pictures and sounds).",
                 _ => "There is nothing to name for that effect.",
             });
@@ -630,6 +797,8 @@ internal static class CardPhrases
         objects.Add(added);
         return new PhraseChange(Pack(objects), null);
     }
+
+    private const string NoCityState = "The mod has no state for cities yet: make one first (Story › City states).";
 
     /// <summary>The <c>do</c> without effect <paramref name="row"/> (an object left empty goes; a <c>do</c> left empty is taken out).</summary>
     public static PhraseChange RemoveEffect(JsonNode? effects, EffectRow row)
@@ -680,6 +849,14 @@ internal static class CardPhrases
         split.Insert(to, moved);
         return new PhraseChange(Pack(split), null);
     }
+
+    /// <summary>
+    /// Whether a <c>do</c> gives an item the party may have no room for: a <c>giveItem</c>, or a <c>payReward</c> whose quest
+    /// promises an item. Only then may its page or choice have an <c>ifNoRoom</c> (docs/MODS.md "Items and saints").
+    /// </summary>
+    public static bool GivesItem(JsonNode? effects, IReadOnlyList<QuestName>? quests) =>
+        (effects switch { JsonArray list => list.OfType<JsonObject>(), JsonObject one => [one], _ => [] })
+        .Any(o => o.ContainsKey("giveItem") || Str(o["payReward"]) is { } paid && quests?.Any(q => q.Id == paid && q.RewardHasItem) == true);
 
     // a "do" as mod.json writes it: none, one object, or a list
     private static JsonNode? Pack(List<JsonObject> objects) => objects.Count switch
@@ -915,6 +1092,10 @@ internal static class CardPhrases
             case "quest":
                 var status = Str(c["status"]) ?? "active";
                 return status.StartsWith('!') ? $"not quest.{Str(c["quest"])}.{status[1..]}" : $"quest.{Str(c["quest"])}.{status}";
+            case "questPlace":
+                return $"{not}quest.{Str(c["quest"])}.{Str(c["where"]) ?? "atDestination"}";
+            case "place":
+                return $"{not}at({Str(c["at"])})";
             case "is":
                 var what = Str(c["what"]) ?? "night";
                 return what.StartsWith('!') ? "not " + what[1..] : what;
@@ -1004,6 +1185,9 @@ internal static class CardPhrases
 
     private const string MemberPattern = @"(leader|anyone|chosen|member\(\d\)|best\(\w+\)|worst\(\w+\))";
 
+    // a mod's new place by its id, "old-mill:mill"
+    private const string OwnPlacePattern = @"[a-z][\w-]*:[a-z][a-z0-9-]*";
+
     // one part of an expression as a clause the form knows, else as its own words
     private static JsonObject ExpressionClause(string part)
     {
@@ -1015,7 +1199,7 @@ internal static class CardPhrases
             text = text[4..].Trim();
         }
         System.Text.RegularExpressions.Match M(string pattern) => System.Text.RegularExpressions.Regex.Match(text, "^" + pattern + "$");
-        if (M(@"state\.(\w+)(?:\((city:\d+|place:\d+|here)\))?") is { Success: true } flag)
+        if (M(@"state\.(\w+)(?:\((city:\d+|place:\d+|here|" + OwnPlacePattern + @")\))?") is { Success: true } flag)
         {
             var clause = new JsonObject { ["kind"] = "flag", ["name"] = flag.Groups[1].Value, ["negate"] = negate };
             if (flag.Groups[2].Success)
@@ -1027,6 +1211,14 @@ internal static class CardPhrases
         if (M(@"quest\.(\w+)\.(active|started|done|failed|expired)") is { Success: true } quest)
         {
             return new JsonObject { ["kind"] = "quest", ["quest"] = quest.Groups[1].Value, ["status"] = (negate ? "!" : "") + quest.Groups[2].Value };
+        }
+        if (M(@"quest\.(\w+)\.(atDestination|atGiver)") is { Success: true } questPlace)
+        {
+            return new JsonObject { ["kind"] = "questPlace", ["quest"] = questPlace.Groups[1].Value, ["where"] = questPlace.Groups[2].Value, ["negate"] = negate };
+        }
+        if (M(@"at\((city:\d+|place:\d+|" + OwnPlacePattern + @")\)") is { Success: true } place)
+        {
+            return new JsonObject { ["kind"] = "place", ["at"] = place.Groups[1].Value, ["negate"] = negate };
         }
         if (M("(night|inCity|festival)") is { Success: true } state)
         {
@@ -1130,12 +1322,25 @@ internal static class CardPhrases
                     .. c.ContainsKey("grade") ? [new HelpWords("grade"), new HelpNumber("grade", Int(c["grade"]) ?? 1, (1, 3))] : Array.Empty<HelpPiece>()];
             case "flag":
                 var name = Str(c["name"]) ?? "";
+                // a city state is asked like a yes or no of its place, in its own words
+                if (names.CityStates.Any(s => s.Value == name))
+                {
+                    return [lead, new HelpWords("the state"), Choice("name", names.CityStates, name), Yes("lasts", "does not last"), new HelpWords("at"),
+                        Choice("at", [new("here", "here (on the road: the nearest city)"), .. names.StatePlaces], Str(c["at"]) ?? "here")];
+                }
                 return [lead, Choice("name", [.. names.State.Where(s => s.Kind == "flag" || s.Name == name).Select(s => new HelpOption(s.Name, $"“{s.Name}”"))], name), Yes("is yes", "is no"),
                     .. names.State.FirstOrDefault(s => s.Name == name) is { PerPlace: true } || c.ContainsKey("at")
-                        ? [new HelpWords("at"), Choice("at", [new("here", "here"), .. names.Cities], Str(c["at"]) ?? "here")] : Array.Empty<HelpPiece>()];
+                        ? [new HelpWords("at"), Choice("at", [new("here", "here"), .. names.OwnPlaces, .. names.Cities], Str(c["at"]) ?? "here")] : Array.Empty<HelpPiece>()];
             case "quest":
                 return [lead, new HelpWords("the quest"), Choice("quest", [.. names.Quests.Select(q => new HelpOption(q.Id, $"“{q.Title}”"))], Str(c["quest"]) ?? ""),
                     Choice("status", QuestStatuses, Str(c["status"]) ?? "active")];
+            case "questPlace":
+                var where = Str(c["where"]) ?? "atDestination";
+                return [lead, new HelpWords("the party"), Yes("is", "is not"),
+                    Choice("where", [new("atDestination", "at the destination"), new("atGiver", "in the place where it was given")], where), new HelpWords("of the quest"),
+                    Choice("quest", QuestsWith(names, q => where == "atGiver" ? q.HasDetails : q.HasDestination), Str(c["quest"]) ?? "")];
+            case "place":
+                return [lead, new HelpWords("the party"), Yes("is at", "is not at"), Choice("at", [.. names.OwnPlaces, .. names.Cities, .. names.Villages], Str(c["at"]) ?? "")];
             case "is":
                 return [lead, Choice("what", IsWords, Str(c["what"]) ?? "night")];
             case "compare":
@@ -1188,7 +1393,13 @@ internal static class CardPhrases
                 ? new JsonObject { ["who"] = "leader", ["formula"] = names.Formulas[0].Value, ["grade"] = 1, ["negate"] = false }
                 : new JsonObject { ["who"] = "leader", ["formula"] = names.Formulas[0].Value, ["negate"] = false },
             "flag" when names.State.FirstOrDefault(s => s.Kind == "flag") is { } flag => new JsonObject { ["name"] = flag.Name, ["negate"] = false },
+            // written and read back as a yes or no kept for each place (a "flag")
+            "cityState" when names.CityStates.Count > 0 => new JsonObject { ["name"] = names.CityStates[0].Value, ["negate"] = false },
             "quest" when names.Quests.Count > 0 => new JsonObject { ["quest"] = names.Quests[0].Id, ["status"] = "active" },
+            "questPlace" when names.Quests.FirstOrDefault(q => q.HasDestination) is { } leads =>
+                new JsonObject { ["quest"] = leads.Id, ["where"] = "atDestination", ["negate"] = false },
+            "questPlace" when names.Quests.FirstOrDefault(q => q.HasDetails) is { } given => new JsonObject { ["quest"] = given.Id, ["where"] = "atGiver", ["negate"] = false },
+            "place" when names.Cities.Count > 0 => new JsonObject { ["at"] = names.Cities[0].Value, ["negate"] = false },
             "is" => new JsonObject { ["what"] = "night" },
             "compare" => new JsonObject { ["subject"] = "fame", ["op"] = ">=", ["value"] = 10 },
             "expression" => new JsonObject { ["text"] = "fame >= 0" },
@@ -1199,14 +1410,30 @@ internal static class CardPhrases
             refused = kind switch
             {
                 "flag" => "The mod declares no yes-or-no value yet: make one first (the effect “Set a value”'s list, or Story › Quests and state).",
+                "cityState" => NoCityState,
                 "quest" => "The mod declares no quest yet: make one first (Story › Quests and state).",
+                "questPlace" => "No quest of the mod leads anywhere yet: give it a destination first (Story › Quests and state, the quest's Where to).",
                 _ => "There is nothing to name for that condition.",
             };
             return null;
         }
-        clause.Insert(0, "kind", kind);
+        clause.Insert(0, "kind", kind == "cityState" ? "flag" : kind);
         return clause;
     }
+
+    /// <summary>
+    /// The place a condition asks the party to be at (<c>at(city:12)</c> gives 12, <c>at(place:128)</c> 128), or null when it names none:
+    /// where a Try of the line or encounter starts, so that it shows. A mod's new place has no menu of the game's and is no road: none.
+    /// </summary>
+    public static int? PlaceAsked(JsonNode? condition) =>
+        condition is null ? null : Clauses(condition).Where(c => Str(c["kind"]) == "place" && !Bool(c["negate"]))
+            .Select(c => Str(c["at"])!).Select(at => int.TryParse(at[(at.IndexOf(':', StringComparison.Ordinal) + 1)..], NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? (int?)n : null)
+            .FirstOrDefault(n => n is not null);
+
+    /// <summary>The mod's new place a condition asks the party to be at (<c>at(old-mill:mill)</c>), by its id, or null: a Try starts beside it.</summary>
+    public static string? OwnPlaceAsked(JsonNode? condition) =>
+        condition is null ? null : Clauses(condition).Where(c => Str(c["kind"]) == "place" && !Bool(c["negate"])).Select(c => Str(c["at"])!)
+            .FirstOrDefault(at => !at.StartsWith("city:", StringComparison.Ordinal) && !at.StartsWith("place:", StringComparison.Ordinal));
 
     /// <summary>The clauses with field <paramref name="field"/> of clause <paramref name="index"/> set; the fields that hang on it put right.</summary>
     public static List<JsonObject> ChangeClause(IReadOnlyList<JsonObject> clauses, int index, string field, JsonNode? value)
@@ -1547,7 +1774,8 @@ internal static class CardPhrases
         new("-1", "a small cost (1)"), new("-2", "a cost (2)"), new("-3", "a larger cost (4)"), new("-4", "a heavy cost (15)"),
     ];
 
-    private static string HourWords(int hour) => hour switch
+    /// <summary>An hour of the day in words: "6 o'clock", "noon (12)".</summary>
+    public static string HourWords(int hour) => hour switch
     {
         0 => "midnight (0)",
         12 => "noon (12)",
@@ -1555,7 +1783,7 @@ internal static class CardPhrases
     };
 
     // a list whose value is always among its options (a value written by hand that the list lacks is added, as written)
-    private static HelpChoice Choice(string field, IReadOnlyList<HelpOption> options, string selected) =>
+    public static HelpChoice Choice(string field, IReadOnlyList<HelpOption> options, string selected) =>
         options.Any(o => o.Value == selected) ? new HelpChoice(field, options, selected) : new HelpChoice(field, [.. options, new HelpOption(selected, selected.Length > 0 ? selected : "(none)")], selected);
 
     private static void Rename(JsonObject o, string from, string to)
@@ -1585,7 +1813,8 @@ internal static class CardPhrases
         _ => null,
     };
 
-    private static bool Bool(JsonNode? value) => value is JsonValue v && v.TryGetValue<bool>(out var b) && b;
+    internal static bool Bool(JsonNode? value) => value is JsonValue v && v.TryGetValue<bool>(out var b) && b;
 
-    private static string N(int n) => n.ToString(CultureInfo.InvariantCulture);
+    /// <summary>A whole number as mod.json and the lists' values write it.</summary>
+    public static string N(int n) => n.ToString(CultureInfo.InvariantCulture);
 }

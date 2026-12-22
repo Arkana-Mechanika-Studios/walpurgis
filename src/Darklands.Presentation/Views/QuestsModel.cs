@@ -1,6 +1,7 @@
 using Darklands.Core;
 using Darklands.Core.Rules;
 using Darklands.Core.Time;
+using Darklands.Simulation.Mods;
 
 namespace Darklands.Presentation.Views;
 
@@ -41,6 +42,14 @@ public static class QuestsTexts
     public const string ModDone = "id:rw.quests.mod.done";
     public const string ModFailed = "id:rw.quests.mod.failed";
     public const string ModExpired = "id:rw.quests.mod.expired";
+    public const string GivenBy = "id:rw.quests.mod.given-by";
+    public const string GivenByIn = "id:rw.quests.mod.given-by-in";
+    public const string GivenByOn = "id:rw.quests.mod.given-by-on";
+    public const string GivenIn = "id:rw.quests.mod.given-in";
+    public const string GivenOn = "id:rw.quests.mod.given-on";
+    public const string Destination = "id:rw.quests.mod.destination";
+    public const string Reward = "id:rw.quests.mod.reward";
+    public const string Paid = "id:rw.quests.mod.paid";
 
     /// <summary>The name of a group as the screen heads it.</summary>
     public static string Group(QuestGroup group) => group switch
@@ -66,7 +75,31 @@ public sealed record QuestRow(QuestGroup Group, string Title, IReadOnlyList<Ques
 
 /// <summary>A started quest of a mod loaded now, as the quest screen shows it: the mod's name, the quest's title and journal texts in the language played.</summary>
 /// <param name="Entries">The journal entries' texts by entry name (an entry with no text: the name is shown).</param>
-public sealed record ModQuestShown(string ModName, string Id, string Title, ModQuest Progress, IReadOnlyDictionary<string, string> Entries);
+public sealed record ModQuestShown(string ModName, string Id, string Title, ModQuest Progress, IReadOnlyDictionary<string, string> Entries)
+{
+    /// <summary>Its giver, destination and reward in words, or null: it has none (docs/MODS.md "Quest details").</summary>
+    public ModQuestDetailsShown? Details { get; init; }
+}
+
+/// <summary>The details of a mod's quest as its page names them, in the language played; a part the quest does not have is null.</summary>
+/// <param name="Giver">Who gave it.</param>
+/// <param name="From">Where: a place, or "the road near ..." when <paramref name="OnRoad"/>.</param>
+/// <param name="Destination">Where it leads.</param>
+/// <param name="Reward">What it promises.</param>
+/// <param name="RewardHidden">The mod does not want the promised reward told; what was paid is told all the same.</param>
+public sealed record ModQuestDetailsShown(string? Giver, string? From, bool OnRoad, string? Destination, string? Reward, bool RewardHidden)
+{
+    /// <summary>The details of a started quest, or null when it keeps none.</summary>
+    public static ModQuestDetailsShown? Of(QuestDeclaration quest, ModQuest progress, QuestSpeech speech)
+    {
+        ArgumentNullException.ThrowIfNull(quest);
+        ArgumentNullException.ThrowIfNull(progress);
+        return progress.Details is not { } details ? null
+            : new ModQuestDetailsShown(QuestWords.GiverName(quest, details, speech), QuestWords.FromName(details, speech),
+                details.OnRoad, QuestWords.DestinationName(details.Destination, speech),
+                QuestWords.RewardList(quest, details, speech), quest.Reward?.Hidden == true);
+    }
+}
 
 /// <summary>What the quest screen's model reads: the game's journal, the mods' quests, and the words to name them with.</summary>
 public sealed class QuestsSources
@@ -120,7 +153,9 @@ public static class QuestsModel
         foreach (var quest in sources.ModQuests)
         {
             var status = quest.Progress.StatusAt(sources.Now);
-            var group = status == QuestStatus.Active ? QuestGroup.Tasks : QuestGroup.Done;
+            // done with its reward not collected: where the game's own waiting rewards are (not when the mod keeps the reward to itself)
+            var waits = status == QuestStatus.Done && quest.Details is { Reward: not null, RewardHidden: false } && !quest.Progress.Details!.Paid;
+            var group = status == QuestStatus.Active ? QuestGroup.Tasks : waits ? QuestGroup.RewardsWaiting : QuestGroup.Done;
             var title = sources.Words(GameText.Of(QuestsTexts.ModEntry, ("title", quest.Title), ("mod", quest.ModName)));
             rows.Add((new QuestRow(group, title, ModPage(quest, status, sources)), quest.Progress.StartHour));
         }
@@ -230,6 +265,7 @@ public static class QuestsModel
             QuestStatus.Expired => W(QuestsTexts.ModExpired),
             _ => null,
         };
+        AddDetails(page, quest, status, sources);
         if (line is not null)
         {
             page.Add(new QuestParagraph(null, line));
@@ -240,5 +276,48 @@ public static class QuestsModel
             page.Add(new QuestParagraph(null, quest.Entries.GetValueOrDefault(entries[i]) ?? entries[i], Dim: i < entries.Count - 1));
         }
         return page;
+    }
+
+    // who gave a mod's quest, where and when; then where it leads and what it promises, a line each. A quest without details has none
+    //   of them, and its page is as it was before there were any
+    private static void AddDetails(List<QuestParagraph> page, ModQuestShown quest, QuestStatus status, QuestsSources sources)
+    {
+        if (quest.Details is not { } details)
+        {
+            return;
+        }
+        string W(string id, params (string, object)[] args) => sources.Words(GameText.Of(id, args));
+        var given = (details.Giver, details.From) switch
+        {
+            ({ } giver, { } place) => details.OnRoad ? W(QuestsTexts.GivenByOn, ("giver", giver), ("road", place)) : W(QuestsTexts.GivenByIn, ("giver", giver), ("place", place)),
+            ({ } giver, null) => W(QuestsTexts.GivenBy, ("giver", giver)),
+            (null, { } place) => details.OnRoad ? W(QuestsTexts.GivenOn, ("road", place)) : W(QuestsTexts.GivenIn, ("place", place)),
+            _ => null,
+        };
+        var lines = new List<string>();
+        if (details.Destination is { } destination)
+        {
+            lines.Add(W(QuestsTexts.Destination, ("place", destination)));
+        }
+        if (details.Reward is { } reward)
+        {
+            if (quest.Progress.Details is { Paid: true })
+            {
+                lines.Add(W(QuestsTexts.Paid, ("reward", reward)));
+            }
+            else if (!details.RewardHidden && status is (QuestStatus.Active or QuestStatus.Done))
+            {
+                // a failed or expired quest pays nothing: its promise is not told any more
+                lines.Add(W(QuestsTexts.Reward, ("reward", reward)));
+            }
+        }
+        if (given is not null)
+        {
+            page.Add(new QuestParagraph(given, "", Date: DateWords(quest.Progress.StartHour, sources)));
+        }
+        if (lines.Count > 0)
+        {
+            page.Add(new QuestParagraph(null, string.Join('\n', lines)));
+        }
     }
 }

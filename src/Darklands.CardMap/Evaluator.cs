@@ -91,7 +91,7 @@ internal sealed class Evaluator(WorldJoin join, SourceSet src, Env env)
     private bool HasFlagAtom(ExpressionSyntax e, Env en) =>
         e.DescendantNodesAndSelf().OfType<ExpressionSyntax>().Any(x => FlagAtom(x, en) is not null);
 
-    /// <summary>"query" (the signed byte place query 0x20 returns) or "byte" (Location.Flags), or null.</summary>
+    /// <summary>"query" (the signed byte place query 0x20 returns) or "byte" (Location.Flags, or the rules' own reading of it), or null.</summary>
     private string? FlagAtom(ExpressionSyntax e, Env en)
     {
         var s = src.Symbol(e);
@@ -104,6 +104,10 @@ internal sealed class Evaluator(WorldJoin join, SourceSet src, Env env)
                 return "query";
             }
             return null;
+        }
+        if (e is InvocationExpressionSyntax && s is IMethodSymbol seen && StateCatalog.ReadsPlaceFlags(seen))
+        {
+            return "byte";
         }
         if (e is MemberAccessExpressionSyntax or IdentifierNameSyntax && s is IPropertySymbol { Name: "Flags" } p
             && p.ContainingType.ToDisplayString() == "Darklands.Core.World.Location")

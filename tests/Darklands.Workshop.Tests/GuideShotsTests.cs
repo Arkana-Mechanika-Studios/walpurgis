@@ -81,6 +81,8 @@ public sealed class GuideShotsTests
                     Assert.Null(shell.Project.EditStory(s => StoryWays.SetLine(s, 0, "text", "...stop at the little shrine by the road.")));
                     editor.ShowSettings(true);
                     editor.ShowWhere(true);
+                    // the menu folded: a picture of the guide never holds the game's own words
+                    editor.ShowMenuOf(0, false);
                     GuideShots.Reveal(window, "Where the player finds it", top: true);
                     _guide.Save(window, "03-way-in-line");
 
@@ -262,10 +264,21 @@ public sealed class GuideShotsTests
         _guide.Save(window, "06-quests-state");
         window.Height = 900;
         Assert.Null(shell.Project!.EditStory(s => StoryWays.NewQuest(s, "blessing")));
+        // the new quest's form filled in, its journal entry still the editor's words (amber)
+        void Set(string key, string json) =>
+            Assert.Null(shell.Project!.EditStory(s => QuestEdits.Set(s, "blessing", key, System.Text.Json.Nodes.JsonNode.Parse(json))));
+        Set("title", "\"A candle for $blessingDestination\"");
+        Set("giver", """{ "draw": "woman" }""");
+        Set("destination", """{ "random": ["city", "monastery"], "distance": "near" }""");
+        Set("reward", """{ "florins": [2, 4], "fame": 1 }""");
+        Set("expires", """{ "days": 30 }""");
+        shell.Records.OpenQuest("blessing");
         shell.Show(ShellPart.CardsKey);
         shell.Show(ShellPart.StateKey);
-        GuideShots.ScrollDrawer(window, "Quests and state", 0);
+        window.Height = 1300;
+        GuideShots.Reveal(window, "Quest: A candle", top: true);
         _guide.Save(window, "06-quest-journal");
+        window.Height = 900;
         shell.Show(ShellPart.RoadKey);
         _guide.Save(window, "06-road-gates");
         return Task.CompletedTask;
@@ -274,9 +287,13 @@ public sealed class GuideShotsTests
     [Fact]
     public async Task Chapters7And8_NewThingsAndChanges() => await WithExample("dl-guide78", (shell, window, root) =>
     {
-        foreach (var (word, shot) in new[] { ("item", "07-new-item"), ("saint", "07-new-saint"), ("enemy", "07-new-enemy"), ("potion", "07-new-potion") })
+        foreach (var (word, shot) in new[] { ("item", "07-new-item"), ("saint", "07-new-saint"), ("enemy", "07-new-enemy"), ("formula", "07-new-potion") })
         {
-            shell.Show(ShellPart.NewKeyOf(word)!);
+            // the potions' part is named by its kind of record, "formula"; a word that names no part would leave the page before it showing
+            var part = ShellPart.NewKeyOf(word);
+            Assert.NotNull(part);
+            shell.Show(part);
+            Assert.Equal(part, shell.Current);
             window.Height = 1500;
             _guide.Save(window, shot);
             window.Height = 900;
@@ -402,6 +419,34 @@ public sealed class GuideShotsTests
     private static string GameScenario(string title, int card, int? previous = null) =>
         new Darklands.Simulation.GameScenario { Title = title, Card = card, PreviousCard = previous, Place = 0, Hour = 12 }.ToJson();
 
+    // the pictures the guide shows twice or more on purpose: one state of the window that several chapters, or two passages of a
+    // chapter, speak of, each with its own caption
+    private static readonly IReadOnlyList<string[]> RepeatedOnPurpose =
+    [
+        ["01-new-mod-form", "03-new-mod-form"],
+        ["01-start-page", "03-start-page", "12-translate-door"],
+        ["02-mod-window", "02-problems"],
+        ["05-linked-pages", "05-page-drawer"],
+    ];
+
+    /// <summary>
+    /// The guide's pictures that are the same file are only those repeated on purpose. Any other pair means that a scenario above saved
+    /// the page before it a second time (once so for the new potion, which showed the enemy types).
+    /// </summary>
+    [Fact]
+    public void ThePicturesOfTheGuide_AreTheSameFileOnlyOnPurpose()
+    {
+        var images = Path.Combine(ModCardCheckTests.ExampleModsFolder(), "..", "workshop", "images");
+        var same = Directory.GetFiles(images, "*.png")
+            .GroupBy(f => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(f))), f => Path.GetFileNameWithoutExtension(f))
+            .Select(g => g.Order(StringComparer.Ordinal).ToArray())
+            .Where(names => names.Length > 1)
+            .Where(names => !RepeatedOnPurpose.Any(pair => names.All(pair.Contains)))
+            .Select(names => string.Join(" = ", names))
+            .ToList();
+        Assert.Empty(same);
+    }
+
     /// <summary>
     /// The two in-game pictures: the headless host's 320x200 frames (<c>out/gate.png</c>, <c>out/try.png</c> in the folder of
     /// DARKLANDS_WORKSHOP_GUIDE_GAME) made four times larger, pixel by pixel, as the pictures of the guide.
@@ -424,7 +469,3 @@ public sealed class GuideShotsTests
     }
 
 }
-
-
-
-

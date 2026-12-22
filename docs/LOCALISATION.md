@@ -269,7 +269,9 @@ on the console's error output):
 **Long card texts.** A translation longer than the card's window can hold is shown in pages: each page but the last ends
 with a prompt at the foot of the text ("(more ...)", `id:rw.card.more` in `ui.ftl`, translatable like any text), and a key
 or a click turns the page, as the press-to-continue of any card text. The option lines are together on the last page,
-with their keys and mouse areas as always; a last page of option lines only is ready to choose from at once. A page ends
+with their keys and mouse areas as always; a last page of option lines only is ready to choose from at once. (Only the
+mods' [lines on a menu](MODS.md#attachments) can be more than one page of option lines: each such page then ends with
+"(more choices ...)", `id:rw.card.more-choices`, whose Shift words are `id:rw.card.more-choices.hint`.) A page ends
 between lines, or at a space in a paragraph taller than a page, never inside a word; the passages are chosen first, so
 none is split. Only a pack's text is ever paged: without a pack the game is the original's.
 

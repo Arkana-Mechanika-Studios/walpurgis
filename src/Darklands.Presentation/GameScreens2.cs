@@ -113,6 +113,9 @@ public sealed class GameScreens2 : IGameScreens
     public void PartyRoster(int callerWord) =>
         Keeping(() => new PartyRosterScreen(_ui, _panel, _world) { HotKeys = HotKeys }.Run(_state, callerWord));
 
+    /// <summary>Not in the original: the hours to a mod's event on a date while the party lodges (<see cref="CampScreen.EventAhead"/>), or null without such a mod.</summary>
+    public Func<int, bool, int?>? EventAhead { set => _camp.EventAhead = value; }
+
     public void Camp(int mode) => Keeping(() => _camp.Stay(_state, mode));
 
     /// <summary>Camping from the map ('C'), with the day's poaching risk.</summary>

@@ -85,7 +85,8 @@ internal sealed class StoryBoardView : UserControl
     private readonly Dictionary<string, Point> _at = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Border> _boxes = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<(Control Control, Point Offset)>> _parts = new(StringComparer.Ordinal);
-    private readonly Dictionary<BoardRow, (Border Handle, Border Row)> _rows = [];
+    // (by the row itself: on the story map two cards that lead to the same one have rows that say the same)
+    private readonly Dictionary<BoardRow, (Border Handle, Border Row)> _rows = new(ReferenceEqualityComparer.Instance);
 
     // the drag under way: a handle, a palette page, a box, the board itself, the small map; null when none
     private Drag? _drag;
@@ -207,6 +208,7 @@ internal sealed class StoryBoardView : UserControl
         BoardKind.If => Color.Parse("#a98be0"),
         BoardKind.Test => Color.Parse("#7cc493"),
         BoardKind.Chance => Color.Parse("#e0915a"),
+        BoardKind.Dungeon => Color.Parse("#c98a6b"),
         _ => WorkshopTheme.Bad,
     };
 
@@ -314,7 +316,7 @@ internal sealed class StoryBoardView : UserControl
         if (_map)
         {
             return Tips.Set(border, box.Kind == BoardKind.Entrance
-                ? "A way into the mod's cards: a place on the game's menus or the road. Each row is a line or an encounter; its arrow leads to the card it starts. Drag to move it."
+                ? "A way into the mod's cards: a place on the game's menus, the road or spots on the map. Each row is a line, an encounter or a spot; its arrow leads to the card it starts. Drag to move it."
                 : $"Card {box.Id}: {box.Tag.ToLowerInvariant()}. Double-click it, or press Open, to see its pages as a storyboard. Drag to move it. An arrow leaves a row for each other card it leads to.");
         }
         return Tips.Set(border, $"The page “{box.Id}”: {box.Tag.ToLowerInvariant()}. Click to open it at the right and change it. Drag to move it. Let go of a handle ● on it to make that way lead here.");
@@ -524,6 +526,7 @@ internal sealed class StoryBoardView : UserControl
         ("test", "Skill test", Color.Parse("#7cc493"), "A skill or attribute test, no text: one way if it passes, else the other."),
         ("chance", "Chance", Color.Parse("#e0915a"), "A roll of the dice, no text: one way by chance, else the other."),
         ("battle", "Battle", WorkshopTheme.Bad, "A fight, then the page of its result: won, beaten."),
+        ("dungeon", "Dungeon", Color.Parse("#c98a6b"), "A castle or a mine of several floors to go through, then the page of how the party came out."),
     ];
 
     // ---- zoom and pan ----
@@ -1032,12 +1035,16 @@ internal sealed class StoryBoardView : UserControl
         _captured = null;
     }
 
-    // Esc, or the pointer lost: nothing is done
+    // Esc, or the pointer lost: nothing is done, and a box being moved goes back
     private void Cancel()
     {
-        if (_drag is not null)
+        if (_drag is { } drag)
         {
             Finish();
+            if (drag is BoxDrag { Moved: true } box)
+            {
+                MoveTo(box.Key, box.Origin);
+            }
         }
     }
 
@@ -1058,7 +1065,7 @@ internal sealed class StoryBoardView : UserControl
             var gold = new Pen(B(WorkshopTheme.Accent), 2);
             foreach (var (from, row, to) in board._layout.Links())
             {
-                if (Dragging?.Row == row || board.HandleAt(row) is not { } start)
+                if (ReferenceEquals(Dragging?.Row, row) || board.HandleAt(row) is not { } start)
                 {
                     continue;
                 }
@@ -1127,8 +1134,13 @@ internal sealed class StoryBoardView : UserControl
         return inBox is { } p ? new Point(box.X + p.X, box.Y + p.Y) : null;
     }
 
+    /// <summary>The arrows drawn: from the box where each starts, as its handle stands now, to the box it leads to (the tests).</summary>
+    internal IReadOnlyList<(string From, string To)> ArrowsFrom() =>
+        [.. _layout.Links().Select(l => (Start: HandleAt(l.Row), l.To)).Where(l => l.Start is not null)
+            .Select(l => (_boxes.Keys.FirstOrDefault(k => new Rect(_at[k], _boxes[k].Bounds.Size).Inflate(HandleSize).Contains(l.Start!.Value)) ?? "", l.To.Key))];
+
     // the key of the box a row belongs to
-    private string BoxOf(BoardRow row) => _layout.Boxes.First(b => b.Rows.Contains(row)).Key;
+    private string BoxOf(BoardRow row) => _layout.Boxes.First(b => b.Rows.Any(r => ReferenceEquals(r, row))).Key;
 
     // where an arrow to a box lands: its left side by its head, when the box lies to the right of the handle, else its right side
     private (Point At, bool FromLeft) Landing(Point from, BoardBox to)

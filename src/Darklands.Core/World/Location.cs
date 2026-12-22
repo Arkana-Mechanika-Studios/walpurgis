@@ -10,6 +10,12 @@ public sealed class Location
 {
     public const int CityCount = 92;
 
+    /// <summary>
+    /// The places of the game itself (DARKLAND.LOC, the saved game's table). A played mod's new places stand after them
+    /// (<see cref="NewPlaces"/>): the game's own searches stop here and never find one.
+    /// </summary>
+    public const int GameCount = 414;
+
     /// <summary>Flag bit set after an uprising (a city's two type words swap, <c>place-query</c> 40/41).</summary>
     public const int UprisingFlag = 0x80;
 
@@ -65,6 +71,10 @@ public sealed class Location
     /// back as they were. The rules never read it.
     /// </summary>
     public byte[]? OriginalRecord { get; set; }
+
+    /// <summary>What a mod says of the place it adds, or null for one of the game's own.</summary>
+    // Not in the original: the 1.3 mods' new places.
+    public NewPlace? ModPlace { get; init; }
 
     public bool IsCity => Index < CityCount;
 

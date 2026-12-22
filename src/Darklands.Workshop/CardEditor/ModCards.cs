@@ -81,13 +81,12 @@ internal static partial class ModCards
     }
 
     /// <summary>
-    /// The number a new card of the mod takes: the first from 366 up that neither the mod's own cards nor the other mods in the
-    /// same folder (the game's mods folder, usually) use, as two mods can never add the same card.
+    /// The number a new card of the mod takes: the first from 366 up that no card of the mod has. Other mods may use the same
+    /// numbers: a new card's number is its mod's own (docs/MODS.md "How cards are found").
     /// </summary>
-    public static int FreeNumber(string folder, IEnumerable<int> own)
+    public static int FreeNumber(IEnumerable<int> own)
     {
         var used = new HashSet<int>(own);
-        used.UnionWith(OtherModsNumbers(folder));
         var number = CardWords.FirstNewCard;
         while (used.Contains(number) && number < CardWords.LastCardNumber)
         {
@@ -96,36 +95,11 @@ internal static partial class ModCards
         return number;
     }
 
-    // the card numbers of the other mods beside the mod's folder (read loosely: a mod that cannot be read gives none)
-    private static IEnumerable<int> OtherModsNumbers(string folder)
-    {
-        var parent = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)));
-        if (parent is null || !Directory.Exists(parent))
-        {
-            yield break;
-        }
-        foreach (var other in Directory.EnumerateDirectories(parent))
-        {
-            if (string.Equals(Path.GetFullPath(other), Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase)
-                || !File.Exists(Path.Combine(other, ModFolders.ManifestName)))
-            {
-                continue;
-            }
-            foreach (var card in Read(other))
-            {
-                if (card["number"] is JsonValue v && v.TryGetValue<int>(out var n))
-                {
-                    yield return n;
-                }
-            }
-        }
-    }
-
     /// <summary>
     /// Where the game shows card <paramref name="number"/> of the mod, in sentences: the game's card it replaces, its encounters on
-    /// the road, its lines on the game's menus, and the mod's other cards that lead to it. Empty: nothing leads to it yet.
+    /// the road, its spots on the map, its lines on the game's menus, and the mod's other cards that lead to it. Empty: nothing leads to it yet.
     /// </summary>
-    /// <param name="manifest">The mod.json as the editor holds it (its "encounters" and "attachments").</param>
+    /// <param name="manifest">The mod.json as the editor holds it (its "encounters", "mapEvents" and "attachments").</param>
     /// <param name="cards">The mod's cards as the editor holds them.</param>
     /// <param name="number">The card.</param>
     public static IReadOnlyList<string> WhereShown(JsonObject? manifest, IReadOnlyList<ModCard> cards, int number)
@@ -143,6 +117,22 @@ internal static partial class ModCards
             var condition = e["if"] is { } c ? $"; only {CardWords.Condition(c)}" : "";
             said.Add($"The party meets it on the travel map, on {terrain}{when} (an encounter, weight {CardWords.Plain(e["weight"])}){again}{condition}.");
         }
+        foreach (var e in (manifest?["mapEvents"] as JsonArray ?? []).OfType<JsonObject>().Where(e => Is(e["card"], number)))
+        {
+            var when = CardWords.Plain(e["when"]) switch { "day" => " by day", "night" => " by night", _ => "" };
+            var condition = e["if"] is { } c ? $"; only {CardWords.Condition(c)}" : "";
+            said.Add($"It comes up at a spot on the travel map{when}{condition}.");
+        }
+        foreach (var (_, e) in StoryWays.Events(manifest ?? [], number))
+        {
+            var condition = e["if"] is { } c ? $"; only {CardWords.Condition(c)}" : "";
+            said.Add($"It starts by itself {EventWords.When(e)}{EventWords.Where(e)}{condition}.");
+        }
+        foreach (var state in StoryWays.ArrivingAt(manifest ?? [], number))
+        {
+            said.Add($"It is what the party sees on arriving at a place while the state “{state.Title}” lasts there.");
+        }
+        said.AddRange(StoryWays.PlacesOf(manifest, number).Select(place => $"It opens when the party arrives at {place}, a new place of the mod."));
         foreach (var a in (manifest?["attachments"] as JsonArray ?? []).OfType<JsonObject>().Where(a => Is(a["card"], number)))
         {
             var at = CardWords.WayWords(CardWords.Plain(a["at"]));
@@ -180,6 +170,13 @@ internal static partial class ModCards
         {
             ways.Add("met on the road");
         }
+        if ((manifest?["mapEvents"] as JsonArray ?? []).OfType<JsonObject>().Any(e => Is(e["card"], number)))
+        {
+            ways.Add("at a spot on the map");
+        }
+        ways.AddRange(StoryWays.Events(manifest ?? [], number).Select(e => EventWords.When(e.Event)));
+        ways.AddRange(StoryWays.ArrivingAt(manifest ?? [], number).Select(s => $"arriving at a place while “{s.Title}” lasts"));
+        ways.AddRange(StoryWays.PlacesOf(manifest, number).Select(place => $"arriving at {place}"));
         ways.AddRange(cards.Where(c => c.Number != number && c.Pages.Any(p => p.AllExits.Any(x => x.Target.Kind == TargetKind.Card && x.Target.Card == number)))
             .Select(c => $"from card {Num(c.Number)}"));
         return ways.Count == 0 ? "nothing leads here yet" : string.Join(" · ", ways.Distinct());

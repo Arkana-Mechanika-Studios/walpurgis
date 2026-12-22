@@ -60,6 +60,13 @@ public sealed class GameState
     /// <summary>Seed source used to reseed the generator after time passes (the game uses the real-time clock).</summary>
     public Func<uint>? ClockSeed { get; set; }
 
+    /// <summary>
+    /// How many of <see cref="Locations"/> are the game's own: 414, or all of a shorter list. The original's searches, its map and its
+    /// saved game run over these alone; what follows are the played mods' new places (<see cref="NewPlaces"/>).
+    /// </summary>
+    // Not in the original: the 1.3 mods' new places.
+    public int GamePlaceCount => Math.Min(Locations.Count, Location.GameCount);
+
     public Location? Here => CurrentLocation >= 0 && CurrentLocation < Locations.Count ? Locations[CurrentLocation] : null;
 
     public bool InCity => CurrentLocation is >= 0 and < Location.CityCount;
@@ -83,6 +90,23 @@ public sealed class GameState
 
     /// <summary>The 300 timed events.</summary>
     public EventLog Events { get; }
+
+    /// <summary>
+    /// The states cities and villages may be in (docs/MODS.md "City states"), or null: nobody declares one, and every rule, menu and
+    /// price is the original's. Not saved here: whoever declares a state remembers it.
+    /// </summary>
+    // Not in the original: the 1.3 mods' city states.
+    public CityStates? CityStates
+    {
+        get => _cityStates;
+        set
+        {
+            _cityStates = value;
+            Events.AlsoSeen = value is null ? null : value.EventSeen;
+        }
+    }
+
+    private CityStates? _cityStates;
 
     /// <summary>The items left at places (CACHE.TMP), referred to by <see cref="Location.CacheHandle"/>.</summary>
     public ItemStores ItemStores { get; } = new();

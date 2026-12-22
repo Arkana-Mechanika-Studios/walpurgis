@@ -61,7 +61,7 @@ internal static class Tips
     // ---- the "…" menu ----
 
     public const string MenuNewMod = "Makes a new, empty mod in its own folder: you give it a name, and its folder name is proposed from it.";
-    public const string MenuOpenMod = "Opens a mod folder you made or copied. The mod open now is closed; save it first if you changed it.";
+    public const string MenuOpenMod = "Opens a mod folder you made or copied. The mod open now is closed; changes not saved are asked about first.";
 
     public static string MenuRedo(string? next) => next is not null
         ? $"Makes again the change you last undid: {next}. (Ctrl+Y)"
@@ -80,7 +80,7 @@ internal static class Tips
     public const string MenuGameCards = "Shows every card of the game as a map of which leads to which. Read only: nothing in the game or the mod changes.";
     public const string MenuGuide = "Opens the Workshop guide (how to make a mod, step by step) in your web browser.";
     public const string MenuReport = "Gathers what is needed to report a problem into one zip file for you to attach to a report form. Nothing is sent by itself.";
-    public const string MenuStart = "Goes back to the start page. The mod stays as it is; save it first if you changed it.";
+    public const string MenuStart = "Goes back to the start page. Changes not saved are asked about first.";
 
     // ---- the sidebar and the Overview's list of parts ----
 
@@ -97,6 +97,7 @@ internal static class Tips
                 "saint" => "The saints this mod adds: each one prays like one of the game's saints or has help of its own, with its own name, feast day and numbers.",
                 "enemy" => "The enemy types this mod adds: each one fights like one of the game's types, with its own name and numbers.",
                 "formula" => "The potions this mod adds: each one is brewed like one of the game's potions, with its own name and formulae.",
+                "place" => "The places this mod adds to the travel map: villages, castles, caves, towns made of your cards.",
                 _ => $"The {part.Words.ToLowerInvariant()} this mod adds.",
             } + counted;
         }
@@ -117,6 +118,7 @@ internal static class Tips
             ShellPart.StateKey => "The mod's quests and the values its cards remember, and how they stand in the games you saved while trying the mod."
                 + (part.Count.Length > 0 ? $" Quests · values: {part.Count}." : ""),
             ShellPart.RoadKey => "The encounters the mod adds on the road and the lines it adds at city gates and other places, each with a Try." + counted,
+            ShellPart.CitiesKey => "The states a city or village may be in while the mod's story runs, as a siege or a fair: what is different there, with a picture of each menu to change." + counted,
             ShellPart.PicturesKey => "The mod's own pictures, shown as the game will draw them, and a way to import new ones." + counted,
             ShellPart.SoundsKey => "The mod's own music and sounds, with where its cards play them, and a way to import new ones." + counted,
             _ => read ? $"The game's {part.Words.ToLowerInvariant()}, read only." : $"Shows {part.Words.ToLowerInvariant()}." + counted,

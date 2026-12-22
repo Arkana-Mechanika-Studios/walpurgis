@@ -61,6 +61,13 @@ public interface IGameData
     /// </summary>
     // Not in the original: the 1.3 mods' new potions (the game's own formulae keep the original's arithmetic).
     int FormulaPotion(int formula) => Potions.FirstPotion + formula / 3;
+
+    /// <summary>
+    /// The world map's file (DARKLAND.MAP) as the data layer serves it, or null without it: a mod's quest that sends the party to a
+    /// random place asks which places can be walked to. The bytes are shared: never write into them.
+    /// </summary>
+    // Not in the original: the 1.3 mods' quest details (the game reads the map for its map screen only).
+    byte[]? WorldMapFile() => null;
 }
 
 /// <summary>No game data: items are unknown (weight 0, no flags) and cities empty.</summary>

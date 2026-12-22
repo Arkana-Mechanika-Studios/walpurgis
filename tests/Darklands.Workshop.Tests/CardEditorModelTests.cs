@@ -54,6 +54,50 @@ public sealed class CardEditorModelTests
         }
         """;
 
+    [Fact]
+    public void AWayIntoTheCityAsksTheHourOnOnePageForTheWholeCard()
+    {
+        var card = (JsonObject)KeptJson.Parse(Sample)!["cards"]![1]!.DeepClone();
+        var once = CardEdits.LeadIntoTheCity(card, 0, null, "next").Card!;
+        Assert.Equal("""{"id":"gate","if":"night","next":3,"otherwise":2}""", once["pages"]![1]!.ToJsonString());
+        Assert.Equal("gate", once["pages"]![0]!["next"]!.ToString());
+        // a second way uses the page there is; a page of that name with other work is left alone
+        var two = CardEdits.LeadIntoTheCity(CardEdits.AddPageOf(once, "text").Card!, 2, null, "next").Card!;
+        Assert.Equal(3, two["pages"]!.AsArray().Count);
+        Assert.Equal("gate", two["pages"]![2]!["next"]!.ToString());
+        once["pages"]![1]!["if"] = "state.seen";
+        var other = CardEdits.LeadIntoTheCity(once, 0, null, "next").Card!;
+        Assert.NotEqual("gate", other["pages"]![0]!["next"]!.ToString());
+        Assert.Equal("night", other["pages"]![2]!["if"]!.ToString());
+    }
+
+    [Fact]
+    public void AQuestsStartMovesFromAPageIntoEveryWayThatLeadsThere()
+    {
+        static JsonObject Card(string pages) => (JsonObject)JsonNode.Parse($$"""{ "number": 366, "savesAs": 2, "pages": [ {{pages}} ] }""")!;
+        const string Told = """{ "id": "told", "text": "b", "do": [ { "groschen": 5, "startQuest": "q", "expires": { "days": 9 }, "entry": "e" }, { "journal": "q" } ], "next": 2 }""";
+        var moved = CardEdits.StartQuestBefore(Card("""{ "id": "a", "text": "a", "options": [ { "text": "x", "next": "told" }, { "text": "y", "do": { "hours": 1 }, "next": "told" }, { "text": "z", "next": 2 } ] },"""
+            + """{ "id": "mid", "text": "m", "do": [ { "startQuest": "q" } ], "next": "told" },""" + Told), 2, "q").Card!;
+        const string Start = """{"startQuest":"q","expires":{"days":9},"entry":"e"}""";
+        Assert.Equal(Start, moved["pages"]![0]!["options"]![0]!["do"]!.ToJsonString());
+        Assert.Equal("""[{"hours":1},""" + Start + "]", moved["pages"]![0]!["options"]![1]!["do"]!.ToJsonString());
+        Assert.Null(moved["pages"]![0]!["options"]![2]!["do"]);
+        // a way that starts it already is left alone, and the page keeps its other effects
+        Assert.Equal("""[{"startQuest":"q"}]""", moved["pages"]![1]!["do"]!.ToJsonString());
+        Assert.Equal("""[{"groschen":5},{"journal":"q"}]""", moved["pages"]![2]!["do"]!.ToJsonString());
+        // the page's only effect: its "do" goes
+        const string Bare = """{ "id": "told", "text": "b", "do": { "startQuest": "q" }, "next": 2 }""";
+        Assert.False(CardEdits.StartQuestBefore(Card("""{ "id": "a", "text": "a", "next": "told" },""" + Bare), 1, "q").Card!["pages"]![1]!.AsObject().ContainsKey("do"));
+
+        // refused, with the reason, where the story would change
+        string Why(string first) => CardEdits.StartQuestBefore(Card(first + "," + Bare), 1, "q").Refused!;
+        Assert.Contains("only chooses where to go", Why("""{ "id": "a", "if": "night", "next": "told", "otherwise": 2 }"""), StringComparison.Ordinal);
+        Assert.Contains("can also lead elsewhere", Why("""{ "id": "a", "text": "a", "options": [ { "text": "x", "test": { "skill": "Religion" }, "next": "told", "otherwise": 2 } ] }"""), StringComparison.Ordinal);
+        Assert.Contains("Nothing in the card leads", Why("""{ "id": "a", "text": "a", "next": 2 }"""), StringComparison.Ordinal);
+        Assert.Contains("no choice comes before it", CardEdits.StartQuestBefore(Card(Bare), 0, "q").Refused!, StringComparison.Ordinal);
+        Assert.Contains("ends the quest", CardEdits.StartQuestBefore(Card("""{ "id": "a", "text": "a", "next": "told" }, { "id": "told", "text": "b", "do": [ { "endQuest": "q" }, { "startQuest": "q" } ], "next": 2 }"""), 1, "q").Refused!, StringComparison.Ordinal);
+    }
+
     // ---- mod.json kept as written ----
 
     [Fact]
@@ -361,6 +405,18 @@ public sealed class CardEditorModelTests
         Assert.False(CardEdits.SetPicture(own, JsonValue.Create(4)).Card!.ContainsKey("lightText"));
     }
 
+    /// <summary>A way to another mod's card, "other-mod:366", is kept as written and told as what it is.</summary>
+    [Fact]
+    public void AWayToAnotherModsCardIsKept()
+    {
+        var target = PageTarget.Of(JsonValue.Create("fen-watch:366"));
+        Assert.Equal(new PageTarget(TargetKind.OtherModsCard, Page: "fen-watch:366"), target);
+        Assert.Equal("\"fen-watch:366\"", target.ToJson()!.ToJsonString());
+        Assert.Equal("another mod's card, fen-watch:366", CardWords.Target(target, []));
+        // a page's name, and a card no mod can have
+        Assert.All(new[] { "gate", "fen-watch:gate", "fen-watch:12" }, word => Assert.Equal(TargetKind.Page, PageTarget.Of(JsonValue.Create(word)).Kind));
+    }
+
     [Fact]
     public void ANewCardIsOneTheGameReads()
     {
@@ -368,10 +424,10 @@ public sealed class CardEditorModelTests
         try
         {
             File.WriteAllText(Path.Combine(folder, "mod.json"), Sample);
-            var card = CardEdits.NewCard(ModCards.FreeNumber(folder, [370, 371]), CardWords.TravelMap);
+            var card = CardEdits.NewCard(ModCards.FreeNumber([370, 371]), CardWords.TravelMap);
             // the first number from 366 up that the mod does not use (370 and 371 are further up)
             Assert.Equal(366, ModCard.Of(card).Number);
-            Assert.Equal(372, ModCards.FreeNumber(folder, [366, 367, 368, 369, 370, 371]));
+            Assert.Equal(372, ModCards.FreeNumber([366, 367, 368, 369, 370, 371]));
             var problems = ModCards.Check(folder, "test-mod", (JsonObject)KeptJson.Parse(Sample)!, [card]);
             Assert.Empty(problems);
             // a broken one: its problem names the card and the page

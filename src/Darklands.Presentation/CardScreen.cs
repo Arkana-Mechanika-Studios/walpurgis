@@ -147,7 +147,12 @@ public sealed partial class CardScreen(GameUi ui, Func<CardContext> context, Par
         //   it (ModPictures); its text is black unless the card says "lightText". A picture that cannot be shown gives the card's
         //   fallback, one of the game's pictures. Classic never names one.
         Content.Formats.Graphics.Pic? modPicture = null;
-        if (Simulation.Mods.ModFileNames.IsModName(picture))
+        var onPaper = picture == Simulation.Mods.ModFileNames.NoPicture;
+        if (onPaper)
+        {
+            picture = "";
+        }
+        else if (Simulation.Mods.ModFileNames.IsModName(picture))
         {
             modPicture = ui.ModPictures.Picture(picture);
             if (modPicture is null)
@@ -167,6 +172,12 @@ public sealed partial class CardScreen(GameUi ui, Func<CardContext> context, Par
         }
         else
         {
+            if (onPaper)
+            {
+                // DIVERGENCE: no original: a mod card without a picture. The game's own fill takes the colour the last picture left there,
+                //   often a dark one, on which black words cannot be read.
+                _canvas.SetColor(Palette.Blank, Palette.Paper);
+            }
             _canvas.Fill(0, 0, Canvas.Width, Canvas.Height, Palette.Blank);
         }
         panel.Draw(_canvas, context().State.Party);
@@ -272,6 +283,7 @@ public sealed partial class CardScreen(GameUi ui, Func<CardContext> context, Par
             afterOptions?.Invoke();
             return planned;
         }
+        ShowTheMenusPicture(context().CityMenu?.Picture);
         var areas = DrawOptionLines(block, options);
         afterOptions?.Invoke();
         // a watched branch: its choice, shown a moment before it is taken (a key or click then: the player chooses)
@@ -281,8 +293,46 @@ public sealed partial class CardScreen(GameUi ui, Func<CardContext> context, Par
         }
         EndOfBranch();
         ui.FlushKeys();
-        return Select(areas, hint, popupHint);
+        var choice = Select(areas, TurnHint, popupHint);
+        // Not in the original: a menu the mods' lines made longer than the window (MenuPages): its last line turns to the next choices
+        while (_turnLine is { } turn && choice == turn)
+        {
+            _choicePage = (_choicePage + 1) % _choicePageCount;
+            _page = int.MaxValue;   // the text was read: straight to the page with the choices
+            Redraw();
+            ui.FlushKeys();
+            choice = Select(_lastAreas, TurnHint, popupHint);
+        }
+        return choice;
+
+        OptionHint TurnHint(int k) => k == _turnLine ? OptionHint.Say("id:rw.card.more-choices.hint") : hint?.Invoke(k) ?? OptionHint.Say(CardTexts.SuccessAssured);
     }
+
+    /// <summary>
+    /// Puts the picture a city state gives this menu (<paramref name="picture"/>) in the place of the card's, or the card's back when the
+    /// state has ended while the party stood at the menu. What the card shows between two menus (its other pictures) stays its own.
+    /// </summary>
+    // Not in the original: the 1.3 mods' city states; without one there is no picture to put and none to put back.
+    private void ShowTheMenusPicture(string? picture)
+    {
+        if (picture is null)
+        {
+            if (_cardsOwnPicture is { } own && _pictureName == own.Worn)
+            {
+                ShowPicture(own.Card);
+            }
+            _cardsOwnPicture = null;
+        }
+        else if (_pictureName != picture)
+        {
+            var own = _pictureName;
+            ShowPicture(picture);
+            _cardsOwnPicture = (own, picture);
+        }
+    }
+
+    // the card's picture under the one a city state shows, or null: the card's own is shown
+    private (string Card, string Worn)? _cardsOwnPicture;
 
     // orig: card-option-lines R043+0x0F2A with no card-choice-menu after it (card 0x16B, R134+0x1F26): the block drawn, press-to-continue
     //   (R043+0x10D0), the fade and the grey remap; vis10 session D-99119d: after the Enter the original's picture fades over 6 shots
@@ -483,6 +533,7 @@ public sealed partial class CardScreen(GameUi ui, Func<CardContext> context, Par
         _options = options;
         _mode = Mode.Options;
         _lastPageOptionsOnly = false;
+        (_choicePage, _turnLine) = (0, null);
         var areas = DrawPages(block, _textColor, options, TextFrame.OnPicture);
         if (!(_pageCount > 1 && _lastPageOptionsOnly))
         {
@@ -663,6 +714,12 @@ public sealed partial class CardScreen(GameUi ui, Func<CardContext> context, Par
         //   recorder reads only, and puts back the one thing it may move (the event log's last-visited slot). Null in the test hosts.
         ui.Tellings?.Shown(_messages, block, c);
         var translated = TranslatedBlock(_messages.Name, block, b.Text, out var codes);
+        // Not in the original: a city state's own words before the menu's option lines (docs/MODS.md "City states"); none without one
+        var ownOpening = options.Count > 0 && c.CityMenu is { Opening: not null };
+        if (ownOpening)
+        {
+            _blockText.WithOpening(c.CityMenu!, b.Text, ref translated, ref codes);
+        }
         // Not in the original: the 1.1 font packs. With a pack's font for the card window, a block it has no translation of is laid out
         //   by codes in that font too (its words the original's: a font-only pack's English)
         //   (its variables filled in on the bytes first, as a translation's bytes are)
@@ -696,7 +753,7 @@ public sealed partial class CardScreen(GameUi ui, Func<CardContext> context, Par
             return DrawWithAttached(b, c, added, translated, codes, laid, settings, layout);
         }
         // a pack's text that runs past the foot of the card's window: in pages (Not in the original: the 1.1 translations)
-        if ((ui.Language is not null || laid is not null) && (codes is not null || translated is not null || laid is not null))
+        if ((ui.Language is not null || laid is not null || ownOpening) && (codes is not null || translated is not null || laid is not null))
         {
             var expanded = laid ?? (codes is not null ? TextVariables.Expand(codes, c) : Darklands.Core.TextCodes.OfBytes(TextVariables.Expand(translated!, c)));
             if (Paging(expanded, b, settings) is { } paging)
@@ -706,6 +763,18 @@ public sealed partial class CardScreen(GameUi ui, Func<CardContext> context, Par
         }
         _pageCount = 1;
         _lastPageOptionsOnly = false;
+        // Not in the original: a mod's card, its choices apart from its text and from each other as the game's own cards have them
+        if (_messages.TextKeys is not null && options.Count > 0)
+        {
+            var words = laid ?? (codes is not null ? TextVariables.Expand(codes, c) : Darklands.Core.TextCodes.OfBytes(TextVariables.Expand(translated ?? b.Text, c)));
+            if (ChoiceGaps.Of(words, options) is var spaced && CardPaging.Fits(ui.CardText, b, CardPaging.Resolve(spaced, settings.Conditions), options, DropCap, roomForPrompt: false))
+            {
+                var drawn = laid is not null || codes is not null ? layout.Draw(_canvas, spaced, WindowX + b.X + 5, b.Y + 5, b.Width - 10, settings)
+                    : layout.Draw(_canvas, ChoiceGaps.Of(TextVariables.Expand(translated ?? b.Text, c), options), WindowX + b.X + 5, b.Y + 5, b.Width - 10, settings);
+                _choosing = new OptionLayout(drawn, WindowX + b.X + 5, b.Width - 10);
+                return _lastAreas = drawn;
+            }
+        }
         // a translation with letters the game's bytes cannot hold, or in the pack's font, is laid out by codes (the same loop, L-6b)
         var areas = laid is not null ? layout.Draw(_canvas, laid, WindowX + b.X + 5, b.Y + 5, b.Width - 10, settings)
             : codes is not null
@@ -722,8 +791,9 @@ public sealed partial class CardScreen(GameUi ui, Func<CardContext> context, Par
     // The block's text as the paths above draw it (the game's bytes, a translation's codes, a font pack's laid codes), then each mod's
     //   line after it as a mod card writes an option line (a line break, the option marker 0x15, the words: a translation's when the pack
     //   or the mod's own translation has them). The lines get the numbers after the block's own option lines (the menu learns the first
-    //   from AttachedFrom) and are shown enabled; at most up to the menu's 20 lines. A text that then runs past the window's foot is
-    //   drawn in pages, as a long translation is: the option lines on the last page.
+    //   from AttachedFrom), past the card's 20 too, and are shown enabled. A text that then runs past the window's foot is drawn in
+    //   pages, as a long translation is: the option lines on the last page; and option lines too many for a page in pages of choices
+    //   (MenuPages), the first of them after the text.
     private List<OptionArea> DrawWithAttached(MessageBlock b, CardContext c, IReadOnlyList<AttachedLine> added, byte[]? translated,
         int[]? codes, int[]? laid, CardTextLayout.Settings settings, CardTextLayout layout)
     {
@@ -731,24 +801,38 @@ public sealed partial class CardScreen(GameUi ui, Func<CardContext> context, Par
         var bytes = laid is null && codes is null ? TextVariables.Expand(translated ?? b.Text, c) : null;
         var expanded = laid ?? (codes is not null ? TextVariables.Expand(codes, c) : Darklands.Core.TextCodes.OfBytes(bytes!));
         var first = CardTextLayout.OptionNumbers(expanded, settings.Conditions);
-        var count = Math.Min(added.Count, CardMenu.MaxLines - first);
-        var states = Enumerable.Range(0, Math.Max(settings.Options.Count, first + Math.Max(count, 0)))
+        var count = added.Count;
+        var states = Enumerable.Range(0, Math.Max(settings.Options.Count, first + count))
             .Select(k => k >= first && k < first + count ? OptionState.Enabled : k < settings.Options.Count ? settings.Options[k] : OptionState.Hidden)
             .ToArray();
         var allBytes = bytes is null ? null : new List<byte>(bytes);
         var allCodes = new List<int>(expanded);
         for (var j = 0; j < count; j++)
         {
-            var translatedLine = ui.Language is { } pack ? ui.ModTexts.Get(pack, added[j].Key) : null;
-            int[] lineCodes = translatedLine is not null
-                ? TextVariables.Expand(Darklands.Core.TextCodes.OfText(translatedLine.Trim()), c)
-                : Darklands.Core.TextCodes.OfBytes(TextVariables.Expand(added[j].Text, c));
+            // the $-words of the line's own mod count here, not those of a card that ran before (docs/MODS.md "Quest details")
+            var line = added[j];
+            var translatedLine = ui.Language is { } pack ? ui.ModTexts.Get(pack, line.Key) : null;
+            // with a translation pack the $-words by codes, so a translated name keeps letters the game's bytes do not have
+            int[] lineCodes = translatedLine is not null || ui.Language is not null
+                ? line.Expand(c, () => TextVariables.Expand(translatedLine is not null
+                    ? Darklands.Core.TextCodes.OfText(translatedLine.Trim()) : Darklands.Core.TextCodes.OfBytes(line.Text), c))
+                : Darklands.Core.TextCodes.OfBytes(line.Expand(c, () => TextVariables.Expand(line.Text, c)));
             allCodes.AddRange([0x0A, CardTextLayout.PlainOption, .. lineCodes]);
-            allBytes?.AddRange([0x0A, CardTextLayout.PlainOption, .. TextVariables.Expand(added[j].Text, c)]);
+            allBytes?.AddRange([0x0A, CardTextLayout.PlainOption, .. line.Expand(c, () => TextVariables.Expand(line.Text, c))]);
         }
         var withLines = settings.WithOptions(states);
+        // apart from each other as the card's own lines are, while all fit
+        if (ChoiceGaps.Between([.. allCodes], count) is { } spaced && CardPaging.Fits(ui.CardText, b, CardPaging.Resolve(spaced, settings.Conditions), states, DropCap, roomForPrompt: false))
+        {
+            allCodes = [.. spaced];
+            allBytes = allBytes is null ? null : [.. ChoiceGaps.Between(allBytes.ToArray(), count)!];
+        }
         _options = states;
-        c.AttachedFrom = count > 0 ? first : -1;
+        c.AttachedFrom = first;
+        if (ChoicePages(allCodes, b, withLines) is { } choices)
+        {
+            return DrawChoices(choices, b, withLines, layout);
+        }
         if (Paging([.. allCodes], b, withLines) is { } paging)
         {
             return DrawPage(paging, b, withLines, layout);
@@ -760,6 +844,51 @@ public sealed partial class CardScreen(GameUi ui, Func<CardContext> context, Par
             : layout.Draw(_canvas, allCodes.ToArray(), WindowX + b.X + 5, b.Y + 5, b.Width - 10, withLines);
         _choosing = new OptionLayout(areas, WindowX + b.X + 5, b.Width - 10);
         return _lastAreas = areas;
+    }
+
+    // the pages of choices of a menu with mods' lines: the one shown, how many, and the number of the line that turns them (null: the
+    //   option lines are all on one page)
+    private int _choicePage;
+    private int _choicePageCount;
+    private int? _turnLine;
+
+    // the text before the option lines and the pages of choices, or null when the option lines fit on one page
+    private (int[] Prose, IReadOnlyList<MenuPage> Pages)? ChoicePages(List<int> codes, MessageBlock b, CardTextLayout.Settings settings)
+    {
+        var text = CardPaging.Resolve([.. codes], settings.Conditions);
+        var at = Array.FindIndex(text, CardTextLayout.IsOptionMarker);
+        int[] turn = [CardTextLayout.PlainOption, .. Darklands.Core.TextCodes.OfText(ui.Words("id:rw.card.more-choices"))];
+        return MenuPages.Of(text[at..], turn, (lines, first) => CardPaging.Fits(ui.CardText, b, lines, StatesFrom(settings, first), null, false)) is { } pages
+            ? (text[..at], pages) : null;
+    }
+
+    // the states of the option lines from number `first` on; the line that turns the page, past the menu's last, is enabled
+    private static List<OptionState> StatesFrom(CardTextLayout.Settings settings, int first, int? count = null) =>
+        [.. settings.Options.Skip(first).Take(count ?? int.MaxValue), OptionState.Enabled];
+
+    // one page of choices drawn, the first with the card's text before it (in pages itself when they do not fit together); the areas
+    //   carry the menu's own numbers
+    private List<OptionArea> DrawChoices((int[] Prose, IReadOnlyList<MenuPage> Pages) choices, MessageBlock b, CardTextLayout.Settings settings, CardTextLayout layout)
+    {
+        _choicePageCount = choices.Pages.Count;
+        var page = choices.Pages[Math.Min(_choicePage, _choicePageCount - 1)];
+        var turnLine = settings.Options.Count;
+        _turnLine = turnLine;
+        var shown = settings.WithOptions(StatesFrom(settings, page.First, page.Count));
+        int[] codes = page.First == 0 ? [.. choices.Prose, .. page.Codes] : page.Codes;
+        if (page.First == 0 && Paging(codes, b, shown) is { } paging)
+        {
+            _lastAreas = DrawPage(paging, b, shown, layout);
+        }
+        else
+        {
+            _pageCount = 1;
+            _lastPageOptionsOnly = false;
+            _lastAreas = layout.Draw(_canvas, codes, WindowX + b.X + 5, b.Y + 5, b.Width - 10, page.First == 0 ? shown : PageSettings(shown, false, true));
+        }
+        _lastAreas = [.. _lastAreas.Select(a => a with { Option = a.Option == page.Count ? turnLine : a.Option + page.First })];
+        _choosing = new OptionLayout(_lastAreas, WindowX + b.X + 5, b.Width - 10);
+        return _lastAreas;
     }
 
     // ---------------------------------------------------------------- pages (Not in the original: the 1.1 translations)

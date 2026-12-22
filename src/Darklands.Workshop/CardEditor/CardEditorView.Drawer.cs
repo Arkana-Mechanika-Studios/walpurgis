@@ -68,13 +68,14 @@ internal sealed partial class CardEditorView
         }
         else
         {
-            form.Children.Add(Section("What it asks", page.Kind switch
+            form.Children.Add(Section(page.Kind == PageKind.Dungeon ? "The dungeon" : "What it asks", page.Kind switch
             {
                 PageKind.Condition => ConditionEditor(page, null),
                 PageKind.Test => TestEditor(page, null),
                 PageKind.Chance => ChanceEditor(page),
                 PageKind.PreviousCard => PreviousCardEditor(page),
                 PageKind.Battle => BattleEditor(page),
+                PageKind.Dungeon => DungeonEditor(page),
                 _ => Words(CardWords.Question(page, _project.NameOf), 13.5),
             }));
         }
@@ -228,7 +229,7 @@ internal sealed partial class CardEditorView
         {
             return;
         }
-        var (image, words) = _preview.Draw(_project.Folder, _project.Id, _project.Manifest(), _project.CardJson, number, _page);
+        var (image, words) = _preview.Draw(_project.Folder, _project.Id, _project.Manifest(), _project.CardJson, number, _page, _names.Quests);
         _previewImage.Source = image is null ? null : Bitmap(image);
         _previewImage.IsVisible = image is not null;
         _previewWords.Text = words;
@@ -253,28 +254,15 @@ internal sealed partial class CardEditorView
             }
         }
         box.LostFocus += (_, _) => Keep();
-        var used = new StackPanel { Spacing = 2 };
-        foreach (var word in CardWords.UsedVariables(page.Text ?? ""))
-        {
-            used.Children.Add(Words(CardWords.Says(word) is { } says
-                ? $"{word}: {says} (shown as “{CardWords.WithExamples(word)}” in the preview)."
-                : $"{word}: not a word the editor knows; the game may still know it (docs/MODS.md, Texts), else it is shown as written.", 12.5, CardWords.Says(word) is null ? WorkshopTheme.Warn : WorkshopTheme.Muted));
-        }
         var put = new WrapPanel { Orientation = Orientation.Horizontal };
         foreach (var (word, says, _) in CardWords.Variables)
         {
-            var chip = WorkshopTheme.Ghost(new TextBlock { Text = word, FontFamily = Mono, FontSize = 12 });
-            chip.Padding = new Thickness(6, 2);
-            chip.Click += (_, _) =>
-            {
-                var at = Math.Clamp(box.CaretIndex, 0, (box.Text ?? "").Length);
-                box.Text = (box.Text ?? "").Insert(at, word);
-                box.CaretIndex = at + word.Length;
-                Keep();
-            };
-            put.Children.Add(Tips.Set(chip, $"Puts {word} in the text where the cursor is: the game writes {says} in its place."));
+            put.Children.Add(WordChip(box, word, word, says, Keep));
         }
-        return Section("What the player reads", new StackPanel { Spacing = 6, Children = { box, used, Label("Put in a $-word (the game fills it in)"), put } });
+        var words = new StackPanel { Spacing = 6, Children = { box, WordsUsed(box, page), Label("Put in a $-word (the game fills it in)"), put } };
+        // the mod's quests: who gives one, where it leads … (docs/MODS.md "Quest details")
+        words.Children.Add(QuestWordRows(box, Keep));
+        return Section("What the player reads", words);
     }
 
     // ---- the choices ----
@@ -390,17 +378,22 @@ internal sealed partial class CardEditorView
         var o = option.Index;
         var line = new TextBox { Text = option.Text, FontSize = 13.5 };
         ToolTip.SetTip(line, "The choice's line, as the player reads it in the list. One line. Kept when you leave the box.");
-        line.LostFocus += (_, _) =>
+        void Keep()
         {
-            if (line.Text is { } text && text != option.Text)
+            if (line.Text is { } text && Current?.Pages.ElementAtOrDefault(index)?.Options.ElementAtOrDefault(o)?.Text is { } before && text != before)
             {
                 if (Edit(c => CardEdits.SetOptionText(c, index, o, text), quiet: true) is not null)
                 {
-                    line.Text = option.Text;
+                    line.Text = before;
                 }
             }
-        };
-        var row = new StackPanel { Spacing = 6, Margin = new Thickness(14, 0, 12, 12), Children = { Label("The player reads"), line } };
+        }
+        line.LostFocus += (_, _) => Keep();
+        var row = new StackPanel { Spacing = 6, Margin = new Thickness(14, 0, 12, 12), Children = { Label("The player reads"), line, WordsUsed(line, page) } };
+        if (FoldedQuestWords(line, Keep) is { } offered)
+        {
+            row.Children.Add(offered);
+        }
         // what it asks, what it does, its test: each a phrase; what it has not yet, a button to add
         var adds = new WrapPanel { Orientation = Orientation.Horizontal };
         if (option.HasCondition)
@@ -442,7 +435,12 @@ internal sealed partial class CardEditorView
                 row.Children.Add(declare);
             }
         }
-        foreach (var exit in WaysOfOption(option))
+        // a choice that does nothing itself may still have the way for what its page gives
+        if (!option.HasEffects && NoRoomWay(page, o) is { } noRoom)
+        {
+            row.Children.Add(noRoom);
+        }
+        foreach (var exit in WaysOfOption(option).Where(e => e.Field != "ifNoRoom"))
         {
             row.Children.Add(Way(index, o, exit, page.Kind));
         }
@@ -536,7 +534,7 @@ internal sealed partial class CardEditorView
     private Control WaysOut(ModPage page)
     {
         var list = new StackPanel { Spacing = 6 };
-        foreach (var exit in WaysOfPage(page))
+        foreach (var exit in WaysOfPage(page).Where(e => e.Field != "ifNoRoom"))
         {
             list.Children.Add(Way(page.Index, null, exit, page.Kind));
         }
@@ -558,7 +556,7 @@ internal sealed partial class CardEditorView
         return Section("Where it leads", list);
     }
 
-    // the ways a page has: those written, a text page's way on (and a battle's four) even when not yet written
+    // the ways a page has: those written, a text page's way on (and a battle's or a dungeon's four) even when not yet written
     private static IReadOnlyList<PageExit> WaysOfPage(ModPage page)
     {
         var ways = page.Exits.ToList();
@@ -566,7 +564,7 @@ internal sealed partial class CardEditorView
         {
             ways.Insert(0, new PageExit("next", null, new PageTarget(TargetKind.Missing)));
         }
-        if (page.Kind == PageKind.Battle)
+        if (page.Kind is PageKind.Battle or PageKind.Dungeon)
         {
             foreach (var field in new[] { "won", "fled", "beaten", "surrendered" })
             {
@@ -575,9 +573,44 @@ internal sealed partial class CardEditorView
                     ways.Add(new PageExit(field, null, new PageTarget(TargetKind.Missing)));
                 }
             }
-            ways = [.. ways.OrderBy(e => Array.IndexOf(["won", "fled", "beaten", "surrendered", "ifNoRoom"], e.Field))];
+            ways = [.. ways.OrderBy(e => Array.IndexOf(["won", "fled", "beaten", "surrendered"], e.Field))];
         }
         return ways;
+    }
+
+    /// <summary>
+    /// Under the effects of a page or a choice that gives an item (or pays a reward with one): where a party with no room for it
+    /// goes, with a button that makes a page for it; null when nothing is given. Not set, the game goes on as if it had been given.
+    /// </summary>
+    private Control? NoRoomWay(ModPage page, int? option)
+    {
+        var index = page.Index;
+        var exits = option is int o ? page.Options[o].Exits : page.Exits;
+        var written = exits.FirstOrDefault(e => e.Field == "ifNoRoom");
+        var gives = CardPhrases.GivesItem(PartOf(page, option, "do"), _names.Quests);
+        if (written is null && !gives)
+        {
+            return null;
+        }
+        var way = Way(index, option, written ?? new PageExit("ifNoRoom", option, new PageTarget(TargetKind.Missing)), page.Kind);
+        var row = new DockPanel();
+        if (written is null)
+        {
+            row.Children.Add(Right(Small("+ Make a new page", "Makes a page for a party with every pack full, to say what happens to the item, and leads there.",
+                () => LeadToNewPage(index, option, "ifNoRoom"))));
+        }
+        else
+        {
+            row.Children.Add(Right(Small("✕", "Takes this way out: with no room the item is not given, and the card goes on as usual. The page it led to stays.",
+                () => SetPart(page, option, "ifNoRoom", null, "No way for a party with no room, "))));
+        }
+        row.Children.Add(way);
+        // the reward's item taken out on the quest's form leaves the way behind, which the game refuses
+        if (!gives && !(option is not null && CardPhrases.GivesItem(page.Effects, _names.Quests)))
+        {
+            return new StackPanel { Spacing = 2, Children = { row, Words("No item is given here any more: take this way out with ✕, or the game refuses the card.", 12.5, WorkshopTheme.Warn) } };
+        }
+        return row;
     }
 
     // a place a way leads, in plain words: a page of this card by its title, else where it goes
@@ -588,12 +621,15 @@ internal sealed partial class CardEditorView
     // one way out: its words, a button with where it leads that opens the picker, the picker under it when open
     private Control Way(int page, int? option, PageExit exit, PageKind kind)
     {
-        var words = CardWords.Leads(exit, kind);
         var unset = exit.Target.Kind == TargetKind.Missing;
-        var instead = unset && kind == PageKind.Battle && exit.Field is "fled" or "surrendered";
-        var target = WorkshopTheme.Outline(new TextBlock { Text = instead ? "same as beaten (change)" : "→ " + TargetWords(exit.Target), FontSize = 13 });
+        // a way that need not be written: what the game does instead
+        var instead = !unset ? null
+            : kind is PageKind.Battle or PageKind.Dungeon && exit.Field is "fled" or "surrendered" ? "same as beaten (change)"
+            : exit.Field == "ifNoRoom" ? "go on as usual (change)" : null;
+        var words = instead is not null && exit.Field == "ifNoRoom" ? "If the party has no room:" : CardWords.Leads(exit, kind);
+        var target = WorkshopTheme.Outline(new TextBlock { Text = instead ?? "→ " + TargetWords(exit.Target), FontSize = 13 });
         target.Padding = new Thickness(10, 3);
-        if (unset && !instead)
+        if (unset && instead is null)
         {
             target.BorderBrush = B(WorkshopTheme.Bad);
         }
@@ -610,6 +646,20 @@ internal sealed partial class CardEditorView
             row.Children.Add(Picker(page));
         }
         return row;
+    }
+
+    /// <summary>The words of the picker's ready-made way into the city.</summary>
+    internal const string IntoTheCityWords = "into the city (the gate, by day or at night)";
+
+    /// <summary>Makes the way the picker is open for lead into the city (<see cref="CardEdits.LeadIntoTheCity"/>); returns why it was refused, or null.</summary>
+    internal string? LeadIntoTheCity()
+    {
+        if (Picking is not { } p)
+        {
+            return "No way is being picked.";
+        }
+        Picking = null;
+        return Edit(c => CardEdits.LeadIntoTheCity(c, p.Page, p.Option, p.Field));
     }
 
     // the list a way's target is picked from, in plain words: a page of this card, or out of the card
@@ -635,11 +685,30 @@ internal sealed partial class CardEditorView
             wrap.Children.Add(Tips.Set(button, tip));
         }
         var pages = Group("A page of this card (or drag the handle on the board)");
+        var fresh = WorkshopTheme.Ghost(new TextBlock { Text = "+ a new page", FontSize = 13, Foreground = B(WorkshopTheme.Accent) });
+        fresh.Padding = new Thickness(8, 3);
+        fresh.Margin = new Thickness(0, 0, 4, 4);
+        fresh.Background = B(WorkshopTheme.Surface);
+        fresh.Click += (_, _) =>
+        {
+            if (Picking is { } way)
+            {
+                LeadToNewPage(way.Page, way.Option, way.Field);
+            }
+        };
+        pages.Children.Add(Tips.Set(fresh, "Makes a new page of text, leads there and opens it."));
         foreach (var page in card.Pages.Where(p => p.Index != from))
         {
             Choice(pages, $"“{StoryBoard.TitleOf(page.Id)}”", new PageTarget(TargetKind.Page, page.Id), $"Makes it lead to the page “{StoryBoard.TitleOf(page.Id)}” of this card.");
         }
         var leave = Group("Out of the card");
+        // the usual end of a card shown on arrival; it takes an "if" page of its own, so it is no plain target
+        var city = WorkshopTheme.Ghost(new TextBlock { Text = IntoTheCityWords, FontSize = 13 });
+        city.Padding = new Thickness(8, 3);
+        city.Margin = new Thickness(0, 0, 4, 4);
+        city.Background = B(WorkshopTheme.Surface);
+        city.Click += (_, _) => LeadIntoTheCity();
+        leave.Children.Add(Tips.Set(city, "The party goes on into the city it stands before: the game's gate by day, its shut gate by night. Use it to end a card that is shown when the party arrives. It adds a small page that asks the hour, once for the whole card."));
         Choice(leave, "back where the party came from", PageTarget.Previous, "Makes it leave the card for the card or place the party came from.");
         foreach (var (number, words) in CardWords.KnownGameCards)
         {

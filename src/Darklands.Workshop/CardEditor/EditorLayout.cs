@@ -13,8 +13,9 @@ namespace Darklands.Workshop.CardEditor;
 /// </summary>
 /// <remarks>
 /// <code>
-/// { "about": "…", "cards": { "367": { "page:start": [ 40, 20 ], "page:prayer": [ 260, 150 ] } } }
+/// { "about": "…", "cards": { "367": { "page:start": [ 40, 20 ], "page:prayer": [ 260, 150 ] } }, "used": { "events": [ "card366" ] } }
 /// </code>
+/// <c>used</c>: the ids of parts taken out of the mod, which nothing new gets (<see cref="UsedIds"/>).
 /// The layout is held as a JSON object that is never changed once held: a move makes a new one, so the mod's undo history keeps
 /// the old (a move is a step of Ctrl+Z, like any edit), and Save writes it when it changed.
 /// </remarks>
@@ -32,7 +33,8 @@ internal static class EditorLayout
     public static readonly IReadOnlyList<string> OwnFiles = [FileName];
 
     /// <summary>What the file says of itself, for a modder who opens it.</summary>
-    public const string About = "The Walpurgis Workshop's own file: where its card editor draws the boxes of each card's pages. "
+    public const string About = "The Walpurgis Workshop's own file: where its card editor draws the boxes of each card's pages, "
+        + "and the ids of parts taken out of the mod, which a saved game may still remember and nothing new gets. "
         + "The game never reads it, and Pack to share leaves it out of the mod's package.";
 
     /// <summary>The layout in <paramref name="folder"/> (empty when there is none, or it cannot be read: the editor lays the cards out itself).</summary>
@@ -49,20 +51,26 @@ internal static class EditorLayout
         }
     }
 
-    /// <summary>Writes the layout beside mod.json; a layout with no box moved writes nothing new (a file already there is emptied).</summary>
-    public static void Write(string folder, JsonObject layout)
+    /// <summary>Writes the layout, and the ids given up, beside mod.json; with no box moved and none given up it writes nothing new (a file already there is emptied).</summary>
+    public static void Write(string folder, JsonObject layout, UsedIds used)
     {
         var path = Path.Combine(folder, FileName);
         var moved = layout["cards"] is JsonObject cards && cards.Count > 0;
-        if (!moved && !File.Exists(path))
+        var given = used.ToJson();
+        if (!moved && given is null && !File.Exists(path))
         {
             return;
         }
-        var text = new JsonObject
+        var file = new JsonObject
         {
             ["about"] = About,
             ["cards"] = (layout["cards"] as JsonObject)?.DeepClone() ?? new JsonObject(),
-        }.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n";
+        };
+        if (given is not null)
+        {
+            file["used"] = given;
+        }
+        var text = file.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n";
         File.WriteAllText(path, text, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
     }
 

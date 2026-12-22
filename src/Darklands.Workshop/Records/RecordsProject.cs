@@ -252,7 +252,7 @@ internal sealed partial class RecordsProject
     /// The game's records with the mod's changes laid over them, as the game will read them (the page's view of an enemy's sheet as
     /// the battle's information screen shows it). Not saved first: the values the page holds.
     /// </summary>
-    public GameData Layered => GameData.With(Game.Files, [new ModRecords(Id, About.Name, About.Version, Patches) { NewItems = _newItems, NewEnemies = _newEnemies, NewSaints = _newSaints, NewPotions = _newPotions }]);
+    public GameData Layered => GameData.With(Game.Files, [new ModRecords(Id, About.Name, About.Version, Patches) { NewItems = _newItems, NewEnemies = _newEnemies, NewSaints = _newSaints, NewPotions = _newPotions, NewPlaces = LaidPlaces }]);
 
     /// <summary>True when the mod sets any field of the record.</summary>
     public bool Changes(RecordKind kind, int index) => _values.Keys.Any(k => k.Kind == kind.Word && k.Index == index);
@@ -563,7 +563,13 @@ internal sealed partial class RecordsProject
         {
             findings.Add(new RecordFinding(ModFolders.ManifestName, named.Id, "the cards name this new potion, which the mod does not add: the game plays the mod only with a mod that adds it"));
         }
-        if (findings.Count == 0 && mod.Cards.Count == 0 && _values.Count == 0 && _newItems.Count == 0 && _newEnemies.Count == 0 && _newSaints.Count == 0 && _newPotions.Count == 0)
+        // and a new place (docs/MODS.md "New places"), and the squares the mod's own stand on
+        foreach (var named in mod.NewRecordsNamed.Where(n => n.Kind == "place" && mod.Places.All(p => p.Id != n.Id)))
+        {
+            findings.Add(new RecordFinding(ModFolders.ManifestName, named.Id, "the story names this new place, which the mod does not add: the game plays the mod only with a mod that adds it"));
+        }
+        findings.AddRange(PlaceFindings(mod));
+        if (findings.Count == 0 && mod.Cards.Count == 0 && mod.Places.Count == 0 && _values.Count == 0 && _newItems.Count == 0 && _newEnemies.Count == 0 && _newSaints.Count == 0 && _newPotions.Count == 0)
         {
             findings.Add(new RecordFinding(ModFolders.ManifestName, "", HoldsNothing));
         }
@@ -628,20 +634,23 @@ internal sealed partial class RecordsProject
 
     // the mod's cards, their new items and enemy types numbered as when the mod is played alone (items 200 on, its potions after its
     //   items; types 82 on; saints 136 on; formulae 66 on; in the order the mod adds them)
-    private ModFolder Cards() => ModFolder.From(ModFolders.Read(Folder), (kind, id) => kind switch
+    private ModFolder Cards() => ModFolder.From(ModFolders.Read(Folder), NumberAlone);
+
+    private int? NumberAlone(string kind, string id) => kind switch
     {
         "item" => ItemCodeAlone(id),
         "formula" => FormulaAlone(id),
         "enemy" => _newEnemies.FindIndex(e => e.Id == id) is >= 0 and var at ? NewEnemies.FirstType + at : null,
         "saint" => _newSaints.FindIndex(s => s.Id == id) is >= 0 and var at ? NewSaints.FirstNumber + at : null,
+        "place" => PlaceAlone(id),
         _ => null,
-    });
+    };
 
     /// <summary>The mod's state and quests as its mod.json declares them, and its cards' numbers (release 1.3 V6: State and quests).</summary>
     public (IReadOnlyList<StateValue> State, IReadOnlyList<QuestDeclaration> Quests, IReadOnlyList<int> Cards) Declared()
     {
         var mod = ModFolder.From(ModFolders.Read(Folder));
-        return (mod.State, mod.Quests, [.. mod.Cards.Select(c => c.Number)]);
+        return (ModCardCheck.OwnValues(mod), mod.Quests, [.. mod.Cards.Select(c => c.Number)]);
     }
 
     /// <summary>
@@ -652,6 +661,25 @@ internal sealed partial class RecordsProject
     {
         var mod = ModFolder.From(ModFolders.Read(Folder));
         return (mod.Encounters, [.. mod.Problems.Concat(mod.Warnings).Where(l => l.Contains(": encounter #", StringComparison.Ordinal))]);
+    }
+
+    /// <summary>
+    /// The mod's events at spots of the travel map as they are saved (docs/MODS.md "Map events"), with the check's lines about them: how
+    /// they are written, and whether the party can come to their squares on the map with the mod's own places.
+    /// </summary>
+    public (IReadOnlyList<MapEventEntry> Events, IReadOnlyList<string> Notes) MapEvents()
+    {
+        var mod = ModFolder.From(ModFolders.Read(Folder));
+        var (refused, known) = mod.MapEvents.Count == 0 && !mod.Quests.Any(q => q.Destination?.Square is not null) ? ([], []) : ModMapEvents.Check(mod.MapEvents, Layered, mod.Quests);
+        static bool OfASpot(string line) => line.Contains(": map event ", StringComparison.Ordinal) || line.Contains("leads to a spot on the map, and no map event", StringComparison.Ordinal);
+        return (mod.MapEvents, [.. mod.Problems.Concat(mod.Warnings).Where(OfASpot), .. refused, .. known]);
+    }
+
+    /// <summary>The mod's events on a date as they are saved (docs/MODS.md "Events on a date"), with the check's lines about them.</summary>
+    public (IReadOnlyList<EventEntry> Events, IReadOnlyList<string> Notes) Events()
+    {
+        var mod = ModFolder.From(ModFolders.Read(Folder));
+        return (mod.Events, [.. mod.Problems.Concat(mod.Warnings).Where(l => l.Contains(": event ", StringComparison.Ordinal))]);
     }
 
     /// <summary>
@@ -670,6 +698,10 @@ internal sealed partial class RecordsProject
         //   (read with the mod's new records numbered, so a band of a new enemy type holds its number: release 1.3 R5a)
         [.. Cards().Cards.SelectMany(card => card.Pages.Where(p => p.Battle is not null)
             .Select(p => (card.Number, p.Id, p.Battle!, p.Results!)))];
+
+    /// <summary>The dungeons of the mod's cards as they are saved (docs/MODS.md "Dungeons"): card, page, and the dungeon.</summary>
+    public IReadOnlyList<(int Card, string Page, DataDungeon Dungeon)> CardDungeons() =>
+        [.. Cards().Cards.SelectMany(card => card.Pages.Where(p => p.Dungeon is not null).Select(p => (card.Number, p.Id, p.Dungeon!)))];
 
     /// <summary>The English template of the mod's text keys, to paste into a translation's .ftl file (Copy keys).</summary>
     public string TextKeyTemplate() => ModCardCheck.KeyTemplate(ModFolder.From(ModFolders.Read(Folder)), _newItems, _newEnemies, _newSaints, _newPotions);

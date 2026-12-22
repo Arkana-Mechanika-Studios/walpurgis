@@ -330,7 +330,7 @@ public sealed partial class CardContext
 
     /// <summary>The full name of a saint (DARKLAND.LST) as the cards put it into their texts (the pack's words when it has them), "" for none.</summary>
     public string SaintName(int saint) =>
-        saint >= 0 && saint < World.Items.Saints.Count ? ShownName(Darklands.Content.DataNames.Saint(saint), World.Items.Saints[saint].FullName) : "";
+        saint >= 0 && saint < World.Items.Saints.Count ? ShownName(World.Names.Saint(saint), World.Items.Saints[saint].FullName) : "";
 
     /// <summary>
     /// The guild a guild card hands over to the next card ($Guild00, $Snuck00 ...): the original
@@ -371,6 +371,10 @@ public sealed partial class CardContext
     // C: the wrapper's card-run afterwards starts with card-run's MEM.LOG query (PartyQueries.CardRunQuery), kept for its results
     public void OpenShop(int shop, string? name, int low, int high)
     {
+        if (IsShopClosed(shop, (uint)(ushort)low | (long)(ushort)high << 16, name))
+        {
+            return;
+        }
         Screens.Barter(shop, ShopName(shop, name), (uint)(ushort)low | (long)(ushort)high << 16);
         Core.Rules.PartyQueries.CardRunQuery(State);
     }

@@ -17,6 +17,9 @@ public static class ModPlaces
     /// <summary>The place fields that hold a card number.</summary>
     private static readonly string[] CardFields = ["arrivalCard", "encounterCard"];
 
+    /// <summary>Whether a change names a new card: a place's card above the game's.</summary>
+    public static bool NamesACard(RecordPatch patch) => patch.Kind == "place" && CardFields.Contains(patch.Field) && patch.Value > CardRegistry.LastOriginalCard;
+
     /// <summary>The place changes of these patches (the mod's records).</summary>
     public static IEnumerable<RecordPatch> Of(IEnumerable<RecordPatch> patches) => patches.Where(p => p.Kind == "place");
 
