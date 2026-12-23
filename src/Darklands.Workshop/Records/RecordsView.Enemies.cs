@@ -124,7 +124,7 @@ internal sealed partial class RecordsView
         var names = _data.Original.Enemies.Types;
         body.Children.Add(sharing.Count == 0
             ? Words("No other enemy type fights with this kind.", 12.5, WorkshopTheme.Muted)
-            : Words($"Also changed: {sharing.Count} other type(s) fight with the same kind, so they change too: "
+            : Words($"Also changed: {Counted.Of(sharing.Count, "other type fights with the same kind, so it changes too", "other types fight with the same kind, so they change too")}: "
                 + string.Join(", ", sharing.Select(t => $"{names[t].Name} ({t})")) + ".", 12.5, WorkshopTheme.Warn));
 
         // the sheet as the battle's information screen draws it (E in a battle), the game's and the mod's; what it shows and does not
@@ -318,7 +318,7 @@ internal sealed partial class RecordsView
                 },
             });
         }
-        return Panel("Battles in the mod's cards", body, $"{battles.Count + dungeons.Count} battle(s)");
+        return Panel("Battles in the mod's cards", body, Counted.Of(battles.Count + dungeons.Count, "battle"));
     }
 
     /// <summary>Saves the mod, checks it, and starts the game on one of the mod's cards at a city (the tests and Try). Returns what happened.</summary>

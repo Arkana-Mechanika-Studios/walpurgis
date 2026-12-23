@@ -76,7 +76,7 @@ public sealed class NewEnemyFormTests
                 var heading = Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(window).OfType<Avalonia.Controls.TextBlock>()
                     .First(t => t.Text == "New enemy types");
                 Assert.Contains(Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(window).OfType<Avalonia.Controls.TextBlock>(),
-                    t => t.Text == "3 sheet(s) of its own.");
+                    t => t.Text == "3 sheets of its own.");
                 if (shots is { Length: > 0 })
                 {
                     // the detail's scroll viewer, moved so the panel's heading is at its top

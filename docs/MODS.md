@@ -28,10 +28,11 @@ Name the mod when the game starts:
 
 A name is looked up as a folder first, then as a folder of that name in a `mods` folder: next to the program, in the
 game folder, or next to the game folder; then as a zip `<name>-<version>.zip` in one of those `mods` folders (since 1.3:
-[Zipped mods](#zipped-mods)). The release's `mods` folder is empty but for a README; your mods go there. The
-example of this guide comes with the Workshop, on its read-only shelf `Workshop/examples/example-mod-wayside-shrine`
-(since 1.1; a 1.0 install keeps its `mods/wayside-shrine`): copy that folder into `mods` **as `wayside-shrine`** (a mod's
-folder name is its id: `--mod wayside-shrine`, and its saved games name it so). It is not played unless named.
+[Zipped mods](#zipped-mods)). The release's `mods` folder is empty but for a README; your mods go there. Six
+example mods come with the Workshop, on its read-only shelf `Workshop/examples`. The easy way to one is the Workshop's start page: it makes
+a copy in `mods`. If you copy one by hand, **name its folder after the mod's id**: `example-mod-grey-keep` becomes
+`mods/grey-keep`, and the example of this guide, `example-mod-wayside-shrine`, becomes `mods/wayside-shrine` (a mod's
+folder name is its id: `--mod wayside-shrine`, and its saved games name it so). A mod is not played unless named.
 
 ### The launcher's Mods tab
 
@@ -98,39 +99,17 @@ With a mod open, the window shows:
   changes has a gold edge and, beside it, *was 16 · undo*; the list marks the record ("● 8 fields"). *Change many…*
   changes one field of every record listed by a percentage of the game's value, after a preview of each record's value now
   and after (for enemy types, with the types not listed that change too); *Apply* is one step of the undo history.
-* **The card editor** (*Story › Cards*, beta.2) in three columns. At the left, the mod's cards, each with how the party
-  comes to it (a line at the city gate, met on the road, from another card, or "nothing leads here yet") and its first
-  words; *New card* adds one on the mod's first free number from 366 up, and
-  *Copy from the game's cards…* opens the game's cards to copy one's shape (below). In the middle, the card: its name, its
-  picture (one of the game's by number, or one of the mod's pictures), the card saved games record in its place, said in a
-  sentence ("In a saved game this card is recorded as card 12, the travel map, so a game saved here and loaded without
-  the mod returns to the map where the party stood"), where the game shows it (its menu lines, encounters, the cards that
-  lead to it), and its pages as a graph: a box per page and per way out of the card, a line per way a page or an option
-  leads, with its words on it ("option 2", "if so", "won", "no room"). *Texts* shows all its words in order, *As written*
-  the card as `mod.json` will hold it. At the right, the page clicked: its id, the page drawn as the game draws it (each
-  `$`-word as an example, as `$PlaceName` as a town), its text with the `$`-words it uses explained and a button for each to
-  put in, what happens when it shows, its options (each line, what it asks and does, where it leads, moved or taken out;
-  *Add an option*), where it leads, and pages added after it. A way's target is picked from a list: a page of the card,
-  back where the party came from, the map, a place's card, another card of the mod, any of the game's cards by number.
-  Every change is one step of *Undo*; the game's own check of the cards runs as they change, and marks its problems on the
-  card, the page and its box. *Save* writes the cards into `mod.json` and leaves the rest of the file as it was, comments
-  included; a mod saved with no change is not written at all. What a page or an option asks and does is written as phrases
-  with lists and boxes, as the saints' help is: "If [the party has at least] [2] [groschen]", "[Give] [1] × [a candle] to
-  [the leader]"; *Add a condition ▾* and *Add an effect ▾* offer them by kind (money and time, items, the members, saints,
-  standing, the mod's state, quests, a sound), each effect moved up or down and taken out; a test, a chance and a battle
-  (its field, its groups of foes) are phrases too, and *a new value…* and *a new quest…* declare one on the spot. A
-  condition written as a formula stays one. In the graph each way out is a dot on its page's box: drag it to another page,
-  to one of the boxes above the graph (back, the map, the places' menus, the mod's other cards, a game card by number) or to
-  empty space for a new page there (a page dropped on a box is moved to the nearest free place); pages are added from the palette above the graph (dragged in or clicked), and boxes
-  moved by dragging them (*Lay out again* forgets where): the places are kept in `workshop-layout.json` beside `mod.json`,
-  which the game never reads and *Pack to share…* leaves out. The same file remembers the ids of events, places, city states
-  and cards you took out of a saved mod: a player's saved game still knows them, so the Workshop gives them to nothing new. Options are dragged by their handle to reorder them. The card's
-  *title* is a name for you only (the list and the graph show it; the game never reads it), and its menu lines and
-  encounters are changed from the card itself (their own conditions as phrases too), each with its own *Try*. *Try from this page…* starts the game on the
-  card at the page shown, at a city picked from the list, by day or night, as if the party came from a place or the map,
-  with the mod's values, its quests (each not started, under way with days left, done, failed or past its time, at a
-  journal entry) and items and saints for the first member as picked. In *Developer mode* a page can also be written as
-  JSON and applied.
+* **The card editor** (*Story › Cards*). It opens on the **story map**: the mod's cards as boxes, the ways in as green boxes, and an
+  arrow where each leads. A card opens in a tab of its own as a **storyboard**: a box per page, joined by dragging, with a
+  drawer at the right to write the page, and the card's settings (where the player finds it, its picture and music, the card
+  saved games record in its place). No file is written by hand, and *Try from this page…* starts the game at the page shown. The guide
+  goes through it with pictures: [the story map](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/workshop/04-story-map.md) and [the
+  storyboard](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/workshop/05-storyboard.md). *Save* writes the cards into `mod.json` and leaves the rest of
+  the file as it was, comments included; a mod saved with no change is not written at all. In *Developer mode* a page can also
+  be written as JSON. Where the boxes stand is kept in `workshop-layout.json` beside `mod.json`, which the game never reads and
+  *Pack to share…* leaves out. The same file remembers the ids of events, places, city states and cards you took out of a saved
+  mod: a player's saved game still knows them, so the Workshop gives them to nothing new. A card's *title* is a name for you
+  only: the game never reads it.
 * **The game's cards to copy from**: each card of the game in plain words (what it is, where the game shows it, where it
   leads, its texts as your own game has them, read from your game folder and shown only), and *Copy into my mod*: a new
   card of the mod with the card's shape (a page per text block, its options, its picture, saved games recording it as the
@@ -263,8 +242,8 @@ out by a mod that only changes records. `state` (optional) declares what the mod
 Since 1.3 a mod names its own pictures and sounds as `mod:<id>/<path>`: the mod's id (its folder's name), then the
 file's path inside the folder with `/`, e.g. `"mod:wayside-shrine/pictures/shrine.png"`. A name only reaches a file inside
 the folder of the mod that writes it: another mod's id, `..`, a drive or a path from the root is a problem, and the mod
-is not played. The id is the folder's name, so a mod copied under another name (the Workshop's
-`example-mod-wayside-shrine`) must be named back (`mods/wayside-shrine`) for its `mod:` names to work. The files are only
+is not played. The id is the folder's name, so an example copied by hand from the Workshop's shelf
+(`example-mod-wayside-shrine`) must be named after its id (`mods/wayside-shrine`) to be played. The files are only
 read (shown or played), never run. Nothing of them goes into saved games: a game saved on a card with a mod's picture or
 sound names only the card, as it always did.
 
@@ -298,7 +277,9 @@ A card may show a picture of the mod's own, a PNG file in the mod's folder:
   A picture pack may replace a mod's picture too, by its name (its file named `mod_<id>_pictures_<file>.png`, the name
   in capitals with `:` and `/` as `_`, as the pack's names are kept).
 * **The text.** The card's text is written in black over the picture; `"lightText": true` writes it in white, for a dark
-  picture, and the picture fades toward dark when the options come, as the game's dark pictures do. Keep the part under the text (the top of the card window) plain enough to read.
+  picture. When the options come, a picture with white text fades toward dark, as the game's own dark pictures do, and one with black
+  text pales; but a very dark picture stays too dark for black text. So give a dark picture white text and a light one black, on cards and on a
+  city's menus. Keep the part under the text (the top of the card window) plain enough to read.
 * **When it cannot be shown.** A file that is not there, is not a PNG, is interlaced or is larger than 2560x1600 is
   said once in the log, and the card shows `pictureFallback` (one of the game's pictures), or no picture without one.
   The mod is still played.
@@ -1048,7 +1029,7 @@ or `"chosen"`.
   becomes the cost minus the fame instead of the fame minus the cost, so a famous party falls far below nothing. A mod's
   `fame` cost runs the same rule, so **under the Original preset the original's bug applies to it**, exactly as to the
   game's own cards; under Fixed and Restored (and most players play Fixed) the cost is simply taken off
-  ([ORIGINAL_BUGS.md](faithfulness/ORIGINAL_BUGS.md), `FixFameCost`). The Workshop's Check notes every fame cost.
+  ([ORIGINAL_BUGS.md](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/faithfulness/ORIGINAL_BUGS.md), `FixFameCost`). The Workshop's Check notes every fame cost.
 
 ### Mod state
 
@@ -1147,7 +1128,7 @@ by itself when the deadline passes: the `deadline` of an [event](#events-on-a-da
 quest's status, the hours it started and ends, and its journal entries by name), never in the `.SAV` or the game's own
 table of 300 events. What was drawn for a quest with [details](#quest-details) is kept there too, as numbers: its names, places
 and amounts, not their words. The player follows it through the cards' pages and, with the Comfort interface, on the quest screen
-(Alt-J, [QUESTS.md](QUESTS.md)): a started quest is listed with the game's own, its title followed by the mod's name, under
+(Alt-J, [QUESTS.md](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/QUESTS.md)): a started quest is listed with the game's own, its title followed by the mod's name, under
 Tasks while active (with the days left when it has a deadline) and under Done once over, its page showing the journal entry
 reached and the earlier ones paler; the title and entries are the mod's words, its translation's when the language played has
 them. The Workshop shows it (below).
@@ -1576,7 +1557,7 @@ its places at the top of `mod.json`, by a key of its own:
 | `at` | required | its square on the travel map, `[column, row]`; the Workshop picks it on the map |
 | `icon` | the kind's | another of the map's pictures of places, by its number (1 to 6, 8, 9, 13, 16 to 26: [the places' `icon`](modding/RECORDS.md#places)). The picture is the player's own game's; a mod holds only the number. Or a [picture of your own](#a-picture-of-your-own-on-the-map): `"mod:old-mill/pictures/mill.png"` |
 | `card` | a plain page | the mod's card (366 and up) shown on arrival. Without one, a page says the place's name and leads back to the map |
-| `notice` | 3 | from how many squares away its name shows on the travel map, 0 (never) to 20 |
+| `notice` | 0 | from how many squares away its name shows on the travel map, below its icon: 1 to 20 (3 suits most places). Without it, or with 0, the name never shows there, as with the game's own places. Of several named places so near, only the nearest is named |
 | `if` | none | what must hold for the place to be there, as a page's [`if`](#conditions-if); no random numbers |
 
 A mod has at most 64.
@@ -1619,7 +1600,7 @@ or rename a place; one it took out is gone from the map, a quest that led there 
 **In the Workshop**: *New in this mod › Places*. Click the map to put the place there, choose its picture among the game's or give it one of your
 own, and press **Start a few steps beside it**.
 
-For a programmer: [which code sees them](PLACES.md).
+For a programmer: [which code sees them](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/PLACES.md).
 
 ### A picture of your own on the map
 
@@ -1883,6 +1864,10 @@ mod "The wayside shrine" 1.3.0 (wayside-shrine): would be played
 
 `docs/mods/wayside-shrine/mod.json` (in a release: the Workshop's `Workshop/examples/example-mod-wayside-shrine`) adds one small encounter, written for this
 guide. Sometimes, before a city's gate by day, an old pilgrim keeps a shrine by the road.
+
+A larger example, **The Grey Keep** (`docs/mods/grey-keep/mod.json`; in a release: the Workshop's
+`Workshop/examples/example-mod-grey-keep`), is a whole small storyline: quests, a place, a siege, a spot on the map, a date and a
+dungeon.
 
 **1. A new card.** Card 366 shows the mod's own picture of the shrine by the road (`pictures/shrine.png`, 1280x800,
 painted for this guide, art: Arkana Mechanika Studios; the city gate's picture, 4, if it cannot be shown), a
@@ -2157,7 +2142,7 @@ whole `CardContext`: the party, the events, the battles, the screens. Such a car
 ## Not yet
 
 The game's own war, which would besiege cities by itself, is not something a mod switches on: bringing it back belongs to the
-[Restored](RESTORED.md) rules. A mod sets its own sieges, city by city, with [city states](#city-states).
+[Restored](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/RESTORED.md) rules. A mod sets its own sieges, city by city, with [city states](#city-states).
 
 Data cards cannot yet send the party into a [dungeon](#dungeons) drawn by hand, or into the game's own castle of a place on the map, be met on a river trip, in a street at night or in camp (only on the travel map: [encounters](#encounters) and [map events](#map-events); a card can come [on a date](#events-on-a-date)), add a line on the travel map or in camp (only on the [ways in](#attachments)), or
 change the game's own events and place flags, add a whole city (it adds other [places](#new-places)), and add items only as [new items](#new-items) of a kind (a new item

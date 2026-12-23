@@ -3,11 +3,13 @@
 Under **New in this mod** you make things the game never had: a **place** on the map, an **item**, a **saint**, an **enemy type**, a **potion**.
 Each has its own part in the sidebar and works the same way.
 
-* The page lists what your mod has. At the top of the list, the button **New …** (*Add a new item*, *Add a new saint*, and so
-  on) shows the form that adds one. A new thing needs a **name** and a **base**: the game's own thing it starts as.
+* The page lists what your mod has. At the top of the list, the button **New …** (*New item…*, *New saint…*, and so
+  on) shows the form that adds one. A new thing needs a **name**, and what it starts as: a **kind** for a place or an item, one of the
+  game's own (its **base**) for a saint, an enemy type or a potion.
 * A new thing (a place apart) is the game's thing with your name and numbers. A saved game holds the base, so a game saved with your
   thing still loads in the game without your mod. The mod's cards give, teach or fight the new thing by its **id**.
-* Every page has a **Try in the game** for the thing, and a note says what the Try starts ([chapter 10](10-trying.md)).
+* Every page has a button that tries the thing in the game ([chapter 10](10-trying.md)). For an enemy type and a potion it is at the
+  foot of the page. The toolbar's **Try in the game ▾** has the same one.
 
 ## Places
 
@@ -23,7 +25,8 @@ cards. Press **New place…**, type its name, say what it is, and press **Add th
   either you see the place at its square on the real travel map, in summer and in winter, just as the game draws it: some of the
   game's icons are half hidden by the land in front of them.
 * **On arrival**: a plain page with the place's name, or one of your cards. **Make a new card for it** adds a card and opens it.
-* **Its name**: how near the party must be to read the name at the top of the travel map. Untick it for a place that must be found.
+* **Its name**: the travel map shows no names, and none for your place unless you tick this. Ticked, the name is written below the place's
+  picture when the party is near: 3 squares is proposed, change it if you like. The pictures of the map above show it at once.
 * **When it is there**: always, or only while a condition holds, written with the same phrases as a card's. For a mill that burns
   down, make two places on the same square, the mill and its ruin, each with its condition.
 * **Try**: **Start a few steps beside it** saves, checks and starts the game on the travel map near the place, by day. Walk onto it.
@@ -58,7 +61,7 @@ An item is anything the party can carry.
 
 ### Adding one
 
-Press **Add a new item**. The form asks for:
+Press **New item…**, fill in the form, and press **Add a new item**. The form asks for:
 
 * **Name**: up to 20 letters. The id is made from it (an apostrophe is left out: *Pilgrim's staff* becomes `pilgrims-staff`).
 * **Kind**: the kind decides what the item *is*. The list reads like *trinket*, *tool*, *light*, *instrument*, *mount*,
@@ -116,15 +119,18 @@ A new saint starts on one of the game's saints, its **base**, and prays as the b
 
 ![A new saint's page](images/07-new-saint.png)
 
-* **Add a new saint**: type a name, choose the saint it starts on, and press the button.
-* **The saint**: its name and description.
+Press **New saint…**, type a name, choose the saint it starts on, and press **Add a new saint**. Its page has four tabs:
+
+* **The saint**: its name, short name, description, the picture of the prayer screen, and the base.
+* **Help**: choose **Prays as its base** or **Help of its own**. Help of its own is written in **blocks** (raise a skill for a day, heal,
+  standing, protections, gifts), with **If** and **Otherwise** around any part. **Read as a player would** shows the
+  result in words, and **Notes** what the check says about it. Without a base, a saint needs help of its own.
 * **Who can reach it**: five numbers. A prayer reaches the saint with enough Divine Favor and Virtue; the chance rises with
   both. Empty boxes are the base's.
-* **Help of its own**: what the saint does when a prayer is heard, written in **blocks** (raise a skill for a day, heal,
-  standing, protections, gifts), with **If** and **Otherwise** around any part. **Read as a player would** shows the
-  result in words. Without a base, a saint needs help of its own.
-* **Notes**: what the check says about it.
-* **Pray at the church**: starts the game at a city's church, the first member knowing the saint and praying to it.
+* **All fields**: everything the saint holds, by its name in the mod's files.
+
+**Pray to it**, at the top right, asks which city, then **Pray at the church** starts the game at its church, the first member knowing the
+saint and praying to it.
 
 The game's monasteries and cards never teach a new saint; your cards do, with **Teach a saint**, and test it with **A member
 knows a saint**. Saints are numbered from 136 in load order, and 24 new ones fit. Details: [New
@@ -137,10 +143,10 @@ each band, that you give your own numbers.
 
 ![A new enemy type's page](images/07-new-enemy.png)
 
-* **Add a new enemy type**: a name, the type it is a copy of, and the button.
+* **New enemy type…**: a name, the type it is a copy of, and the button **Add a new enemy type**.
 * Its page lists the sheets with the numbers to change; a box says which sheet the numbers go on (every sheet, or the first,
   second…). Boxes that the game would refuse say why.
-* **Fight a band** starts a battle on the road against the new type.
+* **Fight a band**, at the foot of the page, starts a battle on the road against the new type. Choose how many they are, and which sheet.
 * A **Battle** or a **Dungeon** page of a card can name it among its foes, or as a dungeon's leader.
 * A mod that gives two types of one kind different numbers for the same field is warned: only the last one plays.
 
@@ -159,8 +165,9 @@ name, formula and grades.
 
 ![A new potion's page](images/07-new-potion.png)
 
-* **Add a new potion**: a name, the potion it is on, and the button.
-* **Open the alchemy bench** starts the game at the alchemy bench, the first member knowing its formulae.
+* **New potion…**: a name, the potion it is on, and the button **Add a new potion**.
+* Its page has the potion's name, value and weight, then its three **grades**: the ingredients, the mystic number and the risk of each.
+* **Open the alchemy bench**, at the foot of the page, starts the game at the alchemy bench, the first member knowing its formulae.
 * Your cards give or teach it as they do items and saints.
 
 More: [New potions](../MODS.md#new-potions).

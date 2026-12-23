@@ -336,7 +336,7 @@ internal sealed partial class CardEditorView
         // a line only one place shows is tried there
         var line = _card is { } shown ? StoryWays.Lines(_project.Story, shown).Select(l => l.Line).FirstOrDefault(l => CardPhrases.Str(l["at"]) == at) : null;
         var place = CardPhrases.PlaceAsked(line?["if"]) ?? (MenuPlaces.Of(at) is { } menu ? MenuPlaces.WhereToTry(menu, _tryCity, _project.Game.World) : _tryCity);
-        _refused = Said(start(() => WithTryChoices(RecordsTry.WayIn(card, place, night, _project.Id), place)));
+        _refused = Said(start(() => WithTryChoices(RecordsTry.WayIn(card, place, night, _project.Id), place, _card)));
         Changed?.Invoke();
         Refresh();
     }
@@ -352,7 +352,7 @@ internal sealed partial class CardEditorView
         }
         // an encounter only one city's country has is tried there
         var place = StoryWays.Encounters(_project.Story, card).Select(e => CardPhrases.PlaceAsked(e.Encounter["if"])).FirstOrDefault(p => p is not null) ?? _tryCity;
-        _refused = Said(start(() => WithTryChoices(RecordsTry.Encounter(card, place, night, _project.Id), place)));
+        _refused = Said(start(() => WithTryChoices(RecordsTry.Encounter(card, place, night, _project.Id), place, card)));
         Changed?.Invoke();
         Refresh();
     }

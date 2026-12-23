@@ -85,7 +85,7 @@ not meant for players.
 | `mods` | `[]` | `--mod <folder or name>` (once per mod; replaces the file's list); `--no-mods` (none, whatever the file lists) | mods to play with, in load order (corrected for the mods each requires or loads after: [MODS.md](MODS.md#the-order-of-mods)); the launcher's Mods tab ticks and orders them ([MODS.md](MODS.md#the-launchers-mods-tab)): a mod's folder, a pack's folder (a cosmetic mod: [MODS.md](MODS.md#packs-as-mods)), a mod's zip, or the name of a folder or of a zip `<name>-<version>.zip` in a `mods` folder next to the program, in the game folder or next to it ([MODS.md](MODS.md)); not part of the original: a game with a gameplay mod plays differently and its saves get a companion file; a cosmetic one (pictures, sound, a translation, fonts) changes only what is seen and heard |
 | `input.mouseWheel` | true | `--no-mouse-wheel` | older key, still read: the mouse wheel is part of the Comfort interface (below); `false` keeps it off there too. New settings files no longer have it (SDL host) |
 | `interface.mode` | `"comfort"` | `--interface classic\|comfort` | the Interface switch (below): `comfort`, the comfort features; `classic`, keeps the 1992 map and saved-games screens; the game plays the same either way |
-| `rules.preset` | `"fixed"` | `--rules fixed\|original\|restored` | the rules of new games (below): `fixed`, the original's gameplay bugs fixed ([FIXED.md](FIXED.md) lists them); `original`, the original's rules; `restored`, Fixed and the content the original never reaches ([RESTORED.md](RESTORED.md)); a saved game keeps the rules it was started with |
+| `rules.preset` | `"fixed"` | `--rules fixed\|original\|restored` | the rules of new games (below): `fixed`, the original's gameplay bugs fixed ([FIXED.md](FIXED.md) lists them); `original`, the original's rules; `restored`, Fixed and the content the original never reaches ([RESTORED.md](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/RESTORED.md)); a saved game keeps the rules it was started with |
 | `input.cardMenuKeys` | true | `--no-card-menu-keys` | older key, still read: the card menu keys are part of the Comfort interface (below); `false` keeps them off there too. New settings files no longer have it |
 | `sdl.library` | the copy next to the program (`SDL3.dll` on Windows, `libSDL3.so.0` on Linux, both shipped), else the system's | `--sdl` | the SDL3 library to load (SDL host only) |
 | `console.enabled` | true | `--no-console` | the developer console (SDL host; below) |
@@ -237,9 +237,9 @@ stepping through the filters never waits; nothing of the game is stored for them
 pattern drawn by the program), the HD pack,
 the audio pack (both: None, the packs in a `packs` folder, or a folder browsed for or dropped; [PACKS.md](PACKS.md)),
 the sound card and the Roland ROM folder (MT-32 and/or CM-32L; with a sound test: ten seconds of the game's music through the drivers the game
-will use) and the start-up screen and opening animation. Its settings are on two tabs: **General** (the game folder, the
+will use) and the start-up screen and opening animation. Its settings are on two of its three tabs: **General** (the game folder, the
 display, the sound card with its sound test, the packs) and **Advanced** (the Roland ROM folder, the SoundFont, the
-start-up, the Interface switch, the rules, "Mod pictures: Full / Matched", how a mod's own card pictures are shown, and "Text shadow: Default / On / Off", the drop shadow under a font pack's letters); a click on a tab or Ctrl+Tab opens the other, and Tab or the arrows go on from one tab's rows into the other's.
+start-up, the Interface switch, the rules, "Mod pictures: Full / Matched", how a mod's own card pictures are shown, and "Text shadow: Default / On / Off", the drop shadow under a font pack's letters); the third tab, **Mods** (since 1.3), ticks and orders the mods ([MODS.md](MODS.md#the-launchers-mods-tab)). A click on a tab or Ctrl+Tab opens another, and Tab or the arrows go on from one tab's rows into the next.
 Its window has no title bar: the painting fills it, a drag on the painting (or on the panels' bare parchment) moves it, its
 edges resize it, and its own buttons at the top-right corner minimise and close it (Alt+F4 and Esc close it too; no
 minimise button when the window fills the screen, as in the Steam Deck's Game Mode). The game's window, after Play, has
@@ -289,7 +289,7 @@ and a language pack translates its words (the Workshop lists them under the scre
 | Full screen | `display.fullscreen` | at once |
 | CRT curvature | `display.crtCurvature` | at once |
 | Interface | `interface.mode` | at once (a screen picks it up when it next opens) |
-| Rules for this game | none (not a file setting) | the game being played, after one question: a copy of the game is kept in `SAVES\rules-copies`, the game is switched and saved again as a new file; not in a battle ([ORIGINAL-VS-FIXED.md](ORIGINAL-VS-FIXED.md#changing-the-rules-of-a-game-you-are-playing)) |
+| Rules for this game | none (not a file setting) | the game being played, after one question: a copy of the game is kept in `SAVES\rules-copies`, the game is switched and saved again as a new file; not in a battle ([ORIGINAL-VS-FIXED.md](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/ORIGINAL-VS-FIXED.md#changing-the-rules-of-a-game-you-are-playing)) |
 | Rules for new games | `rules.preset` | for the next new game: a game being played keeps its rules until you switch it with the row above |
 | Language, Fonts | `text.languagePack`, `text.fontPack` | at the next start |
 | Sound volumes | `sound.musicVolume`, `sound.effectsVolume` | at once, heard as the screen closes: the row shows both ("80% / 100%") and opens a page of its own with a bar for **Music** and one for **Sound effects** ([above](#soundmusicvolume-soundeffectsvolume)) |
@@ -349,7 +349,7 @@ menu, and ↑ with no entry lit for the line above. The hand waits in the box's 
 covers none of the box's words nor the menu's. Reported and fixed by senner007 ([#15](https://github.com/Arkana-Mechanika-Studios/walpurgis/issues/15)).
 The hand keeps these places also once the party has been on the map: the original draws the hand 5 pixels left of the
 pointer from then on, and the game now draws it at the pointer again once the map is left, in every interface and rule set
-([FIXED.md](FIXED.md), reported by senner007, [#11](https://github.com/Arkana-Mechanika-Studios/walpurgis/issues/11)). Everything is made of a player's own moves and clicks ([COMMANDS.md](COMMANDS.md)),
+([FIXED.md](FIXED.md), reported by senner007, [#11](https://github.com/Arkana-Mechanika-Studios/walpurgis/issues/11)). Everything is made of a player's own moves and clicks ([COMMANDS.md](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/COMMANDS.md)),
 so the game plays the same. It has no row of its own on the launcher or the settings screen: the Interface row turns it on and
 off. The older key `input.cardMenuKeys` (`false`) and `--no-card-menu-keys` (for one run) are still read and keep it off with
 Comfort too.
@@ -360,26 +360,26 @@ What the game decides: `rules.preset` is `"fixed"` (the default), `"original"` o
 Advanced tab ("Rules: Original / Fixed / Restored", the arrow keys go round the three) and the settings screen (Alt-T) on its
 row **Rules for new games**; `--rules fixed` (or `original`, `restored`) sets it for one run; another value in the file is reported and the
 default kept, on the command line it is an error. **Fixed** is the original game with its gameplay bugs fixed, each behind its
-own switch ([faithfulness/SWITCHES.md](faithfulness/SWITCHES.md)); [FIXED.md](FIXED.md) says in a line each what they
+own switch ([faithfulness/SWITCHES.md](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/faithfulness/SWITCHES.md)); [FIXED.md](FIXED.md) says in a line each what they
 change. **Original** is the original game's rules, its bugs included. **Restored** (since 1.2) is Fixed and every restored
-item together: content the original holds but never lets the player reach ([RESTORED.md](RESTORED.md) lists each, with its
+item together: content the original holds but never lets the player reach ([RESTORED.md](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/RESTORED.md) lists each, with its
 page); the items are not chosen one by one. The Hussite band on the road is built but held out of 1.2's Restored (its war
 never ends). All three fix the bugs that damage saved games (or end the program) and plain
 display glitches.
 
 The preset applies to **new games only**. A saved game keeps the rules it was started with: a game whose rules are not
 Original keeps a small record of them inside its `.SAV`, in bytes the original game reads and ignores
-([SAVES.md](SAVES.md#the-rules-record)), so the original game still loads it and a game without mods is one file. A game saved with Fixed (or Restored) records the preset's name, so it follows that preset in later versions: every gameplay fix a later version adds applies to it too, except any switch the record names as set by hand. A saved
+([SAVES.md](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/SAVES.md#the-rules-record)), so the original game still loads it and a game without mods is one file. A game saved with Fixed (or Restored) records the preset's name, so it follows that preset in later versions: every gameplay fix a later version adds applies to it too, except any switch the record names as set by hand. A saved
 game without such a record (the original's, one made before 1.2, a slot the original game saved over, an Original game's)
 loads as Original, also when Fixed is chosen now (with Fixed or Restored chosen, a notice says once where to switch it). A record that cannot be read (a damaged file) loads as Original,
 and a notice says so. A Restored game records Restored and loads back as Restored, whatever is chosen now. When a loaded game
 recorded rules that differ from the preset chosen now (a Fixed game loaded with Original chosen, a Restored game loaded with
 Fixed chosen), a notice says so once and where to switch it ("This game plays with the Restored rules. To switch it to Fixed, press Alt+T, then Rules for this game."; a program without the settings screen says only "This game keeps the rules it was started with: Restored."). The settings
-screen's row **Rules for this game** switches the game being played to any of the three presets, between battles ([ORIGINAL-VS-FIXED.md](ORIGINAL-VS-FIXED.md#changing-the-rules-of-a-game-you-are-playing)): it asks once, keeps a copy of the game in `SAVES\rules-copies`, and saves the game again as a new file; nothing of it goes to the settings file. The
+screen's row **Rules for this game** switches the game being played to any of the three presets, between battles ([ORIGINAL-VS-FIXED.md](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/ORIGINAL-VS-FIXED.md#changing-the-rules-of-a-game-you-are-playing)): it asks once, keeps a copy of the game in `SAVES\rules-copies`, and saves the game again as a new file; nothing of it goes to the settings file. The
 replays, the comparisons with the original and the headless host play the faithful game, whatever this key says.
 
-A third preset, **Restored**, is Fixed plus the four restorations (the content the 1992 game holds but never offers:
-[RESTORED.md](RESTORED.md)), all on together.
+A third preset, **Restored**, is Fixed plus the five restorations (what the 1992 game holds or promises but never gives:
+[RESTORED.md](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/RESTORED.md)), all on together.
 
 ### The Interface switch
 
@@ -402,7 +402,7 @@ games are the same, and the original game loads them):
   above. Until 1.2 they were settings of their own.
 * **Walking on** (the overland map): tap a direction key twice (two presses within 0.35 s, the key let go in between), or press
   it once with Shift, and the party walks on that way without the key held. It walks by the map's own command, the key a player
-  would press, one a pass ([COMMANDS.md](COMMANDS.md)), so the rules, the time and the encounters are those of a held key. A
+  would press, one a pass ([COMMANDS.md](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/COMMANDS.md)), so the rules, the time and the encounters are those of a held key. A
   direction key steers it (since 1.2, pull request 6 by senner007): the opposite key turns the walk around, a diagonal turns it
   that way, and the walk goes on without stopping. It
   stops at any other key (5, for example) or a click (which then does what it always does), at a step that does not walk on (blocked ground, a
@@ -417,7 +417,7 @@ games are the same, and the original game loads them):
   the order cursor follows it onto another square (often one it cannot go to, which buzzes), and letting the key go clicks there.
 
 * **The quest screen** (since 1.3): Alt-J, or **Quests** at the end of the Party menu, lists the tasks, rumours, waiting
-  rewards and finished quests the party has heard of, in the cards' own words ([QUESTS.md](QUESTS.md)). The journal behind it
+  rewards and finished quests the party has heard of, in the cards' own words ([QUESTS.md](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/QUESTS.md)). The journal behind it
   is recorded in Classic too (only the screen is Comfort's), so switching later shows what was heard before.
 
 * **The members' sheets from the trade pages** (since 1.2, GitHub issue 9): at a merchant's barter and at the inn's item store,
@@ -502,10 +502,10 @@ tab, the setting `dev.mode`, or `--dev`. Off by default; with it off the game is
   folders, so a change to a cosmetic mod shows without restarting. The screens show it as they draw again; a sound already playing
   ends as it was. A gameplay mod's cards, records and texts are read at the start only: `reload` says to restart for them.
 * **`rule <switch id> on|off`** in the console: sets one gameplay switch of the game being played by hand
-  ([SWITCHES.md](faithfulness/SWITCHES.md) lists the ids; `rule` alone lists the switches set by hand, `rule <id>` shows one).
+  ([SWITCHES.md](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/faithfulness/SWITCHES.md) lists the ids; `rule` alone lists the switches set by hand, `rule <id>` shows one).
   The game then plays as **Custom** ("Custom (Fixed, 1 switch set by hand)" in the log and the notices, "Custom (Fixed)"
   in the settings screen's row Rules for this game, whose note says how many), and its
-  saves record the switch as set by hand ([SAVES.md](SAVES.md#the-rules-record)). The data-safety fixes and the drawing fixes
+  saves record the switch as set by hand ([SAVES.md](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/SAVES.md#the-rules-record)). The data-safety fixes and the drawing fixes
   cannot be set by hand: every game keeps them.
 
 The session log and a problem report say whether developer mode was on (`Developer mode: on`).

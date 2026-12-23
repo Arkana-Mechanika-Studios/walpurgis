@@ -17,7 +17,8 @@ public sealed record MenuDrawing(ArgbImage Image, IReadOnlyList<MenuLineArea> Li
 
 /// <summary>
 /// Draws a card as the game's card screen draws it, from the player's own files: its picture, the card window's frame, and a text
-/// block laid out by the game's own card text layout in the card font with its decorated capital, the option lines shown. The
+/// block laid out by the game's own card text layout in the card font with its decorated capital, the option lines shown and, as they
+/// are, the picture behind them paled (<see cref="Fade"/>). The
 /// party column left of the window is left out; the text's variables ($PlaceName ...) stay as written.
 /// </summary>
 public sealed class CardRenderer(GameFiles files)
@@ -59,7 +60,7 @@ public sealed class CardRenderer(GameFiles files)
     /// <paramref name="lightText"/>, white.
     /// </summary>
     public ArgbImage ModCard(Content.Formats.Graphics.Pic picture, MessageFile? texts, int? block, bool lightText) =>
-        Card(picture, texts, block, lightText ? Palette.White : Palette.Black);
+        Card(picture, texts, block, lightText ? Palette.White : Palette.Black, modPicture: true);
 
     /// <summary>
     /// The card window as a mod card with one of the game's pictures shows it (the card editor's preview): the game's picture
@@ -127,7 +128,7 @@ public sealed class CardRenderer(GameFiles files)
         var paging = CardPaging.ForBlock(Painter(), place, codes, conditions, states, letter => DropCaps.Get(_assets, letter));
         var color = own is not null ? lightText ? Palette.White : Palette.Black : picture.StartsWith('x') ? Palette.White : Palette.Black;
         var shown = new MessageFile(file, [place with { Text = [.. (paging is null ? codes : paging.Pages[^1]).Select(c => (byte)c)] }]);
-        var image = Card(own ?? (HasPicture(picture) ? _assets.Picture(picture) : null), shown, 0, color, out var areas, dropCap: paging is null, options: states);
+        var image = Card(own ?? (HasPicture(picture) ? _assets.Picture(picture) : null), shown, 0, color, out var areas, dropCap: paging is null, options: states, modPicture: own is not null);
         return new MenuDrawing(image, [.. areas.Select(a => new MenuLineArea(a.Option, a.Y, a.Height))], paging is not null);
     }
 
@@ -154,12 +155,13 @@ public sealed class CardRenderer(GameFiles files)
     private bool FitsWindow(MessageBlock block, int[] text, IReadOnlyList<OptionState> options) =>
         CardPaging.Fits(Painter(), block, CardPaging.Resolve(text, Enumerable.Repeat(true, 32).ToList()), options, letter => DropCaps.Get(_assets, letter), roomForPrompt: false);
 
-    private ArgbImage Card(Content.Formats.Graphics.Pic? picture, MessageFile? messages, int? block, byte color, bool dropCap = true) =>
-        Card(picture, messages, block, color, out _, dropCap);
+    private ArgbImage Card(Content.Formats.Graphics.Pic? picture, MessageFile? messages, int? block, byte color, bool dropCap = true, bool modPicture = false) =>
+        Card(picture, messages, block, color, out _, dropCap, modPicture: modPicture);
 
-    // ... with where each option line that can be chosen was drawn, and the lines' states (none: every line is shown)
+    // ... with where each option line that can be chosen was drawn, and the lines' states (none: every line is shown); modPicture: the picture
+    //   is a mod's own, which pales or darkens its own way (CardScreen.FadeUploads)
     private ArgbImage Card(Content.Formats.Graphics.Pic? picture, MessageFile? messages, int? block, byte color, out List<OptionArea> areas, bool dropCap,
-        IReadOnlyList<OptionState>? options = null)
+        IReadOnlyList<OptionState>? options = null, bool modPicture = false)
     {
         areas = [];
         var canvas = StartupCanvas();
@@ -183,16 +185,38 @@ public sealed class CardRenderer(GameFiles files)
             // a mod's page: its choices apart from the text and from each other while all fit (CardScreen.DrawBlock)
             var text = messages.TextKeys is not null && ChoiceGaps.Of(b.Text, options ?? []) is var spaced
                 && FitsWindow(b, [.. spaced.Select(c => (int)c)], options ?? []) ? spaced : b.Text;
-            areas = new CardTextLayout(Painter()).Draw(canvas, text, CardScreen.WindowX + b.X + 5, b.Y + 5, b.Width - 10, new CardTextLayout.Settings
+            var (x, width) = (CardScreen.WindowX + b.X + 5, b.Width - 10);
+            areas = new CardTextLayout(Painter()).Draw(canvas, text, x, b.Y + 5, width, new CardTextLayout.Settings
             {
                 Options = options ?? [],
                 Conditions = Enumerable.Repeat(true, 32).ToList(),
                 Color = color,
-                OptionColor = color,
+                OptionColor = OptionColor,
+                OptionMode = TextMode.Xor,
                 DropCap = dropCap ? letter => DropCaps.Get(_assets, letter) : null,
             });
+            if (areas.Count > 0)
+            {
+                Fade(canvas, color == Palette.White, modPicture, x, width, areas);
+            }
         }
         return Crop(canvas.Screen, CardScreen.WindowX, 0, Width, Height);
+    }
+
+    // the option lines' colour until the picture pales: drawn by xor, they do not show before (CardScreen.OptionColor)
+    private const byte OptionColor = 0x80;
+
+    /// <summary>
+    /// The picture as it stands once the player may choose: the end of the game's own fade, by the card screen's functions, and the option
+    /// lines, which only now show, in the text's colour. A test compares the drawing with the game's screen, pixel by pixel.
+    /// </summary>
+    private static void Fade(Canvas canvas, bool whiteWords, bool modPicture, int x, int width, IReadOnlyList<OptionArea> areas)
+    {
+        var palette = canvas.Screen.Palette;
+        var uploads = CardScreen.FadeUploads(palette, whiteWords, modPicture);
+        CardScreen.Upload(palette, uploads, uploads.Count - 2);
+        CardScreen.Upload(palette, uploads, uploads.Count - 1);
+        CardScreen.ShowOptionLines(canvas, areas, x, width, whiteWords);
     }
 
     /// <summary>The picture alone, scaled down to <paramref name="width"/> (for the graph's nodes); null without the picture.</summary>

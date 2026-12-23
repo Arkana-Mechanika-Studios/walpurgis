@@ -53,9 +53,9 @@ and their own decorated capitals. Put a pack in `packs/languages` and choose it 
 <img src="docs/screenshots/game/church-korean-sample.jpg" width="49%" alt="The city church card in Korean, from a sample pack" />
 </p>
 
-**The Walpurgis Workshop** is the translators' editor, a separate download:
-**[Workshop 1.3.0-beta.1](https://github.com/Arkana-Mechanika-Studios/walpurgis/releases/tag/v1.3.0)**,
-in the files of the 1.3.0 release; it needs the game 1.3.0 or later (Windows; Linux experimental). Unzip it into the
+**The Walpurgis Workshop** is the translators' and modders' editor, a separate download:
+**[Workshop 1.3.0-beta.2](https://github.com/Arkana-Mechanika-Studios/walpurgis/releases/tag/v1.3.0-rc2)**,
+in the files of the 1.3.0-rc2 release candidate; it needs the game 1.3.0 or later (Windows; Linux experimental). Unzip it into the
 game's folder; it makes a `Workshop` folder there. It:
 
 - shows every text of the game, grouped by screen and by card, and draws your translation as the game will, in your
@@ -64,14 +64,15 @@ game's folder; it makes a `Workshop` folder there. It:
 - builds a pixel font for your alphabet in the game's style, from your copy of the game;
 - keeps a glossary and pack variables (pronouns), exports and imports texts (JSON, CSV, XLIFF 2.0), and works with an
   AI translator (**Copy for AI**, **Paste result**);
-- has a **Cards** page that shows how the game's cards fit together (their texts, exits and the world's state, as a
-  graph and card by card) and starts the game at a chosen card (**Play this card**); its database is built from your own
-  game folder and stays on your computer;
-- (since 1.3, beta) has a **Records** page for mods that change the game's items, cities, places, enemies, formulae and
-  saints or add new ones, with the game's own check, **Try in the game** and **Pack…**, and **Pictures** and **Sounds**
-  pages for a mod's own card pictures and sounds;
+- shows **the game's cards, a list to search** (their texts, exits and the world's state; in developer mode also a map of them) and starts
+  the game at a chosen card (**Play this card**); its database is built from your own game folder and stays on your
+  computer;
+- (since 1.3, beta) makes mods in one window, without writing a file: a **story map** of the mod's cards, a
+  **storyboard** to build each card by dragging, forms for quests, city states, new places, items, saints, enemy types and
+  potions, changes to the game's own records, and the mod's pictures and sounds, with the game's own check, **Try in the
+  game** and **Pack to share…**; [the guide for modders](docs/workshop/README.md) goes through it in 13 chapters;
 - comes with short samples of the game's opening in French, Spanish, Polish, Russian, Greek, Japanese and Korean, to
-  play or to start your own pack from, the translator's guide, and the example sound pack and mod.
+  play or to start your own pack from, the guides for translators and modders, the example sound pack and six example mods.
 
 Watch the **[video tutorial](https://youtu.be/tPzPl-0qWg4)** (4½ minutes). The website's
 **[Workshop page](https://arkana-mechanika-labs.github.io/workshop/)** has it all in one place. The formats are in
@@ -126,7 +127,8 @@ And this program's own:
 | F11 | a developer console over the game (`help` lists its commands: time, money, attributes, saints, items...) |
 | Ctrl-F12 | make a problem report (below) |
 | Ctrl-F11 | change how the picture is drawn on a large window: sharp or even pixels, a soft VGA-monitor look, smoothed pixel art, or CRT looks (`display.filter`, [SETTINGS.md](docs/SETTINGS.md)) |
-| Alt-T | the settings screen, with the game paused: the picture, the window, the Interface switch, the rules for new games, the packs and the sound ([SETTINGS.md](docs/SETTINGS.md)); also the last line of the Game menu |
+| Alt-J | the quest screen, the party's journal: what it was told of each quest, where and when (Comfort interface, since 1.3; [QUESTS.md](docs/QUESTS.md)); also the last line of the Party menu |
+| Alt-T | the settings screen, with the game paused: the picture, the window, the Interface switch, the rules for new games, the packs and the sound, with the volumes of the music and the sound effects ([SETTINGS.md](docs/SETTINGS.md)); also the last line of the Game menu |
 
 ## Reporting a problem
 
@@ -159,9 +161,13 @@ also beside the program and linked from the launcher ("how to make a pack").
 A mod adds new cards (scenes with a text and choices) or replaces one of the game's: unlike a pack it changes the game,
 so its saved games are marked modded (a companion file beside the `.SAV`, which itself stays loadable by the original
 game). Mods are played only when named: ticked on the launcher's **Mods** tab (since 1.3), `--mod <name>` or `"mods"` in
-the settings. Since 1.3 a mod can also change the game's records (items, cities, places, enemies, formulae, saints), add
-new ones and draw enemies anew for the battles (`docs/modding`). A small example comes with
-the Workshop, `Workshop/examples/example-mod-wayside-shrine` (copy it into `mods` as `wayside-shrine`); how to write one, card by card: [`docs/MODS.md`](docs/MODS.md), also beside the program.
+the settings. Since 1.3 a mod can also tell a whole storyline (quests, spots on the map, dates, cities that change for a
+time, new places, castles and mines of its own), change the game's records (items, cities, places, enemies, formulae, saints), add
+new ones and draw enemies anew for the battles (`docs/modding`). Six example mods come with the Workshop, in
+`Workshop/examples`; **The Grey Keep** shows a storyline from the first card to the last. Open one on the Workshop's start page:
+it makes a copy in the game's `mods` folder. If you copy one by hand, name its folder after the mod's id: `example-mod-grey-keep` becomes
+`mods/grey-keep`. How to make a mod: [the Workshop guide](docs/workshop/README.md); every detail of the format:
+[`docs/MODS.md`](docs/MODS.md), also beside the program.
 
 ## Settings
 
@@ -186,8 +192,9 @@ Everything else is in `docs/SETTINGS.md`, which also lists the command-line form
 
 ## Status: version 1.3.0
 
-1.3 opens the game to mods: a mod can add cards, change the game's records and add new items, enemies, saints and
-potions, quests and encounters, and the launcher's new **Mods** tab ticks and orders them; picture packs can redraw the
+1.3 opens the game to mods: a mod can tell a whole storyline with cards, quests, encounters and places of its own, change the
+game's records and add new items, enemies, saints and potions, and the launcher's new **Mods** tab ticks and orders them. The quest
+screen (Alt-J) keeps the party's journal, and music and sound effects have volumes. Picture packs can redraw the
 travel map, its tiles and the traveller. The Fixed rules mend more of the battles, a few bugs that damage a saved game
 or stop the program are fixed in every rule set, and the program is now called Walpurgis (its first start copies your
 settings and saves over from the old name). 1.2 brought the rules presets: **Fixed**, the default for new games, mends

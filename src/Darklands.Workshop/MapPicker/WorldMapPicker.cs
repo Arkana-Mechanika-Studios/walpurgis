@@ -32,6 +32,9 @@ internal sealed class MapPick
     /// <summary>The square picked now, or null while none is.</summary>
     public (int Column, int Row)? Picked { get; init; }
 
+    /// <summary>The name of the place that stands on <see cref="Picked"/>, or null: that square is then said by it, not by another place on it.</summary>
+    public string? Standing { get; init; }
+
     /// <summary>What is said of a square: a square with a problem is refused, a warning is shown with it. <see cref="MapSquares.ForSpot"/> for a new
     /// thing on the map, <see cref="MapSquares.ForEvent"/> for an event.</summary>
     public required Func<int, int, SquareCheck> Check { get; init; }
@@ -180,7 +183,7 @@ internal sealed class WorldMapPicker : UserControl
     private void Say()
     {
         var picked = View.Picked;
-        string Square((int Column, int Row) s) => $"{SpotWords.Of(_squares, _game, s.Column, s.Row)} (column {s.Column}, row {s.Row})";
+        string Square((int Column, int Row) s) => $"{SpotWords.Of(_squares, _game, s.Column, s.Row, s == _pick.Picked ? _pick.Standing : null)} (column {s.Column}, row {s.Row})";
         _where.Text = picked is { } p ? "Picked: " + Square(p) : _pick.OnPicked is null ? "" : "No square is picked yet.";
         _where.IsVisible = _where.Text.Length > 0;
         _said.Text = picked is { } at && _pick.OnPicked is not null && _pick.Check(at.Column, at.Row) is { } own

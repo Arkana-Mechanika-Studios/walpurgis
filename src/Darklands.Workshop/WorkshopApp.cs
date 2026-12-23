@@ -106,6 +106,7 @@ internal sealed class WorkshopApp : Application
         Darklands.Workshop.Text.TextPreview.DrawScalable = (screen, scale) =>
             new Darklands.Rendering.TextLayer().Item(screen, new Darklands.Platform.DisplayRectangle(0, 0, Darklands.Platform.Screen.Width * scale, Darklands.Platform.Screen.Height * scale))?.Texture.Argb;
         Styles.Add(new FluentTheme());
+        Shell.Clicks.Keep();
         // the text editor's look (AvaloniaEdit: the translation box)
         Styles.Add(new Avalonia.Markup.Xaml.Styling.StyleInclude(new Uri("avares://Darklands.Workshop/"))
         {

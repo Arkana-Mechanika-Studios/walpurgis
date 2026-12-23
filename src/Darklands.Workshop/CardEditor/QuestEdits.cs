@@ -101,7 +101,7 @@ internal static class QuestEdits
         void Add(string ending, string button, string says, string example) => words.Add(new QuestWord("$" + id + ending, button, says, example));
         if (quest["giver"] is JsonObject giver)
         {
-            Add(QuestWords.Giver, "giver", "who gives the quest", CardPhrases.Str(giver["name"]) ?? "Konrad Weber");
+            Add(QuestWords.Giver, "giver", "who gives the quest", CardPhrases.Str(giver["name"]) ?? DrawnGiver(CardPhrases.Str(giver["draw"])));
         }
         if (quest.ContainsKey("giver") || quest.ContainsKey("destination") || quest.ContainsKey("reward"))
         {
@@ -120,6 +120,34 @@ internal static class QuestEdits
         Add(QuestWords.Days, "days left", "how many days are left",
             CardPhrases.Int((quest["expires"] as JsonObject)?["days"]) is { } days ? N(days) : "30");
         return words;
+    }
+
+    // an example of the names the game draws, of the kind the quest's form asks for (QuestGiver.Lists): the family name only where it has one
+    private static string DrawnGiver(string? kind) => kind switch
+    {
+        "manFirstName" => "Konrad",
+        "womanFirstName" => "Klara",
+        "woman" or "merchantWoman" => "Klara Weber",
+        _ => "Konrad Weber",
+    };
+
+    /// <summary>
+    /// The days quest <paramref name="id"/> gives the party: its own deadline, or, when it has none, the one the first card that starts it
+    /// gives it (<c>startQuest</c> with <c>expires</c>); null: none. A deadline in hours counts as the days it takes, rounded up. A Try starts
+    /// with them.
+    /// </summary>
+    public static int? DeadlineDays(JsonObject story, IEnumerable<ModCard> cards, string id)
+    {
+        static int? Days(JsonNode? expires) => expires is not JsonObject time ? null
+            : CardPhrases.Int(time["days"]) ?? (CardPhrases.Int(time["hours"]) is { } hours ? (hours + 23) / 24 : null);
+        // every "startQuest" of the card, on a page or a choice
+        static IEnumerable<JsonObject> Starts(JsonNode? node, string id) => node switch
+        {
+            JsonObject o => o.SelectMany(p => Starts(p.Value, id)).Concat(CardPhrases.Str(o["startQuest"]) == id ? [o] : []),
+            JsonArray list => list.SelectMany(n => Starts(n, id)),
+            _ => [],
+        };
+        return Days(Quest(story, id)?["expires"]) ?? cards.SelectMany(c => Starts(c.Json, id)).Select(s => Days(s["expires"])).FirstOrDefault(d => d is not null);
     }
 
     /// <summary>

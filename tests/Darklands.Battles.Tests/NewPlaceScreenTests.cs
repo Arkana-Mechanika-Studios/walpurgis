@@ -161,19 +161,22 @@ public sealed class NewPlaceScreenTests
         {
             return;
         }
-        var set = Mod($$""" "mill": { "name": "Old Mill", "kind": "{{kind}}", "at": [{{from.Column + 3}}, {{from.Row}}], "card": 366 } """);
+        var set = Mod($$""" "mill": { "name": "Old Mill", "kind": "{{kind}}", "at": [{{from.Column + 3}}, {{from.Row}}], "notice": 3, "card": 366 } """);
         var walk = Walk(set, from, [.. Enumerable.Repeat(Keys.Right, 900)]);
         Assert.True(walk.Card == 366, $"card {walk.Card}, the party at {walk.State.MapPosition}, from {from}");
         Assert.Equal(Location.GameCount, walk.State.CurrentLocation);
         // seen from the start, and its name read: the same walk without the mod shows neither
         var plain = Walk(null, from, []);
         var changed = Differences(walk.Host.Film[0].Pixels, plain.Host.Film[0].Pixels);
-        Assert.Contains(changed, i => i / Screen.Width < 45);
-        Assert.Contains(changed, i => i / Screen.Width >= 45);
+        // the picture, and the name below it (OverlandPlaceNameTests: where exactly); nothing at the top of the map, where the coordinates go
+        Assert.NotEmpty(changed);
+        Assert.DoesNotContain(changed, i => i / Screen.Width < 45);
         Shot(walk.Host.Film[walk.Host.Film.Count / 3], "game-map-" + kind);
-        // without a notice range there is the picture alone
-        var silent = Walk(Mod($$""" "mill": { "name": "Old Mill", "kind": "{{kind}}", "at": [{{from.Column + 3}}, {{from.Row}}], "notice": 0 } """), from, []);
-        Assert.DoesNotContain(Differences(silent.Host.Film[0].Pixels, plain.Host.Film[0].Pixels), i => i / Screen.Width < 45);
+        // a mod that does not ask for the name shows the picture alone
+        var silent = Walk(Mod($$""" "mill": { "name": "Old Mill", "kind": "{{kind}}", "at": [{{from.Column + 3}}, {{from.Row}}] } """), from, []);
+        var alone = Differences(silent.Host.Film[0].Pixels, plain.Host.Film[0].Pixels);
+        Assert.NotEmpty(alone);
+        Assert.True(changed.Count > alone.Count + 40 && changed.Max() / Screen.Width > alone.Max() / Screen.Width, "the name is not below the picture");
     }
 
     /// <summary>

@@ -3,12 +3,12 @@
 This is the friendly way in. It tells you what you can change, where the files go, how to switch things on and how to
 find out why something does not work. The exact references are [PACKS.md](../PACKS.md) (pictures and sound),
 [LOCALISATION.md](../LOCALISATION.md) (translations and fonts) and [MODS.md](../MODS.md) (data mods); this guide points
-to them whenever you need every detail. How all of these become one mod format in release 1.3 is the
-[mod specification draft](SPEC-DRAFT.md).
+to them whenever you need every detail. To make a mod without writing any file, start with the Workshop's own guide,
+[docs/workshop](../workshop/README.md). The plan of the one mod format is the [mod specification draft](SPEC-DRAFT.md).
 
 * [GRAPHICS.md](GRAPHICS.md): for artists, replacing the game's pictures.
 * [AUDIO.md](AUDIO.md): for musicians and sound designers, replacing music and battle sounds.
-* [DATA-MODS.md](DATA-MODS.md): for writers, adding or changing cards (scenes with a text and choices).
+* [DATA-MODS.md](DATA-MODS.md): for writers, the files of a mod: cards (scenes with a text and choices), items, saints and more.
 * [FIGURES.md](FIGURES.md): for artists, a mod's battle figures for an enemy type (its own new types or the game's).
 * [SAINT-HELP.md](SAINT-HELP.md): for writers, a new saint's help of its own, in the game saints' building blocks.
 * [CARD-NUMBERS.md](CARD-NUMBERS.md) and [PICTURE-NUMBERS.md](PICTURE-NUMBERS.md): the game's card and picture numbers a card
@@ -23,17 +23,16 @@ to them whenever you need every detail. How all of these become one mod format i
 | Sound pack ("audio pack") | the music and the battle sound effects | OGG, WAV or General MIDI files | no |
 | Language pack | the game's text, in another language | Fluent `.ftl` text files, and fonts if the language needs them | no |
 | Font pack | the letters the game's text is drawn in | bitmap fonts (PNG) or TrueType fonts | no |
-| Data mod | the content: new scenes, or a different scene in place of one of the game's | one `mod.json` file | yes |
+| Data mod | the content: new scenes and whole storylines, new places, items, saints, enemies and potions, or changes to the game's own | a `mod.json` file, and the files it names | yes |
 
-In release 1.2 packs and mods are still separate things. One folder can be both a picture pack and a sound pack (they
-share an optional `pack.json`), but a data mod is always its own folder with its own `mod.json`. From release 1.3 they
-are one format: a pack is a mod that changes only how the game looks, sounds or reads, and today's packs keep working as
-they are ([SPEC-DRAFT.md](SPEC-DRAFT.md)).
+One folder can be both a picture pack and a sound pack (they share an optional `pack.json`); a data mod is its own folder
+with its own `mod.json`. Since release 1.3 a pack put in a `mods` folder is a mod too, one that changes only how the game
+looks, sounds or reads; packs in `packs` keep working as they are ([MODS.md](../MODS.md#packs-as-mods)).
 
 ## Packs never change the game
 
 Nothing in the program looks for packs or mods on its own; they are used only when you choose them. Without a data mod
-the game plays by the rules you chose (Original, Fixed or Restored; [ORIGINAL-VS-FIXED.md](../ORIGINAL-VS-FIXED.md)). With
+the game plays by the rules you chose (Original, Fixed or Restored; [ORIGINAL-VS-FIXED.md](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/ORIGINAL-VS-FIXED.md)). With
 the Original rules and the Classic interface it plays exactly as the 1992 game does.
 
 * **Packs only change presentation.** The game makes the same decisions, draws the same random numbers and keeps the same
@@ -53,8 +52,9 @@ never needs to (see "Rights" below).
 The release comes with the program (`Walpurgis.exe`), a `docs` folder (the players' guides), a `packs` folder with a
 folder per kind (the "HD fonts" font pack, and empty folders for translations and sound packs) and an empty `mods` folder.
 These guides come with the Workshop, in `Workshop/docs`, and so do the examples, on a read-only shelf in
-`Workshop/examples`: a small sound pack (`example-audio-pack`) and a small mod (`example-mod-wayside-shrine`). Copy one into
-the game's `packs/audio` or `mods` folder to try it (the mod as `mods/wayside-shrine`: its folder name is its id). Keep a
+`Workshop/examples`: a small sound pack (`example-audio-pack`) and six example mods. Copy the sound pack into
+the game's `packs/audio` folder to try it. For a mod, open it on the Workshop's start page: it makes a copy in the game's `mods`
+folder. If you copy one by hand, name its folder after the mod's id: `example-mod-grey-keep` becomes `mods/grey-keep`. Keep a
 zip of what you make: deleting the game's folder deletes it; unpacking a new version over the old one leaves it alone.
 
 ```text
@@ -66,6 +66,7 @@ packs/
   audio/example-audio-pack/  (copied from Workshop/examples)
   my-first-pack/             (yours: a pack may also sit straight in packs)
 mods/
+  grey-keep/                 (copied from Workshop/examples/example-mod-grey-keep)
   wayside-shrine/            (copied from Workshop/examples/example-mod-wayside-shrine)
 SOUNDFONT/                   (optional: your own .sf2 file for MIDI music)
 ```
@@ -113,7 +114,8 @@ Walpurgis --hd-pack packs/my-first-pack --audio-pack packs/my-first-pack --sound
 `DARKLANDS_AUDIO_PACK` for the sound pack. A choice given on the command line or in the environment shows in the launcher
 but cannot be changed there.
 
-Data mods have no launcher row yet (it comes with release 1.3); name them in the settings file or on the command line.
+**Mods** have a tab of their own in the launcher (since 1.3): tick a mod on the **Mods** tab, or name it in the settings file or
+on the command line ([MODS.md](../MODS.md#the-launchers-mods-tab)).
 
 ## Testing and troubleshooting
 
@@ -136,7 +138,7 @@ game to stop.
 * **A mod is not played.** A mod is played whole or not at all; the console names the mod and the field that is wrong
   ([MODS.md](../MODS.md#when-a-mod-is-not-played)). Comments and trailing commas are allowed in `mod.json`, but a
   value of the wrong type (`"400"` instead of `400`) is not.
-* **Back to the plain game.** Set the pack rows to None and remove the `mods` entry: the game is the program's own again.
+* **Back to the plain game.** Set the pack rows to None and untick the mods: the game is the program's own again.
 
 ## A first pack in ten minutes
 
@@ -183,6 +185,6 @@ are and under which licence, so that others know what they may do with them.
 ## Going further
 
 * The exact catalogues, manifests and rules: [PACKS.md](../PACKS.md), [LOCALISATION.md](../LOCALISATION.md) and [MODS.md](../MODS.md).
-* What mods will be able to do from release 1.3: [SPEC-DRAFT.md](SPEC-DRAFT.md).
+* The plan of the mod format, under review: [SPEC-DRAFT.md](SPEC-DRAFT.md).
 * All the settings: [SETTINGS.md](../SETTINGS.md).
-* Cards written in C# for your own build: [MODS.md](../MODS.md#cards-in-c) and [CARD_SCRIPTS.md](../CARD_SCRIPTS.md).
+* Cards written in C# for your own build: [MODS.md](../MODS.md#cards-in-c) and [CARD_SCRIPTS.md](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/CARD_SCRIPTS.md).

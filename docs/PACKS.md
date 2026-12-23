@@ -30,7 +30,7 @@ Walpurgis/
                                                   and install-desktop-entries, which adds the game and the Workshop to the
                                                   desktop's menu)
   LICENSE, THIRD_PARTY_NOTICES.md, OFL.txt
-  docs/            SETTINGS, PACKS (this guide), MODS, REPORTING
+  docs/            SETTINGS, PACKS (this guide), MODS, FIXED, REPORTING
   packs/
     fonts/         hd-fonts (comes with the release)
     languages/     translations (yours; empty but for a README)
@@ -38,12 +38,13 @@ Walpurgis/
   mods/            mods (yours; empty but for a README; a mod is played only when named)
   SOUNDFONT/, MT32_ROMS/
   Workshop/        the Walpurgis Workshop, if you downloaded it: WalpurgisWorkshop.exe, its guides in Workshop/docs,
-                   and a read-only shelf of examples in Workshop/examples: example-audio-pack,
-                   example-mod-wayside-shrine, sample-languages (the translation samples)
+                   and a read-only shelf of examples in Workshop/examples: example-audio-pack, six
+                   example mods (example-mod-grey-keep, example-mod-wayside-shrine, …) and
+                   sample-languages (the translation samples)
 ```
 
 Everything you make or use lives in the game's folders (`packs\...`, `mods`); `Workshop\examples` is a shelf to copy
-from, never changed. Since 1.1 the example sound pack and the example mod come with the Workshop, no longer in the game's
+from, never changed. Since 1.1 the example sound pack and the example mods come with the Workshop, no longer in the game's
 `packs` and `mods` folders; a 1.0 install keeps the copies it has.
 
 Keep a zip of every pack you make (the Workshop's **… › Export texts…**, or zip its folder): deleting the game's folder deletes the packs in it. Unpacking a new version of the game over the old one leaves `packs\languages` (and your other packs and mods) alone.
@@ -433,7 +434,7 @@ shows (the previous section); files named by `pack.json` are not reported as unk
 
 ### The example pack
 
-[`docs/audio-pack-example`](audio-pack-example) (in a release: the Workshop's `Workshop/examples/example-audio-pack`)
+[`docs/audio-pack-example`](https://github.com/Arkana-Mechanika-Studios/walpurgis/tree/master/docs/audio-pack-example) (in a release: the Workshop's `Workshop/examples/example-audio-pack`)
 replaces the map's travel pieces (also heard while creating the party)
 with a soft generated drone and the battle's missed swing with a short generated chirp. It holds no music of the
 game: both files are test tones made with ffmpeg from a formula. Choose it in the launcher's "Audio pack" row (or

@@ -23,8 +23,8 @@ internal sealed record StoryPlace(string Key, string Id, JsonObject Json)
     public (int Column, int Row)? Square =>
         Json["at"] is JsonArray { Count: 2 } at && CardPhrases.Int(at[0]) is { } column && CardPhrases.Int(at[1]) is { } row ? (column, row) : null;
 
-    /// <summary>How near the party must be to read its name on the map (0: not named).</summary>
-    public int Notice => CardPhrases.Int(Json["notice"]) ?? ModPlaceEntry.UsualNotice;
+    /// <summary>How near the party must be to read its name on the map (0, as when nothing is written: not named).</summary>
+    public int Notice => CardPhrases.Int(Json["notice"]) ?? 0;
 
     /// <summary>The card shown on arrival, or null: the plain one.</summary>
     public int? Card => CardPhrases.Int(Json["card"]);

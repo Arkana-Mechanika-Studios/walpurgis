@@ -53,6 +53,9 @@ public sealed partial class CardScreen(GameUi ui, Func<CardContext> context, Par
     /// </summary>
     private bool _darkPicture;
 
+    /// <summary>Whether the picture shown is a mod's own (not its fallback, one of the game's): it fades to a dark of its own under white words.</summary>
+    private bool _modPicture;
+
     /// <summary>card-title (DS:E3D4): the card the last <see cref="Show"/> or <see cref="NameTheCard"/> named; <see cref="_messages"/> may still be another card's.</summary>
     private string _cardName = "";
 
@@ -160,6 +163,7 @@ public sealed partial class CardScreen(GameUi ui, Func<CardContext> context, Par
                 picture = ui.ModPictures.Find(picture)?.Fallback ?? "";
             }
         }
+        _modPicture = modPicture is not null;
         _darkPicture = modPicture is not null ? ui.ModPictures.Find(_pictureName)?.LightText == true : picture.StartsWith('x');
         _textColor = _darkPicture ? Palette.White : Palette.Black;
         if (modPicture is not null)
@@ -968,7 +972,23 @@ public sealed partial class CardScreen(GameUi ui, Func<CardContext> context, Par
     private void GreyThePicture(List<OptionArea> areas, bool animate = false)
     {
         FadePalette(animate);
-        var pixels = _canvas.Screen.Pixels;
+        var block = _lastBlock;
+        ShowOptionLines(_canvas, block is null ? [] : areas, block is null ? 0 : WindowX + block.X + 5, block is null ? 0 : block.Width - 10, _darkPicture);
+        if (block is null)
+        {
+            return;
+        }
+        _optionX = WindowX + block.X + 5;
+        _optionWidth = block.Width - 10;
+    }
+
+    /// <summary>
+    /// The pixels' half of the fade: the picture's colours 0x20..0x7F, by now all grey, become colour 7, and in the option lines'
+    /// <paramref name="areas"/> colour 7 becomes the text's. The Workshop's drawings of a card use it too.
+    /// </summary>
+    public static void ShowOptionLines(Canvas canvas, IReadOnlyList<OptionArea> areas, int x, int width, bool whiteWords)
+    {
+        var pixels = canvas.Screen.Pixels;
         for (var i = 0; i < pixels.Length; i++)
         {
             if (pixels[i] is >= 0x20 and < 0x80)
@@ -976,18 +996,10 @@ public sealed partial class CardScreen(GameUi ui, Func<CardContext> context, Par
                 pixels[i] = Palette.Grey;
             }
         }
-        var block = _lastBlock;
-        if (block is null)
-        {
-            return;
-        }
         foreach (var area in areas)
         {
-            _canvas.Recolor(WindowX + block.X + 5, area.Y, block.Width - 10, area.Height, Palette.Grey,
-                _darkPicture ? Palette.White : Palette.Black);
+            canvas.Recolor(x, area.Y, width, area.Height, Palette.Grey, whiteWords ? Palette.White : Palette.Black);
         }
-        _optionX = WindowX + block.X + 5;
-        _optionWidth = block.Width - 10;
     }
 
     private MessageBlock? _lastBlock;
@@ -1056,6 +1068,27 @@ public sealed partial class CardScreen(GameUi ui, Func<CardContext> context, Par
     private void FadePalette(bool animate)
     {
         var palette = _canvas.Screen.Palette;
+        var uploads = FadeUploads(palette, _darkPicture, _modPicture);
+        for (var k = animate ? 0 : uploads.Count - 2; k < uploads.Count; k++)
+        {
+            Upload(palette, uploads, k);
+            if (animate && k % 2 == 1)
+            {
+                ui.Present();
+                ui.Clock.Sleep(2 * 1000 / 70);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The palette uploads of a card's fade from the screen's <paramref name="palette"/> (see <see cref="PaletteRamp"/>; <see cref="Upload"/>
+    /// makes one): towards colour 0x1F under white words, else 0xFF. The Workshop's drawings of a card use it too.
+    /// </summary>
+    // DIVERGENCE: no original: a mod's own picture with white words ("lightText") fades towards ModPictures.DarkFade. Its entry 0x1F is the
+    //   white of the shared colours, on which white words cannot be read. Only this reckoning is given the dark colour: entry 0x1F
+    //   stays as it is on the screen, and the fade changes the entries it always does and no others. Without a mod's picture the fade is the original's.
+    public static List<byte[]> FadeUploads(uint[] palette, bool whiteWords, bool modPicture)
+    {
         // C: the screen keeps 8-bit colours widened from the 6-bit DAC values (v << 2 | v >> 4), so v = c >> 2 exactly.
         var dac = new byte[768];
         for (var i = 0; i < 256; i++)
@@ -1064,20 +1097,22 @@ public sealed partial class CardScreen(GameUi ui, Func<CardContext> context, Par
             dac[3 * i + 1] = (byte)(((palette[i] >> 8) & 0xFF) >> 2);
             dac[3 * i + 2] = (byte)((palette[i] & 0xFF) >> 2);
         }
-        var uploads = PaletteRamp(dac, Palette.Grey, 100, _darkPicture ? 0x1F : 0xFF, 70, 3, FadeMeasure);
-        for (var k = animate ? 0 : uploads.Count - 2; k < uploads.Count; k++)
+        if (whiteWords && modPicture)
         {
-            var first = k % 2 == 0 ? 0x20 : 0xA0;
-            var values = uploads[k];
-            for (var i = 0; i < 0x60; i++)
-            {
-                palette[first + i] = 0xFF000000u | Widen(values[3 * i]) << 16 | Widen(values[3 * i + 1]) << 8 | Widen(values[3 * i + 2]);
-            }
-            if (animate && k % 2 == 1)
-            {
-                ui.Present();
-                ui.Clock.Sleep(2 * 1000 / 70);
-            }
+            var dark = ModPictures.DarkFade;
+            (dac[3 * 0x1F], dac[3 * 0x1F + 1], dac[3 * 0x1F + 2]) = ((byte)(dark.R >> 2), (byte)(dark.G >> 2), (byte)(dark.B >> 2));
+        }
+        return PaletteRamp(dac, Palette.Grey, 100, whiteWords ? 0x1F : 0xFF, 70, 3, FadeMeasure);
+    }
+
+    /// <summary>Puts upload <paramref name="k"/> of a fade on the screen's palette: by turns the colours 0x20..0x7F and 0xA0..0xFF.</summary>
+    public static void Upload(uint[] palette, IReadOnlyList<byte[]> uploads, int k)
+    {
+        var first = k % 2 == 0 ? 0x20 : 0xA0;
+        var values = uploads[k];
+        for (var i = 0; i < 0x60; i++)
+        {
+            palette[first + i] = 0xFF000000u | Widen(values[3 * i]) << 16 | Widen(values[3 * i + 1]) << 8 | Widen(values[3 * i + 2]);
         }
 
         static uint Widen(byte v) => (uint)((v << 2) | (v >> 4));

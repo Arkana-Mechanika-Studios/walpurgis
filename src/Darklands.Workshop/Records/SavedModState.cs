@@ -102,7 +102,7 @@ internal sealed record SavedModState(string Save, string Comment, GameDate Date,
 
     /// <summary>
     /// An absolute hour (<see cref="ModStates.HourNumber"/>) said from the save's own hour <paramref name="now"/>: "at the save's
-    /// hour", "12 day(s) before the save", "28 day(s) after the save" (with the hours when not whole days).
+    /// hour", "12 days before the save", "28 days after the save" (with the hours when not whole days).
     /// </summary>
     /// <remarks>
     /// Said from the save, not as a date: the game's calendar lets a date stand on day 0 of a month as on the last day of the one
@@ -117,8 +117,8 @@ internal sealed record SavedModState(string Save, string Comment, GameDate Date,
             return "at the save's hour";
         }
         var words = span % GameDate.HoursPerDay == 0
-            ? $"{span / GameDate.HoursPerDay} day(s)"
-            : $"{span / GameDate.HoursPerDay} day(s) {span % GameDate.HoursPerDay} hour(s)";
+            ? Counted.Of(span / GameDate.HoursPerDay, "day")
+            : $"{Counted.Of(span / GameDate.HoursPerDay, "day")} {Counted.Of(span % GameDate.HoursPerDay, "hour")}";
         return words + (hour < now ? " before the save" : " after the save");
     }
 

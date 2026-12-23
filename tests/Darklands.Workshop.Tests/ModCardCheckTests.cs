@@ -161,9 +161,9 @@ public sealed class ModCardCheckTests
             // a fame loss follows the original's bug under the Original preset; a chance that never changes is kept in 1..99
             Assert.Contains(notes, n => n.Contains("page \"two words\": a fame loss uses the game's fame-cost rule: under the Original preset it follows the original's bug", StringComparison.Ordinal));
             Assert.Contains(notes, n => n.Contains("page \"t\": the test's chance is always 150, kept at 99", StringComparison.Ordinal));
-            Assert.Contains(notes, n => n.StartsWith("text/qps: 2 text(s) not translated", StringComparison.Ordinal)
+            Assert.Contains(notes, n => n.StartsWith("text/qps: 2 texts not translated", StringComparison.Ordinal)
                 && n.Contains("mod-test-mod-card-366-p-option-1", StringComparison.Ordinal));
-            Assert.Contains(notes, n => n.StartsWith("text/qps: 1 key(s) no page of the mod has", StringComparison.Ordinal)
+            Assert.Contains(notes, n => n.StartsWith("text/qps: 1 key no page of the mod has", StringComparison.Ordinal)
                 && n.Contains("mod-test-mod-card-366-gone", StringComparison.Ordinal));
             // the page whose id cannot be a key is left out of the template
             Assert.DoesNotContain("two words", ModCardCheck.KeyTemplate(mod), StringComparison.Ordinal);
@@ -210,7 +210,7 @@ public sealed class ModCardCheckTests
                 Assert.Contains(window.Status, l => l.Contains("page \"visit\": asks \"state.visits >= 1\"", StringComparison.Ordinal));
                 Assert.Contains(window.Status, l => l.Contains("page \"shrine\": sets state.visits to state.visits + 1", StringComparison.Ordinal));
                 Assert.Contains(window.Status, l => l.Contains("choice 2: the opposite: asks \"state.blessed\"", StringComparison.Ordinal));
-                Assert.Contains(window.Status, l => l.Contains("page \"blessed\": sets state.blessed to true at here (the place shown; on the road the nearest city) for 30 day(s)", StringComparison.Ordinal));
+                Assert.Contains(window.Status, l => l.Contains("page \"blessed\": sets state.blessed to true at here (the place shown; on the road the nearest city) for 30 days", StringComparison.Ordinal));
                 // the robbers' battle (1.3 V5): the band named from the player's files, where each result leads, and who comes back
                 //   (the robbers: the mod's own enemy type, 1.3 R5a, named by its id and the mod's name)
                 Assert.Contains(window.Status, l => l.Contains("card 367, page \"fight\": a battle on the road (field 0x2F): 3 to 5 x wayside-shrine:road-robbers (Road robber) at quality lore / 4 + 1; "
@@ -233,7 +233,7 @@ public sealed class ModCardCheckTests
                 Assert.DoesNotContain(item, template, StringComparison.Ordinal);
                 // the cards' and lines' 56 texts, the pilgrim's badge's and the pilgrim's staff's name and short name (1.3 R5, kinds), the road robbers' name (1.3 R5a) and St. Wayfarer's
                 //   name, short name and description (1.3 R5b), the pilgrim's draught's name and short name and its three formulae's (1.3 R5c)
-                Assert.Contains(window.Status, l => l.StartsWith("Copied 72 text key(s) in English", StringComparison.Ordinal));
+                Assert.Contains(window.Status, l => l.StartsWith("Copied 72 text keys in English", StringComparison.Ordinal));
                 Assert.Contains("mod-wayside-shrine-formula-pilgrims-draught-1-name = Pilgrim's draught", template, StringComparison.Ordinal);
                 Assert.Contains("mod-wayside-shrine-saint-travellers-patron-name = St. Wayfarer", template, StringComparison.Ordinal);
                 Assert.Contains("mod-wayside-shrine-enemy-road-robbers-name = Road robber", template, StringComparison.Ordinal);

@@ -266,7 +266,7 @@ internal sealed partial class RecordsProject
     {
         var rows = PreviewChangeBy(kind, records, field, percent);
         // one step of the undo history for the whole change (WSUI-6)
-        return InOneStep($"Change many: {field.Label} {Percent(percent)}% on {rows.Count} record(s)", () =>
+        return InOneStep($"Change many: {field.Label} {Percent(percent)}% on {Counted.Of(rows.Count, "record")}", () =>
         {
             var changed = 0;
             foreach (var row in rows)

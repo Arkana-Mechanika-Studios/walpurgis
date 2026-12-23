@@ -1,7 +1,7 @@
 # Story: a card's storyboard
 
 A card is built on a **storyboard**: a board with a box for every **page**. A page is one screen the player sees (some text
-and choices) or a step that decides by itself (a test, a chance, a battle). Lines join the boxes, so you see the whole
+and choices) or a step with no text of its own (a test, a chance, a battle, a dungeon). Lines join the boxes, so you see the whole
 event at a glance, and you build it by dragging, not by filling in lists.
 
 Open a card from the Story map (**Open ▸**) or from its tab at the top of **Story › Cards**.
@@ -15,7 +15,7 @@ Open a card from the Story map (**Open ▸**) or from its tab at the top of **St
 * **The board** with the page boxes. The first page is marked **▶ Start · from the city gate** (or from wherever the card
   is reached from).
 * **The picture tile**, **✎ Picture**, at the top left: a click opens the picture picker.
-* **The Add-page bar** at the bottom: **Add a page — drag onto the board:** and six chips.
+* **The Add-page bar** at the bottom: **Add a page — drag onto the board:** and seven chips.
 * **The zoom** (**−**, the percentage, **+**, **Fit**) and the **mini-map**, bottom right, as on the Story map.
 * **The drawer** at the right, which opens when you click a page. It is where a page is written.
 
@@ -34,7 +34,7 @@ Drag a chip from the Add-page bar onto the board. A click on a chip adds the pag
 | **Skill test** | a test, no text | Goes one way when the party passes a skill or attribute test, another way when not. |
 | **Chance** | a roll of the dice, no text | Goes one way by chance, else the other. |
 | **Battle** | a fight | A fight against groups of foes, then the page of its result: won, or beaten (fled and gave up lead to beaten unless you set them). |
-| **Dungeon** | a castle or a mine | The party goes through a castle or a mine of several floors, with your foes, treasure and an object to find, then the page of how it came out: won, left early, beaten. |
+| **Dungeon** | a castle or a mine | The party goes through a castle or a mine of several floors, with your foes, treasure and an object to find, then the page of how it came out: won, left early, beaten, gave up. See [below](#a-dungeon). |
 
 Pages without text show only a sentence on the board (*Goes on by chance 50 in 100, else the other way*). The details of
 every kind are in [MODS.md](../MODS.md#pages), and of battles and skill tests in
@@ -51,8 +51,8 @@ to another card, or to the end of the game. On the board each is a **handle ●*
 * A new page, and a new choice, lead **back where the party came from**. A small *⟲ back where the party came from*
   says so on the row, and the party leaves the card by the way it came in.
 * **Leads to**, in the drawer, is a button that says where a way leads in words (*the page "gift"*). It opens a list
-  called **Where should it lead?**: a new page, a page of this card, out of the card (back where it came from, or the end of the
-  game), another card of this mod, or any card of the game by its number (see
+  called **Where should it lead?**: a new page, a page of this card, out of the card (into the city, back where the party came from, or
+  one of the game's usual places, such as the travel map), another card of this mod, or any card of the game by its number (see
   [CARD-NUMBERS.md](../modding/CARD-NUMBERS.md)). Use it when dragging is awkward, for example across a big board.
 * **Into the city**: a card shown when the party arrives at a city usually ends by letting it in. Press **Leads to** and pick
   **into the city (the gate, by day or at night)**. The Workshop adds a small page, *gate*, that asks the hour and goes on to the
@@ -70,6 +70,7 @@ Click a page's box and its drawer opens at the right. From the top:
   nearest safe title]**, replaces it for you. Check lists any such title as a warning too.
 
 ![A page title with a space, the warning and the Make it safe button](images/05-safe-title.png)
+
 * **What the player reads**: the text. Leave the box to keep it. Below it the drawer says
   what it found: a letter the font cannot show, and an explanation for every `$`-word you
   used.
@@ -80,7 +81,7 @@ Click a page's box and its drawer opens at the right. From the top:
   lacks the detail is marked, and the line under the box says what to add: *the quest "A letter" has no giver yet*.
 * **When the page opens**: the page's own **effects**: things that happen when the player gets here. **Add an effect** is a
   menu in groups: **Money and time**, **Items**, **The members**, **Saints and formulas**, **Standing and fame**, **The mod's
-  state**, **Quests**, **After a battle**, **Sound**. Each effect becomes a sentence you complete (*The party gets 1
+  state**, **Quests**, **Later**, **A city or village changes**, **After a battle**, **Sound**. Each effect becomes a sentence you complete (*The party gets 1
   groschen*), and **✕** takes it out. An effect that gives an item adds the line **If the party has no room**: **+ Make a new
   page** makes the page a party with full packs is shown instead, joined by an arrow on the board.
 * **Where it leads**: for a page of text, where it goes next. For a page with choices, **+ Add a choice**.
@@ -130,15 +131,16 @@ Click its header to open it; click again to fold it.
 * **Leads to**, as above.
 * **Shown only if…**: a condition. The choice is shown only while it holds. Pick what to ask from **Add a condition ▾**:
   money, a number that compares, the city or village the party is at, a member carrying an item, a member knowing a saint or a formula, a yes-or-no value of the
-  mod, a quest, the time of day, or a formula of your own. Add more with **And…**.
+  mod, a [city state](06-quests-state-ways-in.md#city-states) that lasts, a quest, whether the party is where a quest leads or was given, the
+  night or a festival, or a formula of your own. Add more with **And…**.
 * **+ A test**: the choice asks for a skill or attribute test.
-* **Add an effect**: what happens when the player picks it.
+* **When chosen**, with **Add an effect**: what happens when the player picks it.
 * **↑ Up** and **↓ Down**, or the grip **⠿** dragged: change the order the choices are shown in.
 * **Remove this choice**: a page must keep at least one choice that is always shown.
 
 A page has up to 20 choices.
 
-![A choice with its condition and effect written as sentences](images/05-choice.png)
+![A choice with its condition and its effects written as sentences, beside its page on the board](images/05-choice.png)
 
 In a condition or an effect, every word you may change is a small list or box in the sentence. Hover one for what it does.
 **Check** warns about a "Give an item" with no item chosen, so a half-built effect is not forgotten.

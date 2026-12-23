@@ -102,7 +102,7 @@ internal sealed partial class RecordsView
         body.Children.Add(Row(name, Words("a copy of", 12.5), baseType, add));
         body.Children.Add(why);
         return Panel("New enemy types", body,
-            $"{project.AddedEnemies.Count} of the mod, {project.SheetsTaken.ToString(CultureInfo.InvariantCulture)} sheet(s) of {NewEnemies.MaxSheets.ToString(CultureInfo.InvariantCulture)}");
+            $"{project.AddedEnemies.Count} of the mod, {Counted.Of(project.SheetsTaken, "sheet")} of {NewEnemies.MaxSheets.ToString(CultureInfo.InvariantCulture)}");
     }
 
     // one new type: its name, id and base, the sheet its numbers go on, its numbers in boxes (empty: the base's), a way out, and its Try
@@ -111,7 +111,7 @@ internal sealed partial class RecordsView
         var project = Project!;
         var kind = RecordCatalogue.Kind("enemy")!;
         var variants = project.SheetsOf(enemy.Base);
-        var scope = _newEnemyScope.TryGetValue(enemy.Id, out var s) && (s is null || s <= variants) ? s : null;
+        var scope = NewEnemyScope(enemy, variants);
         var why = Words("", 11, WorkshopTheme.Bad);
 
         var name = new TextBox { Text = enemy.Name, Width = 200, Padding = new Thickness(6, 3) };
@@ -229,17 +229,6 @@ internal sealed partial class RecordsView
             line++;
         }
 
-        // Try: a band of it on the road, at a quality (its variant) and a size
-        var quality = new ComboBox
-        {
-            ItemsSource = Enumerable.Range(1, variants).Select(v => $"quality {v} (variant {v})").ToList(),
-            SelectedIndex = Math.Clamp((scope ?? variants) - 1, 0, variants - 1),
-            MinWidth = 170,
-        };
-        var count = new ComboBox { ItemsSource = Enumerable.Range(1, 8).Select(n => $"{n} of them").ToList(), SelectedIndex = 3, MinWidth = 110 };
-        var fight = WorkshopTheme.Outline(new TextBlock { Text = "Fight a band" });
-        fight.Click += (_, _) => TryNewEnemy(enemy.Id, quality.SelectedIndex + 1, count.SelectedIndex + 1);
-
         return new Border
         {
             BorderBrush = B(WorkshopTheme.Line2),
@@ -252,14 +241,37 @@ internal sealed partial class RecordsView
                 Children =
                 {
                     Row(name, Code(enemy.Id, 11), Words("a copy of", 12.5), baseType, remove),
-                    Words($"{variants.ToString(CultureInfo.InvariantCulture)} sheet(s) of its own.", 11.5, WorkshopTheme.Muted),
+                    Words($"{Counted.Of(variants, "sheet")} of its own.", 11.5, WorkshopTheme.Muted),
                     Row(Words("The numbers below go on", 12.5), pick),
                     fields,
                     why,
-                    Row(Words("Try: on the road against", 12, WorkshopTheme.Muted), count, quality, fight),
+                    NewEnemyTry(enemy),
                 },
             },
         };
+    }
+
+    // the one sheet the new type's page shows, or null for every sheet together
+    private int? NewEnemyScope(NewEnemy enemy, int variants) =>
+        _newEnemyScope.TryGetValue(enemy.Id, out var s) && s <= variants ? s : null;
+
+    // Try: a band of the new type on the road, at a quality (its variant) and a size; at the foot of its page and under the
+    // toolbar's Try in the game
+    private Control NewEnemyTry(NewEnemy enemy)
+    {
+        var variants = Project!.SheetsOf(enemy.Base);
+        // the sheet being edited is the one proposed; with every sheet edited together, the best quality
+        var scope = NewEnemyScope(enemy, variants);
+        var quality = new ComboBox
+        {
+            ItemsSource = Enumerable.Range(1, variants).Select(v => $"quality {v} (variant {v})").ToList(),
+            SelectedIndex = Math.Clamp((scope ?? variants) - 1, 0, variants - 1),
+            MinWidth = 170,
+        };
+        var count = new ComboBox { ItemsSource = Enumerable.Range(1, 8).Select(n => $"{n} of them").ToList(), SelectedIndex = 3, MinWidth = 110 };
+        var fight = WorkshopTheme.Outline(new TextBlock { Text = "Fight a band" });
+        fight.Click += (_, _) => TryNewEnemy(enemy.Id, quality.SelectedIndex + 1, count.SelectedIndex + 1);
+        return Row(Words("Try: on the road against", 12, WorkshopTheme.Muted), count, quality, fight);
     }
 
     // the game's types a new type may copy, by number, with the sheets a copy takes

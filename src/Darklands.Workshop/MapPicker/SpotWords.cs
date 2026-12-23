@@ -37,12 +37,14 @@ internal static class SpotWords
         _ => "open country",
     };
 
-    /// <summary>The square in words: its ground, and how far and which way from the nearest city it lies.</summary>
-    public static string Of(MapSquares squares, GameData game, int column, int row)
+    /// <summary>
+    /// The square in words: its ground, and how far and which way from the nearest city it lies. A place's own square is said by its name;
+    /// where <paramref name="standing"/> stands (the place a form edits), by that name, whatever else shares the square.
+    /// </summary>
+    public static string Of(MapSquares squares, GameData game, int column, int row, string? standing = null)
     {
         var ground = Ground(squares.Map.TerrainAt(column, row));
-        // a place's own square is said by its name
-        ground = game.World.CreateLocations().FirstOrDefault(p => (p.X, p.Y) == (column, row))?.Name ?? char.ToUpperInvariant(ground[0]) + ground[1..];
+        ground = standing ?? game.World.CreateLocations().FirstOrDefault(p => (p.X, p.Y) == (column, row))?.Name ?? char.ToUpperInvariant(ground[0]) + ground[1..];
         var look = SpotLook.Of(squares.Map, game.World.CreateLocations(), column, row);
         if (look.City < 0)
         {

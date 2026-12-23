@@ -43,10 +43,12 @@ public sealed class NewPlaceFormTests
         Do(PlaceEdits.Remove(story, third, []));
         Do(PlaceEdits.Set(story, key, "name", "New Mill"));
         Do(PlaceEdits.Set(story, key, "icon", 9));
-        Do(PlaceEdits.Set(story, key, "notice", 0));
+        Assert.Equal(0, PlaceEdits.Of(story, "m")[0].Notice);
+        Do(PlaceEdits.Set(story, key, "notice", 5));
+        Assert.Equal(5, PlaceEdits.Of(story, "m")[0].Notice);
         Do(PlaceEdits.Set(story, key, "card", 366));
         Do(PlaceEdits.Set(story, key, "if", JsonNode.Parse("""{"state":"found"}""")));
-        Assert.Equal("""{"old-mill":{"name":"New Mill","kind":"village","at":[152,410],"icon":9,"notice":0,"card":366,"if":{"state":"found"}}}""", Written());
+        Assert.Equal("""{"old-mill":{"name":"New Mill","kind":"village","at":[152,410],"icon":9,"notice":5,"card":366,"if":{"state":"found"}}}""", Written());
         // another kind brings its own picture
         Do(PlaceEdits.Set(story, key, "kind", "castle"));
         Assert.Equal(NewPlaceKind.Of("castle")!.Icon, PlaceEdits.Of(story, "m")[0].Icon);
@@ -123,6 +125,16 @@ public sealed class NewPlaceFormTests
             Assert.All(changed, i => Assert.True(Math.Abs(i % PlacePreview.Width - PlacePreview.Width / 2) <= 24 && Math.Abs(i / PlacePreview.Width - PlacePreview.Height / 2) <= 12));
             Assert.NotEqual(With(1), With(22));
             Assert.NotEqual(With(1), With(1, 1));
+            // the name, below the picture, when the party beside it is near enough to read it
+            uint[] Named(int notice) => preview.Draw(squares.Map.Data, [.. game.World.CreateLocations(), new Darklands.Core.World.Location
+            {
+                Index = 414, Name = "Old Mill", X = column, Y = row, Icon = 1, ArrivalCard = 366, NoticeRange = notice, ModPlace = new NewPlace("m:mill", "castle", "Old Mill", 1, column, row, notice, 366),
+            }], column, row).Pixels;
+            var (silent, named) = (Named(0), Named(3));
+            Assert.Equal(With(1), silent);
+            var letters = Enumerable.Range(0, silent.Length).Where(i => named[i] != silent[i]).ToList();
+            Assert.NotEmpty(letters);
+            Assert.All(letters, i => Assert.True(i / PlacePreview.Width > PlacePreview.Height / 2));
             // at the map's corners it is still a whole piece
             Assert.Equal(bare.Length, preview.Draw(squares.Map.Data, [], 0, 0).Pixels.Length);
             Assert.Equal(bare.Length, preview.Draw(squares.Map.Data, [], squares.Width - 1, squares.Height - 1).Pixels.Length);
@@ -336,6 +348,34 @@ public sealed class NewPlaceFormTests
                     Assert.All(PlaceIcons.Offered, o => Assert.IsType<Image>(Chip(o.Icon).Content));
                     // beside it, the place on the real map in summer and in winter
                     Assert.Equal(2, window.GetVisualDescendants().OfType<Border>().Count(b => b.Tag as string == "map-preview"));
+
+                    // its name is off until it is ticked; ticked, it proposes three squares and both pictures show it; unticked, nothing stays written
+                    CheckBox NameTick() => window.GetVisualDescendants().OfType<CheckBox>().Single(c => (c.Content as TextBlock)?.Text == "shows on the travel map when the party is within");
+                    byte[][] Previews() => [.. window.GetVisualDescendants().OfType<Border>().Where(b => b.Tag as string == "map-preview").Select(b =>
+                    {
+                        using var png = new MemoryStream();
+                        ((Avalonia.Media.Imaging.Bitmap)((Image)b.Child!).Source!).Save(png);
+                        return png.ToArray();
+                    })];
+                    void TickName()
+                    {
+                        NameTick().RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                        GuideShots.Settle();
+                    }
+                    var nameless = Previews();
+                    Assert.False(NameTick().IsChecked);
+                    Assert.False(Place().Json.ContainsKey("notice"));
+                    TickName();
+                    Assert.True(NameTick().IsChecked);
+                    Assert.Equal(3, (int?)Place().Json["notice"]);
+                    Assert.All(Previews().Zip(nameless), p => Assert.NotEqual(p.Second, p.First));
+                    GuideShots.Reveal(window, "shows on the travel map when the party is within", top: false);
+                    shots.Save(window, "new-place-form-named");
+                    TickName();
+                    Assert.False(NameTick().IsChecked);
+                    Assert.False(Place().Json.ContainsKey("notice"));
+                    Assert.Equal(nameless, Previews());
+
                     Click(Chip(9));
                     Assert.Equal(9, (int?)Place().Json["icon"]);
                     Click(Chip(PlaceIcons.LooksLike(Place().Kind.Icon)));

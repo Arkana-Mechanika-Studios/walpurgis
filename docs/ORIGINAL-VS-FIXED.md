@@ -7,7 +7,7 @@ a few things in its files that it never lets you reach. Since 1.2 you choose, fo
 |---|---|---|
 | **Original** | The 1992 rules, bugs included. The program only mends what would damage your saved games or crash it, and plain drawing glitches. | You want the game as you remember it, or you compare it with the 1992 program. |
 | **Fixed** (the default) | Original, with the bugs that change the game's decisions fixed: potions and saints that do what their descriptions say, chances that count what they should, quests and cards that pay what they promise. | You are playing the game anew and want what its own texts, the manual and the clue book promise. |
-| **Restored** | Fixed, with four things the 1992 game holds in its files but never lets you reach, all switched on together: a physician's second door, weapons training with the guard, the clothmakers' guild by day, the prison rescue. | You want the game as its designers seem to have meant it. [How to find each item, with pictures: RESTORED.md](RESTORED.md) |
+| **Restored** | Fixed, with five things the 1992 game promises or holds in its files but never gives you, all switched on together: a physician's second door, weapons training with the guard, the clothmakers' guild by day, the prison rescue, and a prayer on a saint's own day that gives back half of the Divine Favor offered. | You want the game as its designers seem to have meant it. [How to find each item, with pictures: RESTORED.md](RESTORED.md) |
 
 Fixed is never a new game. It is the same cities, cards, battles and saints; where the original program did something its own
 texts say it should not, Fixed does what the texts say. Every fix has an entry in [FIXED.md](FIXED.md): what was wrong, what

@@ -62,7 +62,7 @@ internal static class ModCardCheck
             CardAction.PracticeSkill practice => $"practises {Skill(practice.Skill)} ({practice.Who}, {(practice.Success ? "a success" : "a failure")})",
             CardAction.Injure injure => $"wounds {injure.Who} (at least {injure.Strength} Strength and {injure.Endurance} Endurance, times {injure.Times})",
             CardAction.Heal heal => $"heals {heal.Percent}% of the {Attribute(heal.Attribute)} lost ({heal.Who})",
-            CardAction.Days days => $"{days.Count} day(s) pass",
+            CardAction.Days days => Counted.Of(days.Count, "day passes", "days pass"),
             CardAction.Until until => $"waits until {until.Hour}:00",
             CardAction.Reputation standing => $"standing {Signed(standing.Low)} to {Signed(standing.High)} at {Place(standing.At)} (with chance 100 - |standing|)",
             CardAction.Fame { Size: > 0 } fame => $"fame: a prize of size {fame.Size}",
@@ -91,7 +91,7 @@ internal static class ModCardCheck
         }.OfType<string>());
         static string Between((int From, int To) range) => range.From == range.To ? $"{range.From}" : $"{range.From} to {range.To}";
         string StateAt(StateValue value, CardPlace? at) => value.PerPlace ? $" at {Place(at ?? CardPlace.Here)}" : "";
-        static string Span(int hours) => hours % 24 == 0 ? $"{hours / 24} day(s)" : $"{hours} hour(s)";
+        static string Span(int hours) => hours % 24 == 0 ? Counted.Of(hours / 24, "day") : Counted.Of(hours, "hour");
         static string For(int? hours) => hours is { } h ? $" for {Span(h)}" : "";
         // the declared state first, then each page's and option's tests and actions
         var lines = OwnValues(mod).Select(v => $"state: {v}").Concat(mod.Quests.Select(q => $"quest: {q}")).ToList();
@@ -274,11 +274,11 @@ internal static class ModCardCheck
                 var unused = have.Where(k => !wanted.Contains(k)).Order(StringComparer.Ordinal).ToList();
                 if (missing.Count > 0)
                 {
-                    notes.Add(new RecordFinding($"text/{tag}", "", $"{missing.Count} text(s) not translated (the mod's own words show): {string.Join(", ", missing)}"));
+                    notes.Add(new RecordFinding($"text/{tag}", "", $"{Counted.Of(missing.Count, "text")} not translated (the mod's own words show): {string.Join(", ", missing)}"));
                 }
                 if (unused.Count > 0)
                 {
-                    notes.Add(new RecordFinding($"text/{tag}", "", $"{unused.Count} key(s) no page of the mod has (renamed or removed pages?): {string.Join(", ", unused)}"));
+                    notes.Add(new RecordFinding($"text/{tag}", "", $"{Counted.Of(unused.Count, "key")} no page of the mod has (renamed or removed pages?): {string.Join(", ", unused)}"));
                 }
             }
         }

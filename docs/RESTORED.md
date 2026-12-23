@@ -4,8 +4,8 @@
 designers meant it, with as little new writing as possible. Some items were in the game in an earlier 1992 release. Original and
 Fixed do not change.
 
-**Restored is work in progress.** In 1.2 it holds four things. The restoration register lists 94 items in all: 4 built (these
-four), 14 candidates, 60 that need research, 4 that wait for something, 9 rejected for now and 3 fixed elsewhere. More will come
+**Restored is work in progress.** Since 1.3 it holds five things. The restoration register lists 96 items in all: 5 built (these
+five), 14 candidates, 61 that need research, 4 that wait for something, 9 rejected for now and 3 fixed elsewhere. More will come
 in later versions, one at a time, each only after its sources are read and the original is checked. Nothing here is promised for a
 date. What is planned: [the roadmap](ROADMAP.md) and [the register](faithfulness/RESTORATION.md), which also keeps the rejected
 items and why.

@@ -31,6 +31,13 @@ public sealed class ModPictures
     /// </summary>
     public const string SharedColorsPicture = "aproch1";
 
+    /// <summary>
+    /// The colour a mod's picture with white words fades towards when the option lines come. The game's own dark pictures hold theirs in
+    /// entry 0x1F, where a mod's picture has the white of <see cref="SharedColorsPicture"/>. This is the middle one (channel by channel) of
+    /// the colours the game's 259 dark pictures have there.
+    /// </summary>
+    public static Rgb24 DarkFade { get; } = new(32, 24, 24);
+
     private readonly IReadOnlyDictionary<string, ModPicture> _pictures;
     private readonly Action<string>? _log;
     private readonly Func<Palette256?>? _sharedColors;

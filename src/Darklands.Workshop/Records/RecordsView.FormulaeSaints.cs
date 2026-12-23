@@ -117,7 +117,7 @@ internal sealed partial class RecordsView
     // try the formula: the bench with the formula known and its ingredients in the first member's pack
     private Control FormulaTryPanel(int formula)
     {
-        var batches = new ComboBox { ItemsSource = Enumerable.Range(1, 4).Select(n => $"ingredients for {n} batch(es)").ToList(), SelectedIndex = 1, MinWidth = 200 };
+        var batches = new ComboBox { ItemsSource = Enumerable.Range(1, 4).Select(n => $"ingredients for {Counted.Of(n, "batch", "batches")}").ToList(), SelectedIndex = 1, MinWidth = 200 };
         var brew = WorkshopTheme.Outline(new TextBlock { Text = "Open the alchemy bench" });
         brew.Click += (_, _) => TryAlchemy(formula, batches.SelectedIndex + 1);
         var body = new StackPanel

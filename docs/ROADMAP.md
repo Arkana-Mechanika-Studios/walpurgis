@@ -75,7 +75,8 @@ They ship as each is ready, the rules of every preset checked against the origin
 - fixes for the problems players report; restorations that need only wiring may come here too, one by one.
 
 ### 1.3: mods
-The mod system and its tools, built so that the mod format is fixed only once:
+The mod system and its tools, built so that the mod format is fixed only once (release candidates are out; the format is in
+beta until the specification's review ends):
 
 - the mod specification, after a community review of the draft (`docs/modding/SPEC-DRAFT.md`);
 - the parts of the engine mods need: game data as data, cards described as data, the world's structure, and a registry
@@ -83,8 +84,12 @@ The mod system and its tools, built so that the mod format is fixed only once:
 - one mod format and its loader: today's picture, sound, language and font packs become mods, with a checker that
   explains every problem, packing, and one Mods row in the launcher; the **Custom** preset for a game whose switches
   differ from its preset;
-- **Workshop editors** for each kind of mod, each with a sample mod, showing its change in the running game;
-- a **developer mode** in the game (an inspector that names what is under the cursor, live reload).
+- **whole storylines in mods**: quests with a giver, a destination, a reward and a deadline, events at a spot on the map or on
+  a date, cities that change for a time, new places on the map, castles and mines of the mod's own;
+- **Workshop editors** for each kind of mod, showing its change in the running game, with six example mods and a guide for modders;
+- a **developer mode** in the game (an inspector that names what is under the cursor, live reload);
+- the **quest screen** (Alt-J), the party's journal, and **volumes** for the music and the sound effects;
+- **20 more fixes** in the Fixed rules, most of them in battles, and a fifth restoration, the prayer on a saint's own day.
 
 ### Later
 What modders find missing; more of Restored as each item is researched; more platforms as they become ready
@@ -92,8 +97,9 @@ What modders find missing; more of Restored as each item is researched; more pla
 
 ## What you can do now
 
-- **Play 1.2 and report** anything that seems wrong or differs from the original (Ctrl+F12 in the game packs a report,
-  with a recording of what you did).
+- **Play the newest release, or the 1.3 release candidate, and report** anything that seems wrong or differs from the
+  original (Ctrl+F12 in the game packs a report, with a recording of what you did).
+- **Make a mod** with the Workshop, or play one of its examples, and tell us how it went: `docs/workshop/README.md`.
 - **Choose your rules** and tell us about the fixes and restorations: `docs/FIXED.md`, `docs/RESTORED.md`.
 - **Read the mod specification draft** and tell us what you think.
 - **Research**: what the designers meant, what the manual and the hint book say that the game does not do, the history

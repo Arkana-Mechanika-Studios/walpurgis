@@ -305,6 +305,7 @@ internal sealed class WorkshopWindow : Window
             ChooseGame = () => _ = ChooseGame(),
             Link = address => _ = Launcher.LaunchUriAsync(new Uri(address)),
             OpenCards = OpenCards,
+            DeveloperMode = _settings.DeveloperMode,
             OpenRecords = OpenRecords,
             Mods = mods,
             Examples = Shell.ModCatalog.Examples(WorkshopApp.ExamplesFolder),
@@ -380,7 +381,7 @@ internal sealed class WorkshopWindow : Window
         menu.Items.Add(Item("Game folder…", "gamepad", () => _ = ChooseGame()));
         menu.Items.Add(Item("New mod…", "plus", () => ShowShell(shell => _ = shell.AskNewMod()), _game is not null));
         menu.Items.Add(Item("Open a mod…", "folder", () => ShowShell(shell => _ = shell.AskOpenMod()), _game is not null));
-        menu.Items.Add(Item("The game's cards as a map", "cards", OpenCards, _game is not null));
+        menu.Items.Add(Item(Shell.Tips.GameCardsWords(_settings.DeveloperMode), "cards", OpenCards, _game is not null));
         menu.Items.Add(Item("The game's records (read only)", "sword", OpenRecords, _game is not null));
         menu.Items.Add(new Separator());
         menu.Items.Add(Item("Translator's guide", "book", () => _ = Launcher.LaunchUriAsync(new Uri(ProjectLinks.TranslatorGuide))));
@@ -457,7 +458,7 @@ internal sealed class WorkshopWindow : Window
     /// <summary>The mod shell is the window's page (tests).</summary>
     internal bool ShellShown => _shell is not null && _centre.Content == _shell;
 
-    // the game's cards as a map (the card database: its graph, cards and world state), a part of the shell
+    // the game's cards (the card database: a list to search; in developer mode its graph, cards and world state too), a part of the shell
     private void OpenCards() => ShowShell(shell => shell.Show(Shell.ShellPart.CardsKey));
 
     /// <summary>The Cards page (tests).</summary>

@@ -7,7 +7,7 @@ full reference, with every detail, is [LOCALISATION.md](LOCALISATION.md).
 
 * **Darklands itself**, the English version (GOG or Steam). Your translation is built on your own copy of the game: the
   Workshop reads the English from it, and nothing of the game comes with the Workshop.
-* **Walpurgis, the game's program, 1.2 or later** (the `Walpurgis` download; before 1.3 it was called the Darklands
+* **Walpurgis, the game's program, 1.3.0 or later** (the `Walpurgis` download; before 1.3 it was called the Darklands
   Restoration Project, `DarklandsRP`): it plays your translation.
 * **The Walpurgis Workshop** (its own download): the editor.
 
@@ -17,7 +17,7 @@ Unzip the Workshop's download into the `Walpurgis` folder. It makes a `Workshop`
 `WalpurgisWorkshop`. Start it. The first time, it looks for your game as the launcher does; if it cannot find it, click
 **Choose the game folder…** and pick the folder that holds `DARKLAND.EXE`.
 
-If the game beside the Workshop is older than 1.2, the start page says so: download the newer game from the releases
+If the game beside the Workshop is older than 1.3.0, the start page says so: download the newer game from the releases
 page and unzip it over the old one (your saved games and settings stay). Until then you can edit and check your pack;
 only playing it waits.
 
@@ -171,7 +171,8 @@ nearest point. The preview always shows every text.
 
 The **Cards** page shows how the game's cards fit together: which texts a card can show and when, where its options
 lead, and the world's state it reads and changes (a city at war, the hour, a quest). It helps when you want to know where
-a text appears before you translate it. Open it from the **…** menu (**Cards…**), or start the Workshop with `--cards`.
+a text appears before you translate it. Open it from the start page or the **…** menu (**The game's cards, a list to search**; with
+**Developer mode** on, **The game's cards, a list and a map**), or start the Workshop with `--cards`.
 It only reads: nothing you do there changes your pack or your game.
 
 ![The Cards page's graph of all the cards](translating/7-cards.png)

@@ -20,7 +20,7 @@ namespace Darklands.Workshop.RecordsPage;
 /// <summary>
 /// New in this mod › Places (docs/MODS.md "New places"): the villages, castles, caves and towns of cards the mod adds to the travel map. A
 /// place's form says, in the order a beginner asks: its name, where it stands (a click on the map), what it is and its picture there,
-/// what the party finds when it arrives, whether its name shows from afar, and when it is there at all; then a Try beside it. Written
+/// what the party finds when it arrives, whether its name shows on the map (not unless ticked), and when it is there at all; then a Try beside it. Written
 /// into mod.json's <c>places</c>, each change one step of the history (<see cref="PlaceEdits"/>).
 /// </summary>
 // Not in the original: the Workshop's Records page.
@@ -192,6 +192,8 @@ internal sealed partial class RecordsView
         var picker = new WorldMapPicker(game, new MapPick
         {
             Picked = place.Square,
+            // (two places of the mod may share the square: a mill, then its ruin)
+            Standing = place.Name,
             Check = Check,
             // after the click is done with: the form, and the map with it, is drawn anew
             OnPicked = (column, row) => Avalonia.Threading.Dispatcher.UIThread.Post(() => SetNewPlace(place.Key, "at", new JsonArray(column, row))),
@@ -363,13 +365,14 @@ internal sealed partial class RecordsView
 
     // ---- its name on the map, and when it is there ----
 
+    // not shown unless the modder ticks it, which writes the usual distance; unticked, nothing stays written
     private Grid NoticeRow(StoryPlace place)
     {
         var number = FormNumber(place.Notice == 0 ? ModPlaceEntry.UsualNotice : place.Notice, (1, ModPlaceEntry.MaxNotice), n => SetNewPlace(place.Key, "notice", JsonValue.Create(n)));
         number.IsEnabled = place.Notice > 0;
         return FormRow("Its name",
-            FormLine(Tick("shows on the travel map when the party is within", place.Notice > 0, on => SetNewPlace(place.Key, "notice", on ? null : JsonValue.Create(0)),
-                "The name is written at the top of the travel map. Without it the player sees only the picture."), number, FormWords("squares of the place")));
+            FormLine(Tick("shows on the travel map when the party is within", place.Notice > 0, on => SetNewPlace(place.Key, "notice", on ? JsonValue.Create(ModPlaceEntry.UsualNotice) : null),
+                "Unticked, the player sees only the place's picture on the travel map, as with the game's own places. Ticked, its name is written below the picture when the party is near; the pictures of the map above show it."), number, FormWords("squares of the place")));
     }
 
     private Grid ConditionRow(StoryPlace place)

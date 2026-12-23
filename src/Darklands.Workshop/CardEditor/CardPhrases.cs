@@ -1430,6 +1430,11 @@ internal static class CardPhrases
             .Select(c => Str(c["at"])!).Select(at => int.TryParse(at[(at.IndexOf(':', StringComparison.Ordinal) + 1)..], NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? (int?)n : null)
             .FirstOrDefault(n => n is not null);
 
+    /// <summary>The quests whose destination a condition asks the party to be at (<c>quest.letter.atDestination</c>), by their ids.</summary>
+    public static IReadOnlyList<string> DestinationsAsked(JsonNode? condition) =>
+        condition is null ? [] : [.. Clauses(condition).Where(c => Str(c["kind"]) == "questPlace" && !Bool(c["negate"]) && (Str(c["where"]) ?? "atDestination") == "atDestination")
+            .Select(c => Str(c["quest"])).OfType<string>()];
+
     /// <summary>The mod's new place a condition asks the party to be at (<c>at(old-mill:mill)</c>), by its id, or null: a Try starts beside it.</summary>
     public static string? OwnPlaceAsked(JsonNode? condition) =>
         condition is null ? null : Clauses(condition).Where(c => Str(c["kind"]) == "place" && !Bool(c["negate"])).Select(c => Str(c["at"])!)

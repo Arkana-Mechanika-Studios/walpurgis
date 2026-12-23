@@ -188,12 +188,14 @@ public sealed class QuestFormTests
     private static T Named<T>(Window window, string words) where T : ContentControl =>
         window.GetVisualDescendants().OfType<T>().First(c => c.IsEffectivelyVisible && c.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == words));
 
-    // a click where the eye sees the control, as the mouse makes it
+    // a click where the eye sees the control, as the mouse makes it: it comes there first, and a tip lying over the control then closes
+    //   (on a loaded machine one is open by the next click: the buttons' tips open after 0.4 s)
     private static void Click(Window window, Control control)
     {
         control.BringIntoView();
         Settle(window);
         var at = control.TranslatePoint(new Point(Math.Min(12, control.Bounds.Width / 2), control.Bounds.Height / 2), window)!.Value;
+        window.MouseMove(at);
         window.MouseDown(at, MouseButton.Left);
         window.MouseUp(at, MouseButton.Left);
         Settle(window);
@@ -302,6 +304,100 @@ public sealed class QuestFormTests
     /// Every box of words offers every quest's words: a page's text, a choice, a line on a menu, a quest's title. A word whose quest
     /// lacks the detail is not called unknown: the editor says what is missing.
     /// </summary>
+    /// <summary>
+    /// The unlucky order, made on purpose: the tip of "Quest words" is open over the words it unfolded as the mouse comes to click one. (It
+    /// opened by itself on a loaded machine, and took the click.) The tip closes, and the word goes in.
+    /// </summary>
+    [Fact]
+    public async Task AnOpenTipOverAWordButtonGivesWayAndTheWordGoesIn() => await WithTheTold((shell, window) =>
+    {
+        var opener = Named<Button>(window, CardEditorView.QuestWordsButton);
+        Click(window, opener);
+        ToolTip.SetIsOpen(opener, true);
+        Settle(window);
+        window.CaptureRenderedFrame()?.Dispose();
+        var chip = window.GetVisualDescendants().OfType<Button>().Last(b => b.IsEffectivelyVisible && b.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "reward"));
+        var at = chip.TranslatePoint(new Point(12, chip.Bounds.Height / 2), window)!.Value;
+        Assert.NotNull((window.InputHitTest(at) as Visual)?.FindAncestorOfType<ToolTip>(includeSelf: true));   // the tip does lie over it
+        Click(window, chip);
+        Assert.False(ToolTip.GetIsOpen(opener));
+        Assert.Equal("Ask for$deliveryReward", shell.Project!.ModCardOf(366)!.Page("told")!.Options[0].Text);
+    });
+
+    /// <summary>
+    /// A text typed is kept as its box is left, and the page drawn again between the press and the release of the button pressed: the text is
+    /// kept and the click still counts, on a card's tab, the sidebar, a phrase's menu and the quest's form.
+    /// </summary>
+    [Fact]
+    public async Task AButtonPressedWithATextNotKeptYetKeepsTheTextAndGetsItsClick() => await WithTheTold((shell, window) =>
+    {
+        void Type(string old, string words)
+        {
+            var box = window.GetVisualDescendants().OfType<TextBox>().First(b => b.IsEffectivelyVisible && b.Text == old);
+            Click(window, box);
+            box.CaretIndex = box.Text!.Length;
+            window.KeyTextInput(words);
+        }
+        string Line() => shell.Project!.ModCardOf(366)!.Page("told")!.Options[0].Text;
+
+        // the story map's tab, drawn again with the board
+        Type("Ask for", " it");
+        Click(window, Named<Button>(window, "Story map"));
+        Assert.Equal("Ask for it", Line());
+        Assert.NotEqual("told", shell.CardEditor!.PageShown);
+
+        // the sidebar, drawn again as the mod changes
+        shell.CardEditor!.OpenChoice("told", 0);
+        Settle(window);
+        Type("Ask for it", " all");
+        Click(window, Named<Button>(window, "Quests and state"));
+        Assert.Equal("Ask for it all", Line());
+        Assert.Equal(ShellPart.StateKey, shell.Current);
+
+        // a quest's form: the title typed, then a round button of the form
+        Click(window, Named<Button>(window, "Quest: A letter"));
+        Type("A letter", " home");
+        Click(window, Named<RadioButton>(window, "a name from the game's lists"));
+        Assert.Equal("A letter home", CardPhrases.Str(QuestEdits.Quest(shell.Project!.Story, "letter")!["title"]));
+        Assert.NotNull(QuestEdits.Quest(shell.Project!.Story, "letter")!["giver"]);
+    });
+
+    // the shell on a mod of one card with one choice, and two quests, one of them bare; the choice open
+    private static async Task WithTheTold(Action<ModShell, Window> run)
+    {
+        if (GameFolder.Files is not { } files)
+        {
+            return;
+        }
+        var root = Directory.CreateTempSubdirectory("dl-quest-clicks").FullName;
+        try
+        {
+            var folder = Mod(root, """
+                { "id": "told", "text": "$letterGiver waits.", "options": [ { "text": "Ask for", "next": "previous" } ] }
+                """, """, "letter": { "title": "A letter", "journal": { "start": "Carry the letter." } } """);
+            await WorkshopWindowTests.Session.Value.Dispatch(() =>
+            {
+                var shell = GuideShots.Shell(files.Root, out var window, 1500, 2200);
+                try
+                {
+                    shell.OpenMod(folder);
+                    shell.Show(ShellPart.CardsKey);
+                    shell.CardEditor!.OpenChoice("told", 0);
+                    Settle(window);
+                    run(shell, window);
+                }
+                finally
+                {
+                    window.Close();
+                }
+            }, CancellationToken.None);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
     [Fact]
     public async Task EveryBoxOfWordsOffersEveryQuestsWordsAndSaysWhatAQuestLacks()
     {

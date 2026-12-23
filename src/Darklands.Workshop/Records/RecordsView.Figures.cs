@@ -30,7 +30,7 @@ internal sealed partial class RecordsView
         foreach (var (file, game) in RecordsProject.FigureAnimations(_data.Original, sheets))
         {
             var grid = FigureGrid.Of(game);
-            var size = string.Create(CultureInfo.InvariantCulture, $"{game.FrameCount} frame(s), {grid.Width}x{grid.Height} pixels");
+            var size = string.Create(CultureInfo.InvariantCulture, $"{Counted.Of(game.FrameCount, "frame")}, {grid.Width}x{grid.Height} pixels");
             body.Children.Add(Words($"{file}.png: {size}: {FigureState(Project?.FiguresFolder(name), file, grid)}", 12, WorkshopTheme.Text));
         }
         if (Project is not null)
@@ -42,7 +42,7 @@ internal sealed partial class RecordsView
                 var written = Project.WriteFigureTemplates(name, sheets);
                 told.Text = written.Count == 0
                     ? "Every animation has its PNG already (none was overwritten)."
-                    : $"Written: {written.Count} PNG(s) in {Project.FiguresFolder(name)}. They are the game's own frames, a starting point on "
+                    : $"Written: {Counted.Of(written.Count, "PNG")} in {Project.FiguresFolder(name)}. They are the game's own frames, a starting point on "
                         + "this computer only: draw over them before the mod is shared (the check names a PNG that is still the game's).";
                 ShowSelected();
             };

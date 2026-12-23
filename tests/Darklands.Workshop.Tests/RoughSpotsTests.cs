@@ -349,7 +349,7 @@ public sealed class RoughSpotsTests
                 var dialog = new Darklands.Workshop.Shell.ChangeManyDialog(window);
                 dialog.Choose("attributeStrength", 20);
                 var words = Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(dialog).OfType<TextBlock>().Where(t => t.IsVisible).Select(t => t.Text ?? "").ToList();
-                Assert.Contains(words, w => w.StartsWith($"Also changed: {also.Count} enemy type(s) not in the list", StringComparison.Ordinal));
+                Assert.Contains(words, w => w.StartsWith($"Also changed: {also.Count} enemy types not in the list", StringComparison.Ordinal));
                 dialog.Close();
                 window.ChangeMany("attributeStrength", 20);
                 Assert.Contains(window.Status, l => l.StartsWith("Also changed:", StringComparison.Ordinal));

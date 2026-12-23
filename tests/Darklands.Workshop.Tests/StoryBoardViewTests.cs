@@ -377,6 +377,57 @@ public sealed class StoryBoardViewTests
         Assert.False(CardEdits.SetPicture(set.Card!, System.Text.Json.Nodes.JsonValue.Create(4)).Card!.ContainsKey("pictureFallback"));
     }
 
+    /// <summary>The gold frame of the small map stays in the small map's box, however far out the board is zoomed or moved.</summary>
+    [Fact]
+    public async Task TheGoldFrameOfTheSmallMapStaysInsideItsBox()
+    {
+        if (GameFolder.Files is not { } files)
+        {
+            return;
+        }
+        await InTempFolder("dl-mini-map", async root =>
+        {
+            var folder = ModCardCheckTests.CopyExampleMod(Path.Combine(root, "mods", "wayside-shrine"));
+            await WorkshopWindowTests.Session.Value.Dispatch(() =>
+            {
+                var shell = Shell(files.Root, out var window);
+                try
+                {
+                    shell.OpenMod(folder);
+                    shell.Show(ShellPart.CardsKey);
+                    var editor = Assert.IsType<CardEditorView>(shell.Page);
+                    // a small card, whole in view: the view is larger than the card
+                    editor.Show(367);
+                    var board = BoardOf(window);
+                    board.Fit();
+                    AssertFrameInside(board);
+                    // the board moved far off by the small map itself, to each of its corners, and zoomed out
+                    var origin = board.MiniOrigin(window);
+                    foreach (var corner in new[] { new Point(1, 1), new Point(StoryBoardView.MiniSize.Width - 1, StoryBoardView.MiniSize.Height - 1) })
+                    {
+                        window.MouseMove(origin + corner);
+                        window.MouseDown(origin + corner, MouseButton.Left);
+                        Release(window, origin + corner);
+                        AssertFrameInside(BoardOf(window));
+                        window.MouseWheel(origin - new Point(200, 200), new Vector(0, -3), RawInputModifiers.Control);
+                        AssertFrameInside(BoardOf(window));
+                    }
+                }
+                finally
+                {
+                    window.Close();
+                }
+            }, CancellationToken.None);
+        });
+    }
+
+    private static void AssertFrameInside(StoryBoardView board)
+    {
+        var (frame, room) = (board.MiniFrame, StoryBoardView.MiniSize);
+        Assert.True(frame.Width > 0 && frame.Height > 0, "no gold frame drawn");
+        Assert.True(new Rect(room).Contains(frame), $"{frame} is outside {room}");
+    }
+
     // ---- the pointer, as a hand uses it ----
 
     // the board as drawn now (an edit draws it again)

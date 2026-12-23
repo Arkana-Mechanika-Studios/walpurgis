@@ -162,7 +162,7 @@ Now the choice only shows to a party that can pay, and paying takes the coin.
 
 ![The storyboard: the first page linked to the gift page, and the first choice open in the drawer](images/03-choices-linked.png)
 
-![A choice with its condition and effect written as sentences](images/03-choice-effects.png)
+![The same choice with its condition and its effect, written as sentences](images/03-choice-effects.png)
 
 **15. Take a look.** Press **Fit** (bottom right of the board) to zoom to the whole card. Each box shows its whole
 text. A line leaves each row: to the gift page, or a small pill for the ways that leave the card.
@@ -198,7 +198,8 @@ words and write:
 ...stop at the little shrine by the road.
 ```
 
-and press **Enter**. This is the line the player sees on the gate's menu, after the gate's own lines. (Do not leave the
+and press **Enter**. This is the line the player sees on the gate's menu, after the gate's own lines. **Show the menu** draws that
+menu under it, with your line at the end; **Hide the menu** folds it away. (Do not leave the
 placeholder words: players would read them. **Check** lists them as warnings and **Pack to share…** asks before it packs.)
 
 ![Where the player finds it: a line on the city gate's menu](images/03-way-in-line.png)
@@ -308,7 +309,7 @@ beside **Check** counts mistakes; the sidebar and the boxes of the board are mar
 again. Texts still holding the editor's placeholder words, and a "Give an item" with no item, show as **Warning** lines
 too: the game would play them, so the check does not call them mistakes, but each one jumps to the page to write it.
 
-![The problems panel after a check](images/03-check.png)
+![After a check that found nothing: the Problems line and the status bar at the bottom say so](images/03-check.png)
 
 A mistake means the game would not play the mod, and **Pack to share…** refuses it. Warnings and notes do not stop you.
 
@@ -363,5 +364,7 @@ the folder; **Close** closes the panel. Send that zip to a friend. How a friend 
   [A card](../MODS.md#a-card), and the files of [docs/modding](../modding/README.md).
 * The finished bigger version of this mod is the example [the wayside shrine](../mods/wayside-shrine/mod.json):
   open it from the start page (*Learn from an example*) and look at its Story map.
+* For a whole storyline, with quests that lead to one another, a castle of its own and a siege, open **The Grey Keep** in the same
+  place. [Chapter 6](06-quests-state-ways-in.md#a-whole-storyline-the-grey-keep) goes through it.
 
 Next: [Story: the Story map](04-story-map.md).

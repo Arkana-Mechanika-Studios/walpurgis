@@ -68,6 +68,7 @@ internal sealed class ModShell : UserControl
         Records = new RecordsView(gameFolder) { ShowFileNames = settings.ShowFileNames };
         Records.Said += report => Heard(report, wholeMod: true);
         Records.ModChanged += ModChanged;
+        Records.NewThingShown += Buttons;
         Records.Navigate += key => Show(key);
         Records.OpenCardSettings += OpenCardSettings;
         // the new places' page: their conditions in the card editor's phrases, their arrival cards opened there
@@ -101,7 +102,7 @@ internal sealed class ModShell : UserControl
     /// <summary>The Sounds page, once shown.</summary>
     internal MediaView? Sounds => _sounds;
 
-    /// <summary>The Cards page (the game's cards as a map), once shown.</summary>
+    /// <summary>The Cards page (the game's cards: a list to search, in developer mode their map too), once shown.</summary>
     internal CardsView? Cards => _cards;
 
     /// <summary>The card editor (Story › Cards), once shown for the mod open.</summary>
@@ -518,7 +519,7 @@ internal sealed class ModShell : UserControl
         Tips.Set(_save, Tips.Save(mod, Project?.Dirty == true));
         Tips.Set(_undo, Tips.Undo(mod, Project?.UndoLabel));
         Tips.Set(_check, Tips.Check(mod));
-        Tips.Set(_try, Tips.Try(mod, pageHasTry, _editor is not null && _page.Content == _editor ? _editor.TryWhyNot : null));
+        Tips.Set(_try, Tips.Try(mod, pageHasTry, _page.Content == Records ? Records.TryWhyNot : _editor is not null && _page.Content == _editor ? _editor.TryWhyNot : null));
         Tips.Set(_pack, Tips.Pack(mod));
         // when Check last ran, and whether the mod changed since (WSUI-13)
         _problems.ShowCheckTime(Project?.CheckedAt, Project?.ChangedSinceCheck == true);
@@ -865,7 +866,7 @@ internal sealed class ModShell : UserControl
     {
         const int Shown = 6;
         var body = new StackPanel { Spacing = 4 };
-        body.Children.Add(Words($"{left.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)} text(s) of the mod are still the words the editor put there to be replaced, and players would read them:", 13.5));
+        body.Children.Add(Words($"{Counted.Of(left.Count, "text of the mod is", "texts of the mod are")} still the words the editor put there to be replaced, and players would read them:", 13.5));
         foreach (var one in left.Take(Shown))
         {
             body.Children.Add(Words("• " + one.Words, 12.5, WorkshopTheme.Muted));
@@ -979,7 +980,7 @@ internal sealed class ModShell : UserControl
         developer.Click += (_, _) => DeveloperMode(!_settings.DeveloperMode);
         menu.Items.Add(Tips.Set(developer, Tips.MenuDeveloper));
         menu.Items.Add(new Separator());
-        menu.Items.Add(Item("The game's cards as a map", "cards", () => _page.Content = GameCards(), Tips.MenuGameCards));
+        menu.Items.Add(Item(Tips.GameCardsWords(_settings.DeveloperMode), "cards", () => _page.Content = GameCards(), Tips.MenuGameCards(_settings.DeveloperMode)));
         menu.Items.Add(Item("Modding guide", "book", () => _ = TopLevel.GetTopLevel(this)?.Launcher.LaunchUriAsync(new Uri(WorkshopLinks.Guide)), Tips.MenuGuide));
         menu.Items.Add(Item("Report a problem…", "alert", () => ReportProblem?.Invoke(), Tips.MenuReport));
         menu.Items.Add(Item("Back to the start page", "chevron-right", () => Leaving(() => Leave?.Invoke()), Tips.MenuStart));

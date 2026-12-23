@@ -282,11 +282,13 @@ internal sealed partial class RecordsView
             : new(null, $"this picks {all[near].Name}, which the party cannot walk to");
         // after the click is done with: the form, and the map with it, is drawn anew
         void Keep(JsonObject destination) => Avalonia.Threading.Dispatcher.UIThread.Post(() => edit("destination", destination));
-        var picked = spot ? square : place is not null && values.FirstOrDefault(v => v.Value == place) is { Value: not null } now ? (all[now.Key].X, all[now.Key].Y) : null;
+        int? standing = !spot && place is not null && values.FirstOrDefault(v => v.Value == place) is { Value: not null } now ? now.Key : null;
+        var picked = standing is { } at ? (all[at].X, all[at].Y) : spot ? square : null;
         var from = all[_exampleCity];
         return _questPicker = new WorldMapPicker(game, new MapPick
         {
             Picked = picked,
+            Standing = standing is { } there ? all[there].Name : null,
             Check = spot ? (column, row) => squares.ForSpot(column, row) : PlaceCheck,
             Shaded = spot,
             OnPicked = (column, row) =>

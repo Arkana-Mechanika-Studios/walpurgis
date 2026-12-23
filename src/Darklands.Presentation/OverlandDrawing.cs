@@ -259,6 +259,9 @@ public sealed class OverlandPage
     private int _bufferColumn;
     private int _bufferRow;
 
+    // the map column and row of the first cell of the last drawing, DrawCells' or DrawScaled's (the Workshop draws the original's cells with the latter)
+    private (int Column, int Row) _firstCell;
+
     /// <summary>Sets what the mods put on the map from the next drawing on, in drawing order; true when it is not what was there before.</summary>
     public bool Mark(IReadOnlyList<OverlandMark> marks)
     {
@@ -285,6 +288,49 @@ public sealed class OverlandPage
     private static bool Before(OverlandMark mark, int partyRow, (int X, int Y, int Width, int Height) picture, int x, int y, IndexedImage sprite) =>
         mark.Ground is not null && partyRow >= mark.Row
         && picture.X < x + sprite.Width && x < picture.X + picture.Width && picture.Y < y + sprite.Height && y < picture.Y + picture.Height;
+
+    /// <summary>
+    /// The rectangle of the frame that the place's picture on a map square covers, as the last <see cref="DrawCells"/> or
+    /// <see cref="DrawScaled"/> put it: the mod's own picture, else the game's icon, without its transparent borders. It may lie partly or
+    /// wholly outside the map's area; null when no place is drawn on the square.
+    /// </summary>
+    // Not in the original: the names of the mods' new places (OverlandPlaceName)
+    public (int X, int Y, int Width, int Height)? IconAt(WorldMap map, OverlandTiles tiles, int column, int row)
+    {
+        ArgumentNullException.ThrowIfNull(map);
+        ArgumentNullException.ThrowIfNull(tiles);
+        IndexedImage image;
+        var (dx, dy) = (0, 0);
+        if (_marks.FirstOrDefault(m => m.Ground is not null && m.Column == column && m.Row == row) is { Picture: not null } own)
+        {
+            (image, dx, dy) = own.In(tiles);
+        }
+        else if (map.HasIcon(column, row))
+        {
+            // a village, a castle and some others are drawn as terrain codes below 50 (Terrain.PlaceIconCode)
+            var code = map.Cell(column, row);
+            image = code >= Core.World.Terrain.FirstPlaceIcon ? tiles.Icon(code) : tiles.Tile(code, map.NeighbourMask(column, row));
+        }
+        else
+        {
+            return null;
+        }
+        // the cell's corner, as DrawCells and DrawScaled place it
+        var (firstColumn, firstRow) = _firstCell;
+        var x = TileGeometry.AreaX - _geometry.CropX + (column - firstColumn) * _geometry.CellWidth + (row & 1) * _geometry.OddShift + dx;
+        var y = TileGeometry.AreaY - _geometry.CropY + (row - firstRow) * _geometry.RowStep + dy;
+        // only what can be seen of it counts
+        var (left, top, right, bottom) = (image.Width, image.Height, -1, -1);
+        for (var i = 0; i < image.Pixels.Length; i++)
+        {
+            if (image.Pixels[i] != 0)
+            {
+                var (px, py) = (i % image.Width, i / image.Width);
+                (left, top, right, bottom) = (Math.Min(left, px), Math.Min(top, py), Math.Max(right, px), Math.Max(bottom, py));
+            }
+        }
+        return right < 0 ? null : (x + left, y + top, right - left + 1, bottom - top + 1);
+    }
 
     private static int BackgroundOwner => ScreenOwners.IdOf(MapIcons.Background);
 
@@ -338,6 +384,7 @@ public sealed class OverlandPage
         viewColumn = Math.Max(viewColumn, 1);
         var firstRow = viewTop + Math.Max(viewRows, 1);
         (_bufferColumn, _bufferRow) = (viewColumn, firstRow);
+        _firstCell = (viewColumn, firstRow);
         FillBackground(background);
         for (var y = 1; y <= 48; y++)
         {
@@ -594,6 +641,7 @@ public sealed class OverlandPage
         var terrain = code > 50 ? 28 : code;
         var lift = Lift(terrain, fy, fx);
         FollowMarker(map, markerX, markerY, partyColumn, partyRow);
+        _firstCell = Camera;
         var sprite = tiles.Party(direction, frame);
         // the sprite's corner is 2 map pixels right of the marker and 1 - lift below it (DrawParty's x + 0x36, y - lift + 9 on the frame)
         var spriteX = FrameX(markerX + 2);

@@ -8,7 +8,7 @@ think on Discord or in a GitHub issue. When the review is over, this text become
 
 Marks used below:
 
-* **[now]**: works in release 1.2, the one you can play today.
+* **[now]**: works since release 1.2 or earlier.
 * **[v1]**: comes with the spec-1 loader in 1.3.
 * **[reserved]**: the name and place are fixed now, the capability comes later, so mods written today stay valid.
 * **[later]**: a later possibility, not in 1.3; the loader's design note keeps why and what reopening it involves.

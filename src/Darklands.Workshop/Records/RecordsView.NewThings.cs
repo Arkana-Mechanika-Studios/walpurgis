@@ -156,6 +156,7 @@ internal sealed partial class RecordsView
             NewThing.Places => NewPlacesPanel(),
             _ => NewPotionsPanel(proposed),
         };
+        NewThingShown?.Invoke();
     }
 
     /// <summary>The add form is shown (the tests).</summary>

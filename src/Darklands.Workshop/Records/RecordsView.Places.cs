@@ -65,6 +65,7 @@ internal sealed partial class RecordsView
         var picker = new WorldMapPicker(data, new MapPick
         {
             Picked = now,
+            Standing = places[index].Name,
             Check = (column, row) => PlaceSquareCheck(data, places, index, column, row),
             OnPicked = moves
                 ? (column, row) =>

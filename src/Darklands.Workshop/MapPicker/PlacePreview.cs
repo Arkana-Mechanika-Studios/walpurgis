@@ -7,6 +7,7 @@ using Darklands.Platform;
 using Darklands.Presentation;
 using Darklands.Presentation.Graphics;
 using Darklands.Rendering;
+using Darklands.Simulation.Mods;
 using Darklands.Simulation.Overland;
 using Darklands.Workshop.Cards;
 using Darklands.Workshop.CardsPage;
@@ -16,7 +17,7 @@ namespace Darklands.Workshop.MapPicker;
 
 /// <summary>
 /// A piece of the travel map round one square as the player will see it: drawn by the game's own map drawing (<see cref="OverlandPage"/>)
-/// from the player's own files, with every place on it and the party standing beside, in the colours of the season asked for. The form
+/// from the player's own files, with every place on it, the party standing beside and the name it then reads, in the colours of the season asked for. The form
 /// of a new place shows it beside the choice of a picture, since the land in front of a place hides much of some pictures.
 /// </summary>
 // Not in the original: the Workshop's page of new places.
@@ -27,11 +28,13 @@ internal sealed class PlacePreview
 
     private readonly OverlandTiles _tiles;
     private readonly Pic _colours;
+    private readonly TextPainter _text;
     private IReadOnlyList<byte>? _steady;
 
     private PlacePreview(GameAssets assets)
     {
         _colours = assets.Picture("mapicons");
+        _text = new TextPainter(assets.Font(1));
         _tiles = new OverlandTiles(_colours.Image, assets.Picture("mapicon2").Image, assets.Picture("charicon").Image);
     }
 
@@ -72,6 +75,12 @@ internal sealed class PlacePreview
         var marks = OverlandMarks.Of(map, all, null, Own);
         page.Mark(mark is null ? marks : [.. marks, new OverlandMark(column, row, mark.Length > 0 ? Own(mark) : null)]);
         page.DrawScaled(map, _tiles, x, y - 7, 0, 0, (byte)background);
+        page.CopyTo(canvas);
+        // the name the player reads there, as the game writes it under the icon
+        if (ModNewPlaces.NamedAt(all, beside, row) is { } near)
+        {
+            OverlandPlaceName.Draw(canvas, _text, page, map, _tiles, near, near.Name);
+        }
 
         // the piece of the map's area with the square's cell in the middle, inside the area at the map's borders
         var (left, top) = WorldMap.PixelOf(column - page.Camera.Column, row - page.Camera.Row);
@@ -82,7 +91,7 @@ internal sealed class PlacePreview
         for (var i = 0; i < pixels.Length; i++)
         {
             var at = (TileGeometry.AreaY + top + i / Width) * Screen.Width + TileGeometry.AreaX + left + i % Width;
-            pixels[i] = canvas.Screen.Palette[page.Screen.Pixels[at]] | 0xFF000000u;
+            pixels[i] = canvas.Screen.Palette[canvas.Screen.Pixels[at]] | 0xFF000000u;
         }
         return new ArgbImage(Width, Height, pixels);
 

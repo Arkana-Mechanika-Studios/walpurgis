@@ -40,12 +40,13 @@ Put the folder in a `mods` folder next to the program. `mod.json` allows comment
 
 The mod's id is its folder name, and `id` says it again. `engine` is the program versions it runs on, `kinds` what it holds
 (here cards; a mod that changes records adds `"records"`): [MODS.md](../MODS.md#modjson) explains every field.
-`Walpurgis --check-mod my-first-mod` checks it without starting the game. Play it by naming it, either way:
+`Walpurgis --check-mod my-first-mod` checks it without starting the game. Play it in one of three ways:
 
+* the launcher's **Mods** tab: tick it;
 * command line: `Walpurgis --mod my-first-mod` (once per mod; they load in that order);
 * settings file: `"mods": ["my-first-mod"]` ([SETTINGS.md](../SETTINGS.md)).
 
-There is no launcher row for mods yet. When the game starts, the console says what each mod added, replaced or refused.
+When the game starts, the console says what each mod added, replaced or refused.
 
 ## What a card is made of
 
@@ -213,7 +214,8 @@ A mod can put a village, a castle, a cave or a town of its own cards on the trav
 ```
 
 The party walks onto it and card 366 opens; without a `card` a plain page says the name. `if` makes the place come and go with your
-story, a quest can lead there (`"destination": { "place": "old-mill:mill" }`), and games already begun get it too. A saved game loads without
+story, a quest can lead there (`"destination": { "place": "old-mill:mill" }`), and games already begun get it too. The travel map shows its
+name only with `notice` (how near the party must be, in squares). A saved game loads without
 the mod: the party then stands on the map at that square. The Workshop's *New in this mod › Places* picks the square on the map and the
 picture among the game's. The full rules are in [MODS.md](../MODS.md#new-places).
 
@@ -279,7 +281,8 @@ Here is a small card that nothing leads to yet, and then the card that leads to 
 
 Card 366 shows picture 4, a text and two choices, and leads back to card 2. Card 2 is the way in: coming from the signpost
 or from the gate itself it runs the game's own gate card at once; otherwise it sometimes goes to 366 first. Without the
-override, nothing would ever lead to a new card.
+override, nothing in this mod would lead to the new card. (There are easier ways in: [a line on the game's
+menus](#a-line-on-the-games-menus), [a meeting on the road](#met-on-the-road), [a spot on the map](#at-a-spot-on-the-map) or [a date](#on-a-date).)
 
 Start the game with `--mod my-first-mod` and come to a city by day. Look at the console for lines such as
 `card 366 (0x16E): added by mod ...`.
@@ -297,22 +300,13 @@ menu) copies them all with your English words, ready to paste into `text/<langua
 language pack may translate them too, and wins where both do. Without a language pack your own words show.
 [MODS.md](../MODS.md#translating-a-mod) has the details.
 
-**In the Workshop.** With a mod open, *Story › Cards* is the card editor (beta.2): the mod's cards at the left, the card
-chosen in the middle with its pages as a graph (a box per page, a line per way it leads, with its words), and the page
-clicked at the right, drawn as the game draws it. There you write a page's text and its options (the `$`-names each
-explained, with a button to put one in), choose where each page and option leads from a list, add, move and remove pages
-and options, and start a *New card* on a free number. The card says in a sentence what saved games record in its place
-(`savesAs`: "recorded as card 12, the travel map, so a game without the mod returns to the map") and where the game shows
-it. *Save* writes `mod.json` and keeps everything else in it as you wrote it, comments included. What a page or an
-option asks and does is a phrase with lists and boxes ("If [the party has at least] [2] [groschen]"; *Add an effect ▾* by
-kind), and so are tests, chances and battles. In the graph you drag a way's dot to a page, to back, the map, a place or
-another card, or to empty space for a new page; pages come from the palette above it, and boxes stay where you drag them
-(kept in `workshop-layout.json` beside `mod.json`: the game never reads it and *Pack to share…* leaves it out). A card's
-`title` is a name for you only, which the game never reads. Its menu lines and encounters are changed from the card, and
-*Try from this page…* starts the game at the page shown with the mod's values, quests, place and items as you pick them.
-*Copy from the game's cards…* shows the game's cards in plain words; *Copy into my mod*
-gives your mod a new card with one's shape (its pages, options and picture) and words of your own to write: the game's
-words are never copied.
+**In the Workshop** you need not write any of this by hand. With a mod open, *Story › Cards* shows the mod's cards on a **story
+map**, and each card as a **storyboard**: a box per page, joined by dragging, with a drawer to write the page's text and
+choices, and what they ask and do as phrases with lists and boxes. *Save* writes `mod.json` and keeps everything else in it as you wrote it,
+comments included. *Try from this page…* starts the game at the page shown. *Copy from the game's cards…* gives your mod a new
+card with the shape of one of the game's (its pages, choices and picture) and words of your own to write: the game's words are
+never copied. The guide shows it all with pictures: [the story map](../workshop/04-story-map.md), [the
+storyboard](../workshop/05-storyboard.md).
 
 ## Music for a card
 
@@ -453,7 +447,7 @@ Weapons and armour are picked by name from your game's items. *Try in the game* 
 mod in a battle on the road against a band of that enemy, the same band each time; press E there to see their armour and
 weapons.
 
-The example is [`docs/mods/tougher-band`](../mods/tougher-band/mod.json) (in a release: `Workshop/examples/example-mod-tougher-band`).
+The example is [`docs/mods/tougher-band`](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/mods/tougher-band/mod.json) (in a release: `Workshop/examples/example-mod-tougher-band`).
 
 ## Formulae and saints
 
@@ -476,7 +470,7 @@ A mod can change an alchemical formula's numbers, in `records/formulae.json`, an
   empties a slot, and the ingredients end at the first empty one: the Check refuses a filled slot after an empty one, and a
   formula with none. Which potion a formula makes, and at which grade, stays the game's: it follows from its number.
 * **A saint** has a feast day (the day of the year, shown on the prayer screen; in the Restored rules a prayer on it gives
-  back half the favor offered: [the saint's own day](../restored/saint-day-refund.md)), the least and the most Divine Favor a
+  back half the favor offered: [the saint's own day](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/restored/saint-day-refund.md)), the least and the most Divine Favor a
   prayer spends, the least Virtue that reaches the saint, and a base chance. The chance is (Virtue − least Virtue) / 2 +
   base chance + favor spent − least favor. The saint's picture, and what a prayer does, stay the game's.
 * **At once.** The bench and the prayer screen read the mod's numbers. A brew already started keeps its chance.
@@ -488,7 +482,7 @@ knowing the formula and carrying its ingredients. *Saints* (its tab *Feast day a
 "Success" for members of Virtue 20 to 80; *Pray at the church* starts the game at a city's church, the first member praying
 to the saint, on its feast day if asked.
 
-The example is [`docs/mods/feast-and-brew`](../mods/feast-and-brew/mod.json) (in a release: `Workshop/examples/example-mod-feast-and-brew`):
+The example is [`docs/mods/feast-and-brew`](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/mods/feast-and-brew/mod.json) (in a release: `Workshop/examples/example-mod-feast-and-brew`):
 formula 12 cheaper, with four ingredients, and St. Edward the Confessor's feast day on 5 January.
 
 ## New items
@@ -665,7 +659,7 @@ another, as the party arriving there may enter either. A place's name is words, 
 
 In the Workshop, *Places* shows the whole travel map with a pin where the place stands: drag it, turn the wheel to zoom,
 and click a square to put the place there (dark squares cannot be picked); the check of that square is shown below it, and *New game at this place* starts a game with the mod standing there. The example is
-[`docs/mods/moved-village`](../mods/moved-village/mod.json); [RECORDS.md](RECORDS.md#places) has every field and rule.
+[`docs/mods/moved-village`](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/mods/moved-village/mod.json); [RECORDS.md](RECORDS.md#places) has every field and rule.
 
 ## Saved games
 
@@ -678,20 +672,21 @@ A game once played with a mod stays marked, even after the mod is gone.
 
 ## What a data mod cannot do yet
 
-Data cards cannot yet fight a battle kept on the disk (a card's own battle they can: [MODS.md](../MODS.md#battles)), be met on a river trip, in a street at night or in camp (only on the map), add a line on the map or in camp (only on the [ways in](../MODS.md#attachments)), show a mod's [quests](../MODS.md#quests) in the game itself (the Workshop shows
-them), or change the game's own events and place flags. A mod adds items only as [new items](#new-items) of a kind, enemy types as [new types](#new-enemy-types) on a
-game type, saints as [new saints](#new-saints) on a game saint, and formulae as [new potions](#new-potions) on a game potion; it cannot add cities, nor yet set how many foes a band has. A mod's own
-pictures are still pictures of cards only: battle figures and animations of your own come later. A checker for mods
-and a launcher row for mods are planned for release 1.3, the mods release ([SPEC-DRAFT.md](SPEC-DRAFT.md)). If you build the program yourself you can write cards in C#:
-[MODS.md](../MODS.md#cards-in-c) and [CARD_SCRIPTS.md](../CARD_SCRIPTS.md). The program does not load compiled code from mod folders.
+Data cards cannot yet fight a battle kept on the disk (a card's own battle they can: [MODS.md](../MODS.md#battles)), be met on a river trip, in a street at night or in camp (only on the map), add a line on the map or in camp (only on the [ways in](../MODS.md#attachments)), or change the game's own events and place flags. A mod adds items only as [new items](#new-items) of a kind, enemy types as [new types](#new-enemy-types) on a
+game type, saints as [new saints](#new-saints) on a game saint, and formulae as [new potions](#new-potions) on a game potion; it cannot add cities, nor yet set how many foes a band has. A mod may draw
+an enemy type anew over the game's animations ([FIGURES.md](FIGURES.md)); animations with frames, steps or sizes of their own, and
+the party's figures, come later. If you build the program yourself you can write cards in C#:
+[MODS.md](../MODS.md#cards-in-c) and [CARD_SCRIPTS.md](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/CARD_SCRIPTS.md). The program does not load compiled code from mod folders.
 
 ## Where to go next
 
 * Every key, rule and refusal: [MODS.md](../MODS.md).
-* A complete small mod with comments: [`docs/mods/wayside-shrine`](../mods/wayside-shrine/mod.json) (in a release: the Workshop's `Workshop/examples/example-mod-wayside-shrine`; copy it into `mods` as `wayside-shrine`).
-* A mod that only changes records: [`docs/mods/dearer-roads`](../mods/dearer-roads/mod.json) (in a release: `Workshop/examples/example-mod-dearer-roads`; copy it into `mods` as `dearer-roads`).
-* A mod that only changes enemies: [`docs/mods/tougher-band`](../mods/tougher-band/mod.json) (in a release: `Workshop/examples/example-mod-tougher-band`; copy it into `mods` as `tougher-band`).
-* A mod that moves a village: [`docs/mods/moved-village`](../mods/moved-village/mod.json) (in a release: `Workshop/examples/example-mod-moved-village`; copy it into `mods` as `moved-village`).
+* Making a mod in the Workshop, step by step and with pictures: [the Workshop guide](../workshop/README.md).
+* A whole small storyline: [The Grey Keep](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/mods/grey-keep/mod.json) (in a release: `Workshop/examples/example-mod-grey-keep`; copied by hand, its folder is `mods/grey-keep`).
+* A complete small mod with comments: [`docs/mods/wayside-shrine`](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/mods/wayside-shrine/mod.json) (in a release: the Workshop's `Workshop/examples/example-mod-wayside-shrine`; copy it into `mods` as `wayside-shrine`).
+* A mod that only changes records: [`docs/mods/dearer-roads`](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/mods/dearer-roads/mod.json) (in a release: `Workshop/examples/example-mod-dearer-roads`; copy it into `mods` as `dearer-roads`).
+* A mod that only changes enemies: [`docs/mods/tougher-band`](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/mods/tougher-band/mod.json) (in a release: `Workshop/examples/example-mod-tougher-band`; copy it into `mods` as `tougher-band`).
+* A mod that moves a village: [`docs/mods/moved-village`](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/mods/moved-village/mod.json) (in a release: `Workshop/examples/example-mod-moved-village`; copy it into `mods` as `moved-village`).
 * Every record and field: [RECORDS.md](RECORDS.md).
 * Packs for the same game, which change only how it looks and sounds: [GRAPHICS.md](GRAPHICS.md), [AUDIO.md](AUDIO.md).
 

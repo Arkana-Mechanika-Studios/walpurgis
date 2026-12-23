@@ -1,12 +1,8 @@
-> **DRAFT: not the final release notes.** Written at the 1.3 version step (branch `release-1-3-0`, 2026-12-16) for
-> 1.3.0-rc1 and the final 1.3.0. Every **[CHECK]** is a figure or a wording to confirm and every **[FILL]** a gap to
-> fill before the release; remove this banner and the marks then.
-
 Walpurgis 1.3 opens the game to mods. A mod can now add cards, change the game's items, cities, places, enemies,
-formulae and saints, add new places, items, enemy types, saints and potions, start quests and meet the party on the road, and
+formulae and saints, add new places, items, enemy types, saints and potions, tell a whole storyline with quests, and
 redraw enemies for the battles; the launcher's new **Mods** tab ticks and orders them. Picture packs can redraw the travel
 map, its tiles and the traveller. 1.3 fixes **27 more of the 1992 game's bugs**, almost all of them in battles: 21 in
-the **Fixed** rules, and 6 that damage a game or stop it in every rule set; two mistakes of our own program are mended
+the **Fixed** rules, and 6 that damage a game or stop it in every rule set; five mistakes of our own program are mended
 too. And the program has a new name: **Walpurgis, a
 native engine for Darklands** (below, "A new name").
 
@@ -41,9 +37,10 @@ the game is included.
     destination (one place, an empty spot on the map, or a random one that is near, medium or far), a reward and a deadline if the mod wants them;
     a new item says what it is (a trinket, a weapon of a
     category, armour …), a new weapon or armour fights with numbers of its own, and shops can sell new items, the same
-    on every visit of a game, without changing the game's own stock;
+    on every visit of a game, without changing the game's own stock; when every pack is full, a card can lead to a page that says
+    so instead of losing the gift;
   - meet the party with its own **encounters** on the road and add lines to the game's menus (21 places, from the city
-    gate and the market to the castles; as many lines as hold, in pages when they are many);
+    gate and the market to the castles; as many lines as hold, in pages when they are many), in every city or in one only;
   - put **new places** on the travel map: a village, a castle, a cave, a ruin or a town made of the mod's cards, which may come and go with
     the story. Games already under way get them too; the 92 cities stay as they are, and the game's own quests never lead to a mod's place;
   - bring a card up at a spot of the travel map, once or again after some days, with a mark on the map if the mod wants one, also at the spot a quest leads to;
@@ -58,25 +55,30 @@ the game is included.
   - be translated: a mod's texts have their own keys, and a language pack can carry them.
 - **Mods together.** A mod can require another or load after it; two mods that change the same card or field conflict,
   and the later one is not played unless it names the earlier. The launcher, the Workshop and `--check-mod` give the same
-  check before the game starts.
+  check before the game starts. Two mods made separately whose new cards have the same numbers play together.
 - **Packs as mods.** A picture or sound pack put in `mods` is a cosmetic mod: ticked and ordered on the Mods tab, several
   at once, the later one winning a picture or a sound. Only one language and one set of fonts play at a time.
 - **Zipped mods** (`<id>-<version>.zip`) play as they are: they are checked and unpacked once.
 - **Saved games of a modded game** stay in the original format. A companion file beside the `.SAV` names the mods, their
   versions and what they changed; loaded without a mod, the game says which one is missing and goes on from the game's
-  own cards. A modded save is marked in the load screen when the screens are drawn clean.
+  own cards. With the mod back, its items and the brews of its potions are back too. A modded save is marked in the load screen when the screens are drawn clean.
 - **Mod pictures: Full or Matched** (launcher, Advanced tab; `display.modPictures`): a mod's large card pictures drawn
   sharp at the window's size (Full, the default), or only the 320x200 picture in the game's own look (Matched).
 - **Developer mode, for making mods** (the box on the Mods tab, `dev.mode` or `--dev`; off by default): the inspector
   (hold F9) shows what drew the pixel under the pointer, `reload` in the console (F11) reads a cosmetic mod's files again
   without a restart, and `rule <switch> on|off` sets one rule by hand. A game with a rule set by hand plays as
   **Custom** ("Custom (Fixed, 1 switch set by hand)"), and its saves remember it.
-- **Five example mods** come with the Workshop, in `Workshop/examples`: **the wayside shrine** (an old pilgrim's shrine
+- **The new storyline parts are fresh.** Quest details, cards at a spot on the map or on a date, city states, new places
+  and dungeons were tested automatically, and hardly by hand yet. If you make or play a mod with them, please tell us how it went.
+- **Six example mods** come with the Workshop, in `Workshop/examples`: **the Grey Keep** (a small storyline from the first
+  card to the last, begun by a clerk in the crafts quarter of Ulm: a letter to deliver, a forester to find, two cities under siege and a
+  robber captain in his castle), **the wayside shrine** (an old pilgrim's shrine
   on the road before a city's gate: new cards with their own picture and sound, a saint of the roads with help of his own,
   and a pilgrim's staff that some shops sell by chance), **dearer roads** (travelling gear costs
   more, and one city's merchant and tinker keep better wares), **a tougher band** (the road's bandits and seven foes like
   them are tougher), **a cheaper brew and St. Edward's day** (a formula and a saint's feast day changed) and **the moved
-  village** (a village moved three squares east, for new games).
+  village** (a village moved three squares east, for new games). Open one on the Workshop's start page: it makes a copy in your
+  `mods` folder. If you copy one by hand, name its folder after the mod's id: `example-mod-grey-keep` becomes `mods/grey-keep`.
 
 ### The travel map in picture packs
 
@@ -183,7 +185,6 @@ Original included; only the testers' exact mode keeps them.
 - **Names in your own alphabet:** with a translation pack, the character generator takes a name typed in Cyrillic (or any
   letters the pack's fonts draw) and the game shows it everywhere. The saved game keeps a Latin spelling (Ivan Petrov) for the
   1992 game and older versions, and the name as typed beside it ([GitHub issue 20](https://github.com/Arkana-Mechanika-Studios/walpurgis/issues/20), reported by Luger-git).
-- [FILL: anything else a player notices that is not above, e.g. from the RC test round]
 
 ## A new name: Walpurgis
 
@@ -246,17 +247,20 @@ why, and which release to download, instead of starting a game that would quit a
 
 - **One window for a mod.** The start page has two doors, **Make a mod** and **Translate the game**. **New mod…** asks
   the mod's name and makes its folder in the game's `mods` folder; **About** edits its name, version, description, authors
-  and licence. A mod opens in one window with a sidebar of its parts (its cards, quests and encounters; its new places,
+  and licence. A mod opens in one window with a sidebar of its parts (its cards, quests, encounters and city states; its new places,
   items, saints, enemy types and potions; its changes to the game; its pictures and sounds), fields under plain labels with their
-  help on hover, **Undo** (Ctrl+Z, Ctrl+Y) and a problems panel at the bottom.
+  help on hover, **Undo** (Ctrl+Z, Ctrl+Y) and a problems panel at the bottom. It asks before changes not saved are lost
+  (1.3.0-beta.1 did not).
 - **Cards without writing a file.** *Story › Cards* opens on a **story map** of the whole mod: every card, and the ways
-  the player comes to it (a line on a menu, an encounter on the road). Each card is a **storyboard**: a box per page,
+  the player comes to it (a line on a menu, an encounter on the road, a spot on the map, a date). Each card is a **storyboard**: a box per page,
   linked by dragging, with a drawer to write the page, its choices, tests and battles as plain phrases, and a picture
   picker. A new card can copy the shape of one of the game's cards, with placeholder words to write: the game's own words
   are never copied.
 - **Quests on a form**: who gives it, where it leads, what it promises, how long the party has and what the journal says,
   with an example of the page the player will read on the quest screen. A name, a place or a reward the game chooses can be
   named in the mod's texts, and a card pays the reward.
+- **Storylines on forms:** city states with their menus drawn as the game draws them, new places and spots picked on the whole
+  travel map, dates from a calendar, and castles and mines with an example of every floor.
 - **The game's records** (items, cities, places, enemy types, formulae, saints) under readable names: change one, or a
   field of many by a percentage with a preview first, and add **new items, enemy types, saints and potions**; a **new place** is put on the
   travel map with a click. A new item
@@ -281,7 +285,7 @@ why, and which release to download, instead of starting a game that would quit a
 ## Faithfulness
 
 The testers' exact mode still plays exactly as the original. All 1057 recorded battles and whole-game sessions were
-replayed against this build and agree with the original. [CHECK: the count at the RC's gate] A test replay also shows
+replayed against this build and agree with the original. A test replay also shows
 that the travel art and the travel-map packs change nothing the game does.
 
 ## Reporting a problem
@@ -299,8 +303,8 @@ Sami R and merle (the javelin's training), Harry and merle (the spare armour), a
 credit them, nech_neb, Carl H Howard, cjarvis and Opher Lubzens (the dwarf king's iron door), diogopdias, Matt Wirkkala
 and thsimons (St. Polycarp) and Mary-Lou Quick (the D key). Each entry in
 [the list of fixes](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/FIXED.md) links
-their messages. [FILL: any GitHub issue or pull request of the 1.3 test round, with its link, as earlier notes do; none
-so far]
+their messages. Thanks also to Luger-git, whose [GitHub issue 20](https://github.com/Arkana-Mechanika-Studios/walpurgis/issues/20)
+about a Russian translation brought the six translation changes above.
 
 ## Getting started
 
@@ -321,8 +325,6 @@ below) and unzip it into the same folder.
 |---|---|
 | `Walpurgis-1.3.0-win-x64.zip` | Windows x64: the game, the launcher, the guides (`docs/`), the HD fonts pack (`packs/fonts`), and empty `mods`, `packs/languages` and `packs/audio` folders |
 | `Walpurgis-1.3.0-linux-x64.tar.gz` | Linux x64: the same |
-| `WalpurgisWorkshop-1.3.0-beta.2-win-x64.zip` | the Walpurgis Workshop (beta), Windows x64, with the example mods and the modding guides: unzip it into the game's folder |
+| `WalpurgisWorkshop-1.3.0-beta.2-win-x64.zip` | the Walpurgis Workshop (beta), Windows x64, with six example mods, the guide for modders and the format guides: unzip it into the game's folder |
 | `WalpurgisWorkshop-1.3.0-beta.2-linux-x64.tar.gz` | the Workshop (beta), Linux x64 |
 | `*.sha256` | the SHA-256 checksum of each package |
-
-[CHECK: for 1.3.0-rc1 the files are named with `1.3.0-rc1`; the final with `1.3.0`, as pack.py names them]

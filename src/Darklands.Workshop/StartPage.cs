@@ -18,7 +18,7 @@ namespace Darklands.Workshop;
 /// and wordmark, the version, its links), then two doors side by side. "Make a mod": New mod…, Open a mod…, the mods opened lately
 /// and those in the game's mods folder, and the example mods to learn from (opened as a copy). "Translate the game": the translation
 /// packs found on this computer with their progress, the last one opened first, and the actions (filter, open another folder, new
-/// pack), then the samples. Under both, "Look around the game": the game's cards as a map and its records, read only. With no game
+/// pack), then the samples. Under both, "Look around the game": the game's cards and its records, read only. With no game
 /// folder, it says what to do.
 /// </summary>
 // Not in the original: the 1.1 Workshop.
@@ -59,8 +59,11 @@ internal sealed class StartPage
     /// <summary>Starts a pack from a sample (its folder): a copy in the game's packs/languages, under a name asked, opened.</summary>
     public Action<string>? StartFromSample { get; init; }
 
-    /// <summary>Opens the game's cards as a map (Look around the game; also in the menu).</summary>
+    /// <summary>Opens the game's cards (Look around the game; also in the menu).</summary>
     public Action? OpenCards { get; init; }
+
+    /// <summary>Developer mode is on: the game's cards then have their map too, and the button says so.</summary>
+    public bool DeveloperMode { get; init; }
 
     /// <summary>Opens the game's records, read only (Look around the game; also in the menu).</summary>
     public Action? OpenRecords { get; init; }
@@ -675,7 +678,7 @@ internal sealed class StartPage
         return row;
     }
 
-    // Look around the game: the game's cards as a map and its records, read only (both open without a mod; they read the player's
+    // Look around the game: the game's cards and its records, read only (both open without a mod; they read the player's
     //   own game, so without one their buttons are off)
     private Control LookAround()
     {
@@ -694,7 +697,7 @@ internal sealed class StartPage
             ToolButtons[name] = button;
             row.Children.Add(button);
         }
-        Tool("Cards", "cards", "The game's cards as a map", OpenCards, Shell.Tips.MenuGameCards);
+        Tool("Cards", "cards", Shell.Tips.GameCardsWords(DeveloperMode), OpenCards, Shell.Tips.MenuGameCards(DeveloperMode));
         Tool("Records", "sword", "The game's records (read only)", OpenRecords, Shell.Tips.GameRecords);
         row.Children.Add(new TextBlock { Text = "Both open without a mod; open a mod to change things.", FontSize = 14, Foreground = WorkshopTheme.Brush(WorkshopTheme.Helper), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) });
         return new Border

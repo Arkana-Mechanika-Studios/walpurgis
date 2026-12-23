@@ -23,9 +23,10 @@ You declare them from the card that needs them. There is no separate form to sta
 2. Under **The mod's state**, pick **A new value of the mod's state…**, or under **Quests**, pick **A new quest of the mod…**.
 3. A small row opens: **New value** (or **New quest**), a name box, and for a value its kind and **one for each place**. Press
    **Make the value** or **Make the quest**. A name starts with a letter, then letters and digits.
-4. The effect is added, ready to complete.
+4. This only makes the value or the quest: nothing sets or starts it yet. Press **Add an effect** again, and pick **Set a value of
+   the mod's state** or **Start a quest**.
 
-After that the value or quest is in the lists of the effects (**Set a value of the mod's state**, **Clear a value of the
+The value or quest is now in the lists of the effects (**Set a value of the mod's state**, **Clear a value of the
 mod's state**, **Start a quest**, **Move a quest's journal on**, **End a quest**) and of the conditions on pages and
 choices (**A yes-or-no value of the mod's state is set**, **A quest of the mod stands as …**, and a number that compares: *a
 value of the mod …*).
@@ -88,7 +89,7 @@ in the choice before** moves the start, with its deadline, into every choice tha
 ### A delivery, step by step
 
 1. Make a card where a merchant asks for help. In the choice that accepts, press **Add an effect** and make a new quest,
-   *delivery*. The choice leads to a second page.
+   *delivery*. Then press **Add an effect** again and pick **Start a quest**. The choice leads to a second page.
 2. On **Quests and state**, give the quest a giver, a random city that is near, a reward and 30 days.
 3. On the second page, write what the merchant says, with the buttons **giver** and **destination**.
 4. Make a second card, where the parcel is handed over. Give it a line on the city square's menu, and for its **Only if…** choose
@@ -190,13 +191,14 @@ as it was before.
 2. Fill in what you want of its form; what you leave alone stays the game's:
    * **The city is**: tick what the game's own cards should see. They then show what they know of it: in a besieged city hardly a
      boat leaves, prices rise and the watch looks out. Tick nothing for a state of your own.
-   * **On arriving**: one of your cards, shown when the party comes to the city from the travel map. Give that card a choice that leads
-     on to the city gate.
+   * **On arriving**: one of your cards, shown when the party comes to the city from the travel map. Give that card a way on into the
+     city: press **Leads to** and pick **into the city (the gate, by day or at night)** ([chapter 5](05-storyboard.md#joining-pages-leading-somewhere)).
    * **Prices**: what the party pays and is paid, in percent of the game's prices. A shop never pays more for a thing than it asks for it.
    * **Closed shops**: tick the shops that are shut.
 3. Under **Menus**, choose a place. Its menu is drawn as the game draws it. **Click a line to leave it out**, and again to bring it back. **Drop
    a PNG picture on the menu** to put it behind the words, or press **Choose a picture…**. Under it, write the words the player reads
-   before the lines. The way out of a menu always stays; hover over a line to read why.
+   before the lines. When the lines come, the game pales the picture so that the black words can be read, and this drawing shows it so. A very
+   dark picture of your own stays too dark for black words: tick **white words** for it, and the game darkens the picture instead. The way out of a menu always stays; hover over a line to read why.
 4. Let a card begin it. Open the page or the choice, press **Add an effect › A city or village changes › A state begins**, and complete the sentence:
    *The state "Under siege" begins at Ulm and also Bremen for 30 days.* **A state ends** ends it sooner. A choice or a page may ask for it
    too, with the condition **A state of a city or village lasts, or does not**.
@@ -209,5 +211,22 @@ arriving, prices and closed shops count there; the menus only where one of your 
 An uprising in a city stays the game's own.
 
 More: [City states](../MODS.md#city-states) in MODS.md, with the lines of every menu.
+
+## A whole storyline: The Grey Keep
+
+The Workshop comes with a finished storyline that uses nearly everything of this chapter. Open it from the start page: **Make a mod › Learn from
+an example › The Grey Keep**. It opens as a copy, yours to change. Start with its **Story map**, then look at each part:
+
+| What happens | Where to look |
+|---|---|
+| A clerk in Ulm asks the party to carry a letter to a city near by. The city, her name and the reward are the game's choice. | **Quests and state**, the quest *letter*; the card *The clerk's errand* and its line in the crafts quarter |
+| Nobody brings the letter in time. | the card *Too late*: **+ On a date**, at the end of the quest's deadline |
+| A forester lies wounded somewhere in the wild. | the quest *watch* leads to a random empty spot; the card *The forester's fire* waits at **the spot of** that quest, with a picture of its own as the mark |
+| Ulm and Augsburg are besieged. | **City states**, *Under siege*; the forester's card begins it, the card *Before the besieged city* is shown on arriving |
+| A robber captain sits in his castle. | **New in this mod › Places**, *Grey Keep*; the card *Before Grey Keep* holds the **Dungeon** page |
+| The captain is beaten, and the castle is a ruin from then on. | the page *won* sets a value of the mod; the second place, *Ruin of Grey Keep*, on the same square, asks for it under **When it is there** |
+
+To play it from the start, use the **▶** at the end of the line on the card *The clerk's errand*: the game starts in Ulm by day, in the crafts
+quarter.
 
 Next: [New in this mod](07-new-things.md).

@@ -128,7 +128,7 @@ internal static class OverviewPage
         }
         if (project.Dirty)
         {
-            Item(MessageLevel.Warning, $"{project.UnsavedChanges} change(s) not saved yet (Save, Ctrl+S).");
+            Item(MessageLevel.Warning, $"{Counted.Of(project.UnsavedChanges, "change")} not saved yet (Save, Ctrl+S).");
         }
         if (!checkedOnce)
         {
@@ -143,7 +143,7 @@ internal static class OverviewPage
         var mistakes = problems.Count(p => p.Level == MessageLevel.Mistake);
         if (mistakes > 0)
         {
-            Item(MessageLevel.Mistake, $"The last check found {mistakes} mistake(s): the game would not play the mod, and Pack refuses it.",
+            Item(MessageLevel.Mistake, $"The last check found {Counted.Of(mistakes, "mistake")}: the game would not play the mod, and Pack refuses it.",
                 () => go("problems"), "Show them");
         }
         if (list.Children.Count == 0)
@@ -170,7 +170,7 @@ internal static class OverviewPage
         {
             body.Children.Add(Code(line, 12.5));
         }
-        return Panel("What the check read", body, listing.Count == 0 ? null : $"{listing.Count} line(s)");
+        return Panel("What the check read", body, listing.Count == 0 ? null : Counted.Of(listing.Count, "line"));
     }
 
     private static T Left<T>(T c) where T : Control

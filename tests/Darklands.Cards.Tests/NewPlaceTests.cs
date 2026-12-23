@@ -63,16 +63,16 @@ public sealed class NewPlaceTests
     // ---- mod.json ------------------------------------------------------------------------------------------------------------
 
     [Fact]
-    public void AModsPlacesAreReadWithTheirKindsIconAndUsualNotice()
+    public void AModsPlacesAreReadWithTheirKindsIconAndNoNameUnlessAsked()
     {
         var mod = Read(Mod("old-mill", """
             "mill": { "name": "Old Mill", "kind": "village", "at": [152, 410], "card": 366 },
-            "den": { "name": "Wolf Den", "kind": "cave", "icon": 9, "at": [150, 400], "notice": 0, "if": { "state": "found" } }
+            "den": { "name": "Wolf Den", "kind": "cave", "icon": 9, "at": [150, 400], "notice": 3, "if": { "state": "found" } }
             """, """ "state": { "found": { "kind": "flag" } }, """));
         Assert.Empty(mod.Problems);
         Assert.Equal(["old-mill:mill", "old-mill:den"], mod.Places.Select(p => p.Id));
-        Assert.Equal((8, ModPlaceEntry.UsualNotice, 366), (mod.Places[0].Icon, mod.Places[0].NoticeRange, mod.Places[0].ArrivalCard));
-        Assert.Equal((9, 0, ModPlaceEntry.NoCard), (mod.Places[1].Icon, mod.Places[1].NoticeRange, mod.Places[1].ArrivalCard));
+        Assert.Equal((8, 0, 366), (mod.Places[0].Icon, mod.Places[0].NoticeRange, mod.Places[0].ArrivalCard));
+        Assert.Equal((9, 3, ModPlaceEntry.NoCard), (mod.Places[1].Icon, mod.Places[1].NoticeRange, mod.Places[1].ArrivalCard));
         Assert.NotNull(mod.Places[1].If);
         Assert.Equal(("old-mill", "mill", "mod:old-mill/place-mill-name"), (mod.Places[0].Mod, mod.Places[0].Key, mod.Places[0].NameKey));
     }
@@ -122,7 +122,7 @@ public sealed class NewPlaceTests
             return;
         }
         var set = Play(
-            Mod("a", $$""" "mill": { "name": "Old Mill", "kind": "village", "at": {{At(5)}}, "card": 366 }, "den": { "name": "Wolf Den", "kind": "cave", "at": {{At(9)}} } """),
+            Mod("a", $$""" "mill": { "name": "Old Mill", "kind": "village", "at": {{At(5)}}, "notice": 3, "card": 366 }, "den": { "name": "Wolf Den", "kind": "cave", "at": {{At(9)}} } """),
             ("b", $$""" { "version": "1", "places": { "keep": { "name": "High Keep", "kind": "castle", "at": {{At(12)}} } } } """));
         Assert.True(set.Played.Count == 2, string.Join("\n", set.Log));
         var (state, context, game) = Start(set);
@@ -147,6 +147,8 @@ public sealed class NewPlaceTests
         var (column, row) = Squares.Value[5];
         Assert.Equal("Old Mill", ModNewPlaces.NamedAt(state.Locations, column + 3, row)?.Name);
         Assert.Null(ModNewPlaces.NamedAt(state.Locations, column + 4, row));
+        // the cave of the same mod asks for no name: not even beside it
+        Assert.Null(ModNewPlaces.NamedAt([.. state.Locations.Where(l => l.ModPlace?.Id != "a:mill")], Squares.Value[9].Column, Squares.Value[9].Row));
     }
 
     [Fact]

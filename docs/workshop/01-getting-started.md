@@ -46,9 +46,14 @@ This is the door for this guide. It holds:
 * **The mods you made or opened lately**, newest first. Each line shows the mod's name, its folder and version, and when it
   last changed. One click opens it.
 * **Learn from an example (opened as a copy, yours to change):** a button for each example that comes with the
-  Workshop, such as the wayside shrine. An example opens as a **copy**, in your `mods` folder, so you can change it and
-  break it without harm. Open it now and look at its **Story map**; it is the bigger version of what you build in
-  [chapter 3](03-first-mod.md).
+  Workshop. There are six. An example opens as a **copy**, in your `mods` folder, so you can change it and
+  break it without harm. Two of them tell a story:
+  * **The wayside shrine** is the bigger version of what you build in [chapter 3](03-first-mod.md). Open it now and look at its
+    **Story map**.
+  * **The Grey Keep** is a whole storyline, from the first card to the last: three quests, a castle of its own on the map, a
+    dungeon and two besieged cities. [Chapter 6](06-quests-state-ways-in.md#a-whole-storyline-the-grey-keep) says what to look at in it.
+
+  The other four are small, and each shows one thing: enemies, prices, potions, and a village that moved.
 
 ### Translate the game
 
@@ -59,8 +64,9 @@ of **Samples** to play or to start from. It has its own guide, and [chapter 12](
 
 Under the two doors, **Look around the game** has two buttons that work without any mod open, and change nothing:
 
-* **The game's cards as a map**: every card of the game as boxes with arrows. It is the best way to learn how the game's
-  story is wired before you add to it.
+* **The game's cards, a list to search**: a list of every card of the game, with a search. Click a card to read what it is, where the game
+  shows it, where it leads, and its texts from your own copy. It is the best way to learn how the game's story is wired before
+  you add to it. (In Developer mode there is a map of them too, and the button says so: [chapter 4](04-story-map.md#the-games-own-cards).)
 * **The game's records (read only)**: the game's items, cities, places, formulae, saints and enemy types, as lists.
 
 ## Making your first mod

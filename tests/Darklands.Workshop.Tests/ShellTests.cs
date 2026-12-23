@@ -105,14 +105,14 @@ public sealed class ShellTests
         Assert.Equal(MessageLevel.Warning, ShellMessage.LevelOf("Also changed: 7 types", WorkshopTheme.Warn));
         Assert.Equal(MessageLevel.Done, ShellMessage.LevelOf("Packed: a.zip", WorkshopTheme.Ok));
         Assert.Equal(MessageLevel.Listing, ShellMessage.LevelOf("  card 367: …", WorkshopTheme.Muted));
-        Assert.Equal(MessageLevel.Quiet, ShellMessage.LevelOf("Saved: 3 field(s)", WorkshopTheme.Muted));
+        Assert.Equal(MessageLevel.Quiet, ShellMessage.LevelOf("Saved: 3 fields", WorkshopTheme.Muted));
         var report = new ShellReport(
         [
-            new ShellMessage("The check found 1 mistake(s).", MessageLevel.Quiet),
+            new ShellMessage("The check found 1 mistake.", MessageLevel.Quiet),
             new ShellMessage("records/items.json: item:20 value: too dear", MessageLevel.Mistake, new ProblemPlace(ShellPart.KindKey("item"), 20)),
             new ShellMessage("  spec 1; kinds: records", MessageLevel.Listing),
         ], IsCheck: true);
-        Assert.Equal("The check found 1 mistake(s).", report.Headline?.Text);
+        Assert.Equal("The check found 1 mistake.", report.Headline?.Text);
         Assert.Equal(MessageLevel.Mistake, Assert.Single(report.Problems).Level);
         Assert.Equal(["spec 1; kinds: records"], report.Listing);
     }
@@ -158,7 +158,7 @@ public sealed class ShellTests
                     Assert.Contains(shell.Records.Problems, p => p.Place?.Record == 3);
                     Assert.Contains("1 mistake", shell.ProblemsPanel.CountWords, StringComparison.Ordinal);
                     // the status bar says the verdict, not the problem
-                    Assert.StartsWith("The check of the files as saved found 1 mistake(s)", shell.StatusText, StringComparison.Ordinal);
+                    Assert.StartsWith("The check of the files as saved found 1 mistake", shell.StatusText, StringComparison.Ordinal);
 
                     // a click on it: the part, the record
                     shell.Show(ShellPart.OverviewKey);

@@ -382,6 +382,7 @@ internal sealed partial class CardEditorView : UserControl
                 Padding = new Thickness(12, 6),
             };
             var number = card.Number;
+            tab.Tag = number;
             tab.Click += (_, _) => Show(number);
             row.Children.Add(Tips.Set(tab, $"Shows card {Num(number)} as its storyboard: {ModCards.HowReached(_project.Manifest(), _project.ModCardList, number)}."));
         }
@@ -390,6 +391,7 @@ internal sealed partial class CardEditorView : UserControl
         add.Margin = new Thickness(8, 0, 12, 0);
         add.VerticalAlignment = VerticalAlignment.Center;
         var tabs = new ScrollViewer { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = row };
+        MakeRoomForTheBar(tabs, row, _map ? row.Children[0] : row.Children.OfType<Button>().FirstOrDefault(b => b.Tag is int n && n == _card));
 
         var tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
         if (Current is not null && !_map)
@@ -413,6 +415,41 @@ internal sealed partial class CardEditorView : UserControl
         Grid.SetColumn(tools, 1);
         bar.Children.Add(tools);
         return new Border { Background = B(WorkshopTheme.Surface), BorderBrush = B(WorkshopTheme.Line), BorderThickness = new Thickness(0, 0, 0, 1), Child = bar };
+    }
+
+    // the height of the room kept under the tabs for their scroll bar
+    private const double TabsBarRoom = 16;
+
+    // how far the tabs are scrolled, and the tab they showed: kept as they are drawn again
+    private double _tabsAt;
+    private object? _tabsShown;
+
+    // With more cards than fit, the tabs scroll, and the theme draws their scroll bar over the content's foot, where it took the clicks meant
+    //   for the tabs: the row then keeps free room under the tabs for it. The tabs stay where they were scrolled to, and a card newly shown has
+    //   its tab in view.
+    private void MakeRoomForTheBar(ScrollViewer tabs, StackPanel row, Control? shown)
+    {
+        var ready = false;
+        tabs.ScrollChanged += (_, _) =>
+        {
+            var scrolls = row.DesiredSize.Width > tabs.Viewport.Width + 0.5;
+            row.Margin = new Thickness(0, 0, 0, scrolls ? TabsBarRoom : 0);
+            if (ready)
+            {
+                _tabsAt = tabs.Offset.X;
+            }
+            else if (tabs.Viewport.Width > 0)
+            {
+                ready = true;
+                tabs.Offset = new Vector(_tabsAt, 0);
+                var key = shown?.Tag ?? "map";
+                if (scrolls && shown is not null && !key.Equals(_tabsShown))
+                {
+                    Avalonia.Threading.Dispatcher.UIThread.Post(shown.BringIntoView);
+                }
+                _tabsShown = key;
+            }
+        };
     }
 
     // "Story map": the tab that brings the map of the whole mod back

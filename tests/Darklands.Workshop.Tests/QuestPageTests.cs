@@ -86,13 +86,13 @@ public sealed class QuestPageTests
                 // the quest as declared: its title, its entries, and the card lines that start, move and end it
                 Assert.Contains("A pilgrimage to three shrines", words);
                 Assert.Contains("You have prayed at one of the three shrines. Two remain.", words);
-                Assert.Contains(words, w => w.Contains("starts the quest \"pilgrimage\" at its journal entry \"asked\", to be done within 40 day(s)", StringComparison.Ordinal));
+                Assert.Contains(words, w => w.Contains("starts the quest \"pilgrimage\" at its journal entry \"asked\", to be done within 40 days", StringComparison.Ordinal));
                 Assert.Contains(words, w => w.Contains("ends the quest \"pilgrimage\" as done, its journal at \"done\"", StringComparison.Ordinal));
                 // the example reaches every entry and ends its quest: no note
                 Assert.DoesNotContain(words, w => w.StartsWith("Note:", StringComparison.Ordinal));
                 // the saved game: active, 28 days left, the journal at "one" with "asked" before it
                 Assert.Contains("A pilgrimage to three shrines: active", words);
-                Assert.Contains("started 12 day(s) before the save, deadline 28 day(s) after the save (28 day(s) left)", words);
+                Assert.Contains("started 12 days before the save, deadline 28 days after the save (28 days left)", words);
                 Assert.Contains("now: one", words);
                 Assert.Contains("asked", words);
                 Assert.Contains(words, w => w.StartsWith("Values: ", StringComparison.Ordinal) && w.Contains("shrines = 1", StringComparison.Ordinal)
@@ -180,9 +180,9 @@ public sealed class QuestPageTests
 
     [Theory]
     [InlineData(0, "at the save's hour")]
-    [InlineData(-12 * 24, "12 day(s) before the save")]
-    [InlineData(28 * 24, "28 day(s) after the save")]
-    [InlineData(-30, "1 day(s) 6 hour(s) before the save")]
+    [InlineData(-12 * 24, "12 days before the save")]
+    [InlineData(28 * 24, "28 days after the save")]
+    [InlineData(-30, "1 day 6 hours before the save")]
     public void AQuestsHourIsSaidFromTheSave(int fromNow, string words) =>
         Assert.Equal(words, SavedModState.FromSave(1000 + fromNow, 1000));
 

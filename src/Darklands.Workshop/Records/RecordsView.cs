@@ -91,6 +91,12 @@ internal sealed partial class RecordsView : UserControl
     internal event Action? ModChanged;
 
     /// <summary>
+    /// Raised once a page of the mod's new things shows another thing, none, or the form that adds one: what the toolbar's Try would
+    /// try is another then (after an add, <see cref="ModChanged"/> comes before the new thing is shown).
+    /// </summary>
+    internal event Action? NewThingShown;
+
+    /// <summary>
     /// The page asks the shell to show another part (by its key, "new:item"): a link of the page leads there (the empty "Changed" list's
     /// link to the mod's new records).
     /// </summary>
@@ -346,6 +352,7 @@ internal sealed partial class RecordsView : UserControl
         if (ShownThing is { } thing)
         {
             ShowSelectedNew(thing);
+            NewThingShown?.Invoke();
             return;
         }
         if (_records.SelectedIndex < 0 || _records.SelectedIndex >= Listed.Count)
@@ -465,6 +472,15 @@ internal sealed partial class RecordsView : UserControl
         {
             return Panel("Try in the game", NewPlaceTry(place));
         }
+        // the Try row at the foot of the new type's or new potion's own page
+        if (ShownThing == NewThing.EnemyTypes && Project.AddedEnemies.FirstOrDefault(e => e.Id == ShownNew) is { } enemy)
+        {
+            return Panel("Try in the game", NewEnemyTry(enemy));
+        }
+        if (ShownThing == NewThing.Potions && Project.AddedPotions.FirstOrDefault(p => p.Id == ShownNew) is { } potion)
+        {
+            return Panel("Try in the game", NewPotionTry(potion));
+        }
         if (Shown is not { } row || !_kind.CanPatch || ShownThing is not null)
         {
             return null;
@@ -472,6 +488,14 @@ internal sealed partial class RecordsView : UserControl
         return EnemiesShown ? EnemyTryPanel(row.Index) : FormulaeShown ? FormulaTryPanel(row.Index) : SaintsShown ? SaintTryPanel(row.Index)
             : PlacesShown ? PlaceTryPanel(row.Index) : TryPanel(row.Index);
     }
+
+    /// <summary>Why the toolbar's Try is grey on a page of the mod's new things that has none to try yet, or null (the general reason).</summary>
+    internal string? TryWhyNot => ShownThing switch
+    {
+        NewThing.EnemyTypes => "The mod has no new enemy type to try yet: add one on this page, and Try starts a fight against it.",
+        NewThing.Potions => "The mod has no new potion to try yet: add one on this page, and Try opens the alchemy bench with it.",
+        _ => null,
+    };
 
     // one tab of a record's fields, under their plain headings (FieldLabels)
     private Control FieldsTab(int index, string tab)
@@ -669,7 +693,7 @@ internal sealed partial class RecordsView : UserControl
         Project = project;
         _problems = [];
         ModHasChanged();
-        Say(project.OpenFindings.Count == 0 ? [($"Opened {project.Folder}: {project.Patches.Count} field(s) changed{NewItemWords(project)}.", WorkshopTheme.Muted)]
+        Say(project.OpenFindings.Count == 0 ? [($"Opened {project.Folder}: {Counted.Of(project.Patches.Count, "field")} changed{NewItemWords(project)}.", WorkshopTheme.Muted)]
             : [($"Opened {project.Folder}. Some of its record files could not be read; saving writes what the page shows:", WorkshopTheme.Warn),
                 .. project.OpenFindings.Select(f => (f.ToString(), WorkshopTheme.Bad))]);
         if (!_kind.CanPatch)
@@ -839,7 +863,7 @@ internal sealed partial class RecordsView : UserControl
         var changed = project.ChangeBy(_kind, Listed.Select(r => r.Index), field, percent);
         LastMany = (name, percent);
         var also = ManyAlsoChanged();
-        Say([($"{field.Label}: {changed} of the {Listed.Count} listed record(s) changed by {percent.ToString("+0.##;-0.##", System.Globalization.CultureInfo.InvariantCulture)}% of the game's value.", WorkshopTheme.Ok),
+        Say([($"{field.Label}: {changed} of {Counted.Of(Listed.Count, "listed record")} changed by {percent.ToString("+0.##;-0.##", System.Globalization.CultureInfo.InvariantCulture)}% of the game's value.", WorkshopTheme.Ok),
             .. also.Count == 0 ? Array.Empty<(string, Color)>() : [(AlsoChangedWords(also), WorkshopTheme.Warn)]]);
         ModHasChanged();
         Refresh();
@@ -910,7 +934,7 @@ internal sealed partial class RecordsView : UserControl
 
     /// <summary>"Also changed: …" in words, each type with the listed type whose kind it fights with.</summary>
     internal static string AlsoChangedWords(IReadOnlyList<(int Type, string Name, int Through, string ThroughName)> also) =>
-        $"Also changed: {also.Count} enemy type(s) not in the list fight with the kind of a listed type, so Apply changes them too: "
+        $"Also changed: {Counted.Of(also.Count, "enemy type not in the list fights", "enemy types not in the list fight")} with the kind of a listed type, so Apply changes them too: "
         + string.Join(", ", also.Select(a => $"{a.Name} ({a.Type}, the kind of {a.ThroughName})"))
         + ". To leave them as they are, narrow the search so that the listed type whose kind they share is not in the list.";
 
@@ -1073,7 +1097,7 @@ internal sealed partial class RecordsView : UserControl
         try
         {
             project.Save();
-            Say([($"Saved: {project.Patches.Count} field(s){NewItemWords(project)} in {Path.Combine(project.Folder, RecordPatchFiles.Folder)}.", WorkshopTheme.Muted)]);
+            Say([($"Saved: {Counted.Of(project.Patches.Count, "field")}{NewItemWords(project)} in {Path.Combine(project.Folder, RecordPatchFiles.Folder)}.", WorkshopTheme.Muted)]);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
         {
@@ -1139,16 +1163,16 @@ internal sealed partial class RecordsView : UserControl
         messages.Add(findings.Count == 0
             ? empty ? new ShellMessage("The mod holds nothing yet: the game leaves it out until it has a card or changes a record (the Overview says how).", MessageLevel.Quiet)
             : unsaved ? new ShellMessage("The files as last saved pass the game's check; the changes not saved yet are not in them and were not checked.", MessageLevel.Quiet)
-                : placeholders.Count > 0 ? new ShellMessage($"The check of the files as saved found no mistake, but {placeholders.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)} text(s) are still the editor's placeholders: write your own before you share the mod.", MessageLevel.Quiet)
+                : placeholders.Count > 0 ? new ShellMessage($"The check of the files as saved found no mistake, but {Counted.Of(placeholders.Count, "text is still the editor's placeholder", "texts are still the editor's placeholders")}: write your own before you share the mod.", MessageLevel.Quiet)
                 : new ShellMessage("The check of the files as saved found nothing: the game plays the mod.", MessageLevel.Done)
-            : new ShellMessage($"The check of the files as saved found {findings.Count} mistake(s): the game would not play the mod.", MessageLevel.Quiet));
+            : new ShellMessage($"The check of the files as saved found {Counted.Of(findings.Count, "mistake")}: the game would not play the mod.", MessageLevel.Quiet));
         messages.AddRange(findings.Select(f => Problem(f, MessageLevel.Mistake, project.Id)));
         messages.AddRange(placeholders.Concat(project.UnchosenItems()).Concat(project.UnsafeTitles()).Select(p => new ShellMessage("Warning: " + p.Words, MessageLevel.Warning, p.Place)));
         // the mod's own pictures and sounds (the Pictures and Sounds pages check them the same way)
         var (media, notes) = project.CheckMedia();
         if (media.Count > 0)
         {
-            messages.Add(new ShellMessage($"Its pictures and sounds: {media.Count} problem(s); the game shows a card's fallback picture or plays nothing for them, and Pack refuses them.", MessageLevel.Quiet));
+            messages.Add(new ShellMessage($"Its pictures and sounds: {Counted.Of(media.Count, "problem")}; the game shows a card's fallback picture or plays nothing for them, and Pack refuses them.", MessageLevel.Quiet));
         }
         messages.AddRange(media.Select(f => Problem(f, MessageLevel.Mistake, project.Id)));
         messages.AddRange(notes.Select(f => Problem(f, MessageLevel.Note, project.Id, "Note: ")));
@@ -1204,7 +1228,7 @@ internal sealed partial class RecordsView : UserControl
             await clipboard.SetTextAsync(template);
         }
         var count = template.Split('\n').Count(l => l.Contains(" =", StringComparison.Ordinal) && !l.StartsWith('#'));
-        Say([($"Copied {count} text key(s) in English: paste them into {project.Id}/text/<language>/cards.ftl and translate the words after each \"=\".", WorkshopTheme.Ok)]);
+        Say([($"Copied {Counted.Of(count, "text key")} in English: paste them into {project.Id}/text/<language>/cards.ftl and translate the words after each \"=\".", WorkshopTheme.Ok)]);
         return template;
     }
 
@@ -1220,7 +1244,7 @@ internal sealed partial class RecordsView : UserControl
         }
         var (zip, findings) = project.Pack(into);
         Say(zip is not null ? [($"Packed: {zip}", WorkshopTheme.Ok), .. project.ChangeList().Select(l => ("  " + l, WorkshopTheme.Muted))]
-            : [($"Not packed: the check found {findings.Count} mistake(s).", WorkshopTheme.Bad), .. findings.Select(f => (f.ToString(), WorkshopTheme.Bad))]);
+            : [($"Not packed: the check found {Counted.Of(findings.Count, "mistake")}.", WorkshopTheme.Bad), .. findings.Select(f => (f.ToString(), WorkshopTheme.Bad))]);
         ModHasChanged();
         return zip;
     }
@@ -1244,12 +1268,12 @@ internal sealed partial class RecordsView : UserControl
         _ => WorkshopTheme.Helper,
     };
 
-    // ", 1 new item(s), 1 new enemy type(s), 1 new saint(s), 1 new potion(s)" after the fields a mod changes (nothing for what it adds none of)
+    // ", 2 new items, 1 new enemy type, 1 new saint, 1 new potion" after the fields a mod changes (nothing for what it adds none of)
     private static string NewItemWords(RecordsProject project) =>
-        (project.AddedItems.Count == 0 ? "" : $", {project.AddedItems.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)} new item(s)")
-        + (project.AddedEnemies.Count == 0 ? "" : $", {project.AddedEnemies.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)} new enemy type(s)")
-        + (project.AddedSaints.Count == 0 ? "" : $", {project.AddedSaints.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)} new saint(s)")
-        + (project.AddedPotions.Count == 0 ? "" : $", {project.AddedPotions.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)} new potion(s)");
+        (project.AddedItems.Count == 0 ? "" : $", {Counted.Of(project.AddedItems.Count, "new item")}")
+        + (project.AddedEnemies.Count == 0 ? "" : $", {Counted.Of(project.AddedEnemies.Count, "new enemy type")}")
+        + (project.AddedSaints.Count == 0 ? "" : $", {Counted.Of(project.AddedSaints.Count, "new saint")}")
+        + (project.AddedPotions.Count == 0 ? "" : $", {Counted.Of(project.AddedPotions.Count, "new potion")}");
 
     // ---- small layout helpers ----
 

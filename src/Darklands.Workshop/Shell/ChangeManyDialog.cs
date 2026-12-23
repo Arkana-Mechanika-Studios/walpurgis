@@ -104,7 +104,7 @@ internal sealed class ChangeManyDialog : Window
             Children =
             {
                 new TextBlock { Text = $"Change many: {_page.Kind.Title.ToLowerInvariant()}", FontSize = 20, FontWeight = FontWeight.SemiBold },
-                ShellUi.Explained($"The {_page.Listed.Count} record(s) the list shows (the search and the filter choose them).",
+                ShellUi.Explained($"{Counted.Of(_page.Listed.Count, "record")}: those the list shows (the search and the filter choose them).",
                     "Each record gets the game's value changed by the percentage, rounded, kept within the field's range. Apply changes them all at once, as one step: Ctrl+Z takes it back."),
                 choose,
                 _summary,
@@ -155,7 +155,7 @@ internal sealed class ChangeManyDialog : Window
                 new TextBlock { Text = spot.Show(after), FontFamily = Mono, FontSize = 13, Foreground = B(changes ? WorkshopTheme.Accent : WorkshopTheme.Muted) });
         }
         var changed = Rows.Count(r => r.Now != r.New);
-        _summary.Text = $"{changed} of the {Rows.Count} record(s) change.";
+        _summary.Text = $"{changed} of {Counted.Of(Rows.Count, "record")} {(changed == 1 ? "changes" : "change")}.";
         var also = _page.ManyAlsoChanged();
         _also.Text = also.Count == 0 ? "" : RecordsView.AlsoChangedWords(also);
         _also.IsVisible = also.Count > 0;

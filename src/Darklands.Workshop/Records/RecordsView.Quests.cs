@@ -130,7 +130,7 @@ internal sealed partial class RecordsView
             body.Children.Add(one);
         }
         body.Children.Add(why);
-        return Panel("Quests", body, $"{quests.Count} quest(s)");
+        return Panel("Quests", body, Counted.Of(quests.Count, "quest"));
     }
 
     // a box for a quest's title or a journal entry: applied on Enter or leaving it; a refusal is said under the quests in red
@@ -188,13 +188,13 @@ internal sealed partial class RecordsView
         foreach (var value in state)
         {
             var count = uses.Count(u => u.Contains($"state.{value.Name}", StringComparison.Ordinal));
-            body.Children.Add(Field(value.Name, Words($"a {value.KindWord}{(value.PerPlace ? " per place" : " for the whole game")}; {count} card line(s) set or read it", 12)));
+            body.Children.Add(Field(value.Name, Words($"a {value.KindWord}{(value.PerPlace ? " per place" : " for the whole game")}; {Counted.Of(count, "card line sets or reads it", "card lines set or read it")}", 12)));
             foreach (var note in notes.Where(n => n.Where == $"state \"{value.Name}\""))
             {
                 body.Children.Add(Words("Note: " + note.Message, 11.5, WorkshopTheme.Warn));
             }
         }
-        return Panel("Values", body, $"{state.Count} value(s)");
+        return Panel("Values", body, Counted.Of(state.Count, "value"));
     }
 
     // the games played with Try: for each save that holds some of the mod's state, its quests (status, dates, journal) and values
@@ -218,7 +218,7 @@ internal sealed partial class RecordsView
                 var now = Core.ModStates.HourNumber(save.Date);
                 var when = $"started {SavedModState.FromSave(quest.StartHour, now)}"
                     + (quest.DeadlineHour is { } d ? $", deadline {SavedModState.FromSave(d, now)}" : ", no deadline")
-                    + (quest.DaysLeft is { } left ? $" ({left} day(s) left)" : "");
+                    + (quest.DaysLeft is { } left ? $" ({Counted.Of(left, "day")} left)" : "");
                 lines.Children.Add(Words($"{declared?.Title ?? quest.Id}: {quest.Status}", 12.5, StatusColour(quest.Status)));
                 lines.Children.Add(Words(when, 11.5, WorkshopTheme.Muted));
                 for (var i = quest.Entries.Count - 1; i >= 0; i--)
@@ -234,7 +234,7 @@ internal sealed partial class RecordsView
             }
             body.Children.Add(one);
         }
-        return Panel("In the saved games of Try", body, $"{saved.Count} save(s)");
+        return Panel("In the saved games of Try", body, Counted.Of(saved.Count, "save"));
     }
 
     private static Color StatusColour(string status) => status switch
@@ -263,13 +263,15 @@ internal sealed partial class RecordsView
         var city = CityChoice(cities);
         var quest = new ComboBox { ItemsSource = quests.Select(q => q.Id).ToList(), SelectedIndex = quests.Count > 0 ? 0 : -1, MinWidth = 140, IsEnabled = quests.Count > 0 };
         var status = new ComboBox { ItemsSource = TryStatuses.Select(s => s.Words).ToList(), SelectedIndex = quests.Count > 0 ? 1 : 0, MinWidth = 140, IsEnabled = quests.Count > 0 };
-        var days = new TextBox { Text = "10", Width = 60, Watermark = "days" };
+        var days = new TextBox { Width = 60, Watermark = "none" };
         ToolTip.SetTip(days, "Days left before the deadline of an active quest (empty: no deadline)");
         var entry = new ComboBox { MinWidth = 140 };
         void Entries()
         {
             entry.ItemsSource = quest.SelectedIndex >= 0 ? quests[quest.SelectedIndex].Entries.Select(e => e.Name).ToList() : [];
             entry.SelectedIndex = quest.SelectedIndex >= 0 ? 0 : -1;
+            // the days left begin at the quest's own deadline
+            days.Text = quest.SelectedIndex >= 0 && QuestEdits.DeadlineDays(Project!.Story, Project.ModCardList, quests[quest.SelectedIndex].Id) is { } own ? Text(own) : "";
         }
         Entries();
         // where the quest leads, for one that leads somewhere

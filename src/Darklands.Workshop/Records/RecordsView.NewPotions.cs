@@ -201,12 +201,7 @@ internal sealed partial class RecordsView
         }
         block.Children.Add(why);
 
-        // Try: the bench with the formulae known and one grade's ingredients
-        var grade = new ComboBox { ItemsSource = Enumerable.Range(1, NewPotions.Grades).Select(n => $"grade {n}'s ingredients").ToList(), SelectedIndex = 0, MinWidth = 160 };
-        var batches = new ComboBox { ItemsSource = Enumerable.Range(1, 4).Select(n => $"for {n} batch(es)").ToList(), SelectedIndex = 1, MinWidth = 130 };
-        var brew = WorkshopTheme.Outline(new TextBlock { Text = "Open the alchemy bench" });
-        brew.Click += (_, _) => TryNewPotion(potion.Id, grade.SelectedIndex, batches.SelectedIndex + 1);
-        block.Children.Add(Row(Words("Try: the first member knows its formulae and carries", 12, WorkshopTheme.Muted), grade, batches, brew));
+        block.Children.Add(NewPotionTry(potion));
         return new Border
         {
             BorderBrush = B(WorkshopTheme.Line2),
@@ -215,6 +210,17 @@ internal sealed partial class RecordsView
             Padding = new Thickness(10, 8),
             Child = block,
         };
+    }
+
+    // Try: the bench with the new potion's formulae known and one grade's ingredients; at the foot of its page and under the
+    // toolbar's Try in the game
+    private Control NewPotionTry(NewPotion potion)
+    {
+        var grade = new ComboBox { ItemsSource = Enumerable.Range(1, NewPotions.Grades).Select(n => $"grade {n}'s ingredients").ToList(), SelectedIndex = 0, MinWidth = 160 };
+        var batches = new ComboBox { ItemsSource = Enumerable.Range(1, 4).Select(n => $"for {Counted.Of(n, "batch", "batches")}").ToList(), SelectedIndex = 1, MinWidth = 130 };
+        var brew = WorkshopTheme.Outline(new TextBlock { Text = "Open the alchemy bench" });
+        brew.Click += (_, _) => TryNewPotion(potion.Id, grade.SelectedIndex, batches.SelectedIndex + 1);
+        return Row(Words("Try: the first member knows its formulae and carries", 12, WorkshopTheme.Muted), grade, batches, brew);
     }
 
     // one of a new potion's formulae: its texts, mystic number and risk, and its five ingredient slots, the base's formula beside each

@@ -77,7 +77,17 @@ internal static class Tips
 
     public const string MenuFileNames = "Shows, under every label, the name each field has in the mod's files (for people who edit those files by hand). Click again to hide them.";
     public const string MenuDeveloper = "Developer mode: the game's cards also show their research details (numbers in hex, text file names, source places, statuses) and the research map; the card editor shows numbers in hex and pages as written. Click again for plain words only.";
-    public const string MenuGameCards = "Shows every card of the game as a map of which leads to which. Read only: nothing in the game or the mod changes.";
+    /// <summary>The words of the entry that opens the game's cards (menus and start page): the list, and the map developer mode adds.</summary>
+    public static string GameCardsWords(bool developer) => developer ? GameCardsWithMap : GameCardsList;
+
+    private const string GameCardsList = "The game's cards, a list to search", GameCardsWithMap = "The game's cards, a list and a map";
+
+    /// <summary>What that entry opens, for its tip.</summary>
+    public static string MenuGameCards(bool developer) =>
+        "Opens a list of every card of the game, with a search: what each card is, where the game shows it and where it leads. "
+        + (developer ? "The map of which card leads to which is under Graph. " : "")
+        + "Read only: nothing in the game or the mod changes.";
+
     public const string MenuGuide = "Opens the Workshop guide (how to make a mod, step by step) in your web browser.";
     public const string MenuReport = "Gathers what is needed to report a problem into one zip file for you to attach to a report form. Nothing is sent by itself.";
     public const string MenuStart = "Goes back to the start page. Changes not saved are asked about first.";
@@ -329,7 +339,8 @@ internal static class Tips
         ["Open a mod…"] = MenuOpenMod,
         ["New language pack…"] = "Starts a translation of the game into a language you choose: the Workshop makes its folder and opens it.",
         ["Open a pack…"] = "Opens a language pack folder you made or copied, to go on translating it.",
-        ["The game's cards as a map"] = MenuGameCards,
+        [GameCardsList] = MenuGameCards(developer: false),
+        [GameCardsWithMap] = MenuGameCards(developer: true),
         ["The game's records (read only)"] = "Shows the game's items, cities, places, formulae, saints and enemy types with every number. Read only: open a mod to change them.",
         ["Start from this sample"] = "Copies this sample pack into a new pack of your own, to go on from it. The sample stays as it is.",
         // the Overview, About, Change many, New mod

@@ -11,7 +11,7 @@ The top row shows, from the left:
 
 * the program's name and a **Beta** mark;
 * the **breadcrumb**, where you are (*Mods › My little shrine*);
-* a gold **unsaved pill** while the mod holds changes that are not saved (leave the mod with some, and the Workshop asks whether to save them);
+* a gold **unsaved pill** while the mod holds changes that are not saved ([below](#leaving-a-mod));
 * the **toolbar**.
 
 ### The toolbar
@@ -36,13 +36,27 @@ menu, or Ctrl+Y) goes forward again.
 * **Copy the cards' text keys**: for people who translate a mod's texts ([chapter 12](12-translating.md)).
 * **Show file names**: shows, under every label, the name the field has in the mod's files. For people who edit those by
   hand. Click again to hide them.
-* **Developer mode**: shows the research details of the game's cards (numbers in hex, source places) and pages as they are
-  written. Plain words are the default.
-* **The game's cards as a map**: every card of the game as a map, read only. The same map as on the start page.
+* **Developer mode**: shows the research details of the game's cards (numbers in hex, source places), a map of them, and pages as
+  they are written. Plain words are the default.
+* **The game's cards, a list to search**: every card of the game, read only. The same page as on the start page; here it also has
+  **Copy into my mod** ([chapter 4](04-story-map.md#the-games-own-cards)). In Developer mode it is called **The game's cards, a
+  list and a map**.
 * **Modding guide**: opens this guide in your web browser.
 * **Report a problem…**: gathers what is needed to report a problem into one zip, for you to attach to a report form.
   Nothing is sent by itself.
-* **Back to the start page**: the mod stays as it is. Save first if you changed it.
+* **Back to the start page**: closes the mod. If it has changes not saved, the Workshop asks about them first.
+
+### Leaving a mod
+
+You cannot lose your work by closing too fast. When a mod has changes not saved and you leave it, the Workshop asks **Save the
+changes to …?** It asks when you close the window, open or make another mod, open a translation, choose another game folder, go back to the start
+page, or shut the computer down. Words you are still typing count as changes too.
+
+* **Save** (or Enter) writes the changes, then goes on. If the files cannot be written, you stay in the mod and the question says why.
+* **Don't save** goes on without them: the changes since the last save are lost.
+* **Cancel** (or Esc) stays in the mod, with nothing saved and nothing lost.
+
+The question stops the computer from shutting down. Once you have answered, shut it down again.
 
 ## The sidebar
 

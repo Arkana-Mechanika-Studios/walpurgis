@@ -84,6 +84,11 @@ Move a ticked mod earlier or later with the small arrows on its line, or **Alt+â
 mod may say about its neighbours (`requires`, `loadAfter`, `conflicts`), are in
 [The order of mods](../MODS.md#the-order-of-mods) and [Two mods on one card or one field](../MODS.md#two-mods-on-one-card-or-one-field).
 
+**Two mods with the same card numbers** are no trouble. The Workshop numbers the cards of every mod from 366, so your card 366 and
+another mod's card 366 will often meet in one game. Each mod's numbers are its own: both cards play, and your arrows always lead to your own.
+You never need to change a number because of someone else's mod. (A link from your mod to another mod's card is possible, but it is
+written by hand in the mod's file: [When a mod is not played](../MODS.md#when-a-mod-is-not-played).)
+
 ### Saved games of a modded game
 
 A game saved while playing a mod names the mod. It loads without the mod, with the plain things in the place of the mod's

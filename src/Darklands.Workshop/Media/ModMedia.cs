@@ -152,6 +152,31 @@ public sealed class ModMedia
         return (problems, notes);
     }
 
+    // where the picture is shown with white words, or with black ones
+    private static List<string> WithWords(MediaPicture picture, bool white) =>
+    [
+        .. picture.Cards.Where(c => c.Use.LightText == white).Select(c => $"card {c.Card}"), .. picture.States.Where(s => s.Use.LightText == white).Select(s => $"city state \"{s.State}\""),
+    ];
+
+    /// <summary>
+    /// Whether more than half of the picture where the words stand (right of the party's column, down to two thirds) has a brightness (0 to
+    /// 255) as asked: too light for white words, or too dark for black ones.
+    /// </summary>
+    private static bool MostBehindTheWords(RgbaImage image, Func<uint, bool> asked)
+    {
+        var (found, all) = (0, 0);
+        for (var y = 0; y < image.Height * 2 / 3; y++)
+        {
+            for (var x = image.Width * 3 / 16; x < image.Width; x++)
+            {
+                var p = image.Argb[(y * image.Width) + x];
+                all++;
+                found += asked(((299 * (p >> 16 & 0xFF)) + (587 * (p >> 8 & 0xFF)) + (114 * (p & 0xFF))) / 1000) ? 1 : 0;
+            }
+        }
+        return found * 2 > all;
+    }
+
     /// <summary>The check of one picture (see <see cref="Check"/>).</summary>
     public (IReadOnlyList<RecordFinding> Problems, IReadOnlyList<RecordFinding> Notes) CheckPicture(MediaPicture picture)
     {
@@ -185,6 +210,16 @@ public sealed class ModMedia
             {
                 // read once, as the game reads it: a broken file is found here rather than in play
                 var image = PngCodec.Read(picture.Path);
+                if (WithWords(picture, white: false) is { Count: > 0 } black && MostBehindTheWords(image, brightness => brightness < 48))
+                {
+                    notes.Add(new RecordFinding(picture.Name, string.Join(", ", black),
+                        "black words are hard to read on this dark picture, with lines or choices too; \"lightText\": true gives white words"));
+                }
+                if (WithWords(picture, white: true) is { Count: > 0 } white && MostBehindTheWords(image, brightness => brightness >= 160))
+                {
+                    notes.Add(new RecordFinding(picture.Name, string.Join(", ", white),
+                        "white words (\"lightText\") are hard to read on this light picture until the lines or choices come, when the game darkens it; take \"lightText\" away for black words"));
+                }
                 if (picture.OnTheMap.Count > 0 && image.Argb.All(c => c >> 24 >= 0x80))
                 {
                     notes.Add(new RecordFinding(picture.Name, where, "nothing of it is transparent, so on the travel map it covers its whole square as a block; give it a transparent background"));

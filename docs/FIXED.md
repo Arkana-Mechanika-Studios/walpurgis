@@ -7,13 +7,13 @@ Choose in the launcher (Advanced tab, "Rules"), in the game (Alt-T, "Rules"), in
 `"original"` or `"restored"`), or for one run with `--rules fixed`, `--rules original` or `--rules restored`
 ([SETTINGS.md](SETTINGS.md#the-rules-preset)). **Restored** is Fixed plus the restorations ([RESTORED.md](RESTORED.md)); every
 fix below is in it too. The choice is for new
-games only: a saved game keeps the rules it was started with, and a game saved before this version loads as Original. Saved
+games only: a saved game keeps the rules it was started with, and a game saved before 1.2 loads as Original. Saved
 games stay in the original's format either way, and the 1992 game loads them.
 
-**Fixed is work in progress.** It does not fix everything yet. The register of the original's differences has 295 rows; the gameplay fixes in this list are the 72 of 1.2, and most of the rest are not decided yet. More fixes will come in later versions, one set at a time, each researched, decided and tested. What is planned: [the roadmap](ROADMAP.md) and [the register](faithfulness/ORIGINAL_BUGS.md).
+**Fixed is work in progress.** It does not fix everything yet. The register of the original's differences has 301 rows; the gameplay fixes in this list mend 92 places, 72 of them since 1.2 and 20 more since 1.3, and most of the rest are not decided yet. More fixes will come in later versions, one set at a time, each researched, decided and tested. What is planned: [the roadmap](ROADMAP.md) and [the register](faithfulness/ORIGINAL_BUGS.md).
 
 Each fix is a switch of its own, with the original's behaviour kept beside it and tested both ways (the register:
-[faithfulness/SWITCHES.md](faithfulness/SWITCHES.md)). Every entry says what the 1992 game does and why that is wrong, then **Now:** what happens now and **To see it:** where to look in play (how you notice it, or that it works behind the scenes, where no screen shows it). It ends with the rules it is in, the version it arrived in (*Since*) and its row in the register, and has before / after pictures where it shows on the screen. Where a player reported the problem, the entry names them and links the issue. What Fixed changes:
+[faithfulness/SWITCHES.md](faithfulness/SWITCHES.md)). Every entry says what the 1992 game does and why that is wrong, then **Now:** what happens now and **To see it:** where to look in play (how you notice it, or that it works behind the scenes, where no screen shows it). It ends with the rules it is in, the version it arrived in (*Since*) and its row in the register, and has before / after pictures where it shows on the screen. Where a player reported the problem, the entry names them and links the issue. The pictures and the registers are not in the download: [this page on GitHub](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/FIXED.md) shows them. What Fixed changes:
 
 ## Cards, places and the party
 
@@ -1246,6 +1246,26 @@ set.
   **To see it:** go back to a card from the market's merchants with the HD fonts on.
 
   *Rules:* every rule set. *Since:* 1.1.4 (wrong since 1.1.0).
+- **The party creation menu's labels are sharp.** *Reported by Luger-git ([#20](https://github.com/Arkana-Mechanika-Studios/walpurgis/issues/20)).*
+  With the HD fonts, or a translation's own TrueType fonts, the labels of the party creation menu, of the character generator
+  and of the inn's roster stayed blocky and were hard to read, while the text beside them was sharp. This was a mistake of
+  our program.
+
+  **Now:** these labels are as sharp as the rest of the text, the greyed ones too.
+
+  **To see it:** open the party creation menu with the HD fonts on.
+
+  *Rules:* every rule set. *Since:* 1.3.0 (wrong since 1.1.0).
+- **The Quickstart party's names in a language pack.** *Reported by Luger-git ([#20](https://github.com/Arkana-Mechanika-Studios/walpurgis/issues/20)).*
+  The four ready-made characters of Quickstart kept their English names whatever a language pack said, although the
+  translators' template offers those names to translate. This was a mistake of our program.
+
+  **Now:** the four names come from the language pack on every screen and card. A name you typed yourself is not translated.
+
+  **To see it:** start a Quickstart game with a language pack that translates the four names, and look at the party's names
+  beside a card.
+
+  *Rules:* every rule set. *Since:* 1.3.0 (wrong since 1.1.0).
 
 ## In every rule set: saved games and the program
 
@@ -1616,11 +1636,11 @@ failed in its own way as well, and those say so. All of them are fixed in every 
 
   *Rules:* Original, Fixed, Restored. *Since:* 1.3.0. *Register:* [B-61f351](faithfulness/ORIGINAL_BUGS.md).
 
-## In every rule set: the window
+## In every rule set: the window and the keyboard
 
 Under **To see it**, each entry says how you notice it in play.
 
-This was a mistake of our program, not of the 1992 game, and it is fixed in every rule set.
+These were mistakes of our program, not of the 1992 game, and they are fixed in every rule set.
 
 - **A window larger than the screen.** With a window size larger than the screen (`display.scale` 3 on a 1920x1080
   screen, for one), the game opened its window at that size anyway: the title bar and the edges were off the screen, and
@@ -1632,6 +1652,17 @@ This was a mistake of our program, not of the 1992 game, and it is fixed in ever
   **To see it:** set `display.scale` to 3 on a 1920x1080 screen and start the game.
 
   *Rules:* every rule set. *Since:* 1.3.0.
+- **Hot keys with a Russian or Greek keyboard.** *Reported by Luger-git ([#20](https://github.com/Arkana-Mechanika-Studios/walpurgis/issues/20)).*
+  The game's menus answer to English letters and digits. With a keyboard layout that writes other letters, such as Russian or
+  Greek, the letter keys did nothing in our program, and neither did Alt with a letter: you had to switch the layout to English to
+  play.
+
+  **Now:** such a key gives the English letter or digit at its place on the keyboard, with Alt too. The key of the Russian ф is
+  A, for example.
+
+  **To see it:** with a Russian or Greek layout on, press the key at the place of S together with Alt: the save screen opens.
+
+  *Rules:* every rule set. *Since:* 1.3.0 (wrong since 0.9.0).
 
 ## In every rule set: plain display glitches
 

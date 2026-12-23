@@ -23,6 +23,14 @@ and the **▦ Story map** tab to see its story.
 **…** menu › **About this mod**, or on the Overview under **About this mod**. Press **Save these now**: those five values are
 saved at once, not with Ctrl+S, and Undo does not take them back.
 
+### I closed the Workshop without saving. Is my work lost?
+Not without a question: when a mod has changes not saved, the Workshop asks **Save the changes to …?** before you leave it. Only
+**Don't save** loses them. See [chapter 2](02-mod-window.md#leaving-a-mod).
+
+### Can I see a finished story?
+Yes. On the start page, under **Learn from an example**, open **The Grey Keep**: a whole storyline with three quests, a dungeon, a castle on the
+map and a siege. [Chapter 6](06-quests-state-ways-in.md#a-whole-storyline-the-grey-keep) says what to look at.
+
 ## Cards and pages
 
 ### The Cards page says the mod has no card yet, and nothing else.
@@ -46,8 +54,15 @@ In the game a choice continues the sentence the page asks. Keep the dots so it r
 menu.
 
 ### Can I drag a card's arrows to another card?
-Drag from a choice's ● to a box of the same card. To lead to another card, press **Leads to** and pick **another card of this
-mod** or **any game card by number** from the list.
+Drag from a choice's ● to a box of the same card. To lead to another card, press **Leads to** and pick one under **Another card of this
+mod**, or type a number under **Any of the game's cards, by number**.
+
+### Another mod has a card 366 too.
+That is no trouble: each mod's numbers are its own, and both cards play ([chapter 11](11-check-pack-share.md#the-order-of-mods)).
+
+### My card on arriving at a city leaves the party outside.
+A card shown on arriving must let the party in. Press **Leads to** and pick **into the city (the gate, by day or at night)**
+([chapter 5](05-storyboard.md#joining-pages-leading-somewhere)).
 
 ### A text still says "Write what the party sees here." or "...write the choice here." (or a quest, an encounter)
 That is the editor's placeholder. **Check** lists each one as a warning with a click to it, and **Pack to share…** asks
@@ -184,6 +199,7 @@ No. Bringing the game's own war back belongs to the [Restored](../RESTORED.md) r
 ### "Show me how" opens a chapter of this guide.
 On the Story map it opens [chapter 4](04-story-map.md); on a card's storyboard, [chapter 5](05-storyboard.md). "Modding
 guide" in the **…** menu opens the guide's [front page](README.md).
+
 ### I want every detail of a field.
 The format reference: [MODS.md](../MODS.md) and the files of [docs/modding](../modding/README.md).
 

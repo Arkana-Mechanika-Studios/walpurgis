@@ -17,8 +17,9 @@ do not have to play for twenty minutes to reach your card.
 
 ## Where the Try buttons are
 
-The toolbar's **Try in the game ▾** always tries the page you are on, and its tip says what it will do. It is greyed, with a
-reason, when the page has nothing to try. Each page also has its own buttons.
+The toolbar's **Try in the game ▾** tries the page you are on, and its tip says what it will do. It is greyed, with a
+reason, when it has nothing to try there. Each page also has its own buttons, which do the same; a new enemy type and a new
+potion have theirs at the foot of the page.
 
 | You are on | The Try | Starts |
 |---|---|---|
@@ -31,10 +32,10 @@ reason, when the page has nothing to try. Each page also has its own buttons.
 | **Places** | **Start a few steps beside it** | the travel map near the place, by day; when its condition asks for simple values or quests, they are set so that it is there. |
 | **Items** | **Carry it to the …** | the shop that sells the item, the city's gate, or one of your cards, with a member carrying the item. |
 | **Items** (page foot) | **Load a saved game without the mod** and **…with the mod** | the game's load screen on the Try's saved games, so you see the stand-in without your mod and the item with it. |
-| **Saints** | **Pray at the church** | a city's church, the first member knowing the saint and praying to it. |
+| **Saints** | **Pray to it**, then **Pray at the church** | a city's church, the first member knowing the saint and praying to it. |
 | **Enemy types** | **Fight a band** | a battle on the road against the new type. |
 | **Potions** | **Open the alchemy bench** | the alchemy bench, the first member knowing the formulae. |
-| **Changes to the game** | the page's own Try | the shop, the battle, the church or the bench the record belongs to. |
+| **Changes to the game** | the page's own Try | the shop, the battle, the church or the bench the record belongs to; for a place, a new game that starts there. |
 
 ## Try this card, step by step
 

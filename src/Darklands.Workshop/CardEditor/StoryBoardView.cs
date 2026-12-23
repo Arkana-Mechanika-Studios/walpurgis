@@ -697,7 +697,7 @@ internal sealed class StoryBoardView : UserControl
         e.Handled = true;
     }
 
-    // the small map: each box a small rectangle, the gold frame what the board shows now
+    // the small map: each box a small rectangle, the gold frame what the board shows now (never past the small map's own edges)
     private void DrawMini()
     {
         _mini.Children.Clear();
@@ -725,18 +725,39 @@ internal sealed class StoryBoardView : UserControl
         }
         // the view: the part of the board in the frame
         var (vw, vh) = (_frame.Bounds.Width, _frame.Bounds.Height);
+        var (left, width) = Inside(ox - _view.Offset.X / _view.Scale * k, vw / _view.Scale * k, MiniWidth);
+        var (top, height) = Inside(oy - _view.Offset.Y / _view.Scale * k, vh / _view.Scale * k, MiniHeight);
         var view = new Border
         {
-            Width = Math.Max(6, vw / _view.Scale * k),
-            Height = Math.Max(6, vh / _view.Scale * k),
+            Width = width,
+            Height = height,
             BorderBrush = B(WorkshopTheme.Accent),
             BorderThickness = new Thickness(1.5),
             CornerRadius = new CornerRadius(3),
             IsHitTestVisible = false,
         };
-        Canvas.SetLeft(view, ox + -_view.Offset.X / _view.Scale * k);
-        Canvas.SetTop(view, oy + -_view.Offset.Y / _view.Scale * k);
+        Canvas.SetLeft(view, left);
+        Canvas.SetTop(view, top);
+        MiniFrame = new Rect(left, top, width, height);
         _mini.Children.Add(view);
+    }
+
+    /// <summary>The gold frame of the small map as last drawn, in the small map's own points (the tests).</summary>
+    internal Rect MiniFrame { get; private set; }
+
+    /// <summary>Where the small map's top left corner is in <paramref name="window"/> (the tests).</summary>
+    internal Point MiniOrigin(Visual window) => _mini.TranslatePoint(default, window) ?? default;
+
+    /// <summary>The small map's own size.</summary>
+    internal static Size MiniSize => new(MiniWidth, MiniHeight);
+
+    // the part of a stretch (its start and length) that lies between 0 and the room, still a small mark when it lies outside
+    private static (double Start, double Length) Inside(double start, double length, double room)
+    {
+        const double smallest = 6;
+        var from = Math.Clamp(start, 0, room - smallest);
+        var to = Math.Clamp(start + length, from + smallest, room);
+        return (from, to - from);
     }
 
     // a point of the small map as the board's own point, to centre the view on

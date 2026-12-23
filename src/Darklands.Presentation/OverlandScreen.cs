@@ -863,10 +863,8 @@ public sealed class OverlandScreen(GameUi ui, PartyPanel panel, WorldMap map)
         }
         else if (RefreshNewPlaces is not null && Simulation.Mods.ModNewPlaces.NamedAt(state.Locations, state.MapPosition.X, state.MapPosition.Y) is { } near)
         {
-            // Not in the original: the name of a mod's new place the party is near, with a dark edge to stay readable over any land
-            var name = ui.PlaceName(near);
-            ui.Text.Draw(canvas, 0x59, 0x20, name, 0);
-            ui.Text.Draw(canvas, 0x58, 0x1F, name, Palette.White);
+            // Not in the original: the name of a mod's new place the party is near, below the place's icon
+            OverlandPlaceName.Draw(canvas, ui.Text, _page, map, _pictures!, near, ui.PlaceName(near));
         }
     }
 

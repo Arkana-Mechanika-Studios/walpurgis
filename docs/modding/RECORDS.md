@@ -200,7 +200,7 @@ building blocks ([SAINT-HELP.md](SAINT-HELP.md)).
 |------|-------|-------|-----------------------|
 | `name` | Name | text | words: a language pack |
 | `description` | Description | text | words: a language pack |
-| `feastDay` | Feast day: the day of the year, shown as a date on the saint's prayer screen (1: 1 January, 32: 1 February, 364: 30 December). The screen's date cannot show 31 December: day 365 (and 0) show as "January 0". The game's saints use 1 to 351. In the Restored rules a prayer on that day gives back half of the Divine Favor offered ([the saint's own day](../restored/saint-day-refund.md)) | 1 to 364 | at once |
+| `feastDay` | Feast day: the day of the year, shown as a date on the saint's prayer screen (1: 1 January, 32: 1 February, 364: 30 December). The screen's date cannot show 31 December: day 365 (and 0) show as "January 0". The game's saints use 1 to 351. In the Restored rules a prayer on that day gives back half of the Divine Favor offered ([the saint's own day](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/restored/saint-day-refund.md)) | 1 to 364 | at once |
 | `background` | Picture: the prayer screen's picture | 0 to 13 | at once |
 | `minFavor` | Least Divine Favor: a prayer spends at least this much, and a member with less cannot pray to the saint | 0 to 99 | at once |
 | `maxFavor` | Most Divine Favor: a prayer spends at most this much; not below the least | 0 to 99 | at once |

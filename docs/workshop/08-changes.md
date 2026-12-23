@@ -20,7 +20,7 @@ Each part is a list at the left and the chosen record at the right.
 
 The chosen record shows its fields, each with a label, a box and a small **?** that explains the field in plain words. Type
 a number and press **Enter**; the box shows **↵ Enter** until it is kept. A field you changed has a gold edge and, beside
-it, *was 16 · undo*: **undo** puts that one field back to the game's value. A number the game would refuse stays red, with
+it, *was 40* and **undo**, which puts that one field back to the game's value. A number the game would refuse stays red, with
 the reason and the range (*from 1 to 20*).
 
 Every change is one step of the toolbar's **Undo** (Ctrl+Z), and the whole is saved with **Save** like the rest.
@@ -32,7 +32,7 @@ narrow the list (the list is what is changed), then:
 
 ![Change many with its preview](images/08-change-many.png)
 
-1. Press **Change many…**. The dialog says **Change [a field] by [N] % of the game's value**, for example *Change value by
+1. Press **Change many…**. The dialog says **Change [a field] by [N] % of the game's value**, for example *Change Price (pfennigs) by
    +10 %*. It opens on the field and percentage you used last.
 2. The table under it, the **preview**, lists each record with its number (**No.**), its name, its value now (**Now**) and
    the value it would have (**After**). A line says *N of the M records change.*
@@ -62,8 +62,9 @@ something on it.
 
 ## Trying a change
 
-The toolbar's **Try in the game ▾** is lit while a record is open when the record has a place in the game: an item at a
-shop, an enemy type in a battle, a saint at a church, a formula at the alchemy bench. See [chapter 10](10-trying.md).
+While a record is open, a button at the top right of its page tries it, and so does the toolbar's **Try in the game ▾**: an item or a
+city at a shop, an enemy type in a battle, a saint at a church, a formula at the alchemy bench, a place in a new game that starts
+there. See [chapter 10](10-trying.md).
 
 ## Saved games
 

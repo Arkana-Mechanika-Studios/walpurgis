@@ -136,7 +136,7 @@ keyboard layout that the pack's fonts can draw (slots 1 and 3): Cyrillic, Greek,
 typed wherever it shows a member's name. The saved game itself holds a Latin **stand-in**: the name transliterated (Иван Петров is
 saved as `Ivan Petrov`; ж zh, х kh, ц ts, ч ch, ш sh, щ shch, ю yu, я ya, the hard and soft signs left out; an accent the game's
 font lacks dropped; anything else `?`), cut to the original name box's 23 letters (9 for the short name). The name as typed goes into
-the save's companion file ([SAVES.md](SAVES.md#modded-games-the-companion-file)), and comes back when the game is loaded, as long as
+the save's companion file ([SAVES.md](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/SAVES.md#modded-games-the-companion-file)), and comes back when the game is loaded, as long as
 the record still holds its stand-in. So the 1992 game, an older Walpurgis and the game without your pack load the save and show the
 Latin name; a save the 1992 game wrote again shows its own names. Without a pack the boxes take ' ' to '~', as the original's; the
 save's comment and the cards' text boxes always do. Only the player's game does this: the headless host (unless its step
@@ -311,21 +311,22 @@ right), and starts on its pack list: every translation pack it finds in the game
 launcher lists: its `languages`, `fonts` and `audio` folders and packs put straight in it),
 in the game folder's `packs` folder and among the packs you opened, each with its language, name, author, progress and
 when it last changed, the last one you opened first (**Enter** continues with it). Under the project's banner are the
-versions ("Workshop 1.3.0-beta.1 · Walpurgis 1.3.0", and the game program's version when it differs) and the
+versions ("Workshop 1.3.0-beta.2 · Walpurgis 1.3.0", and the game program's version when it differs) and the
 project's website, GitHub and Discord. **Packs** at the top left leads back to the list from a pack.
 
 **An older game.** The Workshop plays your pack with the game beside it, which must be 1.3.0 or later (`WorkshopNeedsGame`
-in `Directory.Build.props`; only the numbers count, so a 1.3.0 release candidate such as 1.3.0-rc1 will do): the Records
-page's **Try in the game** came with 1.3.0 (it passes `--no-mods` or `--mod` and a scenario with a battle, a screen, items
-or saints), playing a card from the Cards page with 1.2.0, and language packs and starting at a text with 1.1.0; an older
+in `Directory.Build.props`; only the numbers count, so a 1.3.0 release candidate such as 1.3.0-rc2 will do): a mod's
+**Try in the game** came with 1.3.0 (it passes `--no-mods` or `--mod` and a scenario with a battle, a screen, items
+or saints), playing a card from the map of the game's cards with 1.2.0, and language packs and starting at a text with 1.1.0; an older
 game refuses an option it does not know and quits. With an older one (the version its program says), the start page says so
-in a box over the pack list, with the releases page a click away; **Play in game** says so in a dialog, and the Cards page's
-**Play this card** and the Records page's **Try in the game** in their status lines, instead of starting it. The editor, the
-Cards page and the Records page work as usual.
+in a box over the pack list, with the releases page a click away; **Play in game** says so in a dialog, and
+**Play this card** and a mod's **Try in the game** in their status lines, instead of starting it. The editor, the
+game's cards and the mod window work as usual.
 
 **The examples.** The Workshop's download also holds the makers' examples, on a read-only shelf in `Workshop/examples`
 (named so that none looks like a game folder): a sound pack of generated test tones (`example-audio-pack`,
-[PACKS.md](PACKS.md)), the example mod of [MODS.md](MODS.md) (`example-mod-wayside-shrine`) and the translation samples
+[PACKS.md](PACKS.md)), six example mods (`example-mod-wayside-shrine`, the example of [MODS.md](MODS.md), and
+`example-mod-grey-keep`, a small storyline, among them) and the translation samples
 (`sample-languages`). Since 1.1 they are no longer in the game's `packs` and `mods` folders, which the game's download
 ships empty but for a README each (`packs/languages`, `packs/audio`, `mods`). The rule: everything a player makes or uses
 lives in the game's folders; the shelf is copied from, never changed.
@@ -357,7 +358,7 @@ you haven't translated yet"), with **Show them**; a note, not an error.
 
 **A pack that translates card texts must translate the money words too.** They are Walpurgis' own texts, not the game's,
 so a translation of the original game's files does not have them: write them yourself in `text/<language>/ui.ftl`, in the
-shape of [`docs/language-samples/sample-ru/text/ru/ui.ftl`](language-samples/sample-ru/text/ru/ui.ftl) (the five ids, each coin
+shape of [`docs/language-samples/sample-ru/text/ru/ui.ftl`](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/language-samples/sample-ru/text/ru/ui.ftl) (the five ids, each coin
 with its plural forms by `$count`, `$amount` in each form, the two joins with `$a`, `$b`, `$c`). Without them a Russian card says
 "2 groschen" in the middle of its Russian sentence. `--check-language-pack` warns about it: a pack that translates card texts
 using `$Money` but not every `id-rw-money-*` gets a note starting "warning:" that names the words missing.
@@ -374,9 +375,9 @@ on with the copy; the folder opened stays as it was. **New pack** makes its pack
 **Keep a copy.** Deleting the game's folder deletes the packs in it: keep a zip of each (**… › Export texts…**, or zip the
 folder). Unpacking a new version of the game over the old one leaves `packs/languages` alone.
 
-**The Workshop's version.** The Workshop has a version of its own, apart from the game's "Walpurgis x": `1.3.0-beta.1`
+**The Workshop's version.** The Workshop has a version of its own, apart from the game's "Walpurgis x": `1.3.0-beta.2`
 now. Its one source is the build (`WorkshopVersion` in `Directory.Build.props`). A beta shows a **Beta** badge on the
-start page and beside the pack's name, and says so in the title bar ("Walpurgis Workshop 1.3.0-beta.1 (Beta)"). The
+start page and beside the pack's name, and says so in the title bar ("Walpurgis Workshop 1.3.0-beta.2 (Beta)"). The
 version is recorded:
 * in every pack the Workshop saves: `pack.json`'s `"workshop"` (an older Workshop's pack is stamped when saved again);
 * in every export: the JSON's `"workshop"` field, the CSV's first comment line (`# written by Walpurgis Workshop …`), the
@@ -826,8 +827,8 @@ Before 1.2 (left) and since (right), at 4×:
 
 | Before | Since 1.2 |
 |---|---|
-| ![The barter screen: the lists' rows 8 apart, the fourth on the frame; each line one text](translating/pixel-grid/barter-before.png) | ![The barter screen: three rows 9 apart in each list, their columns at the pack's cells](translating/pixel-grid/barter-after.png) |
-| ![The character sheet: rows 8 apart; "(F)" cut at the age box's edge](translating/pixel-grid/sheet-before.png) | ![The character sheet: rows 9 apart, inside their boxes; the age column moved, "(F)" whole](translating/pixel-grid/sheet-after.png) |
+| ![The barter screen: the lists' rows 8 apart, the fourth on the frame; each line one text](https://github.com/Arkana-Mechanika-Studios/walpurgis/raw/master/docs/translating/pixel-grid/barter-before.png) | ![The barter screen: three rows 9 apart in each list, their columns at the pack's cells](https://github.com/Arkana-Mechanika-Studios/walpurgis/raw/master/docs/translating/pixel-grid/barter-after.png) |
+| ![The character sheet: rows 8 apart; "(F)" cut at the age box's edge](https://github.com/Arkana-Mechanika-Studios/walpurgis/raw/master/docs/translating/pixel-grid/sheet-before.png) | ![The character sheet: rows 9 apart, inside their boxes; the age column moved, "(F)" whole](https://github.com/Arkana-Mechanika-Studios/walpurgis/raw/master/docs/translating/pixel-grid/sheet-after.png) |
 
 Without a pack, or with a pack that gives no layout line and moves no column, the screens are the same as before, pixel for
 pixel.

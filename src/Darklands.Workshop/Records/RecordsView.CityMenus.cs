@@ -231,7 +231,7 @@ internal sealed partial class RecordsView
             // a card of the mod with the same picture says the colour for both
             var shared = project.ModCardList.Any(c => string.Equals(CardPhrases.Str(c.Json["picture"]), own, StringComparison.OrdinalIgnoreCase));
             var light = Tick("white words", CardPhrases.Bool(menu!["lightText"]), on => edit(s => StoryWays.SetCityMenuLight(s, own, on)),
-                shared ? "A card of the mod shows this picture too, and its words' colour is used." : "White words read better on a dark picture.");
+                shared ? "A card of the mod shows this picture too, and its words' colour is used." : "White words read better on a dark picture, black ones on a light one. As the lines come, the game darkens the picture behind white words. Behind black ones it pales it, but a dark picture stays dark.");
             light.IsEnabled = !shared;
             parts.Add(light);
         }

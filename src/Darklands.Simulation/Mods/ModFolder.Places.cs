@@ -111,10 +111,11 @@ public sealed partial class ModFolder
         {
             return Fail(" needs an \"at\": the square of the travel map it stands on, as [column, row], e.g. [152, 410]");
         }
-        var notice = ModPlaceEntry.UsualNotice;
+        // the map shows a name only when the mod asks for it
+        var notice = 0;
         if (e.TryGetProperty("notice", out var n) && (!WholeNumber(n, out notice) || notice is < 0 or > ModPlaceEntry.MaxNotice))
         {
-            return Fail($": \"notice\" is a whole number of squares from 0 (its name is not shown on the map) to {ModPlaceEntry.MaxNotice}");
+            return Fail($": \"notice\" is a whole number of squares from 0 (its name is not shown on the map, as without it) to {ModPlaceEntry.MaxNotice}");
         }
         var card = ModPlaceEntry.NoCard;
         if (e.TryGetProperty("card", out var c))

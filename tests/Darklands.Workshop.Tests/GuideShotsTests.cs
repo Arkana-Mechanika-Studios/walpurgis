@@ -67,7 +67,8 @@ public sealed class GuideShotsTests
                     Assert.Null(editor.Edit(c => CardEdits.SetPart(c, 0, 0, "if", JsonNode.Parse("""{"groschen":1}"""), "Condition")));
                     Assert.Null(editor.Edit(c => CardEdits.SetPart(c, 0, 0, "do", JsonNode.Parse("""{"groschen":-1}"""), "Effect")));
                     editor.OpenChoice("start", 0);
-                    GuideShots.ScrollDrawer(window, "Title (for you only)", null);
+                    GuideShots.Fit(window);
+                    GuideShots.Reveal(window, "Shown only if", top: true);
                     _guide.Save(window, "03-choice-effects");
 
                     // part 4: the card settings
@@ -88,6 +89,7 @@ public sealed class GuideShotsTests
 
                     // part 5: the whole mod
                     editor.ShowMap();
+                    GuideShots.Fit(window);
                     _guide.Save(window, "03-story-map");
 
                     // part 6: the item
@@ -208,7 +210,9 @@ public sealed class GuideShotsTests
         var card = shell.Project!.ModCardOf(366)!;
         var withDo = card.Pages.SelectMany(p => p.Options.Select(o => (Page: p, Option: o))).OrderByDescending(x => (x.Option.Json["do"] is not null ? 1 : 0) + (x.Option.Json["if"] is not null ? 1 : 0)).First();
         editor.OpenChoice(withDo.Page.Id, withDo.Option.Index);
-        GuideShots.ScrollDrawer(window, "Title (for you only)", null);
+        // (the card has too many pages to read when it is whole in view: the choice's own page is, with its neighbours)
+        GuideShots.ShowBox(window, "page:" + withDo.Page.Id, 270);
+        GuideShots.Reveal(window, "Shown only if", top: true);
         _guide.Save(window, "05-choice");
 
         editor.CloseDrawer();
@@ -345,16 +349,6 @@ public sealed class GuideShotsTests
     }, width: 1700);
 
     [Fact]
-    public async Task Chapter4_TheGamesCardsAsAMap() => await WithExample("dl-guide4b", (shell, window, root) =>
-    {
-        var item = shell.MoreMenu().Items.OfType<MenuItem>().First(i => (i.Header as string ?? "").Contains("cards as a map", StringComparison.Ordinal));
-        item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
-        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-        _guide.Save(window, "04-game-map");
-        return Task.CompletedTask;
-    }, width: 1700);
-
-    [Fact]
     public async Task Chapters1And3And12_StartPages() 
     {
         if (GameFolder.Files is not { } files)
@@ -418,6 +412,35 @@ public sealed class GuideShotsTests
     // a scenario file's text: a Quick Start party at the card, in the first city, at noon
     private static string GameScenario(string title, int card, int? previous = null) =>
         new Darklands.Simulation.GameScenario { Title = title, Card = card, PreviousCard = previous, Place = 0, Hour = 12 }.ToJson();
+
+    /// <summary>A picture never shows this machine's folders: the temporary folder and the game's folder read as a player's.</summary>
+    [Fact]
+    public async Task ThePicturesShowAPlayersFoldersNeverThisMachines()
+    {
+        await WorkshopWindowTests.Session.Value.Dispatch(() =>
+        {
+            var mod = Path.Combine(Path.GetTempPath(), "dl-guide3xYz", "mods", "my-little-shrine");
+            var line = new TextBlock { Text = $"Made the mod my-little-shrine in {mod}." };
+            var runs = new TextBlock { Inlines = [new Avalonia.Controls.Documents.Run($"Opened {mod}")] };
+            var box = new TextBox { Text = mod };
+            var game = new TextBlock { Text = "Game " + Environment.GetEnvironmentVariable("DARKLANDS_DIR") };
+            var window = new Window { Content = new StackPanel { Children = { line, runs, box, game } } };
+            window.Show();
+            try
+            {
+                GuideShots.NeutralPaths(window);
+                var shown = Path.Combine(@"C:\Games\Walpurgis", "mods", "my-little-shrine");
+                Assert.Equal($"Made the mod my-little-shrine in {shown}.", line.Text);
+                Assert.Equal($"Opened {shown}", ((Avalonia.Controls.Documents.Run)runs.Inlines![0]).Text);
+                Assert.Equal(shown, box.Text);
+                Assert.Equal(Environment.GetEnvironmentVariable("DARKLANDS_DIR") is { Length: > 0 } ? @"Game C:\Games\Walpurgis\DARKLAND" : "Game ", game.Text);
+            }
+            finally
+            {
+                window.Close();
+            }
+        }, CancellationToken.None);
+    }
 
     // the pictures the guide shows twice or more on purpose: one state of the window that several chapters, or two passages of a
     // chapter, speak of, each with its own caption

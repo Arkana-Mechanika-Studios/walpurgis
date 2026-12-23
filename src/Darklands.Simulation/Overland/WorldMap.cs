@@ -79,6 +79,10 @@ public sealed class WorldMap
         return column >= 0 && column < Width && row >= 0 && row < Height ? _terrain.ReadTile(column, row) : 0;
     }
 
+    /// <summary>Whether a place's icon lies over the terrain there.</summary>
+    // Not in the original: asked for the names of the mods' new places only
+    public bool HasIcon(int column, int row) => _icons.ContainsKey((column, row));
+
     /// <summary>The terrain a place icon stands for when walking (icons count as castles).</summary>
     // orig: t = c >= 50 ? 28 : c in R030+0x1300; 16c6 (R030+0x16C6) tests c > 50 for the same thing
     public int TerrainAt(int column, int row)

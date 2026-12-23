@@ -17,7 +17,10 @@ public sealed record ModPlaceEntry(string Id, string Kind, string Name, int Icon
     /// <summary>The arrival card of a place whose mod gives none, until the played mods are known (<see cref="ModSet"/> puts <see cref="QuietPlaceCard"/>).</summary>
     public const int NoCard = 0;
 
-    /// <summary>The widest <see cref="NewPlace.NoticeRange"/>, and the one of a place that says none.</summary>
+    /// <summary>
+    /// The widest <see cref="NewPlace.NoticeRange"/>, and the one the Workshop proposes when a name is turned on. A place that says none has 0:
+    /// its name is not shown.
+    /// </summary>
     public const int MaxNotice = 20, UsualNotice = 3;
 
     /// <summary>The file of <see cref="NewPlace.Picture"/>, or null: it has none.</summary>

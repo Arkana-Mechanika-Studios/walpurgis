@@ -571,7 +571,7 @@ internal static class RecordsTry
     /// <summary>Where a scenario's quest stands, in words: "active, 12 days left", "past its deadline", "done".</summary>
     public static string QuestWords(ScenarioQuest quest) => quest.Status switch
     {
-        "active" => quest.DaysLeft is { } days ? $"active, {days} day(s) left" : "active, with no deadline",
+        "active" => quest.DaysLeft is { } days ? $"active, {Counted.Of(days, "day")} left" : "active, with no deadline",
         "expired" => "past its deadline",
         _ => quest.Status,
     };

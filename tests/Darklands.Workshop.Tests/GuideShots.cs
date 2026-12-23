@@ -49,9 +49,47 @@ internal sealed class GuideShots
             return;
         }
         Directory.CreateDirectory(_folder!);
+        NeutralPaths(window);
         _ = window.CaptureRenderedFrame();
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
         window.CaptureRenderedFrame()?.Save(Path.Combine(_folder!, name + ".png"));
+    }
+
+    // the picture shows a player's folders, never this machine's: only the words on screen change, right before the picture
+    internal static void NeutralPaths(Window window)
+    {
+        var game = Environment.GetEnvironmentVariable("DARKLANDS_DIR") ?? "";
+        string Neutral(string text)
+        {
+            text = System.Text.RegularExpressions.Regex.Replace(text, System.Text.RegularExpressions.Regex.Escape(Path.GetTempPath()) + @"dl-guide[^\\/]*", @"C:\Games\Walpurgis");
+            foreach (var path in new[] { game.Replace('/', '\\'), game.Replace('\\', '/') }.Where(p => p.Length > 0))
+            {
+                text = text.Replace(path, @"C:\Games\Walpurgis\DARKLAND", StringComparison.OrdinalIgnoreCase);
+            }
+            return text;
+        }
+        foreach (var block in window.GetVisualDescendants().OfType<TextBlock>().ToList())
+        {
+            if (block.Text is { } was && Neutral(was) is var now && now != was)
+            {
+                block.Text = now;
+            }
+            foreach (var run in (block.Inlines ?? []).OfType<Avalonia.Controls.Documents.Run>().ToList())
+            {
+                if (run.Text is { } words && Neutral(words) is var neutral && neutral != words)
+                {
+                    run.Text = neutral;
+                }
+            }
+        }
+        foreach (var box in window.GetVisualDescendants().OfType<TextBox>().ToList())
+        {
+            if (box.Text is { } was && Neutral(was) is var now && now != was)
+            {
+                box.Text = now;
+            }
+        }
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
     }
 
     /// <summary>Saves only the box of a form that <paramref name="title"/> heads, as <paramref name="name"/>.png.</summary>
@@ -63,6 +101,7 @@ internal sealed class GuideShots
         {
             return;
         }
+        NeutralPaths(window);
         var box = window.GetVisualDescendants().OfType<TextBlock>().First(t => t.Text == title && t.IsEffectivelyVisible).GetVisualAncestors().OfType<Border>().First();
         var size = new PixelSize((int)Math.Ceiling(box.Bounds.Width), (int)Math.Ceiling(box.Bounds.Height));
         using var picture = new Avalonia.Media.Imaging.RenderTargetBitmap(size);
@@ -160,6 +199,27 @@ internal sealed class GuideShots
             board.Fit();
         }
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+    }
+
+    /// <summary>
+    /// Zooms the storyboard, from its whole card, about the top of the box <paramref name="key"/> until the box is
+    /// <paramref name="width"/> pixels wide: a page of a large card, readable and whole in view. Ctrl and the wheel, as a hand does.
+    /// </summary>
+    public static void ShowBox(Window window, string key, double width)
+    {
+        Fit(window);
+        for (var turn = 0; turn < 40; turn++)
+        {
+            window.UpdateLayout();
+            var board = window.GetVisualDescendants().OfType<StoryBoardView>().Single();
+            var box = board.BoxesInFrame()[key];
+            if (box.Width >= width)
+            {
+                return;
+            }
+            window.MouseWheel(board.TranslatePoint(new Point(box.Center.X, box.Top), window)!.Value, new Vector(0, 1), Avalonia.Input.RawInputModifiers.Control);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        }
     }
 
     /// <summary>Runs <paramref name="run"/> in a temporary folder holding a mods folder, with the program and settings folders kept apart.</summary>

@@ -90,7 +90,7 @@ internal sealed class MediaView : UserControl
     internal void OpenMod(string folder)
     {
         Use(RecordsPage.RecordsProject.Open(folder, GameData.For(new GameFiles(_gameFolder))));
-        Say([($"Opened {folder}: {Listed.Count} {(_kind == MediaKind.Pictures ? "picture(s)" : "sound(s)")}.", WorkshopTheme.Muted)]);
+        Say([($"Opened {folder}: {Counted.Of(Listed.Count, _kind == MediaKind.Pictures ? "picture" : "sound")}.", WorkshopTheme.Muted)]);
     }
 
     /// <summary>Shows the mod the shell has open (the same mod as its Records pages), or none.</summary>
@@ -187,7 +187,7 @@ internal sealed class MediaView : UserControl
         {
             problems.Count == 0
                 ? ($"The check of the mod's {PageName.ToLowerInvariant()} found nothing to fix.", WorkshopTheme.Ok)
-                : ($"The check of the mod's {PageName.ToLowerInvariant()} found {problems.Count} problem(s): the game would show a card's fallback picture or play nothing for them, and Pack refuses them.", WorkshopTheme.Bad),
+                : ($"The check of the mod's {PageName.ToLowerInvariant()} found {Counted.Of(problems.Count, "problem")}: the game would show a card's fallback picture or play nothing for them, and Pack refuses them.", WorkshopTheme.Bad),
         };
         lines.AddRange(problems.Select(f => (f.ToString(), WorkshopTheme.Bad)));
         lines.AddRange(notes.Select(f => ("Note: " + f, WorkshopTheme.Warn)));
@@ -204,7 +204,7 @@ internal sealed class MediaView : UserControl
         }
         var (zip, findings) = project.Pack(into);
         Say(zip is not null ? [($"Packed: {zip}", WorkshopTheme.Ok)]
-            : [($"Not packed: the check found {findings.Count} mistake(s).", WorkshopTheme.Bad), .. findings.Select(f => (f.ToString(), WorkshopTheme.Bad))]);
+            : [($"Not packed: the check found {Counted.Of(findings.Count, "mistake")}.", WorkshopTheme.Bad), .. findings.Select(f => (f.ToString(), WorkshopTheme.Bad))]);
         return zip;
     }
 
