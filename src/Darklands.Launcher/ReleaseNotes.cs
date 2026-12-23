@@ -11,9 +11,17 @@ internal static partial class ReleaseNotes
 {
     private static readonly string[] EndSections = ["getting started", "files", "install"];
 
-    public static IReadOnlyList<string> Items(string markdown)
+    public static IReadOnlyList<string> Items(string markdown) => [.. Whole(markdown).Select(Short)];
+
+    /// <summary>
+    /// The items' whole texts, in order: a notes file wraps its lines, so an item goes on over the indented lines under it, up to a
+    /// blank line, a heading or the next item. The items of a list inside an item (indented "- " lines) are not items of their own,
+    /// and end its text.
+    /// </summary>
+    private static IReadOnlyList<string> Whole(string markdown)
     {
         var items = new List<string>();
+        var open = false;
         foreach (var raw in markdown.Replace("\r", "").Split('\n'))
         {
             var line = raw.Trim();
@@ -21,9 +29,19 @@ internal static partial class ReleaseNotes
             {
                 break;
             }
-            if (line.StartsWith("- ") || line.StartsWith("* "))
+            var bullet = line.StartsWith("- ") || line.StartsWith("* ");
+            if (bullet && raw.Length == raw.TrimStart().Length)
             {
-                items.Add(Short(line[2..].Trim()));
+                items.Add(line[2..].Trim());
+                open = true;
+            }
+            else if (bullet || line.Length == 0 || line.StartsWith('#'))
+            {
+                open = false;
+            }
+            else if (open)
+            {
+                items[^1] += " " + line;
             }
         }
         return items;
@@ -37,18 +55,8 @@ internal static partial class ReleaseNotes
     public static IReadOnlyList<(string Title, string Detail)> Detailed(string markdown)
     {
         var items = new List<(string, string)>();
-        foreach (var raw in markdown.Replace("\r", "").Split('\n'))
+        foreach (var item in Whole(markdown))
         {
-            var line = raw.Trim();
-            if (line.StartsWith('#') && EndSections.Any(e => line.TrimStart('#').Trim().StartsWith(e, StringComparison.OrdinalIgnoreCase)))
-            {
-                break;
-            }
-            if (!(line.StartsWith("- ") || line.StartsWith("* ")))
-            {
-                continue;
-            }
-            var item = line[2..].Trim();
             var bold = Bold().Match(item);
             if (!bold.Success || bold.Index != 0)
             {
@@ -67,7 +75,9 @@ internal static partial class ReleaseNotes
             {
                 rest = rest[..cut];
             }
-            items.Add((Short(item), rest.Trim().TrimEnd('.', ',')));
+            // the words often go on from the lead ("**The Mods tab** lists every mod"): on a line of their own they start with a capital
+            rest = rest.Trim().TrimEnd('.', ',');
+            items.Add((Short(item), rest.Length == 0 ? "" : char.ToUpperInvariant(rest[0]) + rest[1..]));
         }
         return items;
     }

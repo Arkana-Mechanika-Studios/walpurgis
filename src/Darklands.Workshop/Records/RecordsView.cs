@@ -567,6 +567,15 @@ internal sealed partial class RecordsView : UserControl
         Control value = Project is not null && _kind.CanPatch && field.CanPatch
             ? field.Spot!.IsItem ? ItemEditor(index, field) : IngredientField(field) ? ItemEditor(index, field, Ingredients) : Editor(index, field)
             : new TextBlock { Text = Listed.First(r => r.Index == index).Values[_kind.Fields.ToList().IndexOf(field)], FontSize = 14, VerticalAlignment = VerticalAlignment.Center };
+        // an item's quality and rarity: what the number means, under its box
+        if (_kind.Word == "item" && FieldLabels.ItemHint(field.Name) is { Length: > 0 } hint)
+        {
+            var words = Words(hint, 12.5, WorkshopTheme.Helper);
+            words.MaxWidth = 640;
+            words.HorizontalAlignment = HorizontalAlignment.Left;
+            words.Margin = new Thickness(3, 0, 0, 0);
+            value = new StackPanel { Spacing = 2, Children = { value, words } };
+        }
         Grid.SetRow(label, line);
         Grid.SetRow(value, line);
         Grid.SetColumn(value, 1);

@@ -56,12 +56,12 @@ internal sealed class GuideShots
     }
 
     // the picture shows a player's folders, never this machine's: only the words on screen change, right before the picture
-    internal static void NeutralPaths(Window window)
+    internal static void NeutralPaths(Visual window)
     {
         var game = Environment.GetEnvironmentVariable("DARKLANDS_DIR") ?? "";
         string Neutral(string text)
         {
-            text = System.Text.RegularExpressions.Regex.Replace(text, System.Text.RegularExpressions.Regex.Escape(Path.GetTempPath()) + @"dl-guide[^\\/]*", @"C:\Games\Walpurgis");
+            text = System.Text.RegularExpressions.Regex.Replace(text, System.Text.RegularExpressions.Regex.Escape(Path.GetTempPath()) + @"dl-(?:guide|shots-|samples-)[^\\/]*", @"C:\Games\Walpurgis");
             foreach (var path in new[] { game.Replace('/', '\\'), game.Replace('\\', '/') }.Where(p => p.Length > 0))
             {
                 text = text.Replace(path, @"C:\Games\Walpurgis\DARKLAND", StringComparison.OrdinalIgnoreCase);

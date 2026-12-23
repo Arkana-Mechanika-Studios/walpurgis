@@ -208,7 +208,7 @@ internal sealed partial class LauncherScreen
                 y += line;
             }
         }
-        // the notes' first items, as many as leave room for the rest of the card; each with its line of detail when all of them fit so
+        // the notes' first items, as many as leave room for the rest of the card; each with its detail, in two lines or one, when all of them fit so
         var about = Darklands.Platform.ProgramNames.Introduction + ": the 1992 game rebuilt from its original program. "
             + "It plays from your own copy of the game: none of it is included.";
         var links = 1 + (_context.PackGuide is null ? 0 : 1) + (_context.ReportProblem is null ? 0 : 1);
@@ -219,14 +219,18 @@ internal sealed partial class LauncherScreen
         var limit = noteTop - rest;
         var detail = Face(Assets.Italic, 12.5, v);
         var shownNotes = _notes.Take(4).Select((n, i) => (Title: n, Detail: i < _noteDetails.Count ? _noteDetails[i].Detail : "")).ToList();
-        int Height((string Title, string Detail) n, bool withDetail) =>
-            Math.Min(2, text.Wrap(n.Title, width - v.Len(16)).Count) * line + (withDetail && n.Detail.Length > 0 ? detail.LineHeight : 0) + v.Len(2);
-        var withDetails = y + shownNotes.Sum(n => Height(n, true)) <= limit;
+        int Height((string Title, string Detail) n, int detailLines) => Math.Min(2, text.Wrap(n.Title, width - v.Len(16)).Count) * line
+            + ClauseThatFits(detail, n.Detail, width - v.Len(16), detailLines).Count * detail.LineHeight + v.Len(2);
+        var detailLines = 2;
+        while (detailLines > 0 && y + shownNotes.Sum(n => Height(n, detailLines)) > limit)
+        {
+            detailLines--;
+        }
         NoteDetailsShown.Clear();
         foreach (var item in shownNotes)
         {
             var lines = text.Wrap(item.Title, width - v.Len(16)).Take(2).ToList();
-            if (y + Height(item, withDetails) > limit && !withDetails)
+            if (y + Height(item, detailLines) > limit)
             {
                 break;
             }
@@ -236,9 +240,8 @@ internal sealed partial class LauncherScreen
                 text.Draw(canvas, l, x + v.Len(16), y, Ink);
                 y += line;
             }
-            if (withDetails && item.Detail.Length > 0)
+            foreach (var shown in ClauseThatFits(detail, item.Detail, width - v.Len(16), detailLines))
             {
-                var shown = ClauseThatFits(detail, item.Detail, width - v.Len(16));
                 detail.Draw(canvas, shown, x + v.Len(16), y - v.Len(2), InkSoft);
                 NoteDetailsShown.Add((new Rect(x + v.Len(16), y - v.Len(2), detail.Measure(shown), detail.LineHeight), shown));
                 y += detail.LineHeight;

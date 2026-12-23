@@ -254,8 +254,8 @@ internal sealed partial class RecordsView
             [NewItems.ShortNameField] = $"the name's first {NewItems.ShortNameLength.ToString(CultureInfo.InvariantCulture)} letters",
             [NewItems.ValueField] = $"{saved.Name}'s: {saved.Value.ToString(CultureInfo.InvariantCulture)}",
             [NewItems.WeightField] = $"{saved.Name}'s: {saved.Weight.ToString(CultureInfo.InvariantCulture)}",
-            [NewItems.QualityField] = $"{saved.Name}'s: {saved.Quality.ToString(CultureInfo.InvariantCulture)}",
-            [NewItems.RarityField] = $"{saved.Name}'s: {saved.Rarity.ToString(CultureInfo.InvariantCulture)}; also the chance a shop stocks it",
+            [NewItems.QualityField] = $"{saved.Name}'s: {saved.Quality.ToString(CultureInfo.InvariantCulture)}; {FieldLabels.ItemHint(NewItems.QualityField)}",
+            [NewItems.RarityField] = $"{saved.Name}'s: {saved.Rarity.ToString(CultureInfo.InvariantCulture)}; {FieldLabels.ItemHint(NewItems.RarityField)}",
         };
         foreach (var (field, label) in NewItemBoxes)
         {

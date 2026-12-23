@@ -394,6 +394,32 @@ public sealed class LauncherTests
             items);
     }
 
+    /// <summary>
+    /// A notes file wraps its lines: an item is read to its end, not to the end of its first line, so its detail is a whole sentence;
+    /// the items of a list inside an item are not shown as items.
+    /// </summary>
+    [Fact]
+    public void ReleaseNotesReadAnItemOverItsWrappedLines()
+    {
+        const string notes = """
+            ## New
+
+            - **The quest screen** opens the party's journal as an open
+              book. It lists the quests the party has heard of.
+            - **Mods can tell
+              full storylines:**
+              - quests with a giver;
+              - events on a date.
+
+              Two mods play together.
+            - A plain item over
+              two lines. With two sentences.
+            """;
+        Assert.Equal([("The quest screen", "Opens the party's journal as an open book"), ("Mods can tell full storylines", ""), ("A plain item over two lines.", "")],
+            ReleaseNotes.Detailed(notes));
+        Assert.Equal(["The quest screen", "Mods can tell full storylines", "A plain item over two lines."], ReleaseNotes.Items(notes));
+    }
+
     /// <summary>Two pack folders in a packs folder: one of sounds, one of pictures.</summary>
     private sealed class Packs : IDisposable
     {
@@ -717,6 +743,14 @@ public sealed class LauncherTests
             var notes = guide with { ReleaseNotes = File.ReadAllText(real2), Version = "1.0.0-rc2" };
             Shot("whats-new-1280x720", notes, 1280, 720, Escape);
             Shot("whats-new-960x540", notes, 960, 540, Escape);
+        }
+        // the What's new card with the notes in a file (DARKLANDS_LAUNCHER_NOTES), named as this version's: the README's picture
+        if (Environment.GetEnvironmentVariable("DARKLANDS_LAUNCHER_NOTES") is { Length: > 0 } file && File.Exists(file))
+        {
+            var current = guide with { ReleaseNotes = File.ReadAllText(file), Version = "1.3.0" };
+            Shot("notes-1280x720", current, 1280, 720, Escape);
+            Shot("notes-960x540", current, 960, 540, Escape);
+            Shot("notes-1920x1080", current, 1920, 1080, Escape);
         }
         // the pointer resting on a problem line (its tooltip), and on Save and quit (lit; Play, the keyboard's choice, softly)
         var probe = new LauncherScreen(new LauncherModel(LauncherLayoutTests.Broken(), null), LauncherLayoutTests.Broken(), new ScriptedSurface(1280, 720) { Frameless = true });

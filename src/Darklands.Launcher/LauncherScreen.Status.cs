@@ -80,24 +80,20 @@ internal sealed partial class LauncherScreen
     }
 
     /// <summary>
-    /// A note's detail on one line: whole when it fits, else up to its last ", " that fits (when that keeps at least half the line),
-    /// else cut with "…".
+    /// A note's detail in at most <paramref name="most"/> lines: whole when it fits, else up to its last ", " that fits (when that
+    /// fills at least half of the first line), else nothing: a sentence is never cut in its middle.
     /// </summary>
-    private static string ClauseThatFits(TextFace face, string text, int width)
+    private static IReadOnlyList<string> ClauseThatFits(TextFace face, string text, int width, int most)
     {
-        if (face.Measure(text) <= width)
+        for (var clause = text; clause.Length > 0; clause = clause[..Math.Max(0, clause.LastIndexOf(", ", StringComparison.Ordinal))])
         {
-            return text;
-        }
-        for (var comma = text.LastIndexOf(", ", StringComparison.Ordinal); comma > 0; comma = text.LastIndexOf(", ", comma - 1, StringComparison.Ordinal))
-        {
-            var clause = text[..comma];
-            if (face.Measure(clause) <= width)
+            var lines = face.Wrap(clause, width);
+            if (lines.Count <= most)
             {
-                return face.Measure(clause) * 2 >= width ? clause : Fit(face, text, width, fromEnd: false);
+                return clause == text || face.Measure(clause) * 2 >= width ? lines : [];
             }
         }
-        return Fit(face, text, width, fromEnd: false);
+        return [];
     }
 
     /// <summary>The line under the SoundFont row: the file that plays the packs' .mid music, or where to get a free one.</summary>

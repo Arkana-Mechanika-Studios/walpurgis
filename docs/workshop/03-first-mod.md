@@ -252,7 +252,8 @@ Press **Add a new item**.
 
 * **Short name**: where the game has little room. Type `Staff` and press **Enter**.
 * **Value**, **Weight**, **Quality**, **Rarity**: empty boxes. The grey text beside each says what an empty box means: the
-  game's plain item that a saved game holds in its place. Leave them, or type your own numbers and press **Enter** after each.
+  game's plain item that a saved game holds in its place, and for quality and rarity what the numbers mean. Leave them, or
+  type your own numbers and press **Enter** after each.
 * **Trade**: whether shops buy and sell it (*as its kind*, *traded*, *not traded*).
 
 **26. Fighting numbers.** A weapon fights with numbers of its own: **Hands**, **Blow time**, **Damage**, **Penetration**,

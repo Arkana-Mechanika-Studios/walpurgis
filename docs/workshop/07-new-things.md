@@ -79,6 +79,10 @@ The item's top row shows its name, its id and its kind (the kind can still be ch
 * **Short name**: where the game has little room (10 letters at most).
 * **Value**, **Weight**, **Quality**, **Rarity**: boxes that start empty. Empty means *the plain item's number*; the grey
   text beside each box says what that is. Type your own and press Enter (a small **↵ Enter** shows until it is kept).
+  * **Quality** is usually 25; relics and quest items go up to 99. A shop sells an item at the middle between the item's
+    quality and its own, so an item of quality 25 is on sale at 39 at most, in the best shops.
+  * **Rarity** goes from 0 (common) to 12 (relics). An item of rarity 4 and quality 25, in a shop of quality 25, is on sale
+    45 % of the time in a small city and always in the largest. The higher the number, the rarer the item.
 * **Trade**: whether shops buy and sell it: *as its kind*, *traded*, or *not traded*.
 
 ### Fighting

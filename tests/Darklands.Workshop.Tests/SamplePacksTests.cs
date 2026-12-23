@@ -136,6 +136,9 @@ public sealed class SamplePacksTests
                     if (shots is { Length: > 0 })
                     {
                         Directory.CreateDirectory(shots);
+                        GuideShots.NeutralPaths(window);
+                        _ = window.CaptureRenderedFrame();
+                        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
                         window.CaptureRenderedFrame()?.Save(Path.Combine(shots, name + ".png"));
                     }
                 }
@@ -160,6 +163,28 @@ public sealed class SamplePacksTests
                 Assert.Equal(8, words.Count(w => w == "Play"));
                 Assert.DoesNotContain("Open", words);
                 Shot(start, "samples-1-start");
+
+                // the translator's guide's pictures of the editor (docs/translating): a card text and a screen text with a layout, from copies
+                //   of the two French samples in the game's packs, taken out again after
+                foreach (var (sample, key, name) in new[] { ("sample-fr", "msg:$CITYC00#0", "guide-3-card-text"), ("sample-fr-layouts", "exe:DS:2FF2", "guide-4-screen-text") })
+                {
+                    var copy = Path.Combine(languages, sample["sample-".Length..]);
+                    foreach (var file in Directory.EnumerateFiles(Path.Combine(Shipped, sample), "*", SearchOption.AllDirectories))
+                    {
+                        var target = Path.Combine(copy, Path.GetRelativePath(Path.Combine(Shipped, sample), file));
+                        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                        File.Copy(file, target);
+                    }
+                    var editor = new WorkshopWindow(new WorkshopSettings { GameFolder = game }, [copy]) { Width = 1280, Height = 800 };
+                    editor.Show();
+                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                    editor.Editor!.Select(key);
+                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                    Assert.Equal(key, editor.Editor.Current?.Key);
+                    Shot(editor, name);
+                    editor.Close();
+                    Directory.Delete(copy, recursive: true);
+                }
 
                 // Play: straight from the shelf, at the church, test saves in the Workshop's own folder, HD fonts for letters the game lacks
                 start.PlaySampleForTests(Path.Combine(Shipped, "sample-ru"));

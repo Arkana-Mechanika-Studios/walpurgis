@@ -425,6 +425,7 @@ public sealed class CardsPageShotsTests(CardDatabaseFixture fixture) : IClassFix
                 if (shots is { Length: > 0 })
                 {
                     Directory.CreateDirectory(shots);
+                    GuideShots.NeutralPaths(window);
                     window.CaptureRenderedFrame()?.Save(Path.Combine(shots, name + ".png"));
                 }
             }

@@ -28,13 +28,16 @@ public sealed class WorkshopShotsTests
         var (width, height) = (int.Parse(size[0], System.Globalization.CultureInfo.InvariantCulture), int.Parse(size[1], System.Globalization.CultureInfo.InvariantCulture));
         var root = Path.Combine(Path.GetTempPath(), "dl-shots-" + Guid.NewGuid().ToString("N"));
         // the packs in a neutral folder (the status line names it): DARKLANDS_WORKSHOP_SHOTS_PACKS (a video's D:\Packs; the folders fr, el and ru must not exist), else a temporary one
-        var packs = Environment.GetEnvironmentVariable("DARKLANDS_WORKSHOP_SHOTS_PACKS") is { Length: > 0 } chosen ? chosen : Path.Combine(root, "Packs");
+        var packs = Environment.GetEnvironmentVariable("DARKLANDS_WORKSHOP_SHOTS_PACKS") is { Length: > 0 } chosen ? chosen : Path.Combine(root, "packs", "languages");
+        // the game's program there too, so its packs are in the game's packs folder and no notice says they are not
+        var programBefore = WorkshopApp.GameProgramFolder;
         string Pack(string language) => Path.Combine(packs, language);
         string[] languages = ["fr", "el", "ru"];
         Assert.DoesNotContain(languages, l => Directory.Exists(Pack(l)));
         const string Card = "msg:$CITYC00#0";
         try
         {
+            WorkshopApp.GameProgramFolder = root;
             var fr = TextProject.Create(Pack("fr"), "fr", "Exemple", "a translator", game);
             var card = fr.Entries.First(e => e.Key == Card);
             fr.Set(card, card.English.Replace("You come to the", "Vous arrivez à", StringComparison.Ordinal));
@@ -73,6 +76,9 @@ public sealed class WorkshopShotsTests
                     if (shots is { Length: > 0 })
                     {
                         Directory.CreateDirectory(shots);
+                        GuideShots.NeutralPaths(window);
+                        _ = window.CaptureRenderedFrame();
+                        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
                         window.CaptureRenderedFrame()?.Save(Path.Combine(shots, name + ".png"));
                     }
                 }
@@ -92,7 +98,7 @@ public sealed class WorkshopShotsTests
                 empty.Close();
 
                 // the new pack dialog, a language picked from the list
-                var dialog = new NewPackDialog(game, Path.Combine(root, "program", "packs"), "Marta") { Width = 560 };
+                var dialog = new NewPackDialog(game, packs, "Marta") { Width = 560 };
                 dialog.Show();
                 dialog.Pick("pol", "pl");
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
@@ -171,6 +177,7 @@ public sealed class WorkshopShotsTests
         }
         finally
         {
+            WorkshopApp.GameProgramFolder = programBefore;
             // only what the test made
             foreach (var language in languages.Where(l => Directory.Exists(Pack(l))))
             {

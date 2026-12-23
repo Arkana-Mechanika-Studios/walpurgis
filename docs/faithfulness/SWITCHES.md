@@ -25,25 +25,26 @@ exact behind its switch for the oracle (data-damaging bugs and plain visual glit
 | `description` | One line: the original's behaviour and what the switch does. The long account is the flag's comment in the source and the register entries. |
 | `bit` | A flag's permanent number: its place in a saved game's rules record ([../SAVES.md](../SAVES.md#the-rules-record)). Given once, never changed, never given to another flag, even after the flag is retired; a new flag takes the next number after the highest ever given, wherever its row stands. Only flags have one (settings are the player's, not the game's; a `planned` row gets its bit when it becomes a flag). The ledger `tools/faithfulness/switch_bits.csv` keeps every bit ever given; `tools/faithfulness/rule_table.py` (run by `registers.py`) adds a new flag's bit to it, and `registers.py --check` fails when a bit is reused or changed. |
 
-## Counts (at the time of writing: 1.2.0 draft, master ca80dfdf)
+## Counts (at the time of writing: 1.3.0, 2026-12-23)
 
-110 flags, 12 settings and 1 planned fix, 123 rows:
+141 flags and 17 settings, 158 rows:
 
 | Class | Rows | Of which on in the player's game now |
 |---|---|---|
-| data-safety | 29 flags | 29: on in every rules preset, Original included |
-| visual | 4 flags + 1 setting | the 4 flags, in every preset (the setting `view.clean-drawing` is off by default) |
-| gameplay | 72 flags + 1 planned + 1 setting | the 72 flags in a new game with the Fixed preset (the default of `rules.preset`; none with Original); the player's list: [../FIXED.md](../FIXED.md). The setting is `rules.preset` itself |
+| data-safety | 34 flags | 34: on in every rules preset, Original included |
+| visual | 9 flags + 1 setting | the 9 flags, in every preset (the setting `view.clean-drawing` is off by default) |
+| gameplay | 92 flags + 1 setting | the 92 flags in a new game with the Fixed preset (the default of `rules.preset`; none with Original); the player's list: [../FIXED.md](../FIXED.md). The setting is `rules.preset` itself |
 | interface-comfort | 3 settings | 3 (the Interface switch is Comfort by default; the mouse wheel and the card menu keys are Comfort features that keep their old keys) |
-| presentation | 6 settings | choices, none changes a rule |
+| presentation | 11 settings | choices, none changes a rule |
 | content-mod | 1 setting | no mods by default |
-| restoration | 5 flags | none in a new game at the default preset; 4 with the Restored preset (offered since 1.2: [RESTORED.md](../RESTORED.md)); the Hussite band (`restore.travel.hussite-road-encounter`, `presets` `none`) is held out of every preset (the user's decision of 2026-11-29) |
+| restoration | 6 flags | none in a new game at the default preset; 5 with the Restored preset (offered since 1.2: [RESTORED.md](../RESTORED.md)); the Hussite band (`restore.travel.hussite-road-encounter`, `presets` `none`) is held out of every preset (the user's decision of 2026-11-29) |
 
-Since 1.1.5 the register has grown from 73 rows to 123: the setting `rules.preset`; 49 new flags (42 gameplay fixes, from the
+From 1.1.5 to 1.2 the register grew from 73 rows to 123: the setting `rules.preset`; 49 new flags (42 gameplay fixes, from the
 Fixed rules' first sets to F-1 set 3b; the Bowyers' teacher fix, a data-safety flag; the town hover on the party information's map,
 a visual flag; and the 5 restorations); and 30 older gameplay flags that were off before and are on in a new game now, because
 Fixed became the default. In 31 older rows (28 data-safety, 3 visual) the column `presets` reads `original;fixed;restored` where it
-read `classic;fixed;restored`: the preset is named Original now.
+read `classic;fixed;restored`: the preset is named Original now. 1.3 brought it to 158: more fixes, the restored cloth guild shop, and settings such as the volumes
+and the text shadow.
 
 ## How it is kept true
 
@@ -90,7 +91,7 @@ The rules presets (`src/Darklands.Core/RuleTable.cs`, `RulePresets`):
 | Faithful | none | the oracles, the recorded sessions and the headless host; the testers' exact mode. Not a player's choice |
 | Original | the data-safety and visual fixes | the player's reference: the 1992 rules. Offered to players |
 | Fixed | Original and every gameplay fix | the default for new games. Offered to players |
-| Restored | Fixed and the four restoration flags (the rows of `presets` `restored`; a row of `none` is on in no preset) | offered to players since 1.2 |
+| Restored | Fixed and the five restoration flags (the rows of `presets` `restored`; a row of `none` is on in no preset) | offered to players since 1.2 |
 
 The flags are one table keyed by the `id`s above (`OriginalBehaviour.IsOn`). The player chooses the preset for new games with the
 settings key `rules.preset` ([../SETTINGS.md](../SETTINGS.md)); a saved game keeps the rules it was started with: a game that is

@@ -1,6 +1,7 @@
 using Avalonia.Headless;
 using Darklands.Content.Records;
 using Darklands.Workshop.RecordsPage;
+using Darklands.Workshop.Shell;
 
 namespace Darklands.Workshop.Tests;
 
@@ -39,6 +40,15 @@ public sealed class NewItemFormTests
         }
     }
 
+    /// <summary>The hints beside an item's quality and rarity say the chances the game's shop table gives; the other fields have none.</summary>
+    [Fact]
+    public void QualityAndRarityHaveHints()
+    {
+        Assert.Equal("most items have 25, relics and quest items up to 99", FieldLabels.ItemHint(NewItems.QualityField));
+        Assert.Equal("0 is common, 12 a relic; a 4 is on sale 45 % of the time in a small city, 100 % in the largest", FieldLabels.ItemHint(NewItems.RarityField));
+        Assert.Empty(FieldLabels.ItemHint(NewItems.ValueField));
+    }
+
     [Fact]
     public async Task TheSamplesBadgeIsListedAndANewItemIsAddedCheckedAndTried()
     {
@@ -67,6 +77,12 @@ public sealed class NewItemFormTests
                 Assert.Equal(new NewItem(Badge, IronSpike, "Pilgrim's badge", "Badge", Value: 8, NotTraded: true) { Kind = new ItemKind(ItemKinds.Trinket) }, badge);
                 window.ShowKind(RecordCatalogue.Kind("item")!);
                 window.ShowRecord(IronSpike);
+                if (shots is { Length: > 0 })
+                {
+                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                    Directory.CreateDirectory(shots);
+                    window.CaptureRenderedFrame()?.Save(Path.Combine(shots, "records-14-game-item.png"));
+                }
                 // the mod's new items are a list of their own (release 1.3), the add form at its top
                 window.ShowNew(NewThing.Items);
                 window.ShowAdder();

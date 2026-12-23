@@ -71,7 +71,7 @@ internal sealed record ShellPart(string Key, string Group, string Words, string 
         var kinds = RecordCatalogue.Kinds.Where(k => k.Word != "enemy-template").ToList();
         if (project is null)
         {
-            var game = new List<ShellPart> { new(CardsKey, GameGroup, "Cards (a map)", "list") };
+            var game = new List<ShellPart> { new(CardsKey, GameGroup, "Cards", "list") };
             game.AddRange(RecordCatalogue.Kinds.Select(k => new ShellPart(KindKey(k.Word), GameGroup, k.Title, IconOf(k.Word))));
             return game;
         }

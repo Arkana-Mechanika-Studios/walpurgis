@@ -1,4 +1,5 @@
 using Darklands.Content.Records;
+using Darklands.Core.Rules;
 
 namespace Darklands.Workshop.Shell;
 
@@ -152,6 +153,26 @@ internal static class FieldLabels
 
     /// <summary>The kind has fields on <paramref name="tab"/>.</summary>
     public static bool HasTab(RecordKind kind, string tab) => kind.Fields.Any(f => Of(kind, f).Tab == tab);
+
+    /// <summary>
+    /// What an item's quality and rarity mean, said beside their boxes (a game item's and a new item's); empty for every other field.
+    /// The numbers are those of the game's own item list, and the chances come from its shop table: a city's size runs from 3 to 8,
+    /// and an item of the usual quality is neither rarer nor commoner for it.
+    /// </summary>
+    public static string ItemHint(string field)
+    {
+        const int example = 4, smallCity = 3, largestCity = 8;
+        static int Chance(int citySize) => Trading.StockChanceOf(citySize - 1, example, UsualQuality);
+        return field switch
+        {
+            "quality" => $"most items have {UsualQuality}, relics and quest items up to 99",
+            "rarity" => $"0 is common, 12 a relic; a {example} is on sale {Chance(smallCity)} % of the time in a small city, {Chance(largestCity)} % in the largest",
+            _ => "",
+        };
+    }
+
+    /// <summary>The quality most of the game's own items have.</summary>
+    private const int UsualQuality = 25;
 
     /// <summary>
     /// The help a field's "?" shows on hover: what the game does with it (the catalogue's note), then in a quieter line its file name,
