@@ -212,7 +212,7 @@ internal sealed class StartPage
     private Control ModRow(Shell.ModSummary mod)
     {
         var row = new DockPanel { Margin = new Thickness(0, 8) };
-        var when = new TextBlock { Text = When(mod.Changed), FontSize = 13, Foreground = WorkshopTheme.Brush(WorkshopTheme.Helper), VerticalAlignment = VerticalAlignment.Center };
+        var when = new TextBlock { Text = When(mod.Changed), FontSize = 13, Foreground = WorkshopTheme.Brush(WorkshopTheme.Helper), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
         DockPanel.SetDock(when, Dock.Right);
         row.Children.Add(when);
         var icon = WorkshopIcons.Make("cards", 16, WorkshopTheme.Brush(WorkshopTheme.Muted));
@@ -223,7 +223,7 @@ internal sealed class StartPage
         {
             Children =
             {
-                new TextBlock { Text = mod.Name, FontSize = 15, FontWeight = FontWeight.SemiBold },
+                new TextBlock { Text = mod.Name, FontSize = 15, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis },
                 new TextBlock { Text = $"{Short(mod.Folder)} · {mod.Version}", FontSize = 13, Foreground = WorkshopTheme.Brush(WorkshopTheme.Helper), TextTrimming = TextTrimming.CharacterEllipsis },
             },
         });
@@ -246,7 +246,7 @@ internal sealed class StartPage
     // Translate the game: the packs (their filter, open, new), the samples
     private Control TranslateContent()
     {
-        var head = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*,Auto"), Margin = new Thickness(0, 0, 0, 16) };
+        var head = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*,1000*"), Margin = new Thickness(0, 0, 0, 16) };
         var create = WorkshopTheme.Primary(WorkshopTheme.IconText("plus", "New language pack…", 15));
         create.Click += (_, _) => NewPack();
         create.IsEnabled = _game is not null;
@@ -259,7 +259,12 @@ internal sealed class StartPage
         Shell.Tips.Set(open, Shell.Tips.NeedsGame(Shell.Tips.OpenPack, _game is not null));
         Grid.SetColumn(open, 1);
         head.Children.Add(open);
-        _filter.Width = 200;
+        // the filter, at the right edge, takes what is left beside the buttons, up to 200 (a set width ran past the door in a narrow
+        //   window): its column takes the room first, the empty one before it what is over
+        head.ColumnDefinitions[3].MaxWidth = 210;
+        _filter.Width = double.NaN;
+        _filter.MinWidth = 0;
+        _filter.Margin = new Thickness(10, 0, 0, 0);
         Grid.SetColumn(_filter, 3);
         head.Children.Add(_filter);
         var content = new StackPanel { Children = { head, GuideLink() } };
@@ -404,7 +409,7 @@ internal sealed class StartPage
     {
         _rows.Children.Clear();
         var header = Row(36);
-        string[] heads = ["Language", "Pack", "Progress", "Changed", ""];
+        string[] heads = ["Language and pack", "Progress", "Changed", ""];
         for (var k = 0; k < heads.Length; k++)
         {
             var t = new TextBlock { Text = heads[k], FontSize = 12, Foreground = WorkshopTheme.Brush(WorkshopTheme.Faint), VerticalAlignment = VerticalAlignment.Center };
@@ -438,13 +443,26 @@ internal sealed class StartPage
         }
     }
 
+    // a row of the packs: the language with its pack under it, the progress, the change, the arrow. The list has half the page, about
+    //   530 pixels in the window as it opens: the language and the pack in a column each had 45 there, and ran into one another.
+    private const double ProgressWidth = 120;
+
     private static Grid Row(double height) => new()
     {
         Height = height,
-        ColumnDefinitions = new ColumnDefinitions("1.5*,1.6*,200,120,28"),
-        ColumnSpacing = 16,
+        ColumnDefinitions = new ColumnDefinitions($"*,{ProgressWidth},76,16"),
+        ColumnSpacing = 12,
         Margin = new Thickness(16, 0),
     };
+
+    // two lines beside a language's tile, each cut with "…" where its room ends: a grid gives them that room, where a horizontal
+    //   StackPanel would let them run on over the next column
+    private static Grid BesideTile(Control tile, Control first, Control second)
+    {
+        var lines = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { first, second } };
+        Grid.SetColumn(lines, 1);
+        return new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 12, VerticalAlignment = VerticalAlignment.Center, Children = { tile, lines } };
+    }
 
     private bool IsLast(PackSummary pack) =>
         _last is not null && string.Equals(Path.TrimEndingDirectorySeparator(pack.Folder), Path.TrimEndingDirectorySeparator(_last), StringComparison.OrdinalIgnoreCase);
@@ -472,40 +490,32 @@ internal sealed class StartPage
                 VerticalAlignment = VerticalAlignment.Center,
             },
         };
-        row.Children.Add(new StackPanel
+        // the first line: the language in its own letters, then its English name and its tag
+        var native = new TextBlock { Text = language?.Native ?? pack.Language, FontSize = 14, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
+        var english = new TextBlock
         {
-            Orientation = Orientation.Horizontal,
-            Spacing = 12,
+            Text = language is null ? "" : language.English + " · " + pack.Language,
+            FontSize = 12,
+            Foreground = WorkshopTheme.Brush(WorkshopTheme.Faint),
+            TextTrimming = TextTrimming.CharacterEllipsis,
             VerticalAlignment = VerticalAlignment.Center,
-            Children =
-            {
-                tile,
-                new StackPanel
-                {
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Children =
-                    {
-                        new TextBlock { Text = language?.Native ?? pack.Language, FontSize = 14, FontWeight = FontWeight.SemiBold },
-                        new TextBlock { Text = (language is null ? "" : language.English + " · ") + pack.Language, FontSize = 12, Foreground = WorkshopTheme.Brush(WorkshopTheme.Faint) },
-                    },
-                },
-            },
-        });
-        var name = new StackPanel
-        {
-            VerticalAlignment = VerticalAlignment.Center,
-            Children =
-            {
-                new TextBlock { Text = pack.Name, TextTrimming = TextTrimming.CharacterEllipsis },
-                new TextBlock { Text = (pack.Author is { Length: > 0 } a ? a + " · " : "") + Short(pack.Folder), FontSize = 12, Foreground = WorkshopTheme.Brush(WorkshopTheme.Faint), TextTrimming = TextTrimming.CharacterEllipsis },
-            },
+            Margin = new Thickness(8, 0, 0, 0),
         };
+        DockPanel.SetDock(native, Dock.Left);
+        // the second line: the pack's name, its author, its folder
+        var name = new TextBlock
+        {
+            Text = string.Join(" · ", new[] { pack.Name, pack.Author, Short(pack.Folder) }.Where(w => w is { Length: > 0 })),
+            FontSize = 12,
+            Foreground = WorkshopTheme.Brush(WorkshopTheme.Muted),
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            Margin = new Thickness(0, 2, 0, 0),
+        };
+        row.Children.Add(BesideTile(tile, new DockPanel { Children = { native, english } }, name));
         if (Shell.Tips.FileNames)
         {
             ToolTip.SetTip(name, pack.Folder);
         }
-        Grid.SetColumn(name, 1);
-        row.Children.Add(name);
         var share = _total > 0 ? Math.Clamp((double)pack.Translated / _total, 0, 1) : 0;
         var n = CultureInfo.InvariantCulture;
         var progress = new StackPanel
@@ -518,7 +528,7 @@ internal sealed class StartPage
                     Height = 4,
                     CornerRadius = new CornerRadius(2),
                     Background = WorkshopTheme.Brush(WorkshopTheme.Line),
-                    Child = new Border { Height = 4, CornerRadius = new CornerRadius(2), Background = WorkshopTheme.Brush(WorkshopTheme.Accent), HorizontalAlignment = HorizontalAlignment.Left, Width = 200 * share },
+                    Child = new Border { Height = 4, CornerRadius = new CornerRadius(2), Background = WorkshopTheme.Brush(WorkshopTheme.Accent), HorizontalAlignment = HorizontalAlignment.Left, Width = ProgressWidth * share },
                 },
                 new TextBlock
                 {
@@ -529,7 +539,7 @@ internal sealed class StartPage
                 },
             },
         };
-        Grid.SetColumn(progress, 2);
+        Grid.SetColumn(progress, 1);
         row.Children.Add(progress);
         var changed = new StackPanel
         {
@@ -540,10 +550,10 @@ internal sealed class StartPage
         {
             changed.Children.Add(new TextBlock { Text = "last opened", FontSize = 12, Foreground = WorkshopTheme.Brush(WorkshopTheme.Faint) });
         }
-        Grid.SetColumn(changed, 3);
+        Grid.SetColumn(changed, 2);
         row.Children.Add(changed);
         var go = WorkshopIcons.Make(last ? "arrow-right" : "chevron-right", 16, WorkshopTheme.Brush(last ? WorkshopTheme.Accent : WorkshopTheme.Faint));
-        Grid.SetColumn(go, 4);
+        Grid.SetColumn(go, 3);
         row.Children.Add(go);
         var cell = new Border
         {
@@ -626,54 +636,44 @@ internal sealed class StartPage
 
     private Control SampleRow(PackSummary sample)
     {
-        var row = new Grid { Height = 48, ColumnDefinitions = new ColumnDefinitions("1.4*,1.7*,Auto,Auto"), ColumnSpacing = 12, Margin = new Thickness(16, 0) };
+        var row = new Grid { Height = 48, ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), ColumnSpacing = 12, Margin = new Thickness(16, 0) };
         var language = Languages.Of(sample.Language);
-        row.Children.Add(new StackPanel
+        var tile = new Border
         {
-            Orientation = Orientation.Horizontal,
-            Spacing = 12,
-            VerticalAlignment = VerticalAlignment.Center,
-            Children =
+            Width = 28,
+            Height = 28,
+            CornerRadius = new CornerRadius(7),
+            Background = WorkshopTheme.Brush(WorkshopTheme.Raised),
+            Child = new TextBlock
             {
-                new Border
-                {
-                    Width = 28,
-                    Height = 28,
-                    CornerRadius = new CornerRadius(7),
-                    Background = WorkshopTheme.Brush(WorkshopTheme.Raised),
-                    Child = new TextBlock
-                    {
-                        Text = sample.Language.Split('-')[0].ToUpperInvariant(),
-                        FontSize = 11,
-                        FontWeight = FontWeight.SemiBold,
-                        Foreground = WorkshopTheme.Brush(WorkshopTheme.Muted),
-                        HorizontalAlignment = HorizontalAlignment.Center,
-                        VerticalAlignment = VerticalAlignment.Center,
-                    },
-                },
-                new TextBlock { Text = language?.English ?? sample.Language, FontSize = 13, VerticalAlignment = VerticalAlignment.Center },
+                Text = sample.Language.Split('-')[0].ToUpperInvariant(),
+                FontSize = 11,
+                FontWeight = FontWeight.SemiBold,
+                Foreground = WorkshopTheme.Brush(WorkshopTheme.Muted),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
             },
-        });
-        var name = new TextBlock { Text = sample.Name, FontSize = 13, Foreground = WorkshopTheme.Brush(WorkshopTheme.Muted), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+        };
+        var english = new TextBlock { Text = language?.English ?? sample.Language, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis };
+        var name = new TextBlock { Text = sample.Name, FontSize = 12, Foreground = WorkshopTheme.Brush(WorkshopTheme.Muted), TextTrimming = TextTrimming.CharacterEllipsis };
+        row.Children.Add(BesideTile(tile, english, name));
         if (Shell.Tips.FileNames)
         {
             ToolTip.SetTip(name, sample.Folder);
         }
-        Grid.SetColumn(name, 1);
-        row.Children.Add(name);
         var play = WorkshopTheme.Outline(WorkshopTheme.IconText("play", "Play", 13));
         play.IsEnabled = _game is not null && PlaySample is not null;
         play.VerticalAlignment = VerticalAlignment.Center;
         play.Click += (_, _) => PlaySample?.Invoke(sample.Folder);
         Shell.Tips.Set(play, Shell.Tips.NeedsGame(Shell.Tips.PlaySample, _game is not null));
-        Grid.SetColumn(play, 2);
+        Grid.SetColumn(play, 1);
         row.Children.Add(play);
         var start = WorkshopTheme.Primary(WorkshopTheme.IconText("plus", "Start from this sample", 13));
         start.IsEnabled = _game is not null && StartFromSample is not null;
         start.VerticalAlignment = VerticalAlignment.Center;
         start.Click += (_, _) => StartFromSample?.Invoke(sample.Folder);
         Shell.Tips.Set(start, Shell.Tips.NeedsGame(Shell.Tips.StartFromSample, _game is not null));
-        Grid.SetColumn(start, 3);
+        Grid.SetColumn(start, 2);
         row.Children.Add(start);
         return row;
     }
@@ -682,7 +682,8 @@ internal sealed class StartPage
     //   own game, so without one their buttons are off)
     private Control LookAround()
     {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
+        // its words go to a second line in a narrow window
+        var row = new WrapPanel { ItemSpacing = 12, LineSpacing = 8 };
         row.Children.Add(new TextBlock { Text = "Look around the game", FontSize = 15, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
         void Tool(string name, string icon, string words, Action? open, string tip)
         {
