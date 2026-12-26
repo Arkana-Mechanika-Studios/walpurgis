@@ -167,4 +167,83 @@ public sealed class TextDropShadowTests
             Assert.Equal(before, FrameCompositor.Compose(renderer.Render(screen, Output), Output.Width, Output.Height).Argb);
         });
     }
+
+    /// <summary>
+    /// A card's option line before the picture fades (GitHub issue 20, Luger-git's report on 1.3.0-rc2): xor-ed over the picture, in
+    /// colours nearly the picture's. Its shadow showed its letters as dark ghosts; it has none until the fade gives the line its colour.
+    /// </summary>
+    [Fact]
+    public void AnOptionLineHasNoShadowBeforeTheFadeColoursIt()
+    {
+        InTemp(folder =>
+        {
+            const byte picture = 0xA5, ink = 15;
+            var screen = new Screen();
+            screen.Palette[picture] = Background;
+            // the picture's colour in the other half of the palette: nearly the same, as some pictures have it
+            screen.Palette[picture ^ 0x80] = Background + 0x040404u;
+            screen.Palette[ink] = 0xFFFFFFFFu;
+            var canvas = new Canvas(screen);
+            canvas.Fill(0, 0, Screen.Width, Screen.Height, picture);
+            var painter = new TextPainter(null!) { PackFont = Load(folder) };
+            painter.DrawCodes(canvas, 40, 30, [.. "Hello".Select(c => (int)c)], 0x80, mode: TextMode.Xor);
+            Assert.Equal(0, Shade(Picture(screen, true)).Dark);
+            // nor are its letters drawn again: the picture is the frame's own pixels, made larger
+            var before = Picture(screen, false);
+            for (var i = 0; i < before.Length; i++)
+            {
+                var cell = i / Output.Width / 4 * Screen.Width + i % Output.Width / 4;
+                Assert.Equal(screen.Palette[screen.Pixels[cell]] | 0xFF000000u, before[i] | 0xFF000000u);
+            }
+
+            // the fade: the line's pixels take the text's colour
+            for (var i = 0; i < screen.Pixels.Length; i++)
+            {
+                if (screen.Pixels[i] == (picture ^ 0x80))
+                {
+                    screen.Pixels[i] = ink;
+                }
+            }
+            Assert.True(Shade(Picture(screen, true)).Dark > 50, "no shadow after the fade");
+        });
+    }
+
+    /// <summary>
+    /// A letter whose 1x pixels are all under the pointer (GitHub issue 20, the same report): what the pointer does not hide of the
+    /// sharp letter is drawn as it is without the pointer, in the letter's own colour; the whole letter vanished before.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ALetterWhoseSmallPixelsAreAllUnderThePointerStillShowsAroundIt(bool shadow)
+    {
+        InTemp(folder =>
+        {
+            var screen = Text(Load(folder));
+            var whole = Picture(screen, shadow);
+            var canvas = new Canvas(screen);
+            screen.Palette[12] = 0xFFFF0000u;
+            var letters = Enumerable.Range(0, screen.Texels.Length).Where(i => screen.Texels[i] <= -2).ToHashSet();
+            foreach (var at in letters)
+            {
+                canvas.PlotOnTop(at % Screen.Width, at / Screen.Width, 12, 1, 0);
+            }
+            var pointed = Picture(screen, shadow);
+            var white = 0;
+            for (var i = 0; i < pointed.Length; i++)
+            {
+                var cell = i / Output.Width / 4 * Screen.Width + i % Output.Width / 4;
+                if (letters.Contains(cell))
+                {
+                    Assert.Equal(0xFF0000u, pointed[i] & 0xFFFFFF);
+                }
+                else if ((whole[i] & 0xFF) > 0xD0)
+                {
+                    white++;
+                    Assert.Equal(whole[i], pointed[i]);
+                }
+            }
+            Assert.True(white > 0, "nothing of the letters sticks out from under the pointer");
+        });
+    }
 }

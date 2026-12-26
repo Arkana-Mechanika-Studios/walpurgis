@@ -60,11 +60,11 @@ public sealed class TextLayer
         {
             var texel = screen.Texels[i];
             // a pixel the pointer is drawn over keeps the letter it covers (1.1.4: the letter stays whole, under the pointer)
-            var under = 0;
+            CoveredPixel under = default;
             var onTop = screen.OnTop.Count > 0 && screen.OnTop.TryGetValue(i, out under);
             if (onTop)
             {
-                texel = under;
+                texel = under.Texel;
             }
             if (texel <= -2 && (onTop || screen.Owners[i] == 0))
             {
@@ -73,7 +73,7 @@ public sealed class TextLayer
                     glyphs[texel] = pixels = [];
                 }
                 pixels.Add(i);
-                signature = signature * 31 + texel * 131 + (onTop ? 7 : screen.Palette[screen.Pixels[i]]);
+                signature = signature * 31 + texel * 131 + (onTop ? 7 : 0) + screen.Palette[ColorIndex(screen, i)];
             }
             else if (onTop)
             {
@@ -108,6 +108,7 @@ public sealed class TextLayer
             return new DrawItem(_image, output, DrawFilter.Nearest, Whole, FrameArea.Whole);
         }
         _signature = signature;
+        _beforeTheFade = RepeatsItsColours(screen.Palette);
         _erase.Clear();
         var image = _image is { } kept && kept.Width == output.Width && kept.Height == output.Height ? kept : new RgbaImage(output.Width, output.Height);
         Array.Clear(image.Argb);
@@ -126,7 +127,7 @@ public sealed class TextLayer
         byte[]? shade = null;
         foreach (var (texel, pixels) in glyphs)
         {
-            if (TextGlyphs.Of(texel) is { } g && WantsDropShadow(screen, g, texel, pixels, drawn) && !pixels.All(at => Covered(screen, at)))
+            if (TextGlyphs.Of(texel) is { } g && WantsDropShadow(screen, g, texel, pixels, drawn))
             {
                 shade ??= new byte[image.Width * image.Height];
                 AddDropShadow(shade, image.Width, image.Height, g, sx, sy);
@@ -138,7 +139,7 @@ public sealed class TextLayer
         }
         foreach (var (texel, pixels) in glyphs.OrderByDescending(g => g.Key))
         {
-            if (TextGlyphs.Of(texel) is { } g && !pixels.All(at => Covered(screen, at) || Unseen(screen, g, at)))
+            if (TextGlyphs.Of(texel) is { } g && !pixels.All(at => Unseen(screen, g, at)))
             {
                 Draw(image, screen, g, texel, pixels, sx, sy, _erase, ShadowOf(g, texel, drawn));
             }
@@ -169,23 +170,20 @@ public sealed class TextLayer
         return null;
     }
 
-    private static void Draw(RgbaImage image, Screen screen, TextGlyphs.Glyph g, int texel, List<int> pixels, double sx, double sy,
+    private void Draw(RgbaImage image, Screen screen, TextGlyphs.Glyph g, int texel, List<int> pixels, double sx, double sy,
         List<(int At, uint Colour)> erase, (int Dx, int Dy)? shadow = null)
     {
         var (left, top, width, height, coverage) = g.Font.Raster(g.Code, sx, sy);
         var mine = new HashSet<int>(pixels);
-        uint Colour(int at) => screen.Palette[screen.Pixels[at]] | 0xFF000000u;
-        // the text's colour at a 1x cell: its nearest glyph pixel's; none when that pixel does not show (Unseen), so the layer shows the
-        //   frame there as the frame does
+        uint Colour(int at) => screen.Palette[ColorIndex(screen, at)] | 0xFF000000u;
+        // the text's colour at a 1x cell: its nearest glyph pixel's (under the pointer, the colour the pointer covers: a letter whose
+        //   few 1x pixels are all under it still shows what sticks out); none when that pixel does not show (Unseen), so the layer
+        //   shows the frame there as the frame does
         uint? Ink(int cx, int cy)
         {
             var (best, distance) = (-1, int.MaxValue);
             foreach (var at in pixels)
             {
-                if (Covered(screen, at))
-                {
-                    continue;
-                }
                 var d = Math.Abs(at % Screen.Width - cx) + Math.Abs(at / Screen.Width - cy);
                 if (d < distance)
                 {
@@ -256,7 +254,7 @@ public sealed class TextLayer
     }
 
     // the background at a 1x cell for glyph g, whose 1x pixels are mine (Draw's Paper; the drop shadow's with no glyph of its own)
-    private static uint PaperAt(Screen screen, TextGlyphs.Glyph g, HashSet<int> mine, int cx, int cy)
+    private uint PaperAt(Screen screen, TextGlyphs.Glyph g, HashSet<int> mine, int cx, int cy)
     {
         uint Colour(int at) => screen.Palette[screen.Pixels[at]] | 0xFF000000u;
         if (mine.Contains(cy * Screen.Width + cx) && !Covered(screen, cy * Screen.Width + cx) && Unseen(screen, g, cy * Screen.Width + cx))
@@ -289,7 +287,7 @@ public sealed class TextLayer
 
     // whether glyph g gets the drop shadow: the player's setting, else what its font's slot asks; never a text's own shadow (the frame's
     //   shadow, a pixel away: ShadowOf) nor a text that has one (it would be shadowed twice), nor a glyph drawn by xor that does not all
-    //   show (its colour is not the frame's there)
+    //   show (its colour is not the frame's there) or that the game has not coloured yet (NotYetColoured)
     private bool WantsDropShadow(Screen screen, TextGlyphs.Glyph g, int texel, List<int> pixels, Dictionary<TextGlyphs.Glyph, int> drawn)
     {
         if (!(DropShadow ?? g.Font.DropShadow) || ShadowOf(g, texel, drawn) is not null)
@@ -306,8 +304,17 @@ public sealed class TextLayer
                 }
             }
         }
-        return pixels.All(at => !Unseen(screen, g, at));
+        return pixels.All(at => !Unseen(screen, g, at)) && !NotYetColoured(screen, g, pixels);
     }
+
+    // the first of the colours a card's picture is drawn in; below it are the screens' own (the text's among them)
+    private const byte FirstPictureColor = 0x20;
+
+    // a card's option line before the picture fades: xor-ed over the picture and meant to be invisible, it has the picture's colours,
+    //   nearly those around it but not always the same ones; the fade then gives it the text's (CardScreen.ShowOptionLines). A shadow
+    //   under it showed its letters too early, as dark ghosts over the picture (issue 20)
+    private static bool NotYetColoured(Screen screen, TextGlyphs.Glyph g, List<int> pixels) =>
+        g.Xor != 0 && pixels.All(at => ColorIndex(screen, at) >= FirstPictureColor);
 
     // the step from a glyph to its drop shadow, in output pixels: a third of a game pixel down and to the right (at least one pixel)
     private static (int Dx, int Dy) DropShadowStep(double sx, double sy) => (Math.Max(1, (int)Math.Round(sx / 3)), Math.Max(1, (int)Math.Round(sy / 3)));
@@ -335,7 +342,7 @@ public sealed class TextLayer
 
     // the shadows into the layer's picture, before any letter: each shaded pixel the cell's background darkened by the coverage (the
     //   letters are then drawn over it, their ink blended with the shadow where they meet it); none where the pointer is (1.1.4)
-    private static void DrawDropShadows(RgbaImage image, Screen screen, byte[] shade, double sx, double sy)
+    private void DrawDropShadows(RgbaImage image, Screen screen, byte[] shade, double sx, double sy)
     {
         var papers = new Dictionary<int, uint>();
         var none = new HashSet<int>();
@@ -363,9 +370,34 @@ public sealed class TextLayer
     //   before the picture fades: the picture repeats colours 0x20..0x7F in 0xA0..0xFF, so a line xor-ed by 0x80 over either half
     //   changes no colour there; over the picture's own 0x00..0x1F it shows). A glyph none of whose pixels show is not drawn again;
     //   one partly over such colours is drawn where it shows only (drawing all of it in the frame's colours left faint outlines of the
-    //   option lines over a varied picture before the fade)
-    private static bool Unseen(Screen screen, TextGlyphs.Glyph g, int at) =>
-        g.Xor != 0 && screen.Palette[screen.Pixels[at]] == screen.Palette[screen.Pixels[at] ^ g.Xor];
+    //   option lines over a varied picture before the fade). Some pictures repeat a few of their colours only nearly: there the frame
+    //   shows scattered 1x pixels, and the letters drawn again would be read, faintly, so a near colour of the picture's counts too,
+    //   until the fade begins (_beforeTheFade)
+    private bool Unseen(Screen screen, TextGlyphs.Glyph g, int at)
+    {
+        if (g.Xor == 0)
+        {
+            return false;
+        }
+        var index = ColorIndex(screen, at);
+        var (shown, before) = (screen.Palette[index], screen.Palette[index ^ g.Xor]);
+        return shown == before || _beforeTheFade && index >= FirstPictureColor && Near(shown, before);
+    }
+
+    // whether the frame's picture still has its colours twice, as a card's has before the fade: most of 0x20..0x7F are exactly those of
+    //   0xA0..0xFF (a few may be off by a little); the fade's first step parts them all, one half to grey, the other to dark or light
+    private bool _beforeTheFade;
+
+    private static bool RepeatsItsColours(uint[] palette)
+    {
+        const int half = 0x80;
+        var same = 0;
+        for (var i = FirstPictureColor; i < half; i++)
+        {
+            same += palette[i] == palette[i + half] ? 1 : 0;
+        }
+        return same * 2 > half - FirstPictureColor;
+    }
 
     // two colours of one dither: no channel more than 0x30 apart
     private static bool Near(uint a, uint b) =>
@@ -376,6 +408,10 @@ public sealed class TextLayer
 
     // a pixel the pointer is drawn over (Screen.OnTop): the layer leaves it to the frame (1.1.4)
     private static bool Covered(Screen screen, int at) => screen.OnTop.Count > 0 && screen.OnTop.ContainsKey(at);
+
+    // a pixel's colour index as the game drew it: under the pointer, the one the pointer covers
+    private static int ColorIndex(Screen screen, int at) =>
+        screen.OnTop.Count > 0 && screen.OnTop.TryGetValue(at, out var covered) ? covered.Color : screen.Pixels[at];
 
     private static uint Blend(uint ink, uint paper, int cover)
     {

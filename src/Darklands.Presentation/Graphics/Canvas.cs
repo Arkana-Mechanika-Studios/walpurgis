@@ -65,11 +65,11 @@ public sealed class Canvas(Screen screen)
         }
     }
 
-    private readonly Dictionary<int, int> _onTop = screen.OnTop;
+    private readonly Dictionary<int, CoveredPixel> _onTop = screen.OnTop;
 
     /// <summary>
     /// Sets one pixel drawn over everything (the pointer): as <see cref="Plot"/>, and the pixel is on top (<see cref="Screen.OnTop"/>),
-    /// with the letter it covers, so a font pack's text drawn again at the window's resolution keeps that letter and leaves the pixel.
+    /// with the letter and the colour it covers, so a font pack's text drawn again at the window's resolution keeps that letter and leaves the pixel.
     /// </summary>
     // Not in the original: the 1.1.4 fix of the pointer under a font pack's text. The pixel's colour is Plot's.
     public void PlotOnTop(int x, int y, byte color, int owner, int texel)
@@ -77,7 +77,7 @@ public sealed class Canvas(Screen screen)
         if ((uint)x < Width && (uint)y < Height)
         {
             var at = y * Width + x;
-            var covered = _onTop.TryGetValue(at, out var under) ? under : _owners[at] == 0 ? _texels[at] : 0;
+            var covered = _onTop.TryGetValue(at, out var under) ? under : new CoveredPixel(_owners[at] == 0 ? _texels[at] : 0, _pixels[at]);
             Plot(x, y, color, owner, texel);
             _onTop[at] = covered;
         }

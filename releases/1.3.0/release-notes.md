@@ -174,6 +174,10 @@ Original included; only the testers' exact mode keeps them.
 - **Linux is tested;** the Steam Deck still needs testers.
 - **The party creation menu is sharp with a font pack:** its labels, and those of the character generator and the inn's
   roster, were blocky pixels with TrueType fonts (HD fonts or a translation's own) ([GitHub issue 20](https://github.com/Arkana-Mechanika-Studios/walpurgis/issues/20), reported by Luger-git).
+- **Letters no longer vanish beside the pointer with a font pack:** a letter the pointer only partly covered could disappear
+  completely with TrueType fonts ([GitHub issue 20](https://github.com/Arkana-Mechanika-Studios/walpurgis/issues/20), reported by Luger-git).
+- **No faint menu lines over a card's picture with a font pack:** with TrueType fonts, letters of the menu could be seen over some
+  pictures before the picture darkens ([GitHub issue 20](https://github.com/Arkana-Mechanika-Studios/walpurgis/issues/20), reported by Luger-git).
 - **A drop shadow for a font pack's letters**, off by default: the launcher's Text shadow row (Advanced tab) puts a soft
   shadow under them, for text over a busy picture ([GitHub issue 20](https://github.com/Arkana-Mechanika-Studios/walpurgis/issues/20), asked for by Luger-git).
 - **For translators:** the pack check warns when card texts with an amount (`$Money`) are translated but the money words

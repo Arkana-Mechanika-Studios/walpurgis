@@ -32,12 +32,12 @@ public sealed class Screen
     public int[] Texels { get; } = new int[Width * Height];
 
     /// <summary>
-    /// The pixels drawn over everything else (the pointer), each with the <see cref="Texels"/> entry of the letter it covers (an
-    /// unowned pixel's before the pointer was drawn; 0: none). A host's text layer keeps a letter the pointer covers whole and leaves
-    /// these pixels to the frame, so the pointer stays over a font pack's text. Any later drawing on a pixel takes it out.
+    /// The pixels drawn over everything else (the pointer), each with what it covers (<see cref="CoveredPixel"/>: the letter and the
+    /// colour that were there). A host's text layer keeps a letter the pointer covers whole and leaves these pixels to the frame, so
+    /// the pointer stays over a font pack's text. Any later drawing on a pixel takes it out.
     /// </summary>
     // Not in the original, like Owners (the 1.1.4 fix of the pointer under a font pack's text: a Discord report). It never changes Pixels.
-    public Dictionary<int, int> OnTop { get; } = [];
+    public Dictionary<int, CoveredPixel> OnTop { get; } = [];
 
     /// <summary>
     /// The travel map's pictures in drawing order while the map is on the screen (null otherwise): a host's high-resolution layer
@@ -53,9 +53,9 @@ public sealed class Screen
         Owners.CopyTo(other.Owners, 0);
         Texels.CopyTo(other.Texels, 0);
         other.OnTop.Clear();
-        foreach (var (at, texel) in OnTop)
+        foreach (var (at, covered) in OnTop)
         {
-            other.OnTop[at] = texel;
+            other.OnTop[at] = covered;
         }
     }
 }
@@ -208,3 +208,9 @@ public static class ScreenOwners
         }
     }
 }
+
+/// <summary>
+/// What a pixel drawn over everything (<see cref="Screen.OnTop"/>) covers: the <see cref="Screen.Texels"/> entry of the letter there (0:
+/// no letter) and the colour index that was there.
+/// </summary>
+public readonly record struct CoveredPixel(int Texel, byte Color);

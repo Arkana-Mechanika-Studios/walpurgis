@@ -155,7 +155,7 @@ public sealed class HdTextEdgeTests
                     canvas.PlotOnTop(x, y, 12, 1, 0);
                 }
             }
-            Assert.Contains(screen.OnTop.Values, t => t <= -2);
+            Assert.Contains(screen.OnTop.Values, c => c.Texel <= -2);
 
             using var host = new SdlHost("hd pointer test", 1920, 1080, gpu: gpu);
             host.Renderer = new HdRenderer(HdPack.Empty);

@@ -1237,6 +1237,25 @@ set.
   |---|---|
   | ![The HD letters drawn over the pointer](screenshots/fixed/hd-pointer/before.png) | ![The pointer over the HD letters](screenshots/fixed/hd-pointer/after.png) |
 
+- **Whole letters no longer vanish beside the pointer (HD fonts).** *Reported by Luger-git ([#20](https://github.com/Arkana-Mechanika-Studios/walpurgis/issues/20)).*
+  With the HD fonts, or a translation's own TrueType fonts, a letter the pointer only partly covered could disappear
+  completely, and leave a gap in the word beside the pointer. This was a mistake of our program.
+
+  **Now:** whatever the pointer does not cover of a letter stays visible.
+
+  **To see it:** move the pointer slowly over a card's lines with the HD fonts on.
+
+  *Rules:* every rule set. *Since:* 1.3.0 (wrong since 1.1.0).
+- **No faint menu lines over a card's picture (HD fonts).** *Reported by Luger-git ([#20](https://github.com/Arkana-Mechanika-Studios/walpurgis/issues/20)).*
+  While you read a card's text, its menu lines are not meant to show: they appear as the picture darkens. With the HD fonts,
+  or a translation's own TrueType fonts, faint letters of these lines could be seen over some pictures. This was a mistake of
+  our program.
+
+  **Now:** the picture is clean until it darkens, as with the game's own fonts.
+
+  **To see it:** go to a city's side streets with the HD fonts on, and look at the picture before you press a key.
+
+  *Rules:* every rule set. *Since:* 1.3.0 (wrong since 1.1.0).
 - **No pieces of another screen's text over a card (HD fonts).** Coming back to a card from a store or another screen, faint
   pieces of that screen's lines showed over the card's picture with the HD fonts, and some letters of the card's own text had
   gaps. This was a mistake of our program.

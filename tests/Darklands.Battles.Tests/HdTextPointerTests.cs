@@ -108,7 +108,7 @@ public sealed class HdTextPointerTests
         try
         {
             // the last frame with the pointer over letters
-            var screen = frames.Last(f => f.OnTop.Values.Any(t => t <= -2));
+            var screen = frames.Last(f => f.OnTop.Values.Any(c => c.Texel <= -2));
             Shot(screen, "1-pointer-over-the-menu");
             var renderer = new HdRenderer(HdPack.Empty);
             var composed = FrameCompositor.Compose(renderer.Render(screen, Output), Output.Width, Output.Height);
@@ -122,7 +122,7 @@ public sealed class HdTextPointerTests
             }
             // a letter the pointer covers in part is still drawn where it is not covered: some glyph of the text layer has pixels
             //   both under the pointer and beside it
-            var covered = screen.OnTop.Values.Where(t => t <= -2).ToHashSet();
+            var covered = screen.OnTop.Values.Select(c => c.Texel).Where(t => t <= -2).ToHashSet();
             var beside = Enumerable.Range(0, screen.Texels.Length).Count(i => screen.Owners[i] == 0 && covered.Contains(screen.Texels[i]) && !screen.OnTop.ContainsKey(i));
             Assert.True(beside > 0, "no letter partly under the pointer");
         }
