@@ -2,7 +2,7 @@ Sound packs go here: one folder per pack, as you unzipped it, for example
 
   packs/audio/my-sound-pack/audio.json
 
-Then open the launcher (Walpurgis Launcher), its Advanced tab, the "Audio pack" row, and choose the pack with the arrows. A
+Then start Walpurgis and open the launcher's Advanced tab, the "Audio pack" row, and choose the pack with the arrows. A
 sound pack replaces music and battle sounds; the game plays the same. More: docs/PACKS.md.
 
 The Walpurgis Workshop (a download of its own) comes with a small example of generated test tones, in

@@ -175,13 +175,23 @@ public class SettingsParsingTests
         Assert.All(load.Problems, p => Assert.Contains("unknown key", p));
     }
 
-    /// <summary>startup.launcher (the launcher at every start, before the launcher program, now Walpurgis Launcher) is in the files RC1 and RC2 wrote: read without a word.</summary>
+    /// <summary>startup.launcher (the launcher at every start, of 1.0's RC1 and RC2) is read without a word, and its false hides nothing: only startup.skipLauncher does.</summary>
     [Fact]
     public void TheRetiredLauncherKeyIsReadWithoutAProblem()
     {
-        var load = SettingsFile.Parse("""{ "startup": { "launcher": true, "intro": false } }""");
+        var load = SettingsFile.Parse("""{ "startup": { "launcher": false, "intro": false } }""");
         Assert.Empty(load.Problems);
         Assert.False(load.Settings.Intro);
+        Assert.Null(load.Settings.SkipLauncher);
+    }
+
+    /// <summary>startup.skipLauncher (the launcher's box "Skip this screen next time"): true and false are read, another value is reported.</summary>
+    [Fact]
+    public void SkippingTheLauncherIsRead()
+    {
+        Assert.True(SettingsFile.Parse("""{ "startup": { "skipLauncher": true } }""").Settings.SkipLauncher);
+        Assert.False(SettingsFile.Parse("""{ "startup": { "skipLauncher": false } }""").Settings.SkipLauncher);
+        Assert.Contains("startup.skipLauncher", Assert.Single(SettingsFile.Parse("""{ "startup": { "skipLauncher": "yes" } }""").Problems));
     }
 
     [Theory]

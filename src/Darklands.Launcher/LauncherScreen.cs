@@ -140,6 +140,9 @@ internal sealed partial class LauncherScreen
         /// <summary>The Mods tab's box "Developer mode (for making mods)" (dev.mode).</summary>
         DevMode,
 
+        /// <summary>The box "Skip this screen next time" under Save and quit, on every tab (startup.skipLauncher).</summary>
+        SkipNextTime,
+
         /// <summary>The frameless window's own buttons (<see cref="ILauncherSurface.Frameless"/>).</summary>
         Minimise,
         Close,
@@ -238,7 +241,7 @@ internal sealed partial class LauncherScreen
 
     // Tab and the arrows go through General's rows, then Advanced's (its tab opens), then the buttons and the links
     private IEnumerable<Item> Order =>
-        new[] { Item.GameFolder, Item.Change, Item.Window, Item.Fullscreen, Item.Picture, Item.HdPack, Item.Sound, Item.Test, Item.AudioPack, Item.Roms, Item.SoundFont, Item.LanguagePack, Item.FontPack, Item.Banner, Item.Intro, Item.Interface, Item.Rules, Item.ModPictures, Item.TextShadow, Item.ModLine, Item.ModsFolder, Item.ModsClean, Item.DevMode, Item.Save, Item.Play, Item.Discord, Item.PackGuide, Item.Report, Item.Notes }
+        new[] { Item.GameFolder, Item.Change, Item.Window, Item.Fullscreen, Item.Picture, Item.HdPack, Item.Sound, Item.Test, Item.AudioPack, Item.Roms, Item.SoundFont, Item.LanguagePack, Item.FontPack, Item.Banner, Item.Intro, Item.Interface, Item.Rules, Item.ModPictures, Item.TextShadow, Item.ModLine, Item.ModsFolder, Item.ModsClean, Item.DevMode, Item.SkipNextTime, Item.Save, Item.Play, Item.Discord, Item.PackGuide, Item.Report, Item.Notes }
             .Where(i => (i != Item.Test || _context.SoundTest is not null) && (i != Item.Notes || _context.ReleaseNotesLink is not null)
                 && (i != Item.PackGuide || _context.PackGuide is not null) && (i != Item.Report || _context.ReportProblem is not null)
                 && (i is not (Item.ModLine or Item.ModsFolder or Item.ModsClean or Item.DevMode) || _model.ModsOffered));
@@ -320,9 +323,9 @@ internal sealed partial class LauncherScreen
                 _editText = (_editFresh ? "" : _editText) + typed.Text;
                 _editFresh = false;
                 return null;
-            case TextTyped { Text: " " } when _focus == Item.ModLine:
-                // Space on a mod's line ticks or unticks it, as Enter
-                return Activate(Item.ModLine, 1, cycle: false);
+            case TextTyped { Text: " " } when _focus is Item.ModLine or Item.SkipNextTime:
+                // Space on a mod's line or on the box ticks or unticks it, as Enter
+                return Activate(_focus, 1, cycle: false);
             case TextTyped typed when _focus == Item.GameFolder && !IsFixed(Item.GameFolder, out _):
                 // typing on the focused game folder starts editing it (no click or Enter needed)
                 StartEditing(_model.GameFolder ?? "");
@@ -534,6 +537,11 @@ internal sealed partial class LauncherScreen
             case Item.DevMode:
                 _model.DevMode = !_model.DevMode;
                 _message = _model.DevMode ? "Developer mode is on: F9 and the console's reload and rule, in the game." : null;
+                _messageColour = PaleCream;
+                break;
+            case Item.SkipNextTime:
+                _model.SkipNextTime = !_model.SkipNextTime;
+                _message = _model.SkipNextTime ? "Next time the game starts at once. Hold Shift as it starts to see this screen again." : null;
                 _messageColour = PaleCream;
                 break;
             case Item.Intro:

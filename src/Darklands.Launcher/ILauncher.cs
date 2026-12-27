@@ -27,6 +27,9 @@ public enum LauncherReason
 
     /// <summary>The player asked for it (--setup, Shift held).</summary>
     Asked,
+
+    /// <summary>An ordinary start: the launcher comes first unless its box "Skip this screen next time" is ticked.</summary>
+    EveryStart,
 }
 
 /// <summary>What the launcher is given.</summary>

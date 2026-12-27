@@ -26,6 +26,7 @@ public sealed class SwitchRegisterTests
         "sound.card", "sound.mt32Roms", "sound.soundFont", "sound.configDrk",             // the player's sound hardware, as CONFIG.DRK has it
         "sound.musicVolume", "sound.effectsVolume",                                      // the volume knobs of the player's speakers (output only)
         "startup.banner", "startup.intro", "startup.commandLine",                         // the game's own start-up and command line
+        "startup.skipLauncher",                                                           // whether the settings screen comes before the game
         "console.enabled", "console.font", "console.fontSize",                            // the developer console
         "text.shadow",                                                                    // a shadow in the window's HD text layer only (output, never the 320x200 frame)
         "dev.mode",                                                                       // developer mode (its "rule" makes a game Custom, by the switches' own rows)

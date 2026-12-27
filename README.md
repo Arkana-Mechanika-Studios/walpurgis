@@ -81,15 +81,15 @@ Watch the **[video tutorial](https://youtu.be/tPzPl-0qWg4)** (4½ minutes). The 
 
 ## Getting started
 
-1. Get a release (`Walpurgis.exe` and `Walpurgis Launcher.exe` with `SDL3.dll`, `libmt32emu.dll`, `RELEASE_NOTES.md`,
+1. Get a release (`Walpurgis.exe` with `SDL3.dll`, `libmt32emu.dll`, `RELEASE_NOTES.md`,
    the HD fonts in `packs/fonts`, and empty `packs/languages`, `packs/audio`, `mods`, `MT32_ROMS` and `SOUNDFONT`
    folders) and unpack it into a folder of its own.
-2. Start **`Walpurgis Launcher.exe`** (on Linux `Walpurgis-Launcher`), a settings screen before the game. It
+2. Start **`Walpurgis.exe`** (on Linux `Walpurgis`). A settings screen, the launcher, comes before the game. It
    finds your Darklands by itself (GOG, Steam, or a folder next to it); check the game folder, the window and picture
    filter, the sound card and the Roland ROM folder, try the sound, then press **Play**. The choices go into
    `walpurgis.settings.json`, next to the program.
-   Once set up, `Walpurgis.exe` goes straight to the game (on its very first run it opens the launcher itself; hold
-   **Shift** while it starts, or start it with `--setup`, to get the launcher again). If the game can't be found or
+   To go straight to the game from then on, tick **Skip this screen next time**; hold **Shift** while the program starts
+   (or start it with `--setup`; on Linux `Walpurgis-Launcher`) to see the launcher again. If the game can't be found or
    can't start, the launcher comes up by itself and says why.
 3. Play. It starts like the original: the banner, the opening, then the start screen with Quickstart,
    a new world or a saved game.
@@ -245,11 +245,9 @@ dotnet build
 dotnet run --project src/Darklands.Host.Sdl -- "C:/GOG Games/Darklands"
 ```
 
-A release for Windows (`Walpurgis.exe`, self-contained, with `Walpurgis Launcher.exe`, `SDL3.dll`, `libmt32emu.dll`,
+A release for Windows (`Walpurgis.exe`, self-contained, with `SDL3.dll`, `libmt32emu.dll`,
 `RELEASE_NOTES.md` and empty `MT32_ROMS` and `SOUNDFONT` folders beside it, in `artifacts/win-x64`; no .NET installation
-needed to run it). `Walpurgis Launcher.exe` (`src/Darklands.Host.Launcher`) only starts `Walpurgis.exe --setup`; it is
-built for the .NET Framework that every Windows 10 and 11 has, so it stays a few kilobytes. The Linux release has the
-script `Walpurgis-Launcher` in its place:
+needed to run it). The Linux release also has the script `Walpurgis-Launcher`, which starts `Walpurgis --setup`:
 
 ```
 dotnet publish src/Darklands.Host.Sdl -p:PublishProfile=win-x64

@@ -84,7 +84,7 @@ key in the original); what is different and which side shows what. If you cannot
   Compare: SDL3 found, the game folder found in Steam/Heroic/Wine, keyboard and mouse work, music plays. Proven by:
   Linux: tested by the user (2026-12-13). Steam Deck: UNPROVEN (not yet tried).
 * [ ] **A3 Launcher rows.** Do: window size, fullscreen, sound card, Roland ROM folder with the sound test, Shift at start,
-  the SoundFont row, `--setup`, `--no-launcher`, `Walpurgis Launcher.exe`. Compare: each choice is kept in the settings file and takes effect at the next start. Proven by: `LauncherTests`, `LauncherPackTests`, `SettingsTests` (each choice is kept and read back); how it looks: UNPROVEN.
+  the SoundFont row, `--setup`, `--no-launcher`, the box "Skip this screen next time". Compare: each choice is kept in the settings file and takes effect at the next start. Proven by: `LauncherTests`, `LauncherStartTests`, `LauncherPackTests`, `SettingsTests` (each choice is kept and read back); how it looks: UNPROVEN.
 * [ ] **A4 Start screen and opening.** Do: let the intro run once, then skip it with a key. Compare: pictures, music, the
   three start buttons (new, quickstart, load). Proven by: `scr1-load-1` (start screen to load screen), `pressburg-map`.
 * [ ] **A5 Saves folder.** Do: install under a read-only folder. Compare: the start-up line names the fallback

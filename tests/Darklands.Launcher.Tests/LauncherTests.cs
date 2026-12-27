@@ -133,6 +133,33 @@ public sealed class LauncherTests
         Assert.False(result.Settings.Banner);
     }
 
+    /// <summary>The box under Save and quit, on every tab: a click or Space ticks it, the change is written, and it is ticked when the file says so.</summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void TheBoxSkipsTheLauncherNextTime(int tab)
+    {
+        var context = Context();
+        var script = Enumerable.Repeat<LauncherInput>(new KeyPressed(LauncherKey.Tab, Control: true), tab).ToList();
+        var probe = new LauncherScreen(new LauncherModel(context, null), context, new ScriptedSurface(1440, 800));
+        foreach (var input in script)
+        {
+            probe.Handle(input);
+        }
+        probe.Render(new Drawing.Canvas(1440, 800));
+        var box = probe.Area(LauncherScreen.Item.SkipNextTime);
+
+        var ticked = Run(context, [.. script, new PointerPressed(box.X + 5, box.Y + 5), Escape]);
+        Assert.True((bool)ticked.Changes["startup.skipLauncher"]!);
+        Assert.True(ticked.Settings.SkipLauncher);
+
+        // ticked in the file: a click, then Space on it, leave it as it was; one click clears it
+        var skipping = Context(new GameSettings { GameFolder = Game, SkipLauncher = true });
+        Assert.Empty(Run(skipping, [.. script, new PointerPressed(box.X + 5, box.Y + 5), new TextTyped(" "), Escape]).Changes);
+        Assert.False((bool)Run(skipping, [.. script, new PointerPressed(box.X + 5, box.Y + 5), Escape]).Changes["startup.skipLauncher"]!);
+    }
+
     [Fact]
     public void AWholeMultipleOfTheGamesSizeIsSavedAsAScale()
     {
@@ -185,8 +212,8 @@ public sealed class LauncherTests
     {
         var links = new List<string>();
         var tests = new List<string?>();
-        // Play, Discord (open it), then back up past Play, Save, Text shadow, Mod pictures, the rules, the Interface switch, Opening animation, start-up screen, fonts, language pack, SoundFont, ROMs, audio pack to the sound test
-        Run(Context(links: links, tests: tests), Tab, Enter, Up, Up, Up, Up, Up, Up, Up, Up, Up, Up, Up, Up, Up, Up, Enter, Enter, Enter);
+        // Play, Discord (open it), then back up past Play, Save, the skip box, Text shadow, Mod pictures, the rules, the Interface switch, Opening animation, start-up screen, fonts, language pack, SoundFont, ROMs, audio pack to the sound test
+        Run(Context(links: links, tests: tests), Tab, Enter, Up, Up, Up, Up, Up, Up, Up, Up, Up, Up, Up, Up, Up, Up, Up, Enter, Enter, Enter);
         Assert.Equal([LauncherScreen.DiscordLink], links);
         Assert.Equal(["config", "stop", "config"], tests);
     }
@@ -194,11 +221,11 @@ public sealed class LauncherTests
     [Fact]
     public void TheInterfaceSwitchIsComfortByDefaultAndWritesClassic()
     {
-        // up from Play: Save, Text shadow, Mod pictures, the rules, then the Interface switch (Comfort: the file has no interface.mode)
-        var kept = Run(Context(), Up, Up, Up, Up, Up, Right, Right);
+        // up from Play: Save, the skip box, Text shadow, Mod pictures, the rules, then the Interface switch (Comfort: the file has no interface.mode)
+        var kept = Run(Context(), Up, Up, Up, Up, Up, Up, Right, Right);
         Assert.False(kept.Changes.ContainsKey("interface.mode"));
         Assert.Equal("comfort", kept.Settings.InterfaceMode);
-        var classic = Run(Context(), Up, Up, Up, Up, Up, Enter);
+        var classic = Run(Context(), Up, Up, Up, Up, Up, Up, Enter);
         Assert.Equal("classic", (string?)classic.Changes["interface.mode"]);
         Assert.Equal("classic", classic.Settings.InterfaceMode);
     }
@@ -210,10 +237,10 @@ public sealed class LauncherTests
     [Fact]
     public void TheModPicturesRowIsFullByDefaultAndWritesMatched()
     {
-        var kept = Run(Context(), Up, Up, Up, Right, Right);
+        var kept = Run(Context(), Up, Up, Up, Up, Right, Right);
         Assert.False(kept.Changes.ContainsKey("display.modPictures"));
         Assert.Equal("full", kept.Settings.ModPictures ?? "full");
-        var matched = Run(Context(), Up, Up, Up, Enter);
+        var matched = Run(Context(), Up, Up, Up, Up, Enter);
         Assert.Equal("matched", (string?)matched.Changes["display.modPictures"]);
         Assert.Equal("matched", matched.Settings.ModPictures);
         var file = Run(Context(new GameSettings { GameFolder = Game, ModPictures = "matched" }));
@@ -229,19 +256,19 @@ public sealed class LauncherTests
     [Fact]
     public void TheTextShadowRowIsDefaultByDefaultAndWritesOnOffAndDefault()
     {
-        var kept = Run(Context(), Up, Up, Right, Right, Right);
+        var kept = Run(Context(), Up, Up, Up, Right, Right, Right);
         Assert.False(kept.Changes.ContainsKey("text.shadow"));
         Assert.Null(kept.Settings.TextShadow);
-        var on = Run(Context(), Up, Up, Enter);
+        var on = Run(Context(), Up, Up, Up, Enter);
         Assert.True(on.Changes["text.shadow"]!.GetValue<bool>());
         Assert.True(on.Settings.TextShadow);
-        var off = Run(Context(), Up, Up, Left);
+        var off = Run(Context(), Up, Up, Up, Left);
         Assert.False(off.Changes["text.shadow"]!.GetValue<bool>());
         Assert.False(off.Settings.TextShadow);
         var file = Run(Context(new GameSettings { GameFolder = Game, TextShadow = false }));
         Assert.False(file.Changes.ContainsKey("text.shadow"));
         Assert.False(file.Settings.TextShadow);
-        var back = Run(Context(new GameSettings { GameFolder = Game, TextShadow = false }), Up, Up, Right);
+        var back = Run(Context(new GameSettings { GameFolder = Game, TextShadow = false }), Up, Up, Up, Right);
         Assert.Equal("", back.Changes["text.shadow"]!.GetValue<string>());
         Assert.Null(back.Settings.TextShadow);
     }
@@ -249,11 +276,11 @@ public sealed class LauncherTests
     [Fact]
     public void TheRulesPresetIsFixedByDefaultAndWritesOriginal()
     {
-        // up from Play: Save, Text shadow, Mod pictures, then the rules (Fixed: the file has no rules.preset); three steps go round the three presets
-        var kept = Run(Context(), Up, Up, Up, Up, Right, Right, Right);
+        // up from Play: Save, the skip box, Text shadow, Mod pictures, then the rules (Fixed: the file has no rules.preset); three steps go round the three presets
+        var kept = Run(Context(), Up, Up, Up, Up, Up, Right, Right, Right);
         Assert.False(kept.Changes.ContainsKey("rules.preset"));
         Assert.Equal("fixed", kept.Settings.RulesPreset);
-        var original = Run(Context(), Up, Up, Up, Up, Left);
+        var original = Run(Context(), Up, Up, Up, Up, Up, Left);
         Assert.Equal("original", (string?)original.Changes["rules.preset"]);
         Assert.Equal("original", original.Settings.RulesPreset);
     }
@@ -265,11 +292,11 @@ public sealed class LauncherTests
     [Fact]
     public void TheRulesRowGoesRoundOriginalFixedAndRestored()
     {
-        var restored = Run(Context(), Up, Up, Up, Up, Enter);
+        var restored = Run(Context(), Up, Up, Up, Up, Up, Enter);
         Assert.Equal("restored", (string?)restored.Changes["rules.preset"]);
         Assert.Equal("restored", restored.Settings.RulesPreset);
-        Assert.Equal("restored", Run(Context(), Up, Up, Up, Up, Right).Settings.RulesPreset);
-        Assert.Equal("original", Run(Context(), Up, Up, Up, Up, Right, Right).Settings.RulesPreset);
+        Assert.Equal("restored", Run(Context(), Up, Up, Up, Up, Up, Right).Settings.RulesPreset);
+        Assert.Equal("original", Run(Context(), Up, Up, Up, Up, Up, Right, Right).Settings.RulesPreset);
         // a file that says restored starts the row there, and nothing is changed until the row is
         var kept = Run(Context(new GameSettings { GameFolder = Game, RulesPreset = "restored" }));
         Assert.False(kept.Changes.ContainsKey("rules.preset"));
@@ -285,7 +312,7 @@ public sealed class LauncherTests
     {
         Assert.DoesNotContain(Enum.GetNames<LauncherScreen.Item>(), n => n is "MouseWheel" or "CardMenuKeys");
         var file = new GameSettings { GameFolder = Game, MouseWheel = false, CardMenuKeys = false };
-        var classic = Run(Context(settings: file), Up, Up, Up, Up, Up, Enter);
+        var classic = Run(Context(settings: file), Up, Up, Up, Up, Up, Up, Enter);
         Assert.Equal("classic", (string?)classic.Changes["interface.mode"]);
         Assert.DoesNotContain(classic.Changes.Keys, k => k.StartsWith("input.", StringComparison.Ordinal));
         Assert.Equal(false, classic.Settings.MouseWheel);
@@ -759,6 +786,8 @@ public sealed class LauncherTests
         var save = probe.Area(LauncherScreen.Item.Save);
         Shot("tooltip-problem-1280x720", LauncherLayoutTests.Broken(), 1280, 720, new PointerMoved(line.X + 8, line.Y + 3), new TimePassed(), Escape);
         Shot("hover-save-1280x720", guide, 1280, 720, new PointerMoved(save.X + 20, save.Y + 10), Escape);
+        var skip = probe.Area(LauncherScreen.Item.SkipNextTime);
+        Shot("skip-ticked-1280x720", guide with { Settings = new GameSettings { GameFolder = Game, SkipLauncher = true } }, 1280, 720, new PointerMoved(skip.X + 5, skip.Y + 5), new TimePassed(), Escape);
         Shot("keyboard-tooltip-1280x720", guide, 1280, 720, [.. ToWindow, Escape]);
         Shot("advanced-broken-960x540", LauncherLayoutTests.Broken(), 960, 540, new KeyPressed(LauncherKey.Tab, Control: true), Escape);
         Shot("broken-packs-hd-1280x720", LauncherLayoutTests.Broken(), 1280, 720, Tabs(9));

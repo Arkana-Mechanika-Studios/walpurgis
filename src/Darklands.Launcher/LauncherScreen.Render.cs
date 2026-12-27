@@ -536,10 +536,11 @@ internal sealed partial class LauncherScreen
                 at: layout with { Label = shadowLabel, Select = shadowLabel + text.Measure("Text shadow") + v.Len(14), SelectEnd = layout.Right });
         }
 
-        // the panel's foot: Play at the right, the larger; Save and quit at the left, apart from it
+        // the panel's foot: Play at the right, the larger; at the left, apart from it, Save and quit over the box that skips this screen
         var play = new Rect(x1 - v.Len(212), frame.Bottom - v.Len(26) - v.Len(56), v.Len(212), v.Len(56));
         BigPlate(canvas, v, play, "Play", red: true, Item.Play);
-        BigPlate(canvas, v, new Rect(x0, play.Y + v.Len(8), v.Len(160), v.Len(40)), "Save and quit", red: false, Item.Save);
+        BigPlate(canvas, v, new Rect(x0, play.Y - v.Len(2), v.Len(160), v.Len(36)), "Save and quit", red: false, Item.Save);
+        TickBox(canvas, v, new Rect(x0, play.Y + v.Len(38), play.X - v.Len(10) - x0, v.Len(20)), "Skip this screen next time", _model.SkipNextTime, small, v.Len(13), Item.SkipNextTime);
 
         // over the buttons, only while there is one: the notice (two lines at most; its whole text in its tooltip)
         var noticeBottom = play.Y - v.Len(14);
@@ -714,6 +715,22 @@ internal sealed partial class LauncherScreen
         }
         Hot(area, item, Part.Row);
         Leaf(area, "button " + label);
+    }
+
+    /// <summary>A box with its words beside it, ticked in green when on; the whole of <paramref name="area"/> answers a click.</summary>
+    private void TickBox(Canvas canvas, View v, Rect area, string label, bool ticked, TextFace text, int size, Item item)
+    {
+        RowLight(canvas, area, item);
+        var box = new Rect(area.X + v.Len(2), area.Y + (area.Height - size) / 2, size, size);
+        canvas.Frame(box, Math.Max(1, v.Len(1.5)), InkSoft);
+        if (ticked)
+        {
+            Icon(canvas, v, "icon-found", box.Inset(v.Len(1)), InkGreen);
+        }
+        var left = box.Right + v.Len(7);
+        text.Draw(canvas, Fit(text, label, area.Right - left, fromEnd: false), left, area.Y + (area.Height - text.LineHeight) / 2, Ink);
+        Hot(area, item, Part.Row);
+        Leaf(area, "box " + label);
     }
 
     /// <summary>

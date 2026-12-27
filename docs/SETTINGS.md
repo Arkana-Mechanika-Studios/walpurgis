@@ -76,6 +76,7 @@ not meant for players.
 | `sound.configDrk` | absent (commented out in the template) | | replaces CONFIG.DRK's words (below) |
 | `startup.banner` | true | `--no-banner` | the BANNER.DAT banner and the start-up checks |
 | `startup.intro` | true | `--no-intro` | the opening animation |
+| `startup.skipLauncher` | false | `--no-launcher`, `--setup` | true: straight to the game, without the launcher first (its box "Skip this screen next time"); Shift held at the start shows it all the same |
 | `startup.commandLine` | `[]` | `-- <words>` | the game's own DOS command line (`-Q`, `-O`, `-A<letter>`), a list of words or one string |
 | `textFont` | built-in | `--text-font`; `DARKLANDS_TEXT_FONT` | 4096-byte VGA BIOS 8x16 font dump, or its base64 |
 | `text.languagePack` | none | `--language-pack <folder>`; `DARKLANDS_LANGUAGE_PACK` | a translation pack: a folder with a `pack.json` naming its language and Fluent `.ftl` files under `text/<language>/`, installed in `packs/languages` ([PACKS.md](PACKS.md#language-packs); making one: [LOCALISATION.md](LOCALISATION.md), in a release `Workshop/docs`); not part of the original: it changes words only, the game plays the same; the launcher's Advanced tab has its row |
@@ -245,14 +246,13 @@ edges resize it, and its own buttons at the top-right corner minimise and close 
 minimise button when the window fills the screen, as in the Steam Deck's Game Mode). The game's window, after Play, has
 its frame again. Beside them: the release notes (`RELEASE_NOTES.md` next to the
 program, copied there by the build from `releases/<version>/release-notes.md` when that is there), a link to the version's
-page on GitHub (the only place the notes are when the file is missing), and a word on the project. It comes up:
+page on GitHub (the only place the notes are when the file is missing), and a word on the project. It comes up at every
+start, before the game, until its box **Skip this screen next time** (under Save and quit; `startup.skipLauncher`) is ticked.
+With the box ticked the program goes straight to the game, and the launcher still comes up:
 
-* on the first run (no settings file was found);
 * when the game cannot be found;
 * when the game could not start (a damaged HD pack, a missing file …), with the reason;
-* when started through `Walpurgis Launcher.exe` (Linux: `Walpurgis-Launcher`), the small program beside `Walpurgis.exe`
-  that starts it with `--setup`; its Play starts the game;
-* with `--setup`, or while **Shift** is held as the program starts;
+* while **Shift** is held as the program starts, or with `--setup` (on Linux the script `Walpurgis-Launcher` does that).
 
 `--no-launcher` turns it off. The game folder can be chosen with **Change…** (Windows' folder dialog; on other systems
 Change… lets you type it), typed or pasted (Ctrl+V), dropped on the window, or chosen among the folders found with ←/→.

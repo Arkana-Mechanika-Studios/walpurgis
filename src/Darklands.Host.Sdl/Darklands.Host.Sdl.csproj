@@ -38,7 +38,7 @@
          SDL3 (Ubuntu 24.04 and older) run the game -->
     <None Include="Native/linux-x64/libSDL3.so.0" Link="libSDL3.so.0" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- the icon as a PNG (the 256-pixel picture of Walpurgis.ico) for the desktop menu's entry, which install-desktop-entries
-         (beside the program, from src/Darklands.Host.Launcher/linux) writes into ~/.local/share/applications -->
+         (beside the program, from src/Darklands.Host.Sdl/linux) writes into ~/.local/share/applications -->
     <None Include="Resources/Walpurgis.png" Link="Walpurgis.png" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
@@ -146,16 +146,11 @@
     <WriteLinesToFile File="$(PublishDir)SOUNDFONT\README.txt" Overwrite="true" Lines="Put a General MIDI SoundFont (.sf2 file) here: the packs' MIDI (.mid) music plays through it. Any General MIDI SoundFont you have works.;No SoundFont comes with the program. A free one: FluidR3_GM.sf2 by Frank Wen (MIT licence, about 140 MB):;search the web for &quot;FluidR3_GM sf2&quot;, or on Linux install the fluid-soundfont-gm package (it puts the file in /usr/share/sounds/sf2).;The first .sf2 here (by name) is used; the launcher's SoundFont row can choose another file. More: docs/PACKS.md." />
   </Target>
 
-  <!-- the launcher as a program of its own beside Walpurgis (Darklands.Host.Launcher): "Walpurgis Launcher.exe" on Windows, the
-       script Walpurgis-Launcher on Linux. It starts Walpurgis with its setup switch: the settings screen, whose Play starts the game. -->
-  <Target Name="PublishLauncherProgram" AfterTargets="Publish">
-    <PropertyGroup>
-      <LauncherProject>$(MSBuildThisFileDirectory)..\Darklands.Host.Launcher\Darklands.Host.Launcher.csproj</LauncherProject>
-      <LauncherForWindows Condition="'$(RuntimeIdentifier)' == '' or $(RuntimeIdentifier.StartsWith('win'))">true</LauncherForWindows>
-    </PropertyGroup>
-    <Exec Condition="'$(LauncherForWindows)' == 'true'" Command="dotnet build &quot;$(LauncherProject)&quot; -c Release -nologo -v q -o &quot;$(PublishDir).&quot;" />
-    <Copy Condition="'$(LauncherForWindows)' != 'true'" SourceFiles="$(MSBuildThisFileDirectory)..\Darklands.Host.Launcher\linux\Walpurgis-Launcher;$(MSBuildThisFileDirectory)..\Darklands.Host.Launcher\linux\install-desktop-entries" DestinationFolder="$(PublishDir)" />
-    <Exec Condition="'$(LauncherForWindows)' != 'true' and !$([MSBuild]::IsOSPlatform('Windows'))" Command="chmod +x &quot;$(PublishDir)Walpurgis-Launcher&quot; &quot;$(PublishDir)install-desktop-entries&quot;" />
+  <!-- the Linux release's scripts: Walpurgis-Launcher (the settings screen even when it is set to be skipped, for the desktop's menu entry)
+       and install-desktop-entries. Windows has one program: Walpurgis.exe shows the settings screen itself (LauncherStart). -->
+  <Target Name="PublishLinuxScripts" AfterTargets="Publish" Condition="'$(RuntimeIdentifier)' != '' and $(RuntimeIdentifier.StartsWith('linux'))">
+    <Copy SourceFiles="$(MSBuildThisFileDirectory)linux\Walpurgis-Launcher;$(MSBuildThisFileDirectory)linux\install-desktop-entries" DestinationFolder="$(PublishDir)" />
+    <Exec Condition="!$([MSBuild]::IsOSPlatform('Windows'))" Command="chmod +x &quot;$(PublishDir)Walpurgis-Launcher&quot; &quot;$(PublishDir)install-desktop-entries&quot;" />
   </Target>
 
   <!-- a release build (DarklandsRelease=true: the build workflow on a v* tag) refuses to be made without its release notes -->

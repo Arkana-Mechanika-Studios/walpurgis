@@ -80,8 +80,8 @@ Never put the game's own files in a pack or a mod.
 
 ## Switching things on
 
-**In the launcher** (the settings screen shown before the game; hold Shift while starting, or start with `--setup`, to
-see it again):
+**In the launcher** (the settings screen shown before the game; if you set it to be skipped, hold Shift while starting, or start with
+`--setup`, to see it again):
 
 * the **HD pack** row: None, then each pack found in a `packs` folder; use the left and right arrows. Enter browses for a
   folder somewhere else, and you can also drop a pack's folder on the launcher window.
@@ -165,7 +165,7 @@ add this `audio.json` beside it:
 `my-first-pack/PICS/STARTSCR.PIC.png`. Keep the proportions of the original (a whole multiple of its size, for
 example four times). [GRAPHICS.md](GRAPHICS.md) shows how to check the size.
 
-**4. Choose it (1 minute).** Start `Walpurgis.exe` with Shift held, or `Walpurgis --setup`. In the **HD pack** and
+**4. Choose it (1 minute).** Start `Walpurgis.exe`: its launcher comes first (if you set it to be skipped, hold Shift). In the **HD pack** and
 **Audio pack** rows press the right arrow until `my-first-pack` shows. Check the help line: it says how many pictures
 and sounds the pack replaces. Press **Play**.
 

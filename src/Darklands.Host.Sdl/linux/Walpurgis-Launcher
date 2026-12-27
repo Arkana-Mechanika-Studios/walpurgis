@@ -1,5 +1,5 @@
 #!/bin/sh
 # Walpurgis Launcher: opens the launcher (the settings screen) of Walpurgis, beside this script; its Play starts the game.
-# Walpurgis started directly goes straight to the game.
+# Walpurgis shows it by itself too, unless its box "Skip this screen next time" is ticked: this script shows it all the same.
 here=$(dirname "$0")
 exec "$here/Walpurgis" --setup "$@"

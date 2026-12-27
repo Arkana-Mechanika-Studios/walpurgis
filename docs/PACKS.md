@@ -26,7 +26,7 @@ be used keeps the game's own picture or sound.
 
 ```text
 Walpurgis/
-  Walpurgis.exe, Walpurgis Launcher.exe, …   (the program; on Linux Walpurgis, Walpurgis-Launcher, Walpurgis.png
+  Walpurgis.exe, SDL3.dll, …                 (the program; on Linux Walpurgis, Walpurgis-Launcher, Walpurgis.png
                                                   and install-desktop-entries, which adds the game and the Workshop to the
                                                   desktop's menu)
   LICENSE, THIRD_PARTY_NOTICES.md, OFL.txt

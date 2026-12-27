@@ -353,7 +353,8 @@ public static class SettingsFile
             {
                 case "banner": settings.Banner = Boolean(key, property.Value) ?? settings.Banner; break;
                 case "intro": settings.Intro = Boolean(key, property.Value) ?? settings.Intro; break;
-                case "launcher": break; // retired (1.0): the launcher at every start; Walpurgis Launcher shows it, so old files are read without a warning
+                case "skipLauncher": settings.SkipLauncher = Boolean(key, property.Value) ?? settings.SkipLauncher; break;
+                case "launcher": break; // retired (1.0): not read, so an old file's false does not hide the launcher; no warning
                 case "commandLine": settings.CommandLine = Tokens(key, property.Value) ?? settings.CommandLine; break;
                 default: Unknown(key); break;
             }
@@ -689,6 +690,9 @@ public static class SettingsFile
             "banner": true,
             // The opening animation. Command line: --no-intro.
             "intro": true,
+            // true: straight to the game, without the launcher (the settings screen) first; its box "Skip this screen next time"
+            // sets it. Hold Shift as the program starts to see the launcher all the same. Command line: --no-launcher, --setup.
+            "skipLauncher": false,
             // The game's own DOS command line, a list of words: ["-Q"] (no animations), ["-O"], ["-AR"] (driver letter).
             // Command line: -- <words>.
             "commandLine": []

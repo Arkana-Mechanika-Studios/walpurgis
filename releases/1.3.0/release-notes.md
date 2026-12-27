@@ -160,6 +160,10 @@ Original included; only the testers' exact mode keeps them.
 
 ### The launcher and the program
 
+- **One program to start:** `Walpurgis Launcher.exe` is gone, as antivirus programs could take it for a threat: it was a
+  tiny program that only started another one. `Walpurgis.exe` now opens the launcher itself, with the same settings, and Play starts
+  the game. Tick **Skip this screen next time** to go straight to the game; hold **Shift** as the program starts to see
+  the launcher again. On Linux, `Walpurgis` does the same, and the `Walpurgis-Launcher` script stays.
 - **Music and Sound effects volumes**, as a player asked on the Discord: on the settings screen in the game (Alt-T, the
   row Sound volumes), two bars from 0 to 100 %, saved with the settings. The game and its sound stand still while the
   screen is open, so you hear the new volumes as it closes. Music is the game's pieces; sound effects are the battle's
@@ -201,7 +205,7 @@ research around the game: the FAQ, the file formats, Bugs & Oddities and the his
 
 | Before (1.2) | Now (1.3) |
 |---|---|
-| `DarklandsRP.exe`, `DarklandsRP Launcher.exe` (Linux `DarklandsRP`, `DarklandsRP-Launcher`) | `Walpurgis.exe`, `Walpurgis Launcher.exe` (Linux `Walpurgis`, `Walpurgis-Launcher`) |
+| `DarklandsRP.exe` and `DarklandsRP Launcher.exe` (Linux `DarklandsRP`, `DarklandsRP-Launcher`) | `Walpurgis.exe`, one program for both (Linux `Walpurgis`, `Walpurgis-Launcher`) |
 | `DarklandsWorkshop.exe` (in the `Workshop` folder) | `WalpurgisWorkshop.exe` |
 | the downloads `DarklandsRP-1.2.0-win-x64.zip`, `DarklandsWorkshop-…` | `Walpurgis-1.3.0-win-x64.zip`, `WalpurgisWorkshop-1.3.0-beta.2-win-x64.zip` (and the Linux `.tar.gz`) |
 | the settings file `darklands.settings.json` | `walpurgis.settings.json` |
@@ -235,8 +239,8 @@ research around the game: the FAQ, the file formats, Bugs & Oddities and the his
 **Good to know**
 
 - If you unpack 1.3 over your 1.2 folder, the 1.2 program files (`DarklandsRP.exe`, `DarklandsRP Launcher.exe`, and in
-  `Workshop` the old `DarklandsWorkshop.exe`) stay beside the new ones. Start `Walpurgis Launcher.exe` or `Walpurgis.exe`;
-  you can delete the old files.
+  `Workshop` the old `DarklandsWorkshop.exe`) stay beside the new ones. Start `Walpurgis.exe`; you can delete the old
+  files. The same goes for the `Walpurgis Launcher.exe` of the 1.3.0 release candidates.
 - **Going back to 1.2 in the same folder** starts 1.2 with its **default settings**: 1.2 looks only for
   `darklands.settings.json`, which 1.3 renamed. Your saved games are not affected. (A 1.2 that keeps its settings in
   `%APPDATA%\DarklandsRestoration` still finds them there, since that folder is left as it was.)
@@ -315,8 +319,7 @@ about a Russian translation brought the six translation changes above.
 1. Download `Walpurgis-1.3.0-win-x64.zip` (Windows) or `Walpurgis-1.3.0-linux-x64.tar.gz` (Linux and Steam Deck) and
    unpack it into a folder of its own, or over your 1.2, 1.1.x or 1.0 folder. On Linux, unpack with `tar` so `Walpurgis`
    stays executable.
-2. Start `Walpurgis Launcher.exe` (Windows) or `./Walpurgis-Launcher` (Linux), choose the game folder and the settings,
-   then press Play.
+2. Start `Walpurgis.exe` (Windows) or `./Walpurgis` (Linux), choose the game folder and the settings, then press Play.
 3. For MT-32 music, put your MT-32 or CM-32L ROM files in the `MT32_ROMS` folder.
 
 To play with mods: put them in the `mods` folder and tick them on the launcher's **Mods** tab. To translate or make mods:

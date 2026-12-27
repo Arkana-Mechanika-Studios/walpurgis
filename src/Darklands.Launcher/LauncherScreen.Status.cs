@@ -173,6 +173,7 @@ internal sealed partial class LauncherScreen
                 : "Full: a mod's own card pictures as large as they were made. ←/→ or Enter: Matched (the 320x200 picture in the game's colours). The game plays the same.",
             Item.TextShadow => "A soft shadow under a font pack's letters (HD fonts, a translation's TrueType fonts), for text over a busy picture. "
                 + "Default: as the font pack asks (ours: none). ←/→ or Enter: Default, On, Off. Only the window's picture changes.",
+            Item.SkipNextTime => "Ticked, Walpurgis goes straight to the game. To see this screen again, hold Shift as the program starts.",
             Item.Save => "Writes the changes to the settings file and closes.",
             Item.Play => "Writes the changes to the settings file and starts the game.",
             Item.Discord => "Opens the project's Discord in your browser.",

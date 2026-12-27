@@ -92,6 +92,12 @@ public sealed class GameSettings
 
     public bool? Intro { get; set; }
 
+    /// <summary>
+    /// Skip the launcher at the start (startup.skipLauncher, the launcher's box "Skip this screen next time"): straight to the game. Off
+    /// unless true; Shift held as the program starts, or --setup, shows the launcher all the same.
+    /// </summary>
+    public bool? SkipLauncher { get; set; }
+
 
     /// <summary>The words of the game's DOS command line.</summary>
     public List<string>? CommandLine { get; set; }

@@ -3,7 +3,7 @@ Language packs go here: one folder per pack, as you unzipped it (the folder that
   packs/languages/de/pack.json
   packs/languages/de/text/...
 
-Then open the launcher (Walpurgis Launcher), its Advanced tab, the "Language pack" row, and choose the pack with the
+Then start Walpurgis and open the launcher's Advanced tab, the "Language pack" row, and choose the pack with the
 arrows. A translation changes the game's words only: the game plays the same. More: docs/PACKS.md, "Language packs".
 
 To make a translation: the Walpurgis Workshop, a download of its own, unzipped into the game's folder (it makes the

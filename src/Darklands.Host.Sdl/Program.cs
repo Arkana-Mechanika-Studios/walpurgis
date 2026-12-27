@@ -10,7 +10,7 @@ using Darklands.Rendering;
 
 // Darklands, on SDL3.
 //   Walpurgis [game folder] [options] [-- <the game's DOS command line: -Q, -O, -A<letter>>]
-// The options are listed by --help (CommandLineUsage.Text); hold Shift as the program starts for the launcher.
+// The options are listed by --help (CommandLineUsage.Text); the launcher comes first (LauncherStart).
 // --sound-test checks the sound without the game window: SDL's audio driver and devices, beeps through each way of feeding SDL,
 // then a little of the game's
 // music on the card the settings choose, each with a plain verdict (SoundCheck). DARKLANDS_AUDIO_MODE=queue or native feeds the
@@ -86,9 +86,8 @@ if (writeSettings is not null)
     (written ? Console.Out : Console.Error).WriteLine(writeMessage);
     return written ? 0 : 1;
 }
-// the launcher (Darklands.Launcher, the settings screen before the game): --setup (Walpurgis Launcher) or Shift held as the
-// program starts show it, --no-launcher never; else it comes on the first run, when the game cannot be
-// found and when the game could not start
+// the launcher (Darklands.Launcher, the settings screen before the game) comes first at every start, unless its box "Skip this
+// screen next time" is ticked (LauncherStart); --setup or Shift held as the program starts show it all the same, --no-launcher never
 var setup = arguments.Remove("--setup");
 arguments.Remove("--log-window"); // taken at the start (ConsoleWindow.Connect)
 var noLauncher = arguments.Remove("--no-launcher");
@@ -266,11 +265,8 @@ if (!SdlNative.CanLoad())
 {
     return MissingSdl.Tell();
 }
-LauncherReason? launch = noLauncher ? null
-    : setup || StartKeys.ShiftHeldBeforeWindow() ? LauncherReason.Asked
-    : folder is null ? LauncherReason.GameNotFound
-    : firstRun ? LauncherReason.FirstRun
-    : null;
+var launch = LauncherStart.Reason(noLauncher, asked: setup || StartKeys.ShiftHeldBeforeWindow(), gameFound: folder is not null, firstRun,
+    skip: fileSettings.SkipLauncher ?? false);
 if (folder is null && launch is null)
 {
     Console.Error.WriteLine("Darklands needs the original game files (DARKLAND.EXE and its data).");

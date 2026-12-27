@@ -121,6 +121,8 @@ internal sealed partial class LauncherModel
         _initialMods = [.. Mods];
         DevMode = s.DevMode ?? false;
         _initialDevMode = DevMode;
+        SkipNextTime = s.SkipLauncher ?? false;
+        _initialSkipNextTime = SkipNextTime;
     }
 
     public IReadOnlyList<(string Folder, string Source)> Found { get; }
@@ -142,6 +144,12 @@ internal sealed partial class LauncherModel
 
     /// <summary>The picture filter's settings-file name (one of <see cref="Filters"/>; display.filter).</summary>
     public string Filter { get; set; }
+
+    /// <summary>The box "Skip this screen next time" (startup.skipLauncher): the next start goes straight to the game.</summary>
+    public bool SkipNextTime { get; set; }
+
+    /// <summary>The box as the settings file had it (a change is written).</summary>
+    private readonly bool _initialSkipNextTime;
 
     public string? HdPack { get; set; }
 
@@ -502,6 +510,10 @@ internal sealed partial class LauncherModel
         {
             changes["dev.mode"] = DevMode;
         }
+        if (SkipNextTime != _initialSkipNextTime)
+        {
+            changes["startup.skipLauncher"] = SkipNextTime;
+        }
         return changes;
     }
 
@@ -532,6 +544,7 @@ internal sealed partial class LauncherModel
         s.RulesPreset = RulesPreset;
         s.Mods = [.. Mods];
         s.DevMode = DevMode;
+        s.SkipLauncher = SkipNextTime;
         return s;
     }
 

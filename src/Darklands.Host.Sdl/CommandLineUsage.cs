@@ -10,7 +10,7 @@ internal static class CommandLineUsage
         Usage: Walpurgis [game folder] [options] [-- <the game's DOS command line: -Q, -O, -A<letter>>]
           --settings <file>          the settings file (else next to the program, else %APPDATA%\Walpurgis)
           --write-settings <file>    write a commented settings file there and stop
-          --setup | --no-launcher    always show the launcher | never (or hold Shift as the program starts)
+          --setup | --no-launcher    show the launcher even when it is set to be skipped (or hold Shift) | never
           --sound <card>             adlib, sb, sbpro2, mt32, cm32l, speaker or none
           --mt32-roms <folder>       the MT-32 / CM-32L ROM files (default: MT32_ROMS next to the program)
           --no-audio                 no sound at all
