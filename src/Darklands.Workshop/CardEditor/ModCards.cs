@@ -17,14 +17,15 @@ namespace Darklands.Workshop.CardEditor;
 // Not in the original: the Workshop's card editor (WORKSHOP-1).
 internal static partial class ModCards
 {
-    /// <summary>The cards of the mod.json in <paramref name="folder"/>, in order (empty when it has none, or cannot be read).</summary>
+    /// <summary>
+    /// The cards of the mod.json in <paramref name="folder"/>, in order (empty when it has none, or cannot be read), each card of the mod
+    /// they name by its name written as its number (<see cref="CardNames"/>).
+    /// </summary>
     public static IReadOnlyList<JsonObject> Read(string folder)
     {
         try
         {
-            return KeptJson.Parse(ReadText(folder, out _)) is JsonObject root && root["cards"] is JsonArray cards
-                ? [.. cards.OfType<JsonObject>().Select(c => (JsonObject)c.DeepClone())]
-                : [];
+            return KeptJson.Parse(ReadText(folder, out _)) is JsonObject root ? InNumbers(root) : [];
         }
         catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
         {
@@ -32,10 +33,18 @@ internal static partial class ModCards
         }
     }
 
+    private static List<JsonObject> InNumbers(JsonObject root)
+    {
+        var cards = CardNames.CardsOf(root).ToList();
+        var names = CardNames.Of(cards);
+        return [.. cards.Select(c => CardNames.CardInNumbers(c, names))];
+    }
+
     /// <summary>
     /// Writes <paramref name="cards"/> as the mod's "cards" (a mod with none leaves the key out, or empty when it had one) and the story
     /// parts around them when given, keeping the rest of mod.json as it is on disk now (its About may have been written since the cards
-    /// were read) and the text of every card, page and option that did not change. Nothing is written when the file would stay the same.
+    /// were read) and the text of every card, page and option that did not change; a card its author named by its name keeps the name
+    /// while the link leads to that card and the card has that name (<see cref="CardNames"/>). Nothing is written when the file would stay the same.
     /// </summary>
     /// <param name="folder">The mod's folder.</param>
     /// <param name="cards">The cards as the editor holds them.</param>
@@ -47,7 +56,7 @@ internal static partial class ModCards
         {
             throw new InvalidDataException($"{ModFolders.ManifestName} is not an object: open it in a text editor to mend it first");
         }
-        var updated = (JsonObject)root.DeepClone();
+        var updated = CardNames.InNumbers(root, CardNames.Of(CardNames.CardsOf(root)));
         if (cards.Count > 0 || updated.ContainsKey("cards"))
         {
             updated["cards"] = new JsonArray([.. cards.Select(c => (JsonNode)c.DeepClone())]);
@@ -64,7 +73,9 @@ internal static partial class ModCards
             }
         }
         // (a spec-1 mod.json's "kinds" gains "cards" afterwards, with the other kinds the mod holds: ModManifestKinds.Sync)
-        var written = KeptJson.Write(text, updated);
+        // the file as it was, its names read with the cards as they are now: a name that still means the same card is no change
+        var names = CardNames.Of(cards.Count > 0 ? cards : CardNames.CardsOf(root));
+        var written = KeptJson.Write(text, updated, CardNames.InNumbers(root, names));
         if (written != text)
         {
             File.WriteAllText(Path.Combine(folder, ModFolders.ManifestName), written, new UTF8Encoding(encoderShouldEmitUTF8Identifier: bom));

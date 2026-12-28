@@ -41,7 +41,7 @@ internal enum TargetKind
     /// <summary>A card by its number: one of the game's (the map 12 among them) or one of a mod's.</summary>
     Card,
 
-    /// <summary>Another mod's new card, <c>"other-mod:366"</c>: the target's Page holds it as written.</summary>
+    /// <summary>Another mod's new card, <c>"other-mod:366"</c> or <c>"other-mod:$Shrin00"</c>: the target's Page holds it as written.</summary>
     OtherModsCard,
 
     /// <summary><c>"previous"</c>: the card shown before this one.</summary>
@@ -61,8 +61,10 @@ internal readonly record struct PageTarget(TargetKind Kind, string Page = "", in
     public static readonly PageTarget Previous = new(TargetKind.Previous);
 
     /// <summary>Reads a <c>next</c>, <c>otherwise</c> … value as the game does: a number is a card, a word a page, but for
-    /// <c>"previous"</c> and <c>"original"</c>.</summary>
-    public static PageTarget Of(JsonNode? value)
+    /// <c>"previous"</c>, <c>"original"</c> and another mod's card. (The mod's own cards are numbers here, however written: CardNames.)</summary>
+    /// <param name="value">The value.</param>
+    /// <param name="titles">The titles of the card's pages: a page called as another mod's card would be is meant first, as in the game.</param>
+    public static PageTarget Of(JsonNode? value, IReadOnlySet<string>? titles = null)
     {
         if (value is not JsonValue v)
         {
@@ -78,7 +80,7 @@ internal readonly record struct PageTarget(TargetKind Kind, string Page = "", in
             {
                 "previous" => Previous,
                 "original" => new PageTarget(TargetKind.Original),
-                _ when IsOtherModsCard(word) => new PageTarget(TargetKind.OtherModsCard, Page: word),
+                _ when titles?.Contains(word) != true && IsOtherModsCard(word) => new PageTarget(TargetKind.OtherModsCard, Page: word),
                 _ => new PageTarget(TargetKind.Page, Page: word),
             };
         }
@@ -95,10 +97,12 @@ internal readonly record struct PageTarget(TargetKind Kind, string Page = "", in
         _ => null,
     };
 
-    // "other-mod:366", as the game reads it (docs/MODS.md "Where a page leads")
+    // "other-mod:366" or "other-mod:$Shrin00", as the game reads it (docs/MODS.md "Where a page leads")
     private static bool IsOtherModsCard(string word) =>
-        word.Split(':') is [var mod, var card] && ModInfo.IsValidId(mod) && int.TryParse(card, NumberStyles.None, CultureInfo.InvariantCulture, out var number)
-        && number is >= CardWords.FirstNewCard and <= CardWords.LastCardNumber;
+        word.Split(':') is [var mod, var card] && ModInfo.IsValidId(mod)
+        && (int.TryParse(card, NumberStyles.None, CultureInfo.InvariantCulture, out var number)
+            ? number is >= CardWords.FirstNewCard and <= CardWords.LastCardNumber
+            : card.Length is > 0 and <= 12 && card.All(ch => ch is >= '!' and <= '~'));
 
     /// <summary>The target as a key for a list ("page:shrine", "card:12", "previous").</summary>
     public string Key => Kind switch
@@ -193,8 +197,11 @@ internal sealed class ModCard
     /// <summary>The name is written in the card (not the default).</summary>
     public bool NameWritten => Json.ContainsKey("name");
 
-    /// <summary>The game's card a saved game names in this card's place (<c>savesAs</c>), or null.</summary>
-    public int? SavesAs => Json["savesAs"] is JsonValue v && v.TryGetValue<int>(out var n) ? n : null;
+    /// <summary>
+    /// The game's card a saved game names in this card's place: its <c>savesAs</c>, or, for a new card written without one, the travel
+    /// map, as the game takes it. Null for a card that replaces one of the game's (a saved game names that one).
+    /// </summary>
+    public int? SavesAs => Json["savesAs"] is JsonValue v && v.TryGetValue<int>(out var n) ? n : Number >= CardWords.FirstNewCard ? CardWords.TravelMap : null;
 
     /// <summary>The picture as written: a game picture's number or name, a picture of the mod (<c>mod:…</c>), or null for none.</summary>
     public JsonNode? Picture => Json["picture"];
@@ -228,9 +235,10 @@ internal sealed class ModCard
         var pages = new List<ModPage>();
         if (json["pages"] is JsonArray list)
         {
+            var titles = list.Select((p, i) => TitleOf(i, p as JsonObject)).ToHashSet(StringComparer.Ordinal);
             for (var i = 0; i < list.Count; i++)
             {
-                pages.Add(ReadPage(i, list[i] as JsonObject ?? []));
+                pages.Add(ReadPage(i, list[i] as JsonObject ?? [], titles));
             }
         }
         return new ModCard(json, number, pages);
@@ -238,9 +246,9 @@ internal sealed class ModCard
 
     // a page: its id (the game's default page<n>), its kind by the keys it has (in the order the game tries them), its text,
     //   options and ways out
-    private static ModPage ReadPage(int index, JsonObject json)
+    private static ModPage ReadPage(int index, JsonObject json, IReadOnlySet<string> titles)
     {
-        var id = json["id"] is JsonValue v && v.TryGetValue<string>(out var written) ? written : "page" + (index + 1).ToString(CultureInfo.InvariantCulture);
+        var id = TitleOf(index, json);
         var kind = json.ContainsKey("ifPreviousCard") ? PageKind.PreviousCard
             : json.ContainsKey("if") ? PageKind.Condition
             : json.ContainsKey("test") ? PageKind.Test
@@ -257,12 +265,16 @@ internal sealed class ModCard
             {
                 var option = list[i] as JsonObject ?? [];
                 var line = option["text"] is JsonValue o && o.TryGetValue<string>(out var said) ? said : "";
-                options.Add(new ModOption(i, line, option, Exits(option, OptionExitFields, i)));
+                options.Add(new ModOption(i, line, option, Exits(option, OptionExitFields, i, titles)));
             }
         }
-        return new ModPage(index, id, kind, json, text, options, Exits(json, PageExitFields, null));
+        return new ModPage(index, id, kind, json, text, options, Exits(json, PageExitFields, null, titles));
     }
 
-    private static List<PageExit> Exits(JsonObject json, IReadOnlyList<string> fields, int? option) =>
-        [.. fields.Where(json.ContainsKey).Select(f => new PageExit(f, option, PageTarget.Of(json[f])))];
+    // a page's id, or the game's default for one without
+    private static string TitleOf(int index, JsonObject? page) =>
+        page?["id"] is JsonValue v && v.TryGetValue<string>(out var written) ? written : "page" + (index + 1).ToString(CultureInfo.InvariantCulture);
+
+    private static List<PageExit> Exits(JsonObject json, IReadOnlyList<string> fields, int? option, IReadOnlySet<string> titles) =>
+        [.. fields.Where(json.ContainsKey).Select(f => new PageExit(f, option, PageTarget.Of(json[f], titles)))];
 }

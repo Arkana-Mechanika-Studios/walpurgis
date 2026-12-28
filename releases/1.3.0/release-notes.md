@@ -56,6 +56,9 @@ the game is included.
 - **Mods together.** A mod can require another or load after it; two mods that change the same card or field conflict,
   and the later one is not played unless it names the earlier. The launcher, the Workshop and `--check-mod` give the same
   check before the game starts. Two mods made separately whose new cards have the same numbers play together.
+  A mod may also name a card by its name instead of its number, another mod's card too (`"wayside-shrine:$Shrin00"`), and a new card no
+  longer has to say which of the game's cards a saved game names in its place: without one, it is the travel map (suggested by senner007,
+  [issue 21](https://github.com/Arkana-Mechanika-Studios/walpurgis/issues/21)).
 - **Packs as mods.** A picture or sound pack put in `mods` is a cosmetic mod: ticked and ordered on the Mods tab, several
   at once, the later one winning a picture or a sound. Only one language and one set of fonts play at a time.
 - **Zipped mods** (`<id>-<version>.zip`) play as they are: they are checked and unpacked once.

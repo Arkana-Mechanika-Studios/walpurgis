@@ -97,8 +97,7 @@ internal static partial class CardWords
     {
         if (savesAs is not { } n)
         {
-            return "This card names no card for saved games (\"savesAs\"): the game refuses a new card without one, as a saved game "
-                + "must name one of the game's cards in its place.";
+            return "This card replaces one of the game's own, so a saved game simply names that one.";
         }
         var start = $"In a saved game this card is recorded as card {N(n)}, {GameCard(n)}";
         return n == TravelMap
@@ -183,7 +182,7 @@ internal static partial class CardWords
     /// day, so it still loads without the mod."
     /// </summary>
     public static string SavedGamesSentence(int? savesAs) => savesAs is not { } n
-        ? "This card names no place for saved games to reopen at: the game refuses a new card without one."
+        ? "This card replaces one of the game's own: a game saved during it reopens at the game's card, so it still loads without the mod."
         : $"A game saved during this card reopens at {GameCard(n)}, so it still loads without the mod.";
 
     /// <summary>

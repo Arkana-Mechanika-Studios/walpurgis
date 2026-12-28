@@ -80,9 +80,9 @@ public sealed partial class ModFolder
             if (values.Event(e, name, id, where, quests, cards) is { } read)
             {
                 events.Add(read);
-                if (read.Where == EventGround.Road && cards.First(d => d.Number == read.Card) is { SavesAs: not CardDispatcher.OverlandMap } card)
+                if (read.Where == EventGround.Road && cards.First(d => d.Number == read.Card) is { SavedCard: not CardDispatcher.OverlandMap } card)
                 {
-                    warnings.Add($"{where}: card {card.Number} saves as card {card.SavesAs}; a game saved in it and loaded without the mod wakes there, "
+                    warnings.Add($"{where}: card {card.Number} saves as card {card.SavedCard}; a game saved in it and loaded without the mod wakes there, "
                         + $"away from the road: \"savesAs\": {CardDispatcher.OverlandMap} (the map) wakes it where the party stood");
                 }
             }
@@ -114,10 +114,11 @@ public sealed partial class ModFolder
             {
                 return null;
             }
-            if (!e.TryGetProperty("card", out var c) || !WholeNumber(c, out var number) || cards.FirstOrDefault(d => d.Number == number) is not { } card)
+            if (!e.TryGetProperty("card", out var c) || OwnCard(c, cards) is not { } card)
             {
-                return Fail<EventEntry>($"{where} needs a \"card\": the number of one of the mod's own cards");
+                return Fail<EventEntry>($"{where} needs a \"card\": the number or the name of one of the mod's own cards");
             }
+            var number = card.Number;
             if (number <= CardRegistry.LastOriginalCard)
             {
                 return Fail<EventEntry>($"{where}: card {number} is a game card; an event starts one of the mod's new cards ({CardRegistry.LastOriginalCard + 1} and up)");

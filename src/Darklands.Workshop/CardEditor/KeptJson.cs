@@ -62,9 +62,15 @@ internal sealed class KeptJson
     /// Writes <paramref name="updated"/> as text, keeping <paramref name="original"/>'s text wherever the value is the same (see the
     /// class). Throws <see cref="JsonException"/> when the original is not JSON.
     /// </summary>
-    public static string Write(string original, JsonNode? updated)
+    /// <param name="original">The text.</param>
+    /// <param name="updated">The value to write.</param>
+    /// <param name="meant">
+    /// What the original text means, when some of its words stand for another value (a card's name for its number: <see cref="CardNames"/>):
+    /// the same value as the text's but for those, so that a word still meaning the value written is kept. Null: the text's own value.
+    /// </param>
+    public static string Write(string original, JsonNode? updated, JsonNode? meant = null)
     {
-        var kept = Read(original);
+        var kept = Read(original, meant);
         if (JsonNode.DeepEquals(kept._original, updated))
         {
             return original;
@@ -80,7 +86,7 @@ internal sealed class KeptJson
     /// </summary>
     public static string Fresh(JsonNode? value, string indent = "") => new KeptJson([], new Span(), null, "\n").New(value, indent);
 
-    private static KeptJson Read(string text)
+    private static KeptJson Read(string text, JsonNode? meant)
     {
         var utf8 = Encoding.UTF8.GetBytes(text);
         var reader = new Utf8JsonReader(utf8, new JsonReaderOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
@@ -89,7 +95,7 @@ internal sealed class KeptJson
             throw new JsonException("the text holds no JSON value");
         }
         var root = SpanOf(ref reader);
-        return new KeptJson(utf8, root, Parse(text), text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n");
+        return new KeptJson(utf8, root, meant ?? Parse(text), text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n");
     }
 
     // ---- where each value of the original text is ----

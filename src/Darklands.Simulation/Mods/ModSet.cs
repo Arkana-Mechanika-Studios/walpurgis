@@ -336,7 +336,7 @@ public sealed class ModSet
                     }
                     cardOwners[definition.Number] = mod;
                     refused.Clear();
-                    if (!probe.Register(Card(definition, mod, probe), mod.Source, definition.Overrides, definition.SavesAs, definition.LocalNumber))
+                    if (!probe.Register(Card(definition, mod, probe), mod.Source, definition.Overrides, definition.SavedCard, definition.LocalNumber))
                     {
                         refused.ForEach(r => Bad(mod, r));
                     }
@@ -438,7 +438,7 @@ public sealed class ModSet
                 var name = names.Add(read.Name) ? read.Name : $"{read.Name}@{mod.Source.Id}";
                 names.Add(name);
                 var definition = read with { Name = name, Texts = read.Texts with { Name = name } };
-                set.Cards.Register(Card(definition, mod, set.Cards), mod.Source, definition.Overrides, definition.SavesAs, definition.LocalNumber);
+                set.Cards.Register(Card(definition, mod, set.Cards), mod.Source, definition.Overrides, definition.SavedCard, definition.LocalNumber);
                 set._texts.Add(definition.Texts);
             }
             var (patches, _) = changes[mod];

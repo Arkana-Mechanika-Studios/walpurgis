@@ -352,7 +352,6 @@ public sealed class NewcomerTripsTests
         Assert.DoesNotContain("attachment", elsewhere, StringComparison.Ordinal);
         // with the mod's id in front, as the road page's list has it, and for an encounter
         Assert.StartsWith("Card 5 is reached from the road", PlainNotes.Of("m: encounter #1: card 5 saves as card 2; a game saved in it and loaded without the mod wakes there, away from the road: \"savesAs\": 12 (the map) wakes it where the party stood"), StringComparison.Ordinal);
-        Assert.StartsWith("Card 7 is reached from a menu but has no place", PlainNotes.Of("attachment #2: card 7 names no \"savesAs\"; a game saved in it cannot be loaded without the mod: \"savesAs\": 2 wakes it where the party was"), StringComparison.Ordinal);
         var kinds = PlainNotes.Of("\"kinds\" names \"records\" but the mod holds none (record changes (records/))");
         Assert.StartsWith("The mod's list of what it holds names record changes, but it has none", kinds, StringComparison.Ordinal);
         Assert.DoesNotContain("\"kinds\"", kinds, StringComparison.Ordinal);

@@ -120,10 +120,11 @@ public sealed partial class ModFolder
         var card = ModPlaceEntry.NoCard;
         if (e.TryGetProperty("card", out var c))
         {
-            if (!WholeNumber(c, out card) || !cards.Any(d => d.Number == card))
+            if (OwnCard(c, cards) is not { } own)
             {
-                return Fail(": \"card\" must be the number of one of the mod's own cards");
+                return Fail(": \"card\" must be the number or the name of one of the mod's own cards");
             }
+            card = own.Number;
             if (card <= CardRegistry.LastOriginalCard)
             {
                 return Fail($": card {card} is a game card; a place opens one of the mod's new cards ({CardRegistry.LastOriginalCard + 1} and up)");

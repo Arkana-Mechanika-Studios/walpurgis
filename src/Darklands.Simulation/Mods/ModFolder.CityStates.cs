@@ -90,7 +90,7 @@ public sealed partial class ModFolder
                 }
                 // (in a mod's own place the .SAV always wakes on the map)
                 if (read.Look.ArrivalCard is { } arrival && values.CityStatesInTheGamesPlaces.Contains(name)
-                    && cards.First(c => c.Number == arrival).SavesAs is not (CityOutskirts or VillageSquare))
+                    && cards.First(c => c.Number == arrival).SavesAs is not (null or CityOutskirts or VillageSquare))
                 {
                     warnings.Add($"{where}: a game saved in its arrival card {arrival} and loaded without the mod wakes elsewhere: \"savesAs\" {CityOutskirts} wakes it "
                         + $"before the city, {VillageSquare} on the village's square");
@@ -131,9 +131,9 @@ public sealed partial class ModFolder
             int? arrival = null;
             if (e.TryGetProperty("arrival", out var a))
             {
-                if (!WholeNumber(a, out var number) || number <= CardRegistry.LastOriginalCard || cards.All(c => c.Number != number))
+                if (OwnCard(a, cards) is not { Number: > CardRegistry.LastOriginalCard and var number })
                 {
-                    return Fail<CityStateEntry>($"{where}: \"arrival\" is the number of one of the mod's own new cards ({CardRegistry.LastOriginalCard + 1} and up)");
+                    return Fail<CityStateEntry>($"{where}: \"arrival\" is the number or the name of one of the mod's own new cards ({CardRegistry.LastOriginalCard + 1} and up)");
                 }
                 arrival = number;
             }

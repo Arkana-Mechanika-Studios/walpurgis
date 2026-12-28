@@ -14,6 +14,12 @@ public sealed record DataCardDefinition(int Number, string Name, bool Overrides,
 
     /// <summary>The number mod.json gives the card; <see cref="Number"/> is the one it runs under (<see cref="ModCardNumbers"/>), the same until the mods are played.</summary>
     public int LocalNumber { get; init; } = Number;
+
+    /// <summary>
+    /// The game's card a saved game names in this card's place: its <c>savesAs</c>, else, for a new card, the travel map, where a game
+    /// loaded without the mod goes on from the square the party stood on. Null for a game card overridden without one (its own number).
+    /// </summary>
+    public int? SavedCard => SavesAs ?? (LocalNumber > CardRegistry.LastOriginalCard ? CardDispatcher.OverlandMap : null);
 }
 
 /// <summary>
@@ -216,8 +222,10 @@ public sealed partial class ModFolder
         var quests = ReadQuests(root, id, new CardReader(id, -1, folder, state, new Dictionary<string, QuestDeclaration>(), newRecordNumber, newRecordsNamed), problems);
         var (askedEvents, eventsAskedFor) = (ReadAskedEvents(root), new HashSet<string>(StringComparer.Ordinal));
         var (cityStatesStarted, inTheGamesPlaces) = (new HashSet<string>(StringComparer.Ordinal), new HashSet<string>(StringComparer.Ordinal));
+        var ownCards = CardNames(root);
         CardReader Reader(int card = -1) => new(id, card, folder, state, quests, newRecordNumber, newRecordsNamed)
         {
+            OwnCards = ownCards,
             AskedEvents = askedEvents, EventsAskedFor = eventsAskedFor, CityStateNames = cityStateNames, CityStatesStarted = cityStatesStarted,
             CityStatesInTheGamesPlaces = inTheGamesPlaces,
         };
@@ -307,9 +315,9 @@ public sealed partial class ModFolder
                 problems.Add($"{where} knows card, placement, terrain, when, weight, if and notAgainDays, not \"{unknown}\"");
                 continue;
             }
-            if (!e.TryGetProperty("card", out var c) || !WholeNumber(c, out var number) || cards.FirstOrDefault(d => d.Number == number) is not { } card)
+            if (!e.TryGetProperty("card", out var c) || OwnCard(c, cards) is not { } card)
             {
-                problems.Add($"{where} needs a \"card\": the number of one of the mod's own cards");
+                problems.Add($"{where} needs a \"card\": the number or the name of one of the mod's own cards");
                 continue;
             }
             if (card.Number <= CardRegistry.LastOriginalCard)
@@ -371,9 +379,9 @@ public sealed partial class ModFolder
                 problems.Add($"{id}: a mod has at most {MaxEncounters} encounters");
                 break;
             }
-            if (card.SavesAs != CardDispatcher.OverlandMap)
+            if (card.SavedCard is { } savedAs && savedAs != CardDispatcher.OverlandMap)
             {
-                warnings.Add($"{where}: card {card.Number} saves as card {card.SavesAs}; a game saved in it and loaded without the mod wakes there, "
+                warnings.Add($"{where}: card {card.Number} saves as card {savedAs}; a game saved in it and loaded without the mod wakes there, "
                     + $"away from the road: \"savesAs\": {CardDispatcher.OverlandMap} (the map) wakes it where the party stood");
             }
             encounters.Add(new EncounterEntry(id, card.Number, terrains, when, weight, condition, notAgain));
@@ -438,10 +446,10 @@ public sealed partial class ModFolder
                         continue;
                 }
             }
-            if (!e.TryGetProperty("card", out var c) || !WholeNumber(c, out var number) || cards.FirstOrDefault(d => d.Number == number) is not { } card
+            if (!e.TryGetProperty("card", out var c) || OwnCard(c, cards) is not { } card
                 || card.Number <= CardRegistry.LastOriginalCard)
             {
-                problems.Add($"{where} needs a \"card\": the number of one of the mod's own new cards ({CardRegistry.LastOriginalCard + 1} and up)");
+                problems.Add($"{where} needs a \"card\": the number or the name of one of the mod's own new cards ({CardRegistry.LastOriginalCard + 1} and up)");
                 continue;
             }
             if (Line(e, "text", where, problems) is not { } text)
@@ -474,13 +482,13 @@ public sealed partial class ModFolder
                 break;
             }
             var wayCards = way.Cards(AttachmentTime.Any).ToList();
-            if (card.SavesAs is not { } savedAs || !wayCards.Contains(savedAs))
+            // (a card that names none wakes on the map outside the city, which is the author's choice too)
+            if (card.SavesAs is { } savedAs && !wayCards.Contains(savedAs))
             {
                 // the card that matches the line's time (the day card for "any"): a day card loaded at night shows its day text (Q12)
                 var advised = way.Cards(when == AttachmentTime.Night ? when : AttachmentTime.Day).First();
-                var saved = card.SavesAs is { } n ? $"saves as card {n}; a game saved in it and loaded without the mod wakes there, away from the {way.Name}"
-                    : "names no \"savesAs\"; a game saved in it cannot be loaded without the mod";
-                warnings.Add($"{where}: card {card.Number} {saved}: \"savesAs\": {advised} wakes it where the party was");
+                warnings.Add($"{where}: card {card.Number} saves as card {savedAs}; a game saved in it and loaded without the mod wakes there, "
+                    + $"away from the {way.Name}: \"savesAs\": {advised} wakes it where the party was");
             }
             var nth = attachments.Count(a => a.At == way && a.Card == card.Number) + 1;
             attachments.Add(new AttachmentEntry(id, way, when, card.Number, System.Text.Encoding.ASCII.GetBytes(text),
@@ -695,6 +703,40 @@ public sealed partial class ModFolder
         return state;
     }
 
+    /// <summary>
+    /// The mod's cards by name, with their numbers, read before the cards themselves: a page may lead to a card written further down
+    /// (docs/MODS.md "A card by its name"). A card with a mistake in either is left out here; reading the card says what is wrong.
+    /// </summary>
+    private static Dictionary<string, int> CardNames(JsonElement root)
+    {
+        var names = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        if (root.TryGetProperty("cards", out var list) && list.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var card in list.EnumerateArray().Where(c => c.ValueKind == JsonValueKind.Object))
+            {
+                if (card.TryGetProperty("number", out var n) && TryReadInt(n, out var number))
+                {
+                    names.TryAdd(Text(card, "name") ?? DefaultName(number), number);
+                }
+            }
+        }
+        return names;
+    }
+
+    /// <summary>The name of a card whose mod gives it none.</summary>
+    private static string DefaultName(int number) => $"$Mod{number}";
+
+    /// <summary>
+    /// Whether a word can name a card: digits alone never do, so that <c>"366"</c> is not taken for a card's name where a number was meant.
+    /// </summary>
+    private static bool CanNameACard(string word) => word.Length is > 0 and <= 12 && !word.All(char.IsAsciiDigit) && word.All(ch => ch is >= '!' and <= '~');
+
+    /// <summary>One of the mod's own cards as an encounter, an event, a place ... names it: by its number, or by its name. Null when it is neither.</summary>
+    private static DataCardDefinition? OwnCard(JsonElement value, IReadOnlyList<DataCardDefinition> cards) =>
+        TryReadInt(value, out var number) ? cards.FirstOrDefault(c => c.Number == number)
+        : value.ValueKind == JsonValueKind.String && value.GetString() is { } name && CanNameACard(name)
+            ? cards.FirstOrDefault(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase)) : null;
+
     /// <summary>A whole number of the JSON (false for a text "400", a fraction or a value too large).</summary>
     private static bool TryReadInt(JsonElement e, out int value)
     {
@@ -710,6 +752,9 @@ public sealed partial class ModFolder
         IReadOnlyDictionary<string, QuestDeclaration> quests, NewRecordNumber? newRecordNumber, HashSet<NewRecordId> newRecordsNamed)
     {
         public List<string> Problems { get; } = [];
+
+        /// <summary>The mod's own cards by name (<see cref="CardNames"/>), for the pages that lead to one so.</summary>
+        public IReadOnlyDictionary<string, int> OwnCards { get; init; } = new Dictionary<string, int>();
 
         /// <summary>The quests the mod declares, for the $-words of its texts.</summary>
         public IReadOnlyList<QuestDeclaration> Quests => [.. quests.Values];
@@ -754,7 +799,7 @@ public sealed partial class ModFolder
                 }
                 savesAs = saved;
             }
-            var name = Text(card, "name") ?? $"$Mod{number}";
+            var name = Text(card, "name") ?? DefaultName(number);
             if (name.Length == 0 || name.Length > 12 || name.Any(ch => ch is < '!' or > '~'))
             {
                 return Fail($"\"name\" \"{name}\" must be 1 to 12 printable characters without spaces");
@@ -822,8 +867,8 @@ public sealed partial class ModFolder
                 }
                 pages.Add(read);
             }
-            // "other-mod:366" is another mod's card, unless a page of this card is called so
-            pages = [.. pages.Select(page => page.WithTargets(t => t is CardTarget.Page to && pages.All(x => x.Id != to.Id) && OtherModsCard(to.Id) is { } other ? other : t))];
+            // "$Shrin00" is the mod's card of that name, "other-mod:366" another mod's card, unless a page of this card is called so
+            pages = [.. pages.Select(page => page.WithTargets(t => t is CardTarget.Page to && pages.All(x => x.Id != to.Id) && NamedCard(to.Id) is { } named ? named : t))];
             if (_chosenAt is not null && !_picks)
             {
                 return Fail($"{_chosenAt}: \"chosen\" is the member a test, best or worst picked, and this card picks nobody");
@@ -832,7 +877,7 @@ public sealed partial class ModFolder
             {
                 if (target is CardTarget.Page to && pages.All(x => x.Id != to.Id))
                 {
-                    return Fail($"a page leads to \"{to.Id}\", which is not a page of this card (nor original or previous)");
+                    return Fail($"a page leads to \"{to.Id}\", which is not a page of this card (nor original or previous), nor the name of a card of the mod");
                 }
             }
             // each text block's keys for a translation (spec §7.2): the page's text, then its option lines
@@ -917,7 +962,7 @@ public sealed partial class ModFolder
                 {
                     if (ReadCard(item) is not { Number: >= 0 } one)
                     {
-                        return Fail<DataPage>($"{where}: \"ifPreviousCard\" must be a card number (another mod's: \"other-mod:366\") or a list of them");
+                        return Fail<DataPage>($"{where}: \"ifPreviousCard\" must be a card's number or name (another mod's: \"other-mod:366\") or a list of them");
                     }
                     before.Add(one);
                 }
@@ -2166,15 +2211,31 @@ public sealed partial class ModFolder
             return (int)total;
         }
 
-        /// <summary>A card a page names: a number, or another mod's new card, <c>"other-mod:366"</c>; null when it is neither.</summary>
-        private static CardTarget.Card? ReadCard(JsonElement value) =>
-            value.ValueKind == JsonValueKind.String ? OtherModsCard(value.GetString()!) : TryReadInt(value, out var number) ? new CardTarget.Card(number) : null;
+        /// <summary>A card a page names: a number, or a word (<see cref="NamedCard"/>); null when it is neither.</summary>
+        private CardTarget.Card? ReadCard(JsonElement value) =>
+            value.ValueKind == JsonValueKind.String ? NamedCard(value.GetString()!) : TryReadInt(value, out var number) ? new CardTarget.Card(number) : null;
+
+        /// <summary>
+        /// The card a word names: one of the mod's own by its name (<c>"$Shrin00"</c>), or another mod's new card by its number or its name
+        /// (<c>"other-mod:366"</c>, <c>"other-mod:$Shrin00"</c>); null when it names none.
+        /// </summary>
+        private CardTarget.Card? NamedCard(string word) =>
+            CanNameACard(word) && OwnCards.TryGetValue(word, out var own) ? new CardTarget.Card(own) : OtherModsCard(word);
 
         // (a game card has no owner: "other-mod:12" is no card)
-        private static CardTarget.Card? OtherModsCard(string word) =>
-            word.Split(':') is [var other, var card] && ModInfo.IsValidId(other)
-            && int.TryParse(card, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var number)
-            && number is > CardRegistry.LastOriginalCard and <= CardRegistry.LastModCard ? new CardTarget.Card(number, other) : null;
+        private static CardTarget.Card? OtherModsCard(string word)
+        {
+            if (word.Split(':') is not [var other, var card] || !ModInfo.IsValidId(other))
+            {
+                return null;
+            }
+            if (int.TryParse(card, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var number))
+            {
+                return number is > CardRegistry.LastOriginalCard and <= CardRegistry.LastModCard ? new CardTarget.Card(number, other) : null;
+            }
+            // (which card has the name is known once the played mods are: ModCardNumbers.Resolve)
+            return CanNameACard(card) ? new CardTarget.Card(CardTarget.Card.NotKnownYet, other) { Name = card } : null;
+        }
 
         private CardTarget? ReadTarget(JsonElement holder, string key, string where, bool overrides)
         {

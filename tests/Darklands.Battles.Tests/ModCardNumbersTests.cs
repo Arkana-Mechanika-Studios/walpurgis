@@ -114,6 +114,65 @@ public class ModCardNumbersTests
     }
 
     /// <summary>
+    /// The mod of <see cref="Mod"/> with every card named by its name instead of its number (docs/MODS.md "A card by its name"), some of them
+    /// in other capitals, plays the same as with the numbers, alone and beside a mod with the same names and numbers.
+    /// </summary>
+    [Fact]
+    public void ACardIsNamedByItsNameWhereverItsNumberMayStand()
+    {
+        var numbers = Mod("mod-a", 107);
+        // every "card": 366, "arrival": 366, "next": 366 and the list [2, 367], but not the cards' own "number"
+        var json = Regex.Replace(numbers.Json!, "(\"(?:card|arrival|next)\": )36([67])", "$1\"$$mod36$2\"").Replace("[2, 367]", "[2, \"$MOD367\"]", StringComparison.Ordinal);
+        Assert.Equal(9, Regex.Count(json, "\"\\$(mod|MOD)36"));
+        var names = numbers with { Json = json };
+        foreach (var others in new ModManifest[][] { [], [Mod("mod-b", 127)] })
+        {
+            // (after the other mod, so that its cards run under other numbers than their own)
+            var (byNumber, byName) = (Load([.. others, numbers]), Load([.. others, names]));
+            Assert.True(byName.Played.Count == others.Length + 1, string.Join("\n", byName.Log));
+            foreach (var local in new[] { 366, 367 })
+            {
+                var (one, other) = (Card(byNumber, "mod-a", local), Card(byName, "mod-a", local));
+                Assert.Equal(one.Number, other.Number);
+                Assert.Equal(one.Pages.SelectMany(ModSet.Targets), other.Pages.SelectMany(ModSet.Targets));
+                Assert.Equal(one.Pages[0].PreviousCards, other.Pages[0].PreviousCards);
+            }
+            Assert.Equal(byNumber.Encounters.Select(e => e.Card), byName.Encounters.Select(e => e.Card));
+            Assert.Equal(byNumber.Attachments.Select(e => e.Card), byName.Attachments.Select(e => e.Card));
+            Assert.Equal(byNumber.MapEvents.Select(e => e.Card), byName.MapEvents.Select(e => e.Card));
+            Assert.Equal(byNumber.Events.Select(e => e.Card), byName.Events.Select(e => e.Card));
+            Assert.Equal(byNumber.CityStates.Select(e => e.Look.ArrivalCard), byName.CityStates.Select(e => e.Look.ArrivalCard));
+            Assert.Equal(byNumber.NewPlaces.Select(p => p.ArrivalCard), byName.NewPlaces.Select(p => p.ArrivalCard));
+        }
+    }
+
+    /// <summary>Another mod's card by its name; a name nobody has, or of a mod not played, is told; a page of that id is meant first.</summary>
+    [Fact]
+    public void AnotherModsCardIsNamedByItsModAndItsName()
+    {
+        static ModManifest Other(string next, string page = "p") => new("", "mod-x", $$"""
+            { "spec": 1, "id": "mod-x", "name": "x", "version": "1.0.0", "engine": ">=1.3.0", "kinds": ["cards"],
+              "cards": [ { "number": 366, "name": "$Mine", "pages": [ { "id": "first", "text": "x", "next": "{{next}}" }, { "id": "{{page}}", "text": "y", "next": 12 } ] } ] }
+            """, null);
+        var a = Mod("mod-a", 107);
+        foreach (var mods in new[] { [a, Other("mod-a:$Mod367")], new[] { Other("mod-a:$mod367"), a } })
+        {
+            var set = Load(mods);
+            Assert.True(set.Played.Count == 2, string.Join("\n", set.Log));
+            Assert.Equal(new CardTarget.Card(set.Cards.NumberOf("mod-a", 367)!.Value), Card(set, "mod-x", 366).Pages[0].Next);
+        }
+        Assert.Equal(new CardTarget.Page("mod-a:$Mod367"), Card(Load(a, Other("mod-a:$Mod367", page: "mod-a:$Mod367")), "mod-x", 366).Pages[0].Next);
+        Assert.Equal(new CardTarget.Page("$Mine"), Card(Load(Other("$Mine", page: "$Mine")), "mod-x", 366).Pages[0].Next);
+        Assert.Equal(new CardTarget.Card(366), Card(Load(Other("$Mine")), "mod-x", 366).Pages[0].Next);
+
+        Assert.Contains(Load(a, Other("mod-a:$Lost")).Log, l => l.Contains("leads to \"mod-a:$Lost\", but mod-a has no card named $Lost", StringComparison.Ordinal));
+        Assert.Contains(Load(Other("mod-a:$Mod367")).Log, l => l.Contains("leads to \"mod-a:$Mod367\", but no mod mod-a is played", StringComparison.Ordinal));
+        // digits in quotes are no card's name: a number was meant
+        Assert.All(new[] { "$Lost", "366" }, word => Assert.Contains(Load(Other(word)).Log, l => l.Contains($"leads to \"{word}\"", StringComparison.Ordinal)
+            && l.Contains("nor the name of a card of the mod", StringComparison.Ordinal)));
+    }
+
+    /// <summary>
     /// A game saved on a card of the second mod, coming from a card of the first: found again when the order changed, when a mod was added
     /// before them, and when one is gone; and a file written before 1.3.0-rc2, with plain numbers, is read as it was.
     /// </summary>

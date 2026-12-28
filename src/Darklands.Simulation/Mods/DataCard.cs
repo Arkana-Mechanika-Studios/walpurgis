@@ -18,7 +18,16 @@ public abstract record CardTarget
     /// </summary>
     public sealed record Card(int Number, string? Mod = null) : CardTarget
     {
-        public override string ToString() => Mod is null ? $"card {Number}" : $"card {Mod}:{Number}";
+        /// <summary>The <see cref="Number"/> of another mod's card written by its name, until the played mods are known: no card has it.</summary>
+        public const int NotKnownYet = int.MaxValue;
+
+        /// <summary>
+        /// The name another mod gives the card, where the page names it so (<c>"other-mod:$Shrin00"</c>); its number is then looked up among
+        /// the played mods (<see cref="ModCardNumbers.Resolve"/>). Null for a card written by its number, or one of the mod's own.
+        /// </summary>
+        public string? Name { get; init; }
+
+        public override string ToString() => Mod is null ? $"card {Number}" : $"card {Mod}:{Name ?? Number.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
     }
 
     /// <summary>The game's own card this card overrides, run as if the mod were not there.</summary>

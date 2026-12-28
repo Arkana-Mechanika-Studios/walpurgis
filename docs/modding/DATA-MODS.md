@@ -145,8 +145,10 @@ every value whose name, kind and scope it still declares. An expression can also
 values, without changing them: `inCity`, `citySize`, `festival`, `hasBuilding(Cathedral)`, `standingBand`. The full rules
 are in [MODS.md](../MODS.md#mod-state).
 
-A new card needs two more things: `savesAs`, the game's own card that a saved game names in your card's place (so
-the original game can still load the save), and usually a `picture` (a number or name; 4 is a city gate). The numbers are
+Two more things are useful on a new card: `savesAs`, the game's own card that a saved game names in your card's place, so
+that the original game can still load the save (without it, the travel map: a game loaded without the mod goes on from the
+map), and a `picture` (a number or name; 4 is a city gate). A card with a `name` can be led to by it
+(`"next": "$Chapel"`, or `"other-mod:$Chapel"` from another mod: [MODS.md](../MODS.md#a-card-by-its-name)). The numbers are
 listed, with our names for them, in [CARD-NUMBERS.md](CARD-NUMBERS.md) (12 the travel map, 98 the end of the game, the six
 places' cards, and every card a mod may lead to or save as) and [PICTURE-NUMBERS.md](PICTURE-NUMBERS.md) (each picture with
 the cards that show it).
@@ -162,8 +164,8 @@ A mod's card can be met on the travel map, as the game's own road encounters are
 How often the party meets something stays the game's own; the mod only adds to what may be met. `weight` counts entries of
 the terrain's own table (the road has 29: weight 2 is met 2 times in 31), the game's own encounters keep their odds between
 them, and with no mod encounter that applies the game draws exactly as before. When the encounter's cards lead back to the
-map (`"next": 12`), the party is back in the open country. Give such a card `"savesAs": 12`. The full rules are in
-[MODS.md](../MODS.md#encounters).
+map (`"next": 12`), the party is back in the open country. Such a card saves as the map
+(`"savesAs": 12`, or none written). The full rules are in [MODS.md](../MODS.md#encounters).
 
 ## On a date
 

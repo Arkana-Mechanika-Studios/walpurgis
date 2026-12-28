@@ -405,6 +405,61 @@ public sealed class CardEditorModelTests
         Assert.False(CardEdits.SetPicture(own, JsonValue.Create(4)).Card!.ContainsKey("lightText"));
     }
 
+    /// <summary>
+    /// Cards a modder named by their names (docs/MODS.md "A card by its name"): read as numbers, and still names in the file after a change
+    /// elsewhere; a card renamed is written by its number where its old name stood, so that nothing leads nowhere.
+    /// </summary>
+    [Fact]
+    public void ACardNamedByItsNameKeepsItInTheFile()
+    {
+        const string text = """
+            {
+              // by hand
+              "cards": [
+                { "number": 366, "name": "$Shrin00", "pages": [ { "id": "a", "text": "One.", "next": "$chapel" }, { "id": "$Chapel", "text": "Two.", "next": "$Chapel" } ] },
+                { "number": 367, "name": "$Chapel", "pages": [ { "id": "b", "ifPreviousCard": [2, "$Shrin00"], "next": "other:$Shrin00", "otherwise": "$Shrin00" } ] }
+              ],
+              "encounters": [ { "card": "$Shrin00", "terrain": ["road"] } ],
+              "places": { "mill": { "card": "$Chapel" } },
+              "cityStates": { "fair": { "arrival": "$Shrin00" } }
+            }
+            """;
+        var folder = Directory.CreateTempSubdirectory("workshop-names-").FullName;
+        try
+        {
+            var path = Path.Combine(folder, "mod.json");
+            File.WriteAllText(path, text);
+            var cards = ModCards.Read(folder).ToList();
+            var (shrine, chapel) = (ModCard.Of(cards[0]), ModCard.Of(cards[1]));
+            Assert.Equal(new PageTarget(TargetKind.Card, Card: 367), shrine.Page("a")!.Exits.Single().Target);
+            // the page of that very title is meant first
+            Assert.Equal(new PageTarget(TargetKind.Page, Page: "$Chapel"), shrine.Page("$Chapel")!.Exits.Single().Target);
+            Assert.Equal([new PageTarget(TargetKind.OtherModsCard, Page: "other:$Shrin00"), new PageTarget(TargetKind.Card, Card: 366)], chapel.Pages[0].Exits.Select(e => e.Target));
+            Assert.Equal("[2,366]", chapel.Pages[0].Json["ifPreviousCard"]!.ToJsonString());
+            Assert.Equal(12, shrine.SavesAs);
+            var root = (JsonObject)KeptJson.Parse(text)!;
+            var story = StoryWays.Of(CardNames.InNumbers(root, CardNames.Of(cards)));
+            Assert.Single(StoryWays.Encounters(story, 366));
+
+            // nothing changed, then one text: every name stays as written
+            ModCards.Write(folder, cards, story);
+            Assert.Equal(text, File.ReadAllText(path));
+            cards[0]["pages"]![0]!["text"] = "Three.";
+            ModCards.Write(folder, cards, story);
+            Assert.Equal(text.Replace("One.", "Three.", StringComparison.Ordinal), File.ReadAllText(path));
+
+            // the shrine renamed: its number where its name stood, the other names kept
+            cards[0]["name"] = "$Cross";
+            ModCards.Write(folder, cards, story);
+            Assert.Equal(text.Replace("One.", "Three.", StringComparison.Ordinal).Replace("\"name\": \"$Shrin00\"", "\"name\": \"$Cross\"", StringComparison.Ordinal)
+                .Replace("\"$Shrin00\"", "366", StringComparison.Ordinal), File.ReadAllText(path));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
     /// <summary>A way to another mod's card, "other-mod:366", is kept as written and told as what it is.</summary>
     [Fact]
     public void AWayToAnotherModsCardIsKept()
@@ -413,8 +468,11 @@ public sealed class CardEditorModelTests
         Assert.Equal(new PageTarget(TargetKind.OtherModsCard, Page: "fen-watch:366"), target);
         Assert.Equal("\"fen-watch:366\"", target.ToJson()!.ToJsonString());
         Assert.Equal("another mod's card, fen-watch:366", CardWords.Target(target, []));
-        // a page's name, and a card no mod can have
-        Assert.All(new[] { "gate", "fen-watch:gate", "fen-watch:12" }, word => Assert.Equal(TargetKind.Page, PageTarget.Of(JsonValue.Create(word)).Kind));
+        // by its name too
+        Assert.Equal(new PageTarget(TargetKind.OtherModsCard, Page: "fen-watch:$Gate"), PageTarget.Of(JsonValue.Create("fen-watch:$Gate")));
+        // a page's name (one that reads as another mod's card is the page when the card has it), and a card no mod can have
+        Assert.Equal(TargetKind.Page, PageTarget.Of(JsonValue.Create("fen-watch:gate"), new HashSet<string> { "fen-watch:gate" }).Kind);
+        Assert.All(new[] { "gate", "fen-watch:12" }, word => Assert.Equal(TargetKind.Page, PageTarget.Of(JsonValue.Create(word)).Kind));
     }
 
     [Fact]

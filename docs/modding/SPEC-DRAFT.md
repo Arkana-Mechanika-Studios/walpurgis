@@ -244,7 +244,7 @@ Spec 1 adds only the folders (`pictures/`, `sound/`) and keeps the rules.
 
 The rules of `docs/MODS.md` stay. Spec 1 adds:
 - Cards may be in `cards/*.json` (a list of cards per file) or inline in `mod.json`.
-- **Stand-ins**: every new card names `savesAs` (a game card the `.SAV` holds in its place) **[now]**. The same rule will
+- **Stand-ins**: every new card has a `savesAs` (a game card the `.SAV` holds in its place; the travel map when none is written) **[now]**. The same rule will
   hold for every new thing: a new item names an original item as stand-in, a new place is saved as its square on the map, etc., so the
   `.SAV` stays an original save; the companion file keeps the real ids **(D6)**.
 - Today's effects are money, time, the game's items and saints (1.3 V1), skills, attributes, wounds, days and standing

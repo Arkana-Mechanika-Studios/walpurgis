@@ -227,8 +227,8 @@ out by a mod that only changes records. `state` (optional) declares what the mod
 |---|---|
 | `number` | the card's number: 366 and up for a new card, 0..365 with `overrides` |
 | `overrides` | `true`: replaces the game's card of that number |
-| `savesAs` | **new cards only, required**: the game's card a saved game names in this card's place (below; the numbers it may take: [modding/CARD-NUMBERS.md](modding/CARD-NUMBERS.md)) |
-| `name` | the card's text name, 1 to 12 characters without spaces (`"$Shrin00"`), not one of the game's; default `$Mod<number>` |
+| `savesAs` | new cards only: the game's card a saved game names in this card's place (below; the numbers it may take: [modding/CARD-NUMBERS.md](modding/CARD-NUMBERS.md)); default 12, the travel map: loaded without the mod, the game goes on from the map where the party stood |
+| `name` | the card's text name, 1 to 12 characters without spaces (`"$Shrin00"`), not one of the game's; default `$Mod<number>`. The mod, and other mods, may [name the card by it](#a-card-by-its-name) |
 | `title` | a name for the card in the Workshop only (its card editor shows it in the list and the graph); the game never reads it, so a mod plays the same with or without one; at most 80 characters |
 | `picture` | a card picture: one of the game's by its number ([modding/PICTURE-NUMBERS.md](modding/PICTURE-NUMBERS.md) lists them with the cards that show each, e.g. 4 is `aproch1`, the city gate's) or its name, or a picture of the mod's own, `"mod:<id>/pictures/<file>.png"` (below); default: none, a page of pale paper under the words (an override takes the picture of the card it replaces) |
 | `pictureFallback` | with a picture of the mod's own: the game's picture (number or name) shown if the file cannot be used; default: none |
@@ -384,9 +384,32 @@ a sound may be at most 30 minutes long (the Workshop's check says so). The repla
 |---|---|
 | `"gift"` | the page of that id in this card |
 | `366`, `2`, `12` ... | that card (a new card of this mod, one of the game's, the map) |
-| `"other-mod:366"` | new card 366 of the mod `other-mod`; this mod is then played only with that one (name it in `requires`) |
+| `"$Shrin00"` | the card of this mod with that `name` ([below](#a-card-by-its-name)) |
+| `"other-mod:366"`, `"other-mod:$Shrin00"` | the new card of the mod `other-mod` with that number or that `name`; this mod is then played only with that one (name it in `requires`) |
 | `"original"` | the game's own card this card overrides, as if the mod were not there (overrides only) |
 | `"previous"` | the card shown before this one |
+
+### A card by its name
+
+Wherever a mod names one of its new cards by number, it may write the card's `name` instead: where a page or an option leads, in
+`ifPreviousCard`, as the `card` of an encounter, a map event, an event on a date, a new place or a line on a menu, and as the `arrival` of a
+city state. Another mod's card is named with its mod:
+
+```json
+"cards": [
+  { "number": 366, "name": "$Shrin00", "pages": [ { "text": "...", "next": "$Chapel" } ] },
+  { "number": 367, "name": "$Chapel", "pages": [ { "text": "...", "next": "wayside-shrine:$Shrin00" } ] }
+],
+"encounters": [ { "card": "$Shrin00", "terrain": ["road"] } ]
+```
+
+* Capitals do not matter (no two cards of a mod may have the same name). A page of the card with that very `id` is meant first, and so are the
+  words `original` and `previous`; a name of digits alone is never read as a name.
+* Each card keeps its `number`: saved games and translations know the card by it, so do not change it once the mod is published. A name may
+  change, but mods that name the card by it must follow.
+* A `records/places.json` that gives one of the game's places a card of the mod takes the number only.
+* The Workshop shows such a link as the card it leads to, and leaves the name in the file as you wrote it. A link made or changed in the
+  Workshop is written with the number.
 
 ### Battles
 
@@ -1257,7 +1280,7 @@ of the mod's own new cards:
 
 | field | | |
 |---|---|---|
-| `card` | required | the mod's new card it starts (366 and up) |
+| `card` | required | the mod's new card it starts, by its number (366 and up) or its [name](#a-card-by-its-name) |
 | `terrain` | required | where: `plains`, `tidalMarsh`, `marsh`, `geest`, `lightGeest`, `woods` (terrains 12 to 17), `road`, or a terrain's number, 0 to 29 |
 | `when` | `"any"` | `"day"`, `"night"` or `"any"` |
 | `weight` | 1 | how many entries of the terrain's own table it counts as, 1 to 30 |
@@ -1282,8 +1305,8 @@ terrains you mean.
 the game's own road encounters. When they lead back to the map (`"next": 12`, or `"previous"` from the first card), the
 party is put back in the open country, where it was met, as the game's own road cards do. A card that leads elsewhere (into
 the nearby city's gate, say) is left alone: the party goes there. The encounter's card should save as the map
-(`"savesAs": 12`): a game saved in it and loaded without the mod then wakes on the map where the party stood; the mod check
-warns about any other.
+(`"savesAs": 12`, as it does without a `savesAs`): a game saved in it and loaded without the mod then wakes on the map where the party
+stood; the mod check warns about any other.
 
 **Where it is kept.** When an encounter with `notAgainDays` was last met, in the saved game's companion file under the
 mod's id (`"encountersMet"`), and whether a game was saved in an encounter's cards (`"encounterUnderWay"`); nothing in the
@@ -1309,7 +1332,7 @@ certain unless you give it a chance. A mod lists its map events at the top of `m
 |---|---|---|
 | `id` | required | the event's own name, which a saved game remembers it by: a letter, then letters, digits, `-` and `_` (at most 32) |
 | `at` | required | the square of the travel map, `[column, row]`; the Workshop picks it on the map. Or `{ "quest": "delivery" }`: the spot that quest of the mod leads to; or `{ "place": "old-mill:mill" }`: a [new place](#new-places) of the mod, while it is there |
-| `card` | required | the mod's new card it starts (366 and up) |
+| `card` | required | the mod's new card it starts, by its number (366 and up) or its [name](#a-card-by-its-name) |
 | `within` | 1 | how near the party must come, in squares, 0 (on the very square) to 10; four rows are as far as one column |
 | `when` | `"any"` | `"day"`, `"night"` or `"any"` |
 | `chance` | 100 | how likely it is, in 100, each time the party comes near; 100 is certain |
@@ -1368,7 +1391,7 @@ of `mod.json`, beside `cards`:
 | field | | |
 |---|---|---|
 | `id` | required | the event's own name, which a saved game remembers it by: a letter, then letters, digits, `-` and `_` (at most 32) |
-| `card` | required | the mod's new card it starts (366 and up) |
+| `card` | required | the mod's new card it starts, by its number (366 and up) or its [name](#a-card-by-its-name) |
 | `on` | one of these, or none | the day: `{ "day": 24, "month": 6 }` (`month` 1 to 12), `{ "feast": "saint:22" }` (the day the game remembers that saint, a mod's change to it included) or `{ "easter": -2 }` (the days after Easter Sunday, -70 to 70: -2 is Good Friday, 39 Ascension Day). Each may have an `"hour"` (0 to 23; 6 when left out) and a `"year"` (1400 to 1600: only in that one; without it, every year) |
 | `after` | | `{ "quest": "delivery", "days": 5 }`: so many days (1 to 365) after that quest of the mod was started |
 | `deadline` | | `"pilgrimage"`: when that quest's deadline passes while it is still active |
@@ -1441,7 +1464,7 @@ out, the place is as it was. A mod describes its states at the top of `mod.json`
 | the name | required | what the cards call it: a letter, then letters and digits (at most 32), not also a name in [`state`](#mod-state). At most 32 states |
 | `title` | the name | its name for people, in the Workshop; the player never sees it |
 | `conditions` | none | what the game's own cards should take the place to be (below) |
-| `arrival` | the game's | one of the mod's new cards (366 and up), shown when the party comes to the place from the travel map |
+| `arrival` | the game's | one of the mod's new cards (its number, 366 and up, or its [name](#a-card-by-its-name)), shown when the party comes to the place from the travel map |
 | `prices` | the game's | in % of the game's: `buy`, what the party pays (50 to 300), and `sell`, what it is paid (50 to 150) |
 | `closedShops` | none | shops shut while it lasts: `blacksmith`, `swordsmith`, `armourer`, `bowyer`, `artificer`, `clothmaker`, `merchant`, `arms-outfitter`, `foreign-trader`, `pawnshop`, `stable`, `herbalist`, `physician`, `alchemist` |
 | `menus` | none | changes to the game's menus there (below) |
@@ -1556,7 +1579,7 @@ its places at the top of `mod.json`, by a key of its own:
 | `kind` | required | what it is: `village`, `town`, `castle`, `monastery`, `miningVillage`, `ruins` (a ruined village), `ruinedCastle`, `hermitage`, `shrine`, `cave`, `tomb`, `spring`, `lake`, `altar` |
 | `at` | required | its square on the travel map, `[column, row]`; the Workshop picks it on the map |
 | `icon` | the kind's | another of the map's pictures of places, by its number (1 to 6, 8, 9, 13, 16 to 26: [the places' `icon`](modding/RECORDS.md#places)). The picture is the player's own game's; a mod holds only the number. Or a [picture of your own](#a-picture-of-your-own-on-the-map): `"mod:old-mill/pictures/mill.png"` |
-| `card` | a plain page | the mod's card (366 and up) shown on arrival. Without one, a page says the place's name and leads back to the map |
+| `card` | a plain page | the mod's card (its number, 366 and up, or its [name](#a-card-by-its-name)) shown on arrival. Without one, a page says the place's name and leads back to the map |
 | `notice` | 0 | from how many squares away its name shows on the travel map, below its icon: 1 to 20 (3 suits most places). Without it, or with 0, the name never shows there, as with the game's own places. Of several named places so near, only the nearest is named |
 | `if` | none | what must hold for the place to be there, as a page's [`if`](#conditions-if); no random numbers |
 
@@ -1644,7 +1667,7 @@ leads to one of the mod's own cards, while the gate's own lines stay as they are
 | field | | |
 |---|---|---|
 | `at` | required | the way in, from the table below |
-| `card` | required | the mod's new card the line leads to (366 and up) |
+| `card` | required | the mod's new card the line leads to: its number (366 and up) or its [name](#a-card-by-its-name) |
 | `text` | required | the line's words: one line of printable ASCII, up to 120 characters; `$Names` are filled in as in a page's text |
 | `when` | `"any"` | `"day"`, `"night"` or `"any"` (both): the line is on the way in's day card, its night card or both; at a place with one card, it asks the hour |
 | `if` | none | the line is shown only while this holds, as a page's [`if`](#conditions-if); no random numbers. A line whose `if` does not hold is not shown at all. `"if": "at(city:12)"` shows it in one city only; without it the line shows in every city |
@@ -1703,7 +1726,7 @@ watch may stop the party, the main street may show a notice.
 **Saved games.** A card reached from a way in should save as one of the way in's cards (`"savesAs": 2` for the gate): a
 game saved in it and loaded without the mod wakes there. The game's day cards stay day cards when loaded at night (the gate
 by day still asks its toll), so a line shown at night is best saved as the night card; the mod check warns about a card
-saved as anything else.
+whose `savesAs` is anything else. Without a `savesAs` the party wakes on the travel map, outside the city.
 
 **Translating.** A line's words have the key `mod:<mod>/attach-<way in>-<card>` (a second line of the mod at the same way
 in to the same card adds `-2`), its hint the key with `-hint`, translated as the [mod's texts](#translating-a-mod) are: in the
@@ -1760,13 +1783,13 @@ the game starts without it:
   cannot be read or gives the wrong kind of value (named with its column), `chosen` on a card that never picks a member, a
   `reputation` or `fame` outside its range;
 * a page that leads nowhere, a missing `next`, a character the game's font lacks;
-* a card the rules above refuse (a new card without `savesAs`, a game number without `"overrides": true` ...);
+* a card the rules above refuse (a `savesAs` that is no card of the game, a game number without `"overrides": true` ...);
 * a `music` that is not a text, names a file outside the mod's folder, or is not `.ogg`, `.wav` or `.mid` (a file that is simply
   not there only gives a line and the game's own music: the sound is not part of the mod's rules);
 * two cards of the mod with the same `name` (compared without regard to case);
 * a card `name` that is one of the game's message files (also the game's spare texts that no card uses);
 * a link to a card number that no card of the game and no played mod defines, or that several other mods have and the mod does not say
-  whose it means (`"other-mod:366"`) (a mod that leads to another mod's card is
+  whose it means (`"other-mod:366"`), or to a name that no page of the card and no card has (a mod that leads to another mod's card is
   played only with that mod, and only when that mod is played);
 * a mistake in its `records` files (an unknown file or field, a value out of range, a record the game does not have:
   [modding/RECORDS.md](modding/RECORDS.md#changing-records-with-a-mod));

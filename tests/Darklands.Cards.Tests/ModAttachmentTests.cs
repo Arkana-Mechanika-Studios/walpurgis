@@ -168,6 +168,12 @@ public sealed class ModAttachmentTests
         Assert.Contains(mod.Warnings, w => w.Contains("attachment #2: card 367 saves as card 12", StringComparison.Ordinal)
             && w.Contains("\"savesAs\": 29", StringComparison.Ordinal));
         Assert.DoesNotContain(mod.Warnings, w => w.Contains("attachment #1", StringComparison.Ordinal));
+        // a card that names no savesAs wakes on the map by the author's choice: nothing to say
+        Assert.DoesNotContain(ModFolder.Parse("x", "m", """
+            { "cards": [ { "number": 366, "pages": [ { "text": "a", "next": "previous" } ] } ],
+              "attachments": [ { "at": "inn", "card": 366, "text": "...ask about the shrine." } ],
+              "encounters": [ { "card": 366, "terrain": ["road"] } ] }
+            """).Warnings, w => w.Contains("savesAs", StringComparison.Ordinal));
 
         foreach (var (entry, problem) in new[]
         {
@@ -175,7 +181,7 @@ public sealed class ModAttachmentTests
             ("""{ "at": "villageSquare", "when": "night", "card": 366, "text": "a" }""", "the villageSquare has one card, by day and night; leave \"when\" out"),
             ("""{ "at": "townHall", "when": "night", "card": 366, "text": "a" }""", "the townHall is shut at night; leave \"when\" out"),
             ("""{ "at": "inn", "when": "dusk", "card": 366, "text": "a" }""", "\"when\" is \"day\" (card 29), \"night\" (card 30) or \"any\""),
-            ("""{ "at": "inn", "card": 2, "text": "a" }""", "needs a \"card\": the number of one of the mod's own new cards"),
+            ("""{ "at": "inn", "card": 2, "text": "a" }""", "needs a \"card\": the number or the name of one of the mod's own new cards"),
             ("""{ "at": "inn", "card": 366 }""", "needs a \"text\""),
             ("""{ "at": "inn", "card": 366, "text": "zwölf" }""", "\"text\" is one line of printable ASCII"),
             ("""{ "at": "inn", "card": 366, "text": "two\nlines" }""", "\"text\" is one line of printable ASCII"),

@@ -150,6 +150,8 @@ internal sealed partial class RecordsProject
         {
             return done.Refused;
         }
+        // (a page written by hand may name a card of the mod by its name)
+        card = CardNames.CardInNumbers(card, CardNames.Of(_cards.Select((c, i) => i == at ? card : c)));
         if (place is null && SameText(card, _cards[at]))
         {
             return null;
@@ -242,12 +244,13 @@ internal sealed partial class RecordsProject
         return root;
     }
 
-    // the mod.json on disk as a JSON object, or null when it cannot be read
+    // the mod.json on disk as a JSON object, its cards named by their numbers (CardNames), or null when it cannot be read
     private JsonObject? DiskManifest()
     {
         try
         {
-            return KeptJson.Parse(File.ReadAllText(Path.Combine(Folder, ModFolders.ManifestName))) as JsonObject;
+            return KeptJson.Parse(File.ReadAllText(Path.Combine(Folder, ModFolders.ManifestName))) is JsonObject root
+                ? CardNames.InNumbers(root, CardNames.Of(CardNames.CardsOf(root))) : null;
         }
         catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
         {

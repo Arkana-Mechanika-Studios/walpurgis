@@ -326,10 +326,22 @@ public sealed class ModCardTests
     }
 
     [Fact]
-    public void ANewCardWithoutSavesAsIsRefusedAndItsModNotPlayed()
+    public void ANewCardWithoutSavesAsSavesAsTheMap()
+    {
+        var folder = ModWith("""{ "cards": [ { "number": 366, "pages": [ { "text": "x", "next": 2 } ] }, { "number": 367, "savesAs": 2, "pages": [ { "text": "y", "next": 2 } ] } ] }""");
+        var set = LoadMods(folder);
+        Assert.Single(set.Played);
+        Assert.Equal((CardDispatcher.OverlandMap, 2), (set.Cards.SavedNumberOf(366), set.Cards.SavedNumberOf(367)));
+        // one of the game's cards replaced is saved as itself
+        var replaced = LoadMods(ModWith("""{ "cards": [ { "number": 2, "overrides": true, "pages": [ { "text": "x", "next": 12 } ] } ] }"""));
+        Assert.Equal(2, replaced.Cards.SavedNumberOf(2));
+    }
+
+    [Fact]
+    public void ANewCardSavedAsNoCardOfTheGameIsRefusedAndItsModNotPlayed()
     {
         // the mod's other card is sound, but a mod is played whole or not at all
-        var folder = ModWith("""{ "cards": [ { "number": 366, "pages": [ { "text": "x", "next": 2 } ] }, { "number": 367, "savesAs": 2, "pages": [ { "text": "y", "next": 2 } ] } ] }""");
+        var folder = ModWith("""{ "cards": [ { "number": 366, "savesAs": 98, "pages": [ { "text": "x", "next": 2 } ] }, { "number": 367, "savesAs": 2, "pages": [ { "text": "y", "next": 2 } ] } ] }""");
         var set = LoadMods(folder);
         Assert.False(set.Cards.HasModCards);
         Assert.Empty(set.Texts);
@@ -354,9 +366,9 @@ public sealed class ModCardTests
     [Fact]
     public void AModWhoseLinkWasLeftOutWithAnotherModIsNotPlayedEither()
     {
-        // mod a leads to 367, which only mod b defines; mod b has a problem (a card without savesAs), so neither is played
+        // mod a leads to 367, which only mod b defines; mod b has a problem (a card saved as the end of the game), so neither is played
         var a = ModWith("""{ "cards": [ { "number": 366, "savesAs": 2, "pages": [ { "text": "x", "next": 367 } ] } ] }""", "mod-a");
-        var b = ModWith("""{ "cards": [ { "number": 367, "savesAs": 2, "pages": [ { "text": "y", "next": 2 } ] }, { "number": 368, "pages": [ { "text": "z", "next": 2 } ] } ] }""", "mod-b");
+        var b = ModWith("""{ "cards": [ { "number": 367, "savesAs": 2, "pages": [ { "text": "y", "next": 2 } ] }, { "number": 368, "savesAs": 98, "pages": [ { "text": "z", "next": 2 } ] } ] }""", "mod-b");
         var set = LoadMods(a, b);
         Assert.False(set.Cards.HasModCards);
         Assert.Empty(set.Played);

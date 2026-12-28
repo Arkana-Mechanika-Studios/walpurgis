@@ -58,9 +58,9 @@ public sealed partial class ModFolder
             {
                 continue;
             }
-            if (!e.TryGetProperty("card", out var c) || !WholeNumber(c, out var number) || cards.FirstOrDefault(d => d.Number == number) is not { } card)
+            if (!e.TryGetProperty("card", out var c) || OwnCard(c, cards) is not { } card)
             {
-                problems.Add($"{where} needs a \"card\": the number of one of the mod's own cards");
+                problems.Add($"{where} needs a \"card\": the number or the name of one of the mod's own cards");
                 continue;
             }
             if (card.Number <= CardRegistry.LastOriginalCard)
@@ -133,9 +133,9 @@ public sealed partial class ModFolder
                 problems.Add($"{id}: a mod has at most {MaxMapEvents} map events");
                 break;
             }
-            if (card.SavesAs != CardDispatcher.OverlandMap)
+            if (card.SavedCard is { } savedAs && savedAs != CardDispatcher.OverlandMap)
             {
-                warnings.Add($"{where}: card {card.Number} saves as card {card.SavesAs}; a game saved in it and loaded without the mod wakes there, "
+                warnings.Add($"{where}: card {card.Number} saves as card {savedAs}; a game saved in it and loaded without the mod wakes there, "
                     + $"away from the road: \"savesAs\": {CardDispatcher.OverlandMap} (the map) wakes it where the party stood");
             }
             events.Add(new MapEventEntry(id, name, spot, within, card.Number, when.Value, chance, againDays, condition, mark) { MarkPicture = markPicture });
