@@ -122,14 +122,16 @@ public sealed class PartyInfoScreen(GameUi ui, PartyPanel panel)
     // C: case 0x0F00 subtracts 2 and falls through into the Tab case, which shows the town and then advances the counter.
     // DIVERGENCE: the original also moves the mouse pointer onto the town (pointer-move); the host owns the pointer here.
     /// <summary>Tab marks the next town, Shift-Tab the one before (the counter runs one ahead, as in the game).</summary>
+    // Not in the original: a mod's map may have fewer cities, and the numbers after them are no towns.
     private void StepToTown(GameState state, bool back)
     {
-        if (back && (_nextTabCity -= 2) < 0)
+        var cities = state.Data.Map?.CityCount ?? Location.CityCount;
+        if ((back && (_nextTabCity -= 2) < 0) || _nextTabCity >= cities)
         {
-            _nextTabCity = Location.CityCount - 1;
+            _nextTabCity = back ? cities - 1 : 0;
         }
         DescribeTown(state, _nextTabCity, 0x7A, 0x32, OriginalWords.TownSizesTab, "exe:DS:3746", "exe:DS:374C");
-        if (++_nextTabCity >= Location.CityCount)
+        if (++_nextTabCity >= cities)
         {
             _nextTabCity = 0;
         }

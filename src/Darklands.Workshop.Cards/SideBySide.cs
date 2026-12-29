@@ -68,6 +68,10 @@ public static class SideBySide
     public static void WriteSave(GameScenario scenario, string gameFolder, string baseSave, string sav)
     {
         ArgumentNullException.ThrowIfNull(scenario);
+        if (scenario.Map is { } map)
+        {
+            throw new InvalidOperationException($"The scenario is on the mod's map {map}, which the original game does not have.");
+        }
         var state = LoadBase(gameFolder, baseSave);
         scenario.Apply(state);
         var (bytes, battle) = OriginalSaves.Write(state, comment: "Workshop scenario");

@@ -143,7 +143,21 @@ public sealed class GameState
     public int LastCastleFlags { get; set; }
 
     /// <summary>The item list and city records (from the game files).</summary>
-    public IGameData Data { get; set; } = NoGameData.Instance;
+    // Not in the original: a game put onto a mod's map (IGameData.Map) reads its cities anew, for city 3 is another town there.
+    public IGameData Data
+    {
+        get => _data;
+        set
+        {
+            if (value?.Map?.FullName != _data?.Map?.FullName)
+            {
+                _city = null;
+            }
+            _data = value!;
+        }
+    }
+
+    private IGameData _data = NoGameData.Instance;
 
     /// <summary>Where the rules' messages go.</summary>
     public IGameMessages Messages { get; set; } = new GameMessageLog();

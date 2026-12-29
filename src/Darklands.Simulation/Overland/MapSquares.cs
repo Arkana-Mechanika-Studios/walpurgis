@@ -115,8 +115,20 @@ public sealed class MapSquares
     public static MapSquares Of(GameData game)
     {
         ArgumentNullException.ThrowIfNull(game);
-        var places = game.World.CreateLocations();
-        return new MapSquares(new WorldMap(WorldMapData.Decode(game.FileBytes("DARKLAND.MAP")), places), places, city => ExitOf(game.World, city));
+        return Of(game.World, game.FileBytes("DARKLAND.MAP"));
+    }
+
+    /// <summary>The squares of a mod's own map (<see cref="GameData.MapWorld"/>).</summary>
+    public static MapSquares OfMap(WorldData world)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        return Of(world, world.WorldMapFile() ?? throw new ArgumentException("the world has no map", nameof(world)));
+    }
+
+    private static MapSquares Of(WorldData world, byte[] map)
+    {
+        var places = world.CreateLocations();
+        return new MapSquares(new WorldMap(WorldMapData.Decode(map), places), places, city => ExitOf(world, city));
     }
 
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GameData, MapSquares> Kept = [];
@@ -383,6 +395,33 @@ public sealed class MapSquares
     /// <summary>The place a step onto the square leads into, or null.</summary>
     internal int? PlaceEntered(int column, int row) => _entered[At(column, row)] is var place and >= 0 ? place : null;
 
+    /// <summary>
+    /// Where a step onto the ground of place <paramref name="number"/> leads while the closed place <paramref name="opened"/> (it may be the
+    /// same) stands open too, as a dragon's lair does once a dragon has come: <paramref name="number"/> itself when any of its ground leads to
+    /// it, else the place that takes the party in instead, or null when no ground leads there.
+    /// </summary>
+    internal int? PlaceEnteredFor(int number, int opened)
+    {
+        var place = _places[number];
+        int? instead = null;
+        foreach (var (column, row) in Around(place, 4))
+        {
+            if (ReachAt(column, row, _places[opened]) is not (> 0 and var reach) || !Reaches(place, column, row, reach))
+            {
+                continue;
+            }
+            // as LayPlaces has it: the first by number
+            var first = Enumerable.Range(0, number + 1).First(i => (i == number || i == opened || _places[i].ArrivalCard != CardDispatcher.EndOfCards)
+                && Reaches(_places[i], column, row, reach));
+            if (first == number)
+            {
+                return number;
+            }
+            instead ??= first;
+        }
+        return instead;
+    }
+
     /// <summary>The squares beside one, as the figure moves: left and right, and two in each of the rows above and below.</summary>
     internal static IEnumerable<(int Column, int Row)> Beside(int column, int row)
     {
@@ -485,7 +524,7 @@ public sealed class MapSquares
             if (i >= Location.GameCount)
             {
                 // a mod's new place takes the party in on its own square only, before any other (OverlandTravel.NewPlaceAt)
-                foreach (var (column, row) in Reach(place, 1))
+                foreach (var (column, row) in Around(place, 1))
                 {
                     beside[At(column, row)] = true;
                 }
@@ -496,7 +535,7 @@ public sealed class MapSquares
                 continue;
             }
             var wide = i < Location.CityCount || Terrain.PlaceIconCode(place.Icon) == Terrain.City;
-            foreach (var (column, row) in Reach(place, wide ? 4 : 1))
+            foreach (var (column, row) in Around(place, wide ? 4 : 1))
             {
                 beside[At(column, row)] = true;
             }
@@ -507,7 +546,7 @@ public sealed class MapSquares
             }
             // the step enters the first place by number whose reach holds the square, the reach being the square's own: 4 on a city's
             //   ground, 1 on another place's (OverlandTravel.PlaceAt)
-            foreach (var (column, row) in Reach(place, 4))
+            foreach (var (column, row) in Around(place, 4))
             {
                 if (entered[At(column, row)] < 0 && ReachAt(column, row) is var reach and > 0 && Reaches(place, column, row, reach))
                 {
@@ -516,25 +555,31 @@ public sealed class MapSquares
             }
         }
         return (entered, beside);
+    }
 
-        IEnumerable<(int, int)> Reach(Location place, int reach)
+    // the squares from which a step that looks so far around finds the place
+    private IEnumerable<(int Column, int Row)> Around(Location place, int reach)
+    {
+        for (var row = Math.Max(0, place.Y - reach - 1); row <= Math.Min(Height - 1, place.Y + reach); row++)
         {
-            for (var row = Math.Max(0, place.Y - reach - 1); row <= Math.Min(Height - 1, place.Y + reach); row++)
+            for (var column = Math.Max(0, place.X - reach - 1); column <= Math.Min(Width - 1, place.X + reach); column++)
             {
-                for (var column = Math.Max(0, place.X - reach - 1); column <= Math.Min(Width - 1, place.X + reach); column++)
-                {
-                    yield return (column, row);
-                }
+                yield return (column, row);
             }
         }
     }
 
-    // how far a step onto the square looks for a place: 4 on a city's ground, 1 on another place's, 0 when it looks for none
-    private int ReachAt(int column, int row)
+    // how far a step onto the square looks for a place: 4 on a city's ground, 1 on another place's, 0 when it looks for none. A closed place
+    //   has no ground on the map; with opened, it has that of its icon
+    private int ReachAt(int column, int row, Location? opened = null)
     {
-        int Of(int terrain) => !Terrain.CanEnterPlace(terrain) ? 0 : terrain == Terrain.City ? 4 : 1;
-        var here = column > AlwaysReadEast ? Of(_map.TerrainAt(column, row)) : 0;
-        var east = column <= MayReadEast ? Of(_map.TerrainAt(column + 1, row)) : 0;
+        int Of(int c) => (opened is not null && (c, row) == (opened.X, opened.Y) ? Terrain.PlaceIconCode(opened.Icon) : _map.TerrainAt(c, row)) switch
+        {
+            Terrain.City => 4,
+            var terrain => Terrain.CanEnterPlace(terrain) ? 1 : 0,
+        };
+        var here = column > AlwaysReadEast ? Of(column) : 0;
+        var east = column <= MayReadEast ? Of(column + 1) : 0;
         return Math.Max(here, east);
     }
 

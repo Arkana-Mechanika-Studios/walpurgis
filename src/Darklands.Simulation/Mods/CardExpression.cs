@@ -601,13 +601,13 @@ public sealed class CardExpression
                 case "reputation":
                 {
                     var place = Place();
-                    result = Int(c => LocationRules.Reputation(c.State, place.Location(c)));
+                    result = Int(c => place.IsOnTheOtherMap(c) ? 0 : LocationRules.Reputation(c.State, place.Location(c)));
                     break;
                 }
                 case "standingBand":
                 {
                     var place = Place();
-                    result = Int(c => LocationRules.Query(c.State, place.Location(c), PlaceQuery.StandingBand));
+                    result = Int(c => place.IsOnTheOtherMap(c) ? 0 : LocationRules.Query(c.State, place.Location(c), PlaceQuery.StandingBand));
                     break;
                 }
                 case "at":
@@ -615,7 +615,7 @@ public sealed class CardExpression
                     // whether "here" (what $PlaceName, reputation and a value per place read) is that place: the city, village or
                     // other place the party is in, and on the road the nearest city
                     var place = Place();
-                    result = Bool(c => place.Location(c) == CardPlace.Here.Location(c));
+                    result = Bool(c => !place.IsOnTheOtherMap(c) && place.Location(c) == CardPlace.Here.Location(c));
                     break;
                 }
                 case "hasBuilding":

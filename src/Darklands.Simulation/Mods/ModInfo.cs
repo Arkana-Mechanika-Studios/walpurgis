@@ -26,8 +26,8 @@ public sealed record ModInfo
     public static readonly IReadOnlyList<string> AllKinds = ["pictures", "sound", "fonts", "text", "interface", "cards", "records", "rules", "world"];
 
     /// <summary>
-    /// The kinds this program does not read yet (mod spec §4 [reserved]): a mod that holds or declares one is not played. Of the world only
-    /// the places of mod.json are read; a <c>world/</c> folder stays reserved (<see cref="ModContents.CheckFolder"/>).
+    /// The kinds this program does not read yet (mod spec §4 [reserved]): a mod that holds or declares one is not played. Of the world
+    /// the places of mod.json are read, and in a <c>world/</c> folder the maps mod.json names (<see cref="ModContents.CheckFolder"/>).
     /// </summary>
     public static readonly IReadOnlySet<string> NotReadYet = new HashSet<string>(StringComparer.Ordinal) { "rules" };
 
@@ -36,7 +36,7 @@ public sealed record ModInfo
     {
         "spec", "id", "name", "version", "description", "authors", "licence", "homepage", "engine", "kinds", "requires", "loadAfter",
         "conflicts", "languages", "cards", "state", "quests", "encounters", "attachments",
-        "mapEvents", "places",
+        "mapEvents", "places", "maps",
         "events",
         "cityStates",
     };

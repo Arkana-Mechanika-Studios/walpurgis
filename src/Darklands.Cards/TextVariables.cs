@@ -331,7 +331,7 @@ public static class TextVariables
     //   the other indexes see CityFile.Read.
     // Not in the original: the 1.1.3 translations. The description in the pack's words where it has them (no pack: the original's).
     private static string PlaceDescription(CardContext c) =>
-        Shown(c, DataNames.CityDescription(c.State.City.City), c.World.CityDescription(c.State.City.City));
+        Shown(c, c.World.KeyAtHome(DataNames.CityDescription(c.State.City.City)), c.World.CityDescription(c.State.City.City));
 
     // orig: case 16: R136+0xA813[place-query(location-now, 1)]
     // DIVERGENCE: in the wilderness (no location) the original indexes locations[-1]; here the standing band of an unknown place, 2, is used ("unknown").
@@ -451,7 +451,7 @@ public static class TextVariables
     // DIVERGENCE: an index past the record's 16 names (the record ends at 0x6E + 16 x 0x20 = 0x26E) gives "" here; the original reads the memory after the record
     //   (city-record is the far block at DS:9785). Not reached in play: the callers pass 0..15 or -1, and $CityLocation's DS:ED52 is always 0 (see CardVariables.CityLocation).
     private static string Names(CardContext c, Core.World.CityRecord city, int index) =>
-        Shown(c, DataNames.CityName(city.City, index), Names(city, index));
+        Shown(c, c.World.KeyAtHome(DataNames.CityName(city.City, index)), Names(city, index));
 
     private static string Names(Core.World.CityRecord city, int index)
     {

@@ -109,6 +109,13 @@ public sealed partial class CardContext
     // orig: open-quest-resolve R029+0x3E06 (0E76:3E06) matched
     public void ResolveQuest(int tag, int loc) => Quests.Resolve(State, tag, loc);
 
+    /// <summary>
+    /// Whether a quest of tag 3 (a robber knight) can be given: always in the game's own lands; on a mod's map only while a robber knight's
+    /// castle stands there. A card that gives one asks this last, after its own draws.
+    /// </summary>
+    // Not in the original: the 1.3 mods' second map.
+    public bool RobberKnightAbout => MapQuests.CanStart(State, Quests.RobberKnights);
+
     /// <summary>thunk 09C0:2175: a quest of tag 3 (uses the card's $LocName location).</summary>
     // orig: R039+0x10B6 (1462:10B6) matched
     public int StartQuest3(int owner, int target, int type, int value, int level, int detail) =>

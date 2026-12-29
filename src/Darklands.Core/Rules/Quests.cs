@@ -13,6 +13,7 @@ public static class Quests
 {
     public const int Sabbat = 1;
     public const int Politics = 2;
+    public const int RobberKnights = 3;
     public const int Dragon = 4;
     public const int Mine = 12;
 
@@ -88,7 +89,7 @@ public static class Quests
     // C: closest-place-of-kind(roll-below(300), roll-below(900), 15): arguments right to left, y is drawn first.
     public static void StartDragon(GameState s)
     {
-        if (s.Events.Find(EventKinds.Quest, -1, -1, -1, Dragon, -1) != -1)
+        if (s.Events.Find(EventKinds.Quest, -1, -1, -1, Dragon, -1) != -1 || !MapQuests.CanStart(s, Dragon))
         {
             return;
         }
@@ -144,7 +145,7 @@ public static class Quests
     // C: closest-place-of-kind(roll-below(300), roll-below(600) + 300, 6): y first.
     public static void StartMine(GameState s)
     {
-        if (s.Events.Find(EventKinds.Quest, -1, -1, -1, Mine, -1) != -1)
+        if (s.Events.Find(EventKinds.Quest, -1, -1, -1, Mine, -1) != -1 || !MapQuests.CanStart(s, Mine))
         {
             return;
         }
@@ -170,7 +171,7 @@ public static class Quests
     //   2E38:1B28, null in play, so into the interrupt vectors at 0000:002A..002E); here nothing is written.
     public static void StartSabbat(GameState s)
     {
-        if (s.Events.Find(EventKinds.Quest, -1, -1, -1, Sabbat, -1) != -1)
+        if (s.Events.Find(EventKinds.Quest, -1, -1, -1, Sabbat, -1) != -1 || !MapQuests.CanStart(s, Sabbat))
         {
             return;
         }
@@ -259,6 +260,11 @@ public static class Quests
     // orig: R039+0x11FC (1462:11FC) matched; R039+0x15C2 (1462:15C2) matched
     private static int NearHere(GameState s, int rangeX, int rangeY, int offsetY, int icon)
     {
+        // Not in the original: a mod's map has another size than the box of squares the original draws from.
+        if (s.Data.Map is { } map)
+        {
+            return MapQuests.PlaceFor(s, map, icon);
+        }
         if (s.Here is { } here)
         {
             return LocationRules.NearestOfType(s, here.X, here.Y, icon);
@@ -439,18 +445,12 @@ public static class Quests
             5 => [(3, 0x84), (4, 0x85), (5, 0x86), (7, 0x87), (8, 0x88), (9, 0x89)],
             _ => [],
         };
+        // Not in the original: on a mod's map only the errands and the kinds of place it has are drawn from; at home both lists stay whole.
+        table = MapQuests.ErrandsHere(s, table);
         var (sort, item) = table.Length > 0 ? table[r.Below(table.Length)] : (0, 0);
-        var icon = sort switch
-        {
-            0 or 1 => new[] { 0x10, 5, 0x11 }[r.Below(3)],
-            2 => 0x12,
-            3 => new[] { 0xD, 0, 0x12, 0x13 }[r.Below(4)],
-            4 => r.Below(2) != 0 ? 0xD : 0x14,
-            5 => 0x13,
-            7 => new[] { 0x10, 0x11, 5, 0x12, 0x13, 0xD }[r.Below(6)],
-            8 => new[] { 0xD, 0x14, 0x13 }[r.Below(3)],
-            _ => 0,
-        };
+        var icons = MapQuests.ErrandIconsHere(s, ErrandIcons(sort));
+        // C: a sort with a single kind of place draws nothing.
+        var icon = icons.Length == 1 ? icons[0] : icons[r.Below(icons.Length)];
         var here = s.Here ?? new Location();
         site = LocationRules.FarOfType(s, here.X, here.Y, icon);
         var ev = s.Events.Create(region, site, 0x5F, EventKinds.Quest, sort, s.CurrentLocation, 0, EventLog.UntilEndOf1499, 0, 10);
@@ -462,6 +462,20 @@ public static class Quests
         }
         return ev;
     }
+
+    /// <summary>The kinds of place (map icons) an errand of <paramref name="sort"/> may lead to, in the order the original draws them.</summary>
+    // orig: R039+0x1712 (1462:1712) matched
+    internal static int[] ErrandIcons(int sort) => sort switch
+    {
+        0 or 1 => [0x10, 5, 0x11],
+        2 => [0x12],
+        3 => [0xD, 0, 0x12, 0x13],
+        4 => [0x14, 0xD],
+        5 => [0x13],
+        7 => [0x10, 0x11, 5, 0x12, 0x13, 0xD],
+        8 => [0xD, 0x14, 0x13],
+        _ => [Icons.City],
+    };
 
     /// <summary>
     /// When quest 10 is under way here (<c>thunk 09C0:214D</c>): the leader gets the item of the

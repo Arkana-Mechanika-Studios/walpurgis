@@ -63,6 +63,9 @@ using Darklands.Rendering;
 //                                sound.audioPack or DARKLANDS_AUDIO_PACK): the game's calls reach the drivers unchanged; with sound:
 //                                the wav has the replacements mixed in; soundfont:<file> plays its .mid files (else sound.soundFont, else
 //                                the first .sf2 of SOUNDFONT next to the program); the .mid files are rendered before the run
+//   map:<mod>:<map>[:<city>]     a new game (quickstart or created) begins on that map of a played mod, in the city of that id, else where the
+//                                mod's newGame says, else in any of its cities (docs/MODS.md "A map of your own"); state: writes nothing there.
+//                                Only with rules:fixed or rules:restored: a game with the Original rules is never on a mod's map
 //   mod:<folder or name>         plays with that mod (docs/MODS.md; one step per mod, in load order; the settings file's mods
 //                                are not read here): its cards are registered and its saves get a companion file
 //   wav:<file>                   saves what the drivers play; trace:<file> writes the ticks, tunes, MIDI bytes, sample
@@ -533,6 +536,13 @@ if (loadStep is not null)
     steps.Remove(loadStep);
     host = new ScriptedHost(steps, output);
 }
+// map:<mod>:<map>[:<city>]: a new game on a mod's own map (looked up once the mods are read, below)
+var mapStep = steps.FirstOrDefault(s => s.StartsWith("map:", StringComparison.Ordinal));
+if (mapStep is not null)
+{
+    steps.Remove(mapStep);
+    host = new ScriptedHost(steps, output);
+}
 var cardStep = steps.FirstOrDefault(s => s.StartsWith("card:", StringComparison.Ordinal));
 if (cardStep is not null)
 {
@@ -703,6 +713,19 @@ if (modSteps.Count > 0)
         ScriptedHost.HdScale = hdScaleStep is null ? 4 : int.Parse(hdScaleStep, System.Globalization.CultureInfo.InvariantCulture);
     }
 }
+if (mapStep is not null)
+{
+    game.NewGameOnMap = Darklands.Simulation.Maps.MapStartPlace.Of(mapStep[4..], GameData.For(game.Ui.Assets.Files).ModMaps, out var mapProblem);
+    if (game.NewGameOnMap is not null && !Darklands.Simulation.Maps.MapStart.AllowedWith(game.Behaviour))
+    {
+        (game.NewGameOnMap, mapProblem) = (null, Darklands.Simulation.Maps.MapStart.NotWithTheseRules);
+    }
+    if (game.NewGameOnMap is null)
+    {
+        Console.Error.WriteLine($"map: {mapProblem}");
+        return 2;
+    }
+}
 if (savesStep is not null)
 {
     game.SaveDirectory = savesStep[6..];
@@ -731,7 +754,12 @@ Darklands.DevConsole.GameCommands.Register(developerConsole, () => game.Playing)
 Darklands.DevConsole.DeveloperCommands.RegisterRule(developerConsole, () => game.Playing);
 host.State = name =>
 {
-    if (game.Playing is { } playing)
+    if (game.Playing?.Data.Map is { } onMap)
+    {
+        // no .SAV holds a mod's map yet (OriginalSaves.RefuseOnAMap)
+        Console.WriteLine($"state {name}: not written, the game is on the mod's map {onMap.FullName}");
+    }
+    else if (game.Playing is { } playing)
     {
         var (sav, _) = Darklands.Persistence.OriginalSaves.Write(playing, "Darklands", game.Options.Music, game.Options.SoundEffects, savedCardOf: game.SavedCardOf);
         if (game.Fighting)

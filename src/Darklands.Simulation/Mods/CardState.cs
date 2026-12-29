@@ -41,9 +41,9 @@ public sealed record StateValue(string Mod, string Name, StateKind Kind, bool Pe
     /// <summary>The kind as mod.json writes it.</summary>
     public string KindWord => Kind switch { StateKind.Flag => "flag", StateKind.Counter => "counter", _ => "date" };
 
-    /// <summary>The value now, at <paramref name="at"/> for a value per place (here: where the party is; on the road the nearest city).</summary>
-    public int Read(CardContext c, CardPlace? at) =>
-        ModStates.Of(c.State, Mod).Read(Name, PerPlace ? (at ?? CardPlace.Here).Location(c) : null, ModStates.HourNumber(c.State.Date));
+    /// <summary>The value now, at <paramref name="at"/> for a value per place (here: where the party is; on the road the nearest city). A place of the game's own map has the default while the party is on a mod's.</summary>
+    public int Read(CardContext c, CardPlace? at) => PerPlace && at?.IsOnTheOtherMap(c) == true ? 0
+        : ModStates.Of(c.State, Mod).Read(Name, PerPlace ? (at ?? CardPlace.Here).Location(c) : null, ModStates.HourNumber(c.State.Date));
 
     /// <summary>
     /// Sets the value (kept within its kind: a flag 1 or 0, a counter within ±<see cref="MaxCounter"/>, a date 0 or more) for
@@ -51,6 +51,10 @@ public sealed record StateValue(string Mod, string Name, StateKind Kind, bool Pe
     /// </summary>
     public void Write(CardContext c, CardPlace? at, int value, int? forHours)
     {
+        if (PerPlace && at?.IsOnTheOtherMap(c) == true)
+        {
+            return;
+        }
         var kept = Kind switch
         {
             StateKind.Flag => value != 0 ? 1 : 0,

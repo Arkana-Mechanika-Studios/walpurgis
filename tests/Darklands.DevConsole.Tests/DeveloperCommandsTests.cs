@@ -1,4 +1,7 @@
 using Darklands.Core;
+using Darklands.Core.Items;
+using Darklands.Core.Randomness;
+using Darklands.Core.World;
 
 namespace Darklands.DevConsole.Tests;
 
@@ -28,6 +31,35 @@ public sealed class DeveloperCommandsTests
         Assert.True(DeveloperCommands.Rule(rules, [Gameplay, "maybe"]).IsError);
         Assert.True(DeveloperCommands.Rule(rules, [RuleTable.Flags.First(r => r.Class == "data-safety").Id, "off"]).IsError);
         Assert.False(rules.IsCustom);
+    }
+
+    /// <summary>On a mod's map the command still tells the rules, and changes none; at home it does.</summary>
+    [Fact]
+    public void RuleChangesNothingOnAModsMap()
+    {
+        var data = new DataOfAMap { Map = new("test-land:northland", "Northland", 3, 60, 80) };
+        var state = new GameState(new MscRandom(1)) { Data = data, Behaviour = OriginalBehaviour.Of(RulePreset.Fixed) };
+        var console = new GameConsole();
+        DeveloperCommands.RegisterRule(console, () => state);
+        var before = state.Behaviour.IsOn(Gameplay);
+        var other = before ? "off" : "on";
+        console.Execute($"rule {Gameplay} {other}");
+        Assert.Contains(console.Lines, l => l.Text.Contains(DeveloperCommands.NotOnAMap, StringComparison.Ordinal) && l.Kind == ConsoleLineKind.Error);
+        Assert.Equal((before, false), (state.Behaviour.IsOn(Gameplay), state.Behaviour.IsCustom));
+        console.Execute($"rule {Gameplay}");
+        Assert.Contains(console.Lines, l => l.Text.Contains($"{Gameplay} is {(before ? "on" : "off")}", StringComparison.Ordinal));
+        data.Map = null;
+        console.Execute($"rule {Gameplay} {other}");
+        Assert.Equal((!before, true), (state.Behaviour.IsOn(Gameplay), state.Behaviour.IsCustom));
+    }
+
+    private sealed class DataOfAMap : IGameData
+    {
+        public MapInfo? Map { get; set; }
+
+        public IReadOnlyList<ItemDefinition> ItemDefinitions => [];
+
+        public CityRecord LoadCity(int city) => new(city, new byte[CityRecord.Size]);
     }
 
     [Fact]

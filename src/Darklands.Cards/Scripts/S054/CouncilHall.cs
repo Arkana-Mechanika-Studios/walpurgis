@@ -264,7 +264,8 @@ public sealed class CouncilHall : Card
             c.Next = Errand10Paid;
             return;
         }
-        if (roll < 0x32)
+        // Not in the original: on a mod's map without a robber knight's castle the lord has only the errand below.
+        if (roll < 0x32 && c.RobberKnightAbout)
         {
             c.Variables.Money[0] = Money.From(c.HereQuery(2) * 7, 0, 0);
             c.RandomName(c.City.Ordinal + 0x0C, 0, 0);
@@ -281,6 +282,16 @@ public sealed class CouncilHall : Card
             c.Next = Commission;
             return;
         }
+        GiveAnErrand(c, text);
+    }
+
+    /// <summary>
+    /// The lord's errand (quest 10) for three florins a size of the city, after an hour; <paramref name="text"/>, when not 0, is what the
+    /// card shows first.
+    /// </summary>
+    // orig: R054+0x1D08 (19DF:0298) unmatched (checked against asm: the last branch of the commission)
+    private static void GiveAnErrand(CardContext c, int text)
+    {
         c.PassHours(1);
         c.Variables.Money[0] = Money.From(c.HereQuery(2) * 3, 0, 0);
         if (text != 0)
@@ -455,6 +466,12 @@ public sealed class CouncilHall : Card
             // C: a slot outside 0..3 skips the texts and still gives the commission.
             // BUG: unlike the audience (ReceiveACommission), the saint's way in never asks for a finished commission
             // (resolved-quest-at-owner(3, 0x0A, location-now)): a party that prays its way in to be paid gets a new commission instead.
+            // Not in the original: on a mod's map without a robber knight's castle the lord gives an errand instead.
+            if (!c.RobberKnightAbout)
+            {
+                GiveAnErrand(c, 0);
+                return;
+            }
             var here = c.State.Locations[c.Here];
             c.Variables.Location = c.NearestLocationOfType(here.X, here.Y, 2);
             c.StartQuest3(Lord, c.Variables.Location, c.City.Ordinal + 0x62, 0x0F, 2, 0);

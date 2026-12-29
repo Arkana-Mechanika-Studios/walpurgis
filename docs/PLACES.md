@@ -20,6 +20,28 @@ mod's place. `PlaceReadersTests` fails when a source file reads the list and is 
 event waiting for one: the searches, the quests drawn, fourteen
 months, every card of the game, a long walk and the bytes of the `.SAV` are the same with and without them.
 
+## On a map of a mod's own
+
+A game may be on [a map of a mod's own](MODS.md#a-map-of-your-own) instead of the game's lands. Its places are then **the** game's places: the same list, the same
+414 numbers, built from the mod's files (`GameData.MapWorld`) and put in the place of the old ones when the game begins
+(`Simulation/Maps/MapStart.cs`). Everything below reads them as it reads the game's own. Four things are different:
+
+1. **A number without a place is closed for good** (`Core/World/MapInfo.cs`, `ClosedPlace`): a map has fewer than 92 cities and 322 places. Such a number has
+   an icon no search asks for (99), stands 30000 columns to the east, farther than any search looks, and its arrival card is 0x62. So no
+   search finds it, no step enters it and nothing draws it. The cities come first, so a random city is drawn from `MapInfo.CityCount`.
+2. **A kind of place may be missing.** At home there is always a next mine. What the game *starts* by itself asks first (`Core/Rules/MapQuests.cs`):
+   the dragon, the mine, the robber knights, the sabbat, the errands. The cards that look for a place do the same where they stand.
+   At home the search for the nearest place of a kind (`LocationRules.NearestOfType`) gives the place the party is in when it finds none. On a map it gives that
+   only when it is a place of the kind, else none (-1): a town is never taken for a lair. The question is the search itself, made from where the party is, so it
+   also says no when the only place of the kind stands on the party's own square, which the search passes over.
+3. **A number written into the game's code is a town of home.** Saints who help in certain cities (`Core/Rules/SaintBook.cs`), a shop's offer a mod limits to cities
+   (`Core/Rules/ModStock.cs`), a city or place a mod's card names (`CardPlace.IsOnTheOtherMap` in `Simulation/Mods/CardActions.cs`): on a map
+   none of them is met.
+4. **A mod's new places are never there**, nor its map events, encounters, dated events, city states and menu lines (`DarklandsGame.Play`).
+
+At home none of this is asked for more than `GameState.Data.Map` being null, and no random number is drawn for it. `ModMapGameTests` plays every card and fourteen months at
+home with and without such a mod and compares the bytes of the `.SAV`; `ModMapQuestTests` takes each kind of place away in turn.
+
 ## Searches and walks over all places
 
 | Code | What it does | Sees a mod's place |
@@ -27,6 +49,8 @@ months, every card of the game, a long walk and the bytes of the `.SAV` are the 
 | `Core/GameState.cs` | `GamePlaceCount`: the game's own places; `Here`: the place the party is in | `Here` yes |
 | `Core/Rules/LocationRules.cs` | the nearest city (stops at 92); the nearest, a far and a random place of a kind | no: `GamePlaceCount` |
 | `Core/Rules/Quests.cs` | villages round a lair, the start of a dragon, mines, sites and castles for errands | no: `GamePlaceCount` |
+| `Core/Rules/MapQuests.cs` | whether a map has the kind of place a quest or errand needs, and the one to use | only on a mod's map, which has none |
+| `Cards/CardContext.World.cs` | the nearest city that is not here, for the cards | no: 92 |
 | `Core/Rules/PartyStanding.cs` | the standing words of the towns | no: stops at 414 |
 | `Core/Rules/MonthlyUpdate.cs` | the month's change of the castles | no: found through `LocationRules` |
 | `Cards/CardContext.Memory.cs` | the city on a square; the name of a place by number | the walk no (92), the name yes |
@@ -72,6 +96,8 @@ A mod's place reaches one of them only when the mod's own card leads to that gam
 |---|---|---|
 | `Content/WorldData.cs` | `CreateGameLocations`: the 414; `CreateLocations`: with the played mods' places after them | makes them |
 | `Simulation/NewGame.cs`, `Presentation/CharacterCreationScreen.cs` | the list of a new game | yes |
+| `Content/GameData.cs`, `Content/Maps/ModMapBuilder.cs` | the places of a mod's own map, in the form of `DARKLAND.LOC` | no |
+| `Simulation/Maps/MapStart.cs` | puts a new game onto such a map: its places take the place of the game's | no |
 | `Core/World/NewPlace.cs` | `LayOn`: puts the played mods' places on a loaded game; `Find`: the number of an id | yes |
 | `Persistence/OriginalSaves.cs`, `Persistence/SaveFile.cs` | the `.SAV` | no: the first 414, always |
 | `Persistence/NewPlaceSaves.cs` | the companion file's `newPlaces`; where the party and a character stand in the `.SAV` | only those |

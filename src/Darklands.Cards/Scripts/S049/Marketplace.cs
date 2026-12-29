@@ -214,7 +214,7 @@ public sealed class Marketplace : Card
         {
             return;
         }
-        if (roll < m.OfferBelow)
+        if (roll < m.OfferBelow && c.RobberKnightAbout)
         {
             if (m.FairWage)
             {

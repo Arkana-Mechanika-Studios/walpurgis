@@ -14,18 +14,21 @@ public static class DeveloperCommands
     public const string RuleHelp = "rule [<switch id> on|off]  (developer mode: set a gameplay switch of this game by hand; it then plays as Custom. "
         + "Without an id: the switches set by hand)";
 
+    /// <summary>The answer on a mod's map (docs/MODS.md "A map of your own").</summary>
+    public const string NotOnAMap = "the rules of a game on a mod's map cannot be changed: it keeps those it began with";
+
     /// <summary>Registers <c>rule</c>; <paramref name="game"/> gives the game being played (null when none is).</summary>
     public static void RegisterRule(GameConsole console, Func<GameState?> game)
     {
         ArgumentNullException.ThrowIfNull(console);
-        console.Add(new ConsoleCommand("rule", RuleHelp, words => game() is { } state ? Rule(state.Behaviour, words) : ConsoleResult.Error("no game is being played yet")));
+        console.Add(new ConsoleCommand("rule", RuleHelp, words => game() is { } state ? Rule(state.Behaviour, words, state.Data.Map is not null) : ConsoleResult.Error("no game is being played yet")));
     }
 
     /// <summary>
     /// <c>rule</c>: no word, the switches set by hand; an id, its state; an id and on or off, the switch set by hand (a gameplay switch
-    /// only: the data-safety and drawing fixes stay).
+    /// only: the data-safety and drawing fixes stay). In a game on a mod's map (<paramref name="onAMap"/>) it only tells.
     /// </summary>
-    public static ConsoleResult Rule(OriginalBehaviour rules, string[] words)
+    public static ConsoleResult Rule(OriginalBehaviour rules, string[] words, bool onAMap = false)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(words);
@@ -49,6 +52,10 @@ public static class DeveloperCommands
         if (words.Length != 2 || (!on && !words[1].Equals("off", StringComparison.OrdinalIgnoreCase)))
         {
             return ConsoleResult.Error("rule <switch id> on or rule <switch id> off?");
+        }
+        if (onAMap)
+        {
+            return ConsoleResult.Error(NotOnAMap);
         }
         return rules.SetByHand(id, on) is { } why
             ? ConsoleResult.Error(why)

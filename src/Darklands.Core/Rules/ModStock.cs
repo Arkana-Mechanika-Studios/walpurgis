@@ -41,7 +41,8 @@ public static class ModStock
             {
                 continue;
             }
-            if (s.InCity && ShopKinds.IsInCity(kind) && offer.Cities.Count > 0 && !offer.Cities.Contains(s.CurrentLocation))
+            // the cities of an offer are the game's own, by number: on a mod's map that number is another town
+            if (s.InCity && ShopKinds.IsInCity(kind) && offer.Cities.Count > 0 && !(s.Data.Map is null && offer.Cities.Contains(s.CurrentLocation)))
             {
                 continue;
             }

@@ -298,7 +298,8 @@ public sealed class CathedralByDay : Card
     private static void AskForARelic(CardContext c, int chance)
     {
         var roll = c.Random(100);
-        if (roll <= chance / 2)
+        // Not in the original: on a mod's map without a robber knight's castle the canon has only the errand below.
+        if (roll <= chance / 2 && c.RobberKnightAbout)
         {
             var here = c.State.Locations[c.Here];
             c.Variables.Location = c.NearestLocationOfType(here.X, here.Y, 2);

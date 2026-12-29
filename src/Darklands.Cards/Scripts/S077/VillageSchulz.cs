@@ -84,7 +84,7 @@ public sealed class VillageSchulz : Card
             else
             {
                 // C: && short-circuits: the 1-in-10 roll is drawn only when no such task runs.
-                if (!c.Events.QuestWithValue(3, 9, c.Here) && !c.EventTypeAtHere(7, 9) && c.Random(100) < 10)
+                if (!c.Events.QuestWithValue(3, 9, c.Here) && !c.EventTypeAtHere(7, 9) && c.Random(100) < 10 && c.RobberKnightAbout)
                 {
                     TheRobberKnightTask(c);
                     return;

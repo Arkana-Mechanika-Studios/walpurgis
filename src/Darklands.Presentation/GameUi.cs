@@ -156,6 +156,18 @@ public sealed class GameUi
     // Not in the original: the 1.3 mods' own texts.
     public ModTranslations ModTexts { get; set; } = ModTranslations.None;
 
+    /// <summary>
+    /// The language pack's words for a line of a menu that no file of the game has: a mod's line (a mod key; the mod's own translation too,
+    /// <see cref="ModTexts"/>) or one of the program's own (<c>id:rw...</c>). Null without a pack, or when nothing translates it.
+    /// </summary>
+    public string? PackLine(string key)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        return Language is not { } pack ? null
+            : Darklands.Simulation.Mods.ModTextKeys.ModOf(key) is not null ? ModTexts.Get(pack, key)
+            : pack.Localizer.IsTranslated(key) ? pack.Localizer.Get(key) : null;
+    }
+
     /// <summary>A text of the game in the words the screens show (today the original's, from the player's EXE).</summary>
     public string Words(Darklands.Core.GameText text)
     {

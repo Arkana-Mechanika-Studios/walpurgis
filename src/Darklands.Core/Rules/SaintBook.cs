@@ -181,12 +181,13 @@ public static partial class SaintBook
     /// </summary>
     // orig: what = location-now == -1 ? closest-city(party-map-column, party-map-row) : location-now; [switch (what) case ...:]
     //   place-standing-adjust(what, a, b) (19d0, LocationRules.AdjustReputation), repeated inline in the saint functions
+    // Not in the original: on a mod's map the numbers of the game's cities are other towns, so a saint of certain cities changes nothing there.
     private static Boon Standing(int a, int b, params int[] places) => (s, _, _) =>
     {
         var where = s.CurrentLocation == GameState.Wilderness
             ? LocationRules.NearestCity(s, s.MapPosition.X, s.MapPosition.Y)
             : s.CurrentLocation;
-        if (places.Length == 0 || places.Contains(where))
+        if (places.Length == 0 || (s.Data.Map is null && places.Contains(where)))
         {
             LocationRules.AdjustReputation(s, where, a, b);
         }
@@ -196,7 +197,7 @@ public static partial class SaintBook
     // orig: if (location-now == 0x55) place-standing-adjust(location-now, 15, 0x19)
     private static Boon StandingOnlyAt(int place, int a, int b) => (s, _, _) =>
     {
-        if (s.CurrentLocation == place)
+        if (s.CurrentLocation == place && s.Data.Map is null)
         {
             LocationRules.AdjustReputation(s, place, a, b);
         }
@@ -234,7 +235,7 @@ public static partial class SaintBook
     private static readonly Boon PragueStanding = (s, who, _) =>
     {
         const int prague = 0x46;
-        if (s.CurrentLocation == prague)
+        if (s.CurrentLocation == prague && s.Data.Map is null)
         {
             LocationRules.AdjustReputation(s, prague, 15, 25);
         }

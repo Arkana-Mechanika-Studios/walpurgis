@@ -193,7 +193,7 @@ public sealed class QuestRecovery(GameUi ui, WorldData world, TellingRecorder re
     public static GameState Copy(GameState state)
     {
         ArgumentNullException.ThrowIfNull(state);
-        var (sav, bsv) = OriginalSaves.Write(state);
+        var (sav, bsv) = OriginalSaves.Write(state, staysInMemory: true);
         var copy = OriginalSaves.Read(sav, bsv, "RECOVERY.SAV", state.Data).State;
         copy.Behaviour = state.Behaviour;
         copy.Parameters = state.Parameters;

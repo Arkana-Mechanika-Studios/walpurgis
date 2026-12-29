@@ -314,7 +314,8 @@ public static class OriginalSaves
     // C: start-up for the random first city (NewGame.StartUp, which the game passes as the running state).
     private static void LoadCityRecord(GameState state, GameState? running)
     {
-        if (CityFile.Read(state.Data, state.CurrentLocation, running?.City) is { } record)
+        // Not in the original: a running game on a mod's map holds a city of that map, which is none of this game's
+        if (CityFile.Read(state.Data, state.CurrentLocation, running?.Data.Map is null ? running?.City : null) is { } record)
         {
             state.City = record;
         }
@@ -330,10 +331,26 @@ public static class OriginalSaves
     public static bool WrittenInBattle(ReadOnlySpan<byte> sav) => (sav[DifficultyAt] & InBattleBit) != 0;
 
     /// <summary>
+    /// Stops the saving of a game on a mod's map: its 414 places are the mod's, and the original game, or this one without the mod, would
+    /// take them for its own. The player never comes here: the save dialog and the settings refuse before (SaveGameDialog, DarklandsGame).
+    /// </summary>
+    // Not in the original: the 1.3 mods' second map; saving there comes with its own file.
+    public static void RefuseOnAMap(GameState state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        if (state.Data.Map is { } map)
+        {
+            throw new InvalidOperationException($"a game on a mod's map ({map.FullName}) cannot be saved yet");
+        }
+    }
+
+    /// <summary>
     /// The saved game of a state: the .SAV bytes and the .BSV bytes (the program's battle file: the last battle's or the last
     /// load's, zeros in a program that has had neither).
     /// </summary>
     /// <param name="comment">The comment typed in the save dialog; null keeps the one the game was read with.</param>
+    /// <param name="staysInMemory">The bytes are read back at once and never written to a file: only then may a game on a mod's map be
+    /// written, since its places are not the game's (<see cref="RefuseOnAMap"/>).</param>
     // orig: R037+0x2ACE (1462:2ACE) draft (unmatched: the `nel > ixn` loop test's operand order)
     // C: `if (DS:907A == 1)` (saving in a battle): the members' readied items are put away (thunk 09C0:1CCF/1cc5/1cbb), difficulty-setting |= 0x80,
     // locs.tmp and events.tmp are read back into memory first (the events into slots 0..n-1 over the battle's: EventLog.Reload), and the
@@ -360,8 +377,12 @@ public static class OriginalSaves
     //   (a mod's new formulae, release 1.3 step R5c, are listed by record in the companion file); the file is the same either way.
     public static (byte[] Sav, byte[] Bsv) Write(GameState state, string? comment = null, bool music = true, bool soundEffects = true,
         Core.Battles.Battle? inBattle = null, Func<int, int?>? savedCardOf = null, OriginalBehaviour? rulesRecord = null,
-        List<Character>? written = null)
+        List<Character>? written = null, bool staysInMemory = false)
     {
+        if (!staysInMemory)
+        {
+            RefuseOnAMap(state);
+        }
         int Card(int number) =>
             number <= LastOriginalCard || savedCardOf is null ? number
             : savedCardOf(number) is { } saved && saved is >= 0 and <= LastOriginalCard ? saved

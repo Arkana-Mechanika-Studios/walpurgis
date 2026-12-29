@@ -365,6 +365,11 @@ public static class LocationRules
                 best = i;
             }
         }
+        // Not in the original: on a mod's map, which may have no place of the kind, the town the party is in is never given in its stead.
+        if (min == 9999 && s.Data?.Map is not null)
+        {
+            return MapQuests.ThisPlaceIfOne(s, icon);
+        }
         return min == 9999 && s.CurrentLocation != GameState.Wilderness ? s.CurrentLocation : best;
     }
 

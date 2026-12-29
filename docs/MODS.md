@@ -198,7 +198,7 @@ Comments (`//`, `/* */`) and trailing commas are allowed. Since 1.3 a mod.json i
   `rules` and `world`. It must name every kind the mod holds, or the mod is not played: cards in `cards`; record changes in
   `records/`; pictures in `pictures/` or a card's picture of the mod; sound in `sound/` or a card's `music` or `sound`; text
   in `text/`; fonts in `fonts/` or `capitals/`; `interface/`. A kind named with nothing behind it is only a warning.
-  `world` is for a mod with [new places](#new-places). `rules`, and files in a `world/` folder, are not read yet: a mod that holds them is not played. A mod with `cards`, `records`, `rules`
+  `world` is for a mod with [new places](#new-places) or [a map of its own](#a-map-of-your-own), whose files are in `world/`. `rules` is not read yet: a mod that holds it is not played. A mod with `cards`, `records`, `rules`
   or `world` is a *gameplay* mod: it marks the saves it plays in. The others are *cosmetic*.
 * `requires`: mods that must be played too, at the versions given; this mod is played after them. `loadAfter`: mods it is
   played after when they are played too (nothing is required). `conflicts`: mods it is never played with, at the versions
@@ -1586,7 +1586,7 @@ its places at the top of `mod.json`, by a key of its own:
 A mod has at most 64.
 
 **A town, not a city.** A `town` is houses on the map and your cards behind them: its streets, inn and shops are what you write. A whole new
-city, with the game's own shops and menus, cannot be added: the 92 cities stay. A `town` looks like walls and towers on the map (icon 22), the
+city, with the game's own shops and menus, cannot be added to the game's own lands: their 92 cities stay. ([A map of your own](#a-map-of-your-own) has such cities.) A `town` looks like walls and towers on the map (icon 22), the
 clearest of the game's icons for it. A `village` keeps the look of the game's own villages: only its roofs show above the land in front of it.
 
 **A place that comes and goes.** With an `if` the place is on the map only while the condition holds: discovered after a talk, gone
@@ -1624,6 +1624,133 @@ or rename a place; one it took out is gone from the map, a quest that led there 
 own, and press **Start a few steps beside it**.
 
 For a programmer: [which code sees them](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/PLACES.md).
+
+### A map of your own
+
+A mod can bring **a whole second map**: another land, with its own coast, roads, cities, villages and castles. The party can begin a new game
+there. The game's own lands stay as they are, and a game that is played there does not change.
+
+> **Unfinished.** This is the first part. A party on such a map [cannot save its game yet](#not-yet), and no ship sails between the two
+> lands yet. Use it to draw a map and to walk about in it.
+
+A mod names its maps at the top of `mod.json`, each by its id, and has `world` among its `kinds`. The map itself is in a folder of that name:
+
+```text
+my-mod/
+  mod.json
+  world/
+    northland/
+      world.json      the cities and the places
+      terrain.txt     the land
+```
+
+```json
+"kinds": ["world"],
+"maps": {
+  "northland": { "newGame": "harbour" }
+}
+```
+
+| field | |
+|---|---|
+| (the key) | the map's id: small letters, digits and `-`, the name of its folder. With the mod's id it is the map's name for good, `my-mod:northland`: keep it |
+| `newGame` | a city's id: a new game may begin in that city. `true`: in any city of the map, by chance. Without it, no new game begins on the map |
+| `gameQuests` | which of the game's own quests the map has: `sabbat`, `robberKnights`, `dragons`, `wildHunt`, `errands`, `mines`, each `true` or `false`. It is checked, but nothing follows it yet |
+
+**What the player sees.** After *Quickstart* and after *Create characters* the game asks "Where does the adventure begin?". The game's own lands
+are the first line, then comes each map with `newGame`. Without such a map nothing is asked. With the **Original** rules nothing is asked
+either: they are the game of 1992, which has one map. For the same reason the rules of a game on a mod's map cannot be changed: it keeps those it
+began with, whatever is chosen for new games later. A player who chooses the Original rules while the question is on the screen, and then a map, is told so, and
+the game begins in its own lands.
+
+**world.json** (comments and trailing commas are allowed):
+
+```json
+{
+  "id": "northland", "number": 1, "name": "The Northland", "map": "terrain.txt",
+  "cities": [
+    { "id": "harbour", "name": "Seaham", "like": 12, "x": 20, "y": 12, "exit": [20, 15], "docks": ["isle"],
+      "description": "Ships from every coast lie here.", "names": { "market": "Fish Market", "inn": "Blue Whale" } },
+    { "id": "isle", "name": "Isleham", "like": 50, "x": 35, "y": 30, "exit": [35, 33], "docks": ["harbour"] }
+  ],
+  "places": [
+    { "name": "Thornby", "kind": "village", "x": 14, "y": 26 }
+  ]
+}
+```
+
+| field of the map | | |
+|---|---|---|
+| `id` | required | the same as the folder's name |
+| `number` | required | a whole number from 1; each map of the mod has its own |
+| `name` | required | what the player reads, in the list where a new game begins |
+| `about` | | a note for yourself |
+| `map` | required | the file with the land |
+| `cities` | required | 2 to 92 cities |
+| `places` | | at most 322 other places |
+| `crossings` | | the sea passages to the game's own lands: `{ "city": "harbour", "homeCity": 12 }`. Checked, but no ship sails them yet |
+
+| field of a city | | |
+|---|---|---|
+| `id` | required | small letters, digits and `-`. Cities and places share one list: no id twice |
+| `name` | required | at most 20 letters |
+| `fullName` | the name | its long name, at most 31 letters |
+| `like` | required | the number of one of the game's cities, 0 to 91 (the Workshop lists them). Your city gets its shops, buildings, prices and wares, from the player's own copy of the game, and none of its names |
+| `x`, `y` | required | its square |
+| `exit` | required | `[column, row]`, the square outside its gate. The party comes out **one row below** it: that square must be land |
+| `size` | as the city it is like | the game's own number for its size, 3 to 8 |
+| `docks` | none | the cities its ships sail to, by their ids. With the `crossings` from here, at most four. Without any, it has no docks |
+| `description` | none | a line of at most 79 letters, read at its gate |
+| `names` | plain words | the names of its buildings and lords, at most 31 letters each: `leader`, `ruler`, `square`, `townHall`, `fortress`, `cathedral`, `church`, `market`, `mint`, `slum`, `barracks`, `pawnshop`, `monastery`, `inn`, `university`. For one left out the game says a plain word, such as "market" |
+| `changesHands` | | read, but not used yet |
+
+| field of a place | | |
+|---|---|---|
+| `name` | required | at most 20 letters |
+| `kind` | required | `castle`, `robber-castle`, `monastery`, `devils-stone`, `cave`, `mine`, `village`, `tomb`, `dragon-lair`, `spring`, `lake`, `shrine`, `hermit-cave`, `pagan-altar` or `sabbat-site`. The place then does what the game's places of that kind do |
+| `x`, `y` | required | its square |
+| `id` | | a name for your stories |
+| `size` | as the game's | the game's own number, 1 to 8 |
+
+**The land** is a text file: one letter for each square, one line for each row, all lines of the same length. It has at least 24 columns and
+60 rows, and at most 2000 of each. Squares are counted from 0: `[0, 0]` is the first letter of the first line.
+
+| letter | land | letter | land | letter | land |
+|---|---|---|---|---|---|
+| `_` | plain | `.` `;` | fields | `r` `R` `c` `C` | rock |
+| `~` | sea, lake | `,` `:` | fields and woods | `a` `A` | high mountains |
+| `=` | great river | `s` `S` | light woods | `+` | road |
+| `-` | small river | `t` `T` | woods | `f` | ford |
+| `m` `%` | tidal marsh, marsh | `w` `W` | other woods | `H` | bridge |
+| `g` `l` | heath, light heath | | | `*` | a city's ground |
+
+* **A city is entered from its ground.** Draw `*` on its square and around it, in the shape you like; without a `*` beside it, nobody gets in.
+* **The sea and great rivers cannot be crossed on foot**, but at a ford or a bridge.
+* **Keep cities and villages five squares or more from other places.** A step into a city or a village looks four squares around and enters the first
+  place it finds, in the order of your file, the cities before the places.
+* **The files are the mod's own**, each at most 4 MB (a map of 2000 by 2000 squares fits). A link to a file or a folder elsewhere is refused: the game
+  never follows one.
+* **A row may change from one land to another at most about 210 times.** The game has no room for more. Only a very wide map comes near it.
+
+**The mod check** (`--check-mod`) walks over the finished map. It refuses a city that cannot be entered or left, a square in the sea or off the
+map, and a `newGame` city from which the party comes to no other city. It warns about what may be meant: a place the party can never reach or never enter, a ship
+that sails one way only, a kind of place that is missing. A place that is still hidden, such as a dragon's lair, is asked as it will be once it is open; the check
+also names the places a lair will stand in the way of.
+
+**The game's quests** run on your map wherever they find their kind of place. A quest whose kind is missing does not start: without a
+`dragon-lair` no dragon comes, without a `mine` there is no trouble in one, without a `robber-castle` the robber knights stay away. The game's main story,
+the witches' sabbat and what follows it, does not start on a mod's map yet, so a `sabbat-site` and a `devils-stone` stay hidden.
+
+**What of your mods works there.** Cards, items, enemies, saints and potions do. [Map events](#map-events), [encounters](#encounters), [events on a
+date](#events-on-a-date), [city states](#city-states), [attachments](#attachments) and [new places](#new-places) are written for the game's own
+lands: on a mod's map they rest. A number of a city or a place in a card (`city:12`) always means the game's own, so on a mod's map it matches nothing and
+changes nothing.
+
+**To try it** without a new game's list: the headless host's step `map:my-mod:northland:isle` begins there, in any city and on a map
+without `newGame` too; a scenario file has a field `"map": "my-mod:northland"`. Both need the Fixed or the Restored rules.
+
+The map's name can be [translated](#translating-a-mod): its key is `mod-<id>-map-<map>-name`. Everything on the map must be your own: do not copy
+the game's map, its places or its texts.
 
 ### A picture of your own on the map
 
@@ -1751,7 +1878,7 @@ Every text of a mod's card has a key, made from the mod's id, the card's number 
 moving pages about keeps them; give a page with text an id of letters, digits, `-` and `_` (an id with a space cannot be
 translated). The text written in `mod.json` stays the mod's own words. A [quest](#quests)'s title is
 `mod-<id>-quest-<quest>-title`, each journal entry `mod-<id>-quest-<quest>-journal-<entry>` and a giver's name of your own
-`mod-<id>-quest-<quest>-giver`. The names the game draws, places and items follow the language played by themselves.
+`mod-<id>-quest-<quest>-giver`; [a map](#a-map-of-your-own)'s name is `mod-<id>-map-<map>-name`. The names the game draws, places and items follow the language played by themselves.
 
 A translation is a [Fluent](LOCALISATION.md) file with those keys, in the written form of a card text
 (`<br>` a line break), in either of two places:
@@ -2164,11 +2291,15 @@ whole `CardContext`: the party, the events, the battles, the screens. Such a car
 
 ## Not yet
 
+[A map of your own](#a-map-of-your-own) is only begun. A game on it cannot be saved: the save dialog says so, and no file is written. No ship sails between
+the two lands. The small map of the party information (F6) still shows the game's own lands, and a rumour may still name one of their towns. A mod's stories
+have no words for a map yet, and the game's main story does not start there.
+
 The game's own war, which would besiege cities by itself, is not something a mod switches on: bringing it back belongs to the
 [Restored](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/RESTORED.md) rules. A mod sets its own sieges, city by city, with [city states](#city-states).
 
 Data cards cannot yet send the party into a [dungeon](#dungeons) drawn by hand, or into the game's own castle of a place on the map, be met on a river trip, in a street at night or in camp (only on the travel map: [encounters](#encounters) and [map events](#map-events); a card can come [on a date](#events-on-a-date)), add a line on the travel map or in camp (only on the [ways in](#attachments)), or
-change the game's own events and place flags, add a whole city (it adds other [places](#new-places)), and add items only as [new items](#new-items) of a kind (a new item
+change the game's own events and place flags, add a whole city to the game's own lands (it adds other [places](#new-places)), and add items only as [new items](#new-items) of a kind (a new item
 cannot be drawn by loot, nor named in an expression); expressions have no random numbers. A mod's own pictures are pictures of cards and
 [battle figures drawn over the game's animations](modding/FIGURES.md); animations with frames, steps or sizes of their own,
 and the party's figures, come later.

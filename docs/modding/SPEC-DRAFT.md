@@ -74,7 +74,7 @@ mods/wayside-shrine/
   cards/*.json          cards, encounters, quests                 (cards)
   records/*.json        changes to data records                   (records)    [v1]
   rules.json            rule switches and parameters              (rules)      [reserved]
-  world/     …          the world map                             (world)      [reserved]; new places are in mod.json [now]
+  world/     …          maps of the mod's own, one folder each    (world)      [now, in part]; new places are in mod.json [now]
   interface/ …          layouts, themes, views                    (interface)  layouts [now] in language packs; the rest [reserved]
   tests/*.json          scenario tests; never loaded by the game  (§11)
   README.md, LICENSE    for people; not read by the game
@@ -138,7 +138,7 @@ Derived, not written: **class** = gameplay if `kinds` holds a gameplay kind, els
 | cards | gameplay | add cards, override the game's cards, encounters, quests; effects | card number, page id | cards v0 **[now]**; vocabulary grows [reserved] |
 | records | gameplay | change fields of items, saints, formulae, cities, places, enemies; add new ones | record kind + id | changes and new items [v1]; other new records [reserved] |
 | rules | gameplay | turn switches of the rule table on or off; rule parameters | switch id | [reserved] |
-| world | gameplay | new places (`places` in mod.json); the world map's terrain and roads | place id; tile | places [now]; the rest [reserved] |
+| world | gameplay | new places (`places` in mod.json); maps of the mod's own (`maps` in mod.json, `world/<map>/`); changes to the game's own map | place id; map id; tile | places [now]; maps [now, in part: a new game on them]; changes to the game's map [reserved] |
 | interface: views | gameplay if it adds behaviour | new or alternative views, built only of the game's own commands | view id | [reserved] |
 
 **Layouts today.** A language pack's `interface/layout.json` holds
@@ -285,6 +285,11 @@ Fixed now: their folders and id forms (§3, §5), their class (gameplay, except 
 built, each with its JSON Schema, checker rules, a sample mod and a test kind. World mods apply to **new games only**
 **(D7)**.
 
+**Maps of a mod's own** **[now, in part]**: `world/<map>/world.json` and its terrain file, named under `maps` in mod.json, as `docs/MODS.md`, "A map of
+your own", describes them. Such a map stands beside the game's own; it does not change it. A game is on one map at a time. Built so
+far: reading, the checker's rules, and a new game that begins there. Not built yet: saving a game on it, passages by sea between the maps, and the
+stories' words for places on it. A map is never offered with the Original rules, so the reference game (§1) has none.
+
 ### 7.6 Raw file replacement
 
 Not allowed in spec 1: a mod cannot replace a file of the base game. Every change goes through a content kind with ids, so
@@ -320,7 +325,7 @@ it can be checked, combined and recorded **(D8)**.
 - Paths: relative, inside the mod folder; no `..`, no absolute paths, no links that lead outside. **[now]** for a card's
   `music`.
 - Sizes (**D10**): a picture at most 8 times the original's size per side and at most 4096 pixels per side; a
-  sound file at most 30 minutes and 200 MB; a JSON or Fluent file at most 4 MB; a whole mod at most 2 GB. Above a limit
+  sound file at most 30 minutes and 200 MB; a JSON or Fluent file, and the land of a map, at most 4 MB; a whole mod at most 2 GB. Above a limit
   the file (not the mod) is refused with a message, so a too-large picture keeps the game's own.
 - Files of unknown types are not read. Text files are UTF-8.
 - Nothing in a mod is executed; no network access by the game for mods.

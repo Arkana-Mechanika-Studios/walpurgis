@@ -138,6 +138,21 @@ public sealed class ModSet
                     Write(warning);
                 }
             }
+            // whether the party can enter, leave and come to the cities and places of the mod's own maps, each made as it will be played
+            if (game is not null && mod.Maps.Count > 0 && problems.Count == 0)
+            {
+                var withMaps = GameData.With(game.Files, [new ModRecords(mod.Source.Id, "", "", []) { Maps = mod.Maps }]);
+                foreach (var map in mod.Maps)
+                {
+                    var (refused, known) = Maps.ModMapCheck.Check(map, withMaps.MapWorld(map.FullName)!);
+                    problems.AddRange(refused.Select(r => $"{mod.Source.Id}: map \"{map.Id}\": {r}"));
+                    foreach (var warning in known.Select(k => $"{mod.Source.Id}: map \"{map.Id}\": {k}"))
+                    {
+                        mod.Warn(warning);
+                        Write(warning);
+                    }
+                }
+            }
             if (game is not null && findings.Count == 0)
             {
                 foreach (var warning in ModPlaces.Warnings(mod, game.Original, patches))
@@ -192,7 +207,7 @@ public sealed class ModSet
             var (patches, _) = changes[mod];
             // (without the game's data the records are not read: a mod that holds records is not judged empty then; pictures, sound,
             //   a translation or fonts are something to play: a cosmetic mod, as an older pack folder is)
-            if (mod.Cards.Count == 0 && mod.Places.Count == 0 && patches.Count == 0 && changes[mod].NewItems.Count == 0 && changes[mod].NewEnemies.Count == 0
+            if (mod.Cards.Count == 0 && mod.Places.Count == 0 && mod.Maps.Count == 0 && patches.Count == 0 && changes[mod].NewItems.Count == 0 && changes[mod].NewEnemies.Count == 0
                 && changes[mod].NewSaints.Count == 0 && changes[mod].NewPotions.Count == 0 && (game is not null || !mod.Kinds.Contains("records"))
                 && !mod.Kinds.Any(ModInfo.CosmeticKinds.Contains))
             {
@@ -449,6 +464,7 @@ public sealed class ModSet
                 NewSaints = changes[mod].NewSaints,
                 NewPotions = changes[mod].NewPotions,
                 NewPlaces = [.. mod.Places.Select(p => p.ArrivalCard == ModPlaceEntry.NoCard ? p with { ArrivalCard = quietCard } : p)],
+                Maps = mod.Maps,
             };
             if (records.ChangesRecords)
             {
@@ -480,6 +496,11 @@ public sealed class ModSet
                 if (records.NewPlaces.Count > 0)
                 {
                     line += (line.Length > 0 ? " and adds " : "adds ") + $"{records.NewPlaces.Count} new place(s): " + string.Join(", ", records.NewPlaces.Select(p => p.Id));
+                }
+                if (records.Maps.Count > 0)
+                {
+                    line += (line.Length > 0 ? " and adds " : "adds ") + $"{records.Maps.Count} map(s): "
+                        + string.Join(", ", records.Maps.Select(m => $"{m.FullName} ({m.Cities.Count} cities, {m.Places.Count} places)"));
                 }
                 Write($"{mod.Source} {(line.StartsWith("adds ", StringComparison.Ordinal) ? "" : "changes ")}{line}");
             }

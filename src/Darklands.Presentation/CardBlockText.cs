@@ -29,7 +29,7 @@ public sealed class CardBlockText(GameUi ui, bool report = true)
         if (messages?.Name == card && messages.TextKeys is { } modKeys)
         {
             // a mod's card: its page's and option lines' own keys (ModTranslations)
-            if (block >= modKeys.Count || ModBlock(pack, modKeys[block], original) is not { } modText)
+            if (block >= modKeys.Count || ModBlock(modKeys[block], original) is not { } modText)
             {
                 return null;
             }
@@ -123,9 +123,9 @@ public sealed class CardBlockText(GameUi ui, bool report = true)
     /// (a line not translated keeps the mod's own words), put together as the mod's block is (CardTextForm.Check then holds it to the
     /// same option lines and $Names). Null when the page's text is not translated: the whole block stays the mod's.
     /// </summary>
-    private string? ModBlock(Darklands.Localization.LanguagePack pack, IReadOnlyList<string> keys, byte[] original)
+    private string? ModBlock(IReadOnlyList<string> keys, byte[] original)
     {
-        if (ui.ModTexts.Get(pack, keys[0]) is not { } page)
+        if (ui.PackLine(keys[0]) is not { } page)
         {
             return null;
         }
@@ -134,7 +134,7 @@ public sealed class CardBlockText(GameUi ui, bool report = true)
         var written = new System.Text.StringBuilder(page.Trim());
         for (var i = 1; i < keys.Count && i < lines.Count; i++)
         {
-            written.Append(OptionJoint).Append(ui.ModTexts.Get(pack, keys[i])?.Trim() ?? Content.Formats.Text.CardTextForm.ToWritten(lines[i]));
+            written.Append(OptionJoint).Append(ui.PackLine(keys[i])?.Trim() ?? Content.Formats.Text.CardTextForm.ToWritten(lines[i]));
         }
         return written.ToString();
     }

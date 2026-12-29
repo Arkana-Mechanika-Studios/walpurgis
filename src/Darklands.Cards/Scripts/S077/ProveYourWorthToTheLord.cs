@@ -86,6 +86,13 @@ public sealed class ProveYourWorthToTheLord : Card
     // C: the card to return to is asked after the hour has passed (daylight-test after pass-hours(1)).
     private static void GiveTheTask(CardContext c, int questType, Func<int> returnCard)
     {
+        // Not in the original: on a mod's map without a robber knight's castle the lord is impressed and has no task.
+        if (!c.RobberKnightAbout)
+        {
+            c.PassHours(1);
+            c.Next = returnCard();
+            return;
+        }
         c.Variables.Money[0] = Money.From(c.LocationQuery(c.Here, 2) * 7, 0, 0);
         c.RandomName(c.City.Ordinal + 0x0C, 0, 0);
         var city = c.State.Locations[c.Here];

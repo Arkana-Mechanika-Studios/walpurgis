@@ -87,6 +87,19 @@ public sealed class OriginalMessageText(DarklandsExecutable exe)
         ["id:rw.save.rules-unknown.1"] = _ => "This game was saved with rules",
         ["id:rw.save.rules-unknown.2"] = _ => "this version does not have. It goes",
         ["id:rw.save.rules-unknown.3"] = _ => "on without them. Press a key.",
+        // the question of a new game when a mod's map can be chosen (BeginningMenu): the question, the line of the game's own lands, and what
+        //   Shift says over the lines
+        ["id:rw.new-game.where"] = _ => "Where does the adventure begin?",
+        ["id:rw.new-game.home"] = _ => "In the game's own lands",
+        ["id:rw.new-game.home.hint"] = _ => "The world of the game itself.",
+        ["id:rw.new-game.map.hint"] = _ => "Another land, from a mod.",
+        // a map chosen there after the player has turned new games to the Original rules in the settings
+        ["id:rw.new-game.original-rules.1"] = _ => "With the Original rules there is no",
+        ["id:rw.new-game.original-rules.2"] = _ => "other land. The adventure begins",
+        ["id:rw.new-game.original-rules.3"] = _ => "in the game's own lands.",
+        // a game on a mod's own map: it cannot be saved yet
+        ["id:rw.save.on-a-map.1"] = _ => "This adventure is on a mod's map.",
+        ["id:rw.save.on-a-map.2"] = _ => "It cannot be saved yet.",
         // the load screen's comfort list (the Interface switch on Comfort): the real date and time a game was saved, short in the list
         //   (day, month: its number and its English short name, time) and whole under the buttons
         ["id:rw.save.list.saved-short"] = t => $"{t.Word("day")} {t.Word("monthName")} {t.Word("time")}",
@@ -313,6 +326,8 @@ public sealed class OriginalMessageText(DarklandsExecutable exe)
         ["id:rw.quests.word.someone"] = "a mod's quest before it starts: stands in a card's text for the name of who gives it",
         ["id:rw.quests.word.a-place"] = "a mod's quest before it starts: stands in a card's text for the name of a place",
         ["id:rw.quests.word.a-reward"] = "a mod's quest before it starts: stands in a card's text for what is promised",
+        ["id:rw.new-game.where"] = "asked once after a new party is made, when a mod has a map of its own; each place is a line below it",
+        ["id:rw.new-game.home"] = "an answer to Where does the adventure begin?: the map the game has always had",
         ["id:rw.places.arrived"] = "the party enters a place a mod added to the travel map: $place is its name (a village, a cave, a castle)",
         ["id:rw.quests.word.some-days"] = "stands before the word days in a card's text when there is no number to give (some days)",
         ["id:rw.quests.word.item"] = "a part of a promised reward, one thing in the middle of a sentence: $item is its name as the item lists write it (the English puts a or an before it and begins it small)",

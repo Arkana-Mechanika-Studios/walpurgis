@@ -503,6 +503,7 @@ tab, the setting `dev.mode`, or `--dev`. Off by default; with it off the game is
   ends as it was. A gameplay mod's cards, records and texts are read at the start only: `reload` says to restart for them.
 * **`rule <switch id> on|off`** in the console: sets one gameplay switch of the game being played by hand
   ([SWITCHES.md](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/faithfulness/SWITCHES.md) lists the ids; `rule` alone lists the switches set by hand, `rule <id>` shows one).
+  In a game on a mod's map it shows them only: such a game keeps the rules it began with.
   The game then plays as **Custom** ("Custom (Fixed, 1 switch set by hand)" in the log and the notices, "Custom (Fixed)"
   in the settings screen's row Rules for this game, whose note says how many), and its
   saves record the switch as set by hand ([SAVES.md](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/SAVES.md#the-rules-record)). The data-safety fixes and the drawing fixes

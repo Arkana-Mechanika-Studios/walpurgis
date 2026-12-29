@@ -252,6 +252,11 @@ game's quest journal (`journal`: the tellings the party heard, [QUESTS.md](QUEST
 too once its journal has an entry; such a file has no mods and does not mark the game as modded on the load screen. A game with
 neither mods nor a journal writes no companion file, and the .SAV is the same either way.
 
+A game on [a map of a mod's own](MODS.md#a-map-of-your-own) is not saved yet. Its cities and places have the numbers of the game's own, so a .SAV of
+it would put the party into a town of the game with the same number. The save dialog says that it cannot be saved, and the writers refuse
+(`OriginalSaves.RefuseOnAMap`, asked by `OriginalSaves.Write` and by `SaveFolder` before it makes a folder or a file), so no way of saving writes
+anything. Loading a saved game while on such a map works as always and leads back to the game's own lands.
+
 A mod's [new places](MODS.md#new-places) (numbered from 414 while the game runs) are never in the .SAV, which always holds the 414. A party
 in one is written as standing on the map at its square (location −1, card 12), a character left there as in the nearest city. The companion file's
 `newPlaces` says where the party stood and keeps each place's reputation, marks and events, by the place's id ([PLACES.md](PLACES.md));

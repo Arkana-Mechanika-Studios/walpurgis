@@ -54,12 +54,18 @@ public sealed record ModRecords(string ModId, string ModName, string ModVersion,
     /// </summary>
     public IReadOnlyList<Core.World.NewPlace> NewPlaces { get; init; } = [];
 
+    /// <summary>
+    /// The mod's own maps (docs/MODS.md "A map of your own"); none for most mods. As the new places, they are no record of the game's files:
+    /// a map is a world beside the game's (<see cref="GameData.MapWorld"/>), which stays as it is.
+    /// </summary>
+    public IReadOnlyList<Maps.ModMap> Maps { get; init; } = [];
+
     /// <summary>Every item the mod adds, in their numbers' order: its new items, then its new potions as items.</summary>
     public IEnumerable<NewItem> ItemsAdded => NewItems.Concat(NewPotions.Select(p => p.AsItem));
 
     /// <summary>The mod changes or adds records (a mod with neither leaves the data layer as the files hold it).</summary>
     public bool ChangesRecords => Patches.Count > 0 || NewItems.Count > 0 || NewEnemies.Count > 0 || NewSaints.Count > 0 || NewPotions.Count > 0
-        || NewPlaces.Count > 0;
+        || NewPlaces.Count > 0 || Maps.Count > 0;
 
     /// <summary>The kinds the mod changes or adds to, in the catalogue's order ("item", "city"): what a saved game's companion file records.</summary>
     public IReadOnlyList<string> Kinds => [.. RecordCatalogue.Kinds.Select(k => k.Word)

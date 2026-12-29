@@ -27,7 +27,7 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 - **B-126118** `bug`, no fix flag - `src/Darklands.Core/Characters/Creation/CharacterCreation.cs:295` `CharacterCreation.Back`  
   original: `R037+0x4664` (18C8:0004, draft)  
   why: Esc from the childhood attributes goes back to the background list at age 15; a background row then serves the adult occupation of that number (Recruit..Knight), as in the original.
-- **B-047d71** `bug`, flag `FixBankStandingsSaved` - `src/Darklands.Core/GameState.cs:197` `GameState.HanseStanding`  
+- **B-047d71** `bug`, flag `FixBankStandingsSaved` - `src/Darklands.Core/GameState.cs:211` `GameState.HanseStanding`  
   original: `R037+0x2ACE` (1462:2ACE, draft), `R037+0x8ED4` (1C7D:0D24, matched), `R039+0x715A` (165C:51BA, matched)  
   why: so the party's standing with the Fugger, the Medici and the Hanse is lost by saving: a load keeps the last game's (or the start's 0). Fixed (FixBankStandingsSaved): the three are kept in the save's spare header words behind a marker (+0xA7..+0xAE; DKED keeps them, the original's own save clears them). Decision: fix, in Fixed (the user's choice, 2026-11-25, F-1 set 1b).
   decision: fix: in Fixed (the user's choice, 2026-11-25, F-1 set 1b)
@@ -109,7 +109,7 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 - **B-55afd6** `bug`, flag `FixHostileUnrestTest` - `src/Darklands.Core/Rules/LocationRules.cs:232` `LocationRules.Hostile`  
   original: `R039+0x00BA` (1462:00BA, matched)  
   why: event-at-place(location-now, 0x13) has its arguments swapped (FixHostileUnrestTest); the three tests short-circuit in this order.
-- **B-e63363** `bug`, no fix flag - `src/Darklands.Core/Rules/LocationRules.cs:385` `LocationRules.FarOfType`  
+- **B-e63363** `bug`, no fix flag - `src/Darklands.Core/Rules/LocationRules.cs:390` `LocationRules.FarOfType`  
   original: `R030+0x28F2` (1462:28F2, draft)  
   why: only the icon is tested: a pagan altar the party has purged (its cards closed, 0x62: PaganAltarOnTheHill) is still chosen as an errand's site, which can then never be done; NearestOfType's flag-4 test does not catch it either.
 - **B-dc949d** `bug`, no fix flag - `src/Darklands.Core/Rules/LootSharing.cs:34` `LootSharing.ReplaceFallenLeader`  
@@ -169,176 +169,176 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 - **B-82a169** `bug`, flag `FixFameCost` - `src/Darklands.Core/Rules/Practice.cs:80` `Practice.ChargeFame`  
   original: `R039+0x1E90` (1462:1E90, matched)  
   why: v - fame is stored (FixFameCost).
-- **B-0aa03a** `bug`, no fix flag - `src/Darklands.Core/Rules/Quests.cs:360` `Quests.StartQuest3`  
+- **B-0aa03a** `bug`, no fix flag - `src/Darklands.Core/Rules/Quests.cs:366` `Quests.StartQuest3`  
   original: `R039+0x10B6` (1462:10B6, matched)  
   why: the givers pass the nearest castle not burnt (closest-place-of-kind R030+0x2842, icon 2, e.g. R050+0x2383..0x23C0); with every castle burnt it answers the party's own place (R030+0x28D4..0x28E9), so the task names a knight at the giver's own town, who cannot be found. The monthly rebuild (R029+0x281C, every third month one burnt castle) is the only way castles come back.
-- **B-2d0c3e** `bug`, no fix flag - `src/Darklands.Core/Rules/Quests.cs:370` `Quests.StartQuest3`  
+- **B-2d0c3e** `bug`, no fix flag - `src/Darklands.Core/Rules/Quests.cs:376` `Quests.StartQuest3`  
   original: `R039+0x10B6` (1462:10B6, matched)  
   why: a task already given about this castle (any giver: the find R039+0x10C7 passes -1 for owner and type) only raises that task's value and level; a second task is still created (R039+0x10E3..0x10FD), without value, level or detail, with its own 9998 hours: the same knight is asked for twice, with two deadlines.
 - **B-09130e** `bug`, flag `FixSaintWeaponSkillsForParty` - `src/Darklands.Core/Rules/SaintBook.cs:159` `SaintBook.EquippedWeaponSkills`  
   original: `R029+0x0792` (0E76:0792, draft), `R031+0x5D06` (18E7:14B6, draft)  
   why: so for a prayer for the party (-1) the weapon-skill boost reaches nobody (FixSaintWeaponSkillsForParty: the leader's weapons).
-- **B-537f55** `bug`, flag `FixSaintStandingInOpenCountry` - `src/Darklands.Core/Rules/SaintBook.cs:209` `SaintBook.StandingHereIfCarrying`  
+- **B-537f55** `bug`, flag `FixSaintStandingInOpenCountry` - `src/Darklands.Core/Rules/SaintBook.cs:210` `SaintBook.StandingHereIfCarrying`  
   original: `R039+0x2FC4` (165C:1024, matched)  
   why: so St.Cecilia called on in the open country raises no town's standing: the other saints' standing goes to the nearest city there (R039+0x2FC4 passes location-now as it is) (FixSaintStandingInOpenCountry).
-- **B-6878fe** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:229` `SaintBook.PragueStanding`  
+- **B-6878fe** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:230` `SaintBook.PragueStanding`  
   original: `R039+0x619A` (165C:41FA, matched)  
   why: in Prague the standing goes to u, a local the function never sets (165C:42D4 pushes [bp-2]; its frame's other words are the what-table), not to Prague: Prague's own standing never changes by this saint.
-- **B-fe1d2c** `bug`, flag `FixEdwardPurse` - `src/Darklands.Core/Rules/SaintBook.cs:526` `SaintBook.VirtueForAllAtAPrice`  
+- **B-fe1d2c** `bug`, flag `FixEdwardPurse` - `src/Darklands.Core/Rules/SaintBook.cs:527` `SaintBook.VirtueForAllAtAPrice`  
   original: `R029+0x007C` (0E76:007C, draft)  
   why: R039+0x4375..0x4394 shifts only AX of purse-in-pfennigs (root 1367:00F2, DX:AX) right by two (`shr ax,2` at R039+0x4384) and pays that: the quarter wraps at 65536 pfennigs (about 273 florins), a larger purse pays far less than a quarter. Fixed (FixEdwardPurse): a true quarter of the whole purse from its 32-bit pfennig total (the purse is set from the total, not subtracted in 16-bit pfennigs, which wraps from 32768), and only when at least one member's Virtue was raised, as the manual ties the cost to the raising. Decision: fix, in Fixed (the user's choice, 2026-11-27, F-1 set 3).
   decision: fix: in Fixed (the user's choice, 2026-11-27, F-1 set 3)
-- **B-b81c7e** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:624` `SaintBook.new`  
+- **B-b81c7e** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:625` `SaintBook.new`  
   original: `R039+0x1FD4` (165C:0034, matched)  
   why: the text (DARKLAND.SNT) gives Endurance as "healing only"; the code raises it for a day (stat-temporary-boost), past its maximum when unhurt, and takes it back when the day ends (so do St.Agatha and St.Anthony).
-- **B-22d300** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:629` `SaintBook.new`  
+- **B-22d300** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:630` `SaintBook.new`  
   original: `R039+0x2130` (165C:0190, matched)  
   why: Endurance "healing only" by the text (DARKLAND.SNT), a day's boost in the code (see St.Adrian).
-- **B-747355** `bug`, flag `FixAnthonyHealingOnly` - `src/Darklands.Core/Rules/SaintBook.cs:649` `SaintBook.new`  
+- **B-747355** `bug`, flag `FixAnthonyHealingOnly` - `src/Darklands.Core/Rules/SaintBook.cs:650` `SaintBook.new`  
   original: `R039+0x2732` (165C:0792, matched)  
   why: Strength and Endurance "healing only" by the text (DARKLAND.SNT), a day's boost of each in the code (see St.Adrian). Fixed (FixAnthonyHealingOnly): the same draws heal, up to the maximum and never above it, nothing taken back; the rest as the original. Decision: fix, in Fixed (the user's choice, 2026-11-27, F-1 set 2; the same reading serves St. Adrian, St. Agatha, St. Apollinarius and St. Edward when their rows come).
   decision: fix: in Fixed (the user's choice, 2026-11-27, F-1 set 2; the same reading serves St. Adrian, St. Agatha, St. Apollinarius and St. Edward when their rows come)
-- **B-49f1ff** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:664` `SaintBook.new`  
+- **B-49f1ff** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:665` `SaintBook.new`  
   original: `R039+0x2B22` (165C:0B82, matched)  
   why: the text (DARKLAND.SNT) heals "a small amount of lost Strength and a fair amount of lost Endurance"; the code raises both for a day (stat-temporary-boost), past their maxima when unhurt (see St.Adrian).
-- **B-defa50** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:669` `SaintBook.new`  
+- **B-defa50** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:670` `SaintBook.new`  
   original: `R039+0x2BC0` (165C:0C20, matched)  
   why: her text (DARKLAND.SNT) also "prevents death from wounds for a period (strength never goes below 1)": nothing records it, and damage-resolve (R014+0xAE1E, 18BF:098E) lets Strength fall to 0 (dead) in a real fight whoever prayed to her.
-- **B-315695** `bug`, flag `FixCharityFire` - `src/Darklands.Core/Rules/SaintBook.cs:687` `SaintBook.new`  
+- **B-315695** `bug`, flag `FixCharityFire` - `src/Darklands.Core/Rules/SaintBook.cs:688` `SaintBook.new`  
   original: `R039+0x31FA` (165C:125A, matched)  
   why: her text (DARKLAND.SNT) promises resistance to fire, as St.Erasmus's and St.Pantaleon's do; the code sets only the charm nibble (SetCharm(0xA0)): no fire protection (+0x10, which St.Polycarp also sets) is given; bits 4-6 (0x20) count as +32 armour in every hit and bit 7 makes the member's own blows test the target's fire protection (Attacks.HitDamage), for good. Fixed (FixCharityFire): fire 90 for the one prayed for, 50 for the others, about a day, no charm. Decision: fix, in Fixed (the user's choice, 2026-11-25, F-1 set 1b).
   decision: fix: in Fixed (the user's choice, 2026-11-25, F-1 set 1b)
-- **B-623452** `bug`, flag `FixChristopherTravelAndHealing` - `src/Darklands.Core/Rules/SaintBook.cs:698` `SaintBook.new`  
+- **B-623452** `bug`, flag `FixChristopherTravelAndHealing` - `src/Darklands.Core/Rules/SaintBook.cs:699` `SaintBook.new`  
   original: `R039+0x3374` (165C:13D4, matched)  
   why: the text (DARKLAND.SNT) "improves travel speeds" and restores a little Strength and Endurance; the code starts no event and heals nothing. Fixed (FixChristopherTravelAndHealing): after his skills, Strength healed 20 % and Endurance 30 % of what is lost (St. Genevieve's amounts, the same words in her text), and for a week an overland step takes 2/3 of its time (half again as fast; encounters stay per step). Decision: fix, in Fixed (the user's choice, 2026-11-27, F-1 set 2).
   decision: fix: in Fixed (the user's choice, 2026-11-27, F-1 set 2)
-- **B-4d4c99** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:717` `SaintBook.new`  
+- **B-4d4c99** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:718` `SaintBook.new`  
   original: `R039+0x3808` (165C:1868, matched)  
   why: the quality is raised for good and on metal armour too (the text, DARKLAND.SNT: "all non-metal armor"), with no event (MendArmor); worn pieces are matched to their pack stacks by type and quality (Inventory.Unequip), so a mended piece no longer matches its stack: taking that piece out of the pack (Inventory.TakeAt, RemoveStackAt) leaves the armour worn.
-- **B-44e795** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:730` `SaintBook.new`  
+- **B-44e795** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:731` `SaintBook.new`  
   original: `R039+0x3AA2` (165C:1B02, matched)  
   why: the text (DARKLAND.SNT) also restores "a small amount of Endurance"; the code heals Strength only.
-- **B-5eb6aa** `bug`, flag `FixDismasForTheParty` - `src/Darklands.Core/Rules/SaintBook.cs:738` `SaintBook.new`  
+- **B-5eb6aa** `bug`, flag `FixDismasForTheParty` - `src/Darklands.Core/Rules/SaintBook.cs:739` `SaintBook.new`  
   original: `R039+0x3C92` (165C:1CF2, matched)  
   why: the text (DARKLAND.SNT) raises Agility, Woodwise and Stealth "for the entire party" and increases Charisma and Speak Common; the code boosts the one member only and gives neither Charisma nor Speak Common. Fixed (FixDismasForTheParty): as the SNT says: every present member Agility, Woodwise and Stealth; the one prayed for also Streetwise and Artifice, and Charisma and Speak Common +6..11. Decision: fix, in Fixed (the user's choice, 2026-11-27, F-1 set 2).
   decision: fix: in Fixed (the user's choice, 2026-11-27, F-1 set 2)
-- **B-465f6c** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:749` `SaintBook.new`  
+- **B-465f6c** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:750` `SaintBook.new`  
   original: `R039+0x3F2C` (165C:1F8C, matched)  
   why: the text (DARKLAND.SNT) "increases the party speed, but not the frequency of encounters"; the code starts event 0x4F here for a week, the kind that spares the party an ambush (Footpads), as St.Genevieve's does: no speed.
-- **B-243faa** `bug`, flag `FixDunstanMetalArmour` - `src/Darklands.Core/Rules/SaintBook.cs:754` `SaintBook.new`  
+- **B-243faa** `bug`, flag `FixDunstanMetalArmour` - `src/Darklands.Core/Rules/SaintBook.cs:755` `SaintBook.new`  
   original: `R039+0x3FF2` (165C:2052, matched)  
   why: the text (DARKLAND.SNT) promises a better quality of the party's metal armour; the code adds 1 to the one member's Hardarmor nibble (AddCharm(1)): armour against every blow, with no event, so it never wears off and piles up with each prayer (past 15 into the fire-charm bits). Fixed (FixDunstanMetalArmour): as his text says, +20 quality to the party's worn metal armour (scale, chainmail, brigandine, plate), capped at 99, about a day; the items themselves never change. Decision: fix, in Fixed (the user's choice, 2026-11-25, F-1 set 1b).
   decision: fix: in Fixed (the user's choice, 2026-11-25, F-1 set 1b)
-- **B-32871d** `bug`, flag `FixEdwardHealingOnly` - `src/Darklands.Core/Rules/SaintBook.cs:765` `SaintBook.new`  
+- **B-32871d** `bug`, flag `FixEdwardHealingOnly` - `src/Darklands.Core/Rules/SaintBook.cs:766` `SaintBook.new`  
   original: `R039+0x41A8` (165C:2208, matched)  
   why: the text (DARKLAND.SNT) "heals a small amount of Endurance"; the code raises it for a day (see St.Adrian). Fixed (FixEdwardHealingOnly): the same draw heals, up to the maximum and never above it, nothing taken back (as St.Anthony); his price is mended under B-fe1d2c below. Decision: fix, in Fixed (the user's choice, 2026-11-27, F-1 set 3).
   decision: fix: in Fixed (the user's choice, 2026-11-27, F-1 set 3)
-- **B-9b19b6** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:774` `SaintBook.new`  
+- **B-9b19b6** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:775` `SaintBook.new`  
   original: `R039+0x439E` (165C:23FE, matched)  
   why: the text (DARKLAND.SNT) "may improve edged weapons, hammers, maces, halberds, crossbows and handguns"; the code touches no weapon (no quality, no skill).
-- **B-f32e0e** `bug`, flag `FixErasmusFire` - `src/Darklands.Core/Rules/SaintBook.cs:783` `SaintBook.new`  
+- **B-f32e0e** `bug`, flag `FixErasmusFire` - `src/Darklands.Core/Rules/SaintBook.cs:784` `SaintBook.new`  
   original: `R039+0x45C8` (165C:2628, matched)  
   why: resistance to fire by the text (DARKLAND.SNT), only the charm nibble in the code (see St.Charity). Fixed (FixErasmusFire): fire 50 for the party, about a day, no charm. Decision: fix, in Fixed (the user's choice, 2026-11-25, F-1 set 1b).
   decision: fix: in Fixed (the user's choice, 2026-11-25, F-1 set 1b)
-- **B-e8ecd2** `bug`, flag `FixEustaceHelp` - `src/Darklands.Core/Rules/SaintBook.cs:791` `SaintBook.new`  
+- **B-e8ecd2** `bug`, flag `FixEustaceHelp` - `src/Darklands.Core/Rules/SaintBook.cs:792` `SaintBook.new`  
   original: `R039+0x4762` (165C:27C2, matched)  
   why: the text (DARKLAND.SNT) gives "a large increase to all weapon skills except impact and flail" and "may speed travel through woods"; the code raises Edged, Thrown and Bow by 6..11 only (no Polearms, no Mechanical Missile) and starts no event. Fixed (FixEustaceHelp): Edged, Polearms, Thrown, Bows and Mechanical Missile +15..29 (Riding and Woodwise as the code), and for a week (168 hours) a step through woods (terrain 12..17, the game's own woods test) takes 2/3 of its time, not added to St.Christopher's. Decision: fix, in Fixed (the user's choice, 2026-11-27, F-1 set 3).
   decision: fix: in Fixed (the user's choice, 2026-11-27, F-1 set 3)
-- **B-43698e** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:808` `SaintBook.new`  
+- **B-43698e** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:809` `SaintBook.new`  
   original: `R039+0x4AD0` (165C:2B30, matched)  
   why: the text (DARKLAND.SNT) "may add to local reputation in Poland and Austria"; the code (case 8, R039+0x4B52..0x4B63) adds it only in Passau, Salzburg, Linz, Steyr, Wien and Graz: no Polish town (Breslau, Bromberg, Elbing ...) is in the list.
-- **B-3947bd** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:813` `SaintBook.new`  
+- **B-3947bd** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:814` `SaintBook.new`  
   original: `R039+0x9674` (165C:76D4, matched)  
   why: the text (DARKLAND.SNT) gives Endurance, Perception, Charisma, Speak Common and "a very great increase to Virtue", and may cost 10% of the cash; the code heals, adds Healing, Artifice and Woodwise as St.Thomas the Apostle's text does, and gives no Virtue and takes no money.
-- **B-f995af** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:824` `SaintBook.new`  
+- **B-f995af** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:825` `SaintBook.new`  
   original: `R039+0x4CF8` (165C:2D58, matched)  
   why: the text (DARKLAND.SNT) "may improve the quality of weapons and armor"; the code changes no quality.
-- **B-ec67c9** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:828` `SaintBook.new`  
+- **B-ec67c9** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:829` `SaintBook.new`  
   original: `R039+0x4E6E` (165C:2ECE, matched)  
   why: the text (DARKLAND.SNT) also gives "a modest increase to Charisma"; the code gives none.
-- **B-f2531c** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:835` `SaintBook.new`  
+- **B-f2531c** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:836` `SaintBook.new`  
   original: `R039+0x501E` (165C:307E, matched)  
   why: the text (DARKLAND.SNT) gives "a small increase to Streetwise" and "a tremendous increase to Woodwise", and money if needed; the code swaps them (Streetwise 50..89, Woodwise 5..9) and gives no money.
-- **B-41e624** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:851` `SaintBook.new`  
+- **B-41e624** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:852` `SaintBook.new`  
   original: `R039+0x55B2` (165C:3612, matched)  
   why: the text (DARKLAND.SNT) also "heals a modest amount of Strength and Endurance"; the code heals nothing.
-- **B-7b1d83** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:861` `SaintBook.new`  
+- **B-7b1d83** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:862` `SaintBook.new`  
   original: `R039+0x58D4` (165C:3934, matched)  
   why: the text (DARKLAND.SNT) "sometimes your local reputation" and visions near the Rhine; the code (case 8, R039+0x5932) only raises Perception (one R029+0x4C04 call), nothing touches reputation.
-- **B-2e94a4** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:875` `SaintBook.new`  
+- **B-2e94a4** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:876` `SaintBook.new`  
   original: `R039+0x948A` (165C:74EA, matched)  
   why: the text (DARKLAND.SNT) "causes a temporary loss of a small amount of Intelligence"; the code lowers nothing (and heals Endurance and Strength, which the text does not give).
-- **B-cced91** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:891` `SaintBook.new`  
+- **B-cced91** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:892` `SaintBook.new`  
   original: `R039+0x5F62` (165C:3FC2, matched)  
   why: the text (DARKLAND.SNT) "enhances ALL skills"; the code leaves out the seven weapon skills and Riding.
-- **B-64dd08** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:898` `SaintBook.new`  
+- **B-64dd08** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:899` `SaintBook.new`  
   original: `R039+0x62C0` (165C:4320, matched)  
   why: the text (DARKLAND.SNT) gives Charisma "inside a city"; the code gives it everywhere.
-- **B-48bb81** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:902` `SaintBook.new`  
+- **B-48bb81** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:903` `SaintBook.new`  
   original: `R039+0x6378` (165C:43D8, matched)  
   why: the text (DARKLAND.SNT) improves "every skill by a modest amount"; the code raises only the equipped weapons' skills (WeaponSkills) of the seven, and not Riding.
-- **B-7fe039** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:921` `SaintBook.new`  
+- **B-7fe039** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:922` `SaintBook.new`  
   original: `R039+0x6984` (165C:49E4, matched)  
   why: the text (DARKLAND.SNT) "may increase the quality of one character's weapons"; the code changes no quality.
-- **B-d7771e** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:929` `SaintBook.new`  
+- **B-d7771e** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:930` `SaintBook.new`  
   original: `R039+0x6BE6` (165C:4C46, matched)  
   why: the text (DARKLAND.SNT): "Sharing her ecstasies in prayer costs Endurance"; the code raises Endurance for a day.
-- **B-38e50e** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:933` `SaintBook.new`  
+- **B-38e50e** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:934` `SaintBook.new`  
   original: `R039+0x6CBA` (165C:4D1A, matched)  
   why: the text (DARKLAND.SNT) also improves "the flame resistance of one person's armor"; the code sets no charm.
-- **B-57b386** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:950` `SaintBook.new`  
+- **B-57b386** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:951` `SaintBook.new`  
   original: `R039+0x706C` (165C:50CC, matched)  
   why: the text (DARKLAND.SNT) heals injuries "provided the character is wearing some armor"; the code (case 8, R039+0x70CC) heals Endurance and Strength with no look at the armour (no test before the two R029+0x08F2 calls).
-- **B-06bdba** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:958` `SaintBook.new`  
+- **B-06bdba** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:959` `SaintBook.new`  
   original: `R039+0x7236` (165C:5296, matched)  
   why: the text (DARKLAND.SNT) "may improve the quality of any edged weapons carried"; the code changes no quality.
-- **B-723764** `bug`, flag `FixMichaelArmsQuality` - `src/Darklands.Core/Rules/SaintBook.cs:962` `SaintBook.new`  
+- **B-723764** `bug`, flag `FixMichaelArmsQuality` - `src/Darklands.Core/Rules/SaintBook.cs:963` `SaintBook.new`  
   original: `R039+0x72D4` (165C:5334, matched)  
   why: the text (DARKLAND.SNT): "in combat, he may improve the party's weapons and armor"; the code changes no quality and sets no charm. Fixed (FixMichaelArmsQuality): his gifts stay; for about a day every present member's weapons and armour count 20 better in quality in combat (up to 99), read at the blow, the items never change. Decision: fix, in Fixed (the user's choice, 2026-11-27, F-1 set 2).
   decision: fix: in Fixed (the user's choice, 2026-11-27, F-1 set 2)
-- **B-a1a2bc** `bug`, flag `FixNicholasText` - `src/Darklands.Core/Rules/SaintBook.cs:975` `SaintBook.new`  
+- **B-a1a2bc** `bug`, flag `FixNicholasText` - `src/Darklands.Core/Rules/SaintBook.cs:976` `SaintBook.new`  
   original: `R039+0x75DA` (165C:563A, matched)  
   why: the text (DARKLAND.SNT) gives Agility, Charisma and "a tremendous increase to Riding", and reputation "in areas of his patronage"; the code gives Flail Weapons and Endurance instead of Riding and Agility (St.Charity's and St.Theodore Tiro's boosts), and the standing anywhere. Fixed (FixNicholasText): only what his text names: Agility +8..15, Charisma +6..11, Riding +40..79 ("tremendous"); Flail Weapons and Endurance removed; the standing +10..19 only in Nancy (location 0x59, DARKLAND.LOC record 89) or in the open country when Nancy is the nearest city. Decision: fix, in Fixed (the user's choice, 2026-11-27, F-1 set 3).
   decision: fix: in Fixed (the user's choice, 2026-11-27, F-1 set 3)
-- **B-ce6144** `bug`, flag `FixPantaleonFireAndAnimals` - `src/Darklands.Core/Rules/SaintBook.cs:992` `SaintBook.new`  
+- **B-ce6144** `bug`, flag `FixPantaleonFireAndAnimals` - `src/Darklands.Core/Rules/SaintBook.cs:993` `SaintBook.new`  
   original: `R039+0x7A24` (165C:5A84, matched)  
   why: his text (DARKLAND.SNT) also promises resistance to fire; the code sets only the charm nibble (see St.Charity). Fixed (FixPantaleonFireAndAnimals): as his text says, fire 30 for the party and +1 armour against wolves, boars, bears and spiders (the user's list), about a day, no charm. Decision: fix, in Fixed (the user's choice, 2026-11-25, F-1 set 1b).
   decision: fix: in Fixed (the user's choice, 2026-11-25, F-1 set 1b)
-- **B-a19878** `bug`, flag `FixPatrickMissileArmour` - `src/Darklands.Core/Rules/SaintBook.cs:999` `SaintBook.new`  
+- **B-a19878** `bug`, flag `FixPatrickMissileArmour` - `src/Darklands.Core/Rules/SaintBook.cs:1000` `SaintBook.new`  
   original: `R039+0x7B22` (165C:5B82, matched)  
   why: the text (DARKLAND.SNT) promises armour against missiles in combat; the code adds 2 to the one member's Hardarmor nibble (AddCharm(2)), against every blow and for good (see St.Dunstan). Fixed (FixPatrickMissileArmour): +2 armour against missiles for the one prayed for, about a day, as the SNT and the manual say. Decision: fix, in Fixed (the user's choice, 2026-11-25, F-1 set 1b).
   decision: fix: in Fixed (the user's choice, 2026-11-25, F-1 set 1b)
-- **B-148934** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:1008` `SaintBook.new`  
+- **B-148934** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:1009` `SaintBook.new`  
   original: `R039+0x7C6A` (165C:5CCA, matched), `R039+0x7D0C` (165C:5D6C, matched)  
   why: the helps of the two Pauls are mixed up: St.Paul gets R039+0x7C6A, whose feast day (66) and help are those DARKLAND.SNT gives St.Paul the Simple; St.Paul the Simple (106) gets R039+0x7D0C, a copy of St.Thomas Aquinas's help (R039+0x8B58); the help described for St.Paul is R039+0x9578, which no saint number reaches (Z-9318d7).
-- **B-44772a** `bug`, flag `FixPolycarpFireForADay` - `src/Darklands.Core/Rules/SaintBook.cs:1026` `SaintBook.new`  
+- **B-44772a** `bug`, flag `FixPolycarpFireForADay` - `src/Darklands.Core/Rules/SaintBook.cs:1027` `SaintBook.new`  
   original: `R039+0x80C2` (165C:6122, matched)  
   why: the saints' charms never wear off: FirewallForAll, like SetCharm and AddCharm, sets the charm byte (+0x41) and its strength (+0x10) with no event, and nothing takes them back. Fixed (FixPolycarpFireForADay): fire 90 for the party, about a day, no charm. Decision: fix, in Fixed (the user's choice, 2026-11-25, F-1 set 1b).
   decision: fix: in Fixed (the user's choice, 2026-11-25, F-1 set 1b)
-- **B-99f176** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:1045` `SaintBook.new`  
+- **B-99f176** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:1046` `SaintBook.new`  
   original: `R039+0x85EA` (165C:664A, matched)  
   why: the text (DARKLAND.SNT) also gives "a modest increase to all other weapon skills"; the code raises Bows only.
-- **B-b8a1ad** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:1049` `SaintBook.new`  
+- **B-b8a1ad** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:1050` `SaintBook.new`  
   original: `R039+0x86BE` (165C:671E, matched)  
   why: the text (DARKLAND.SNT) "can increase local reputation in Poland and Cracow"; the code changes no standing.
-- **B-bf6543** `bug`, flag `FixTheodoreTiroText` - `src/Darklands.Core/Rules/SaintBook.cs:1062` `SaintBook.new`  
+- **B-bf6543** `bug`, flag `FixTheodoreTiroText` - `src/Darklands.Core/Rules/SaintBook.cs:1063` `SaintBook.new`  
   original: `R039+0x8A88` (165C:6AE8, matched)  
   why: St.Theodore Tiro raises Flail Weapons twice for a flail wielder: WeaponSkills already raises it for a member holding a flail, and the saint then raises it again; his help also does not match DARKLAND.SNT (all weapon skills, Charisma, Riding): no Riding, Endurance instead. Fixed (FixTheodoreTiroText): exactly his text: all seven weapon skills +15..29 (St.Moses's figure for the same words), Riding +25..49, Charisma +6..11; the weapon-in-hand boost, the second Flail and Endurance removed. Decision: fix, in Fixed (the user's choice, 2026-11-27, F-1 set 3).
   decision: fix: in Fixed (the user's choice, 2026-11-27, F-1 set 3)
-- **B-78a26c** `bug`, flag `FixAquinasReligion` - `src/Darklands.Core/Rules/SaintBook.cs:1076` `SaintBook.new`  
+- **B-78a26c** `bug`, flag `FixAquinasReligion` - `src/Darklands.Core/Rules/SaintBook.cs:1077` `SaintBook.new`  
   original: `R039+0x8B58` (165C:6BB8, matched)  
   why: the text (DARKLAND.SNT) gives "a very great increase to Religion"; the code gives none (Healing 10..19 instead, which the text does not give). Fixed (FixAquinasReligion): his gifts stay, then Religion +20..39 for a day and the standing +10..20 here (the nearest city in the open country) when that city has a monastery or a university, as the text says. Decision: fix, in Fixed (the user's choice, 2026-11-27, F-1 set 2).
   decision: fix: in Fixed (the user's choice, 2026-11-27, F-1 set 2)
-- **B-67091e** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:1090` `SaintBook.new`  
+- **B-67091e** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:1091` `SaintBook.new`  
   original: `R039+0x8E02` (165C:6E62, matched)  
   why: the text (DARKLAND.SNT) "There is risk that the invoker will lose some Endurance"; the code (case 8, R039+0x8E62..0x8EAB) raises Charisma and Agility and sets the event, and loses no Endurance.
-- **B-29f615** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:1098` `SaintBook.new`  
+- **B-29f615** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:1099` `SaintBook.new`  
   original: `R039+0x8FD8` (165C:7038, matched)  
   why: the text (DARKLAND.SNT) "may double party travel speed"; the code starts event 0x4F here for a week, the kind that spares the party an ambush (see St.Drogo): no speed.
-- **B-e64add** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:1107` `SaintBook.new`  
+- **B-e64add** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:1108` `SaintBook.new`  
   original: `R039+0x9228` (165C:7288, matched)  
   why: the text (DARKLAND.SNT) "can enhance local reputation in northern Germany"; the code changes no standing.
-- **B-61d9a9** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:1111` `SaintBook.new`  
+- **B-61d9a9** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintBook.cs:1112` `SaintBook.new`  
   original: `R039+0x92E2` (165C:7342, matched)  
   why: the text (DARKLAND.SNT) "enhances local reputation in villages and with nobility"; the code changes no standing.
 - **B-a186ab** `bug`, no fix flag - `src/Darklands.Core/Rules/SaintPrayer.cs:69` `SaintPrayer.Listed`  
@@ -407,10 +407,10 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 - **B-0d7783** `bug`, no fix flag - `src/Darklands.Cards/Scripts/S048/RevolutionHouseByDay.cs:316` `RevolutionHouseByDay.UseAPotion`  
   original: `R048+0x0916` (1838:0916, matched)  
   why: the pop-up handler returns -1 as the "chance", and the draw (0..99) is never at most -1: the potion always fails, the success branch below never runs.
-- **B-169e5e** `bug`, flag `FixFortressCommissionPay` - `src/Darklands.Cards/Scripts/S050/FortressByDay.cs:114` `FortressByDay.ReceiveACommission`  
+- **B-169e5e** `bug`, flag `FixFortressCommissionPay` - `src/Darklands.Cards/Scripts/S050/FortressByDay.cs:123` `FortressByDay.ReceiveACommission`  
   original: `R050+0x21F8` (1A06:0518, matched), `R050+0x24E0` (1A06:0800, matched)  
   why: OriginalBehaviour.FixFortressCommissionPay - a fortress commission is never paid in money: it is recorded for owner 0x0A, which only the town hall pays (CouncilHall, R054+0x1D08), and the fortress gives commissions only where the city has no town hall (location query 0x18 = 0) (R050+0x21F8, R050+0x24E0); this card has no resolved-commission test of its own. Not in the original: the Fixed rules pay a finished commission here first, as the town hall's audience does (seven florins a size of the city), and go to the reward card with the fortress as its patron (its case 0x1B is written).
-- **B-86c8e5** `bug`, flag `FixWelcomeAppointment` - `src/Darklands.Cards/Scripts/S050/FortressByDay.cs:237` `FortressByDay.SeekService`  
+- **B-86c8e5** `bug`, flag `FixWelcomeAppointment` - `src/Darklands.Cards/Scripts/S050/FortressByDay.cs:246` `FortressByDay.SeekService`  
   original: `R050+0x2298` (1A06:05B8, matched)  
   why: OriginalBehaviour.FixWelcomeAppointment - the "come back" appointment is never kept: the event names expiry handler 4 (a one-day welcome, event 0x3B) but its flags are 0, so the handler never runs (R029+0x3F30, R050+0x2298).
 - **B-a73a8e** `bug`, no fix flag - `src/Darklands.Cards/Scripts/S051/Docks.cs:154` `Docks.PassageHint`  
@@ -429,13 +429,13 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 - **B-9ddbde** `bug`, no fix flag - `src/Darklands.Cards/Scripts/S053/Footpads.cs:296` `Footpads.Fight`  
   original: `R053+0x02D6` (1838:02D6, matched)  
   why: the standing (and the battle's skill practice) is given before the thanks; a game saved at that text holds only this card (DS:A772 = 0x24), so loading it starts the card again (an hour, the ambush or the menu) with the gains kept, by day as by night: the fight can be repeated at will.
-- **B-227a55** `bug`, flag `FixWelcomeAppointment` - `src/Darklands.Cards/Scripts/S054/CouncilHall.cs:394` `CouncilHall.AskForAnErrand`  
+- **B-227a55** `bug`, flag `FixWelcomeAppointment` - `src/Darklands.Cards/Scripts/S054/CouncilHall.cs:405` `CouncilHall.AskForAnErrand`  
   original: `R054+0x22F8` (19DF:0888, matched)  
   why: OriginalBehaviour.FixWelcomeAppointment - the "come back" appointment is never kept: the event names expiry handler 4 (a one-day welcome, event 0x3B) but its flags are 0, so the handler never runs (R029+0x3F30, R054+0x22F8).
-- **B-8af2a7** `bug`, no fix flag - `src/Darklands.Cards/Scripts/S054/CouncilHall.cs:456` `CouncilHall.CallUponASaint`  
+- **B-8af2a7** `bug`, no fix flag - `src/Darklands.Cards/Scripts/S054/CouncilHall.cs:467` `CouncilHall.CallUponASaint`  
   original: `R054+0x25C6` (19DF:0B56, matched)  
-  why: unlike the audience (ReceiveACommission), the saint's way in never asks for a finished commission (resolved-quest-at-owner(3, 0x0A, location-now)): a party that prays its way in to be paid gets a new commission instead.
-- **B-68a3c2** `bug`, flag `FixTeacherFeeTold` - `src/Darklands.Cards/Scripts/S054/CouncilHall.cs:534` `CouncilHall.TrainWithTheGuard`  
+  why: unlike the audience (ReceiveACommission), the saint's way in never asks for a finished commission (resolved-quest-at-owner(3, 0x0A, location-now)): a party that prays its way in to be paid gets a new commission instead. Not in the original: on a mod's map without a robber knight's castle the lord gives an errand instead.
+- **B-68a3c2** `bug`, flag `FixTeacherFeeTold` - `src/Darklands.Cards/Scripts/S054/CouncilHall.cs:551` `CouncilHall.TrainWithTheGuard`  
   original: `R054+0x29F8` (19DF:0F88, matched)  
   why: the text tells $Money1 per person per day (city size x 3 + n % 11 + 20 groschen), but the teacher events record 0x32 = 50 and 0x19 = 25 pfennigs, which the camp charges (dormant: the line is never offered). Fixed (FixTeacherFeeTold): the text tells what the camp charges (the dearest of the five), right if a mod opens the line. Decision: fix, in Fixed (the user's choice, 2026-11-28, F-1 set 3b).
   decision: fix: in Fixed (the user's choice, 2026-11-28, F-1 set 3b)
@@ -445,11 +445,11 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 - **B-83f56d** `bug`, no fix flag - `src/Darklands.Cards/Scripts/S055/CityWallSallyPort.cs:106` `CityWallSallyPort.BlastWithPotion`  
   original: `R055+0x1136` (1932:0196, matched)  
   why: "menu-choice-index = 2" and "param-plus-6 = 0x64" overwrite the chosen potion and the chance (the parameter is volatile), a left-over test cheat; the failure branch can never run (the draw is 0..99 against 100) but still draws.
-- **B-77afe4** `bug`, no fix flag - `src/Darklands.Cards/Scripts/S056/CathedralByDay.cs:316` `CathedralByDay.AskForARelic`  
+- **B-77afe4** `bug`, no fix flag - `src/Darklands.Cards/Scripts/S056/CathedralByDay.cs:317` `CathedralByDay.AskForARelic`  
   original: `R056+0x2782` (19C4:0EC2, asm), `R056+0x26CA` (19C4:0E0A, asm)  
   why: the errand is made for giver 0, the town's merchants, where the card's own tests (an errand open, one done: option 8) look for 3, the bishop: the merchants pay for it and the canon gives a new errand at every visit. Decision: keep, revisit later: unreachable with the shipped data (no cathedral keeps a relic or a patron saint); fixed with any row that gives cathedrals relics (the user's choice, 2026-11-25).
   decision: keep: revisit later: unreachable with the shipped data (no cathedral keeps a relic or a patron saint); fixed with any row that gives cathedrals relics (the user's choice, 2026-11-25)
-- **B-7fade3** `bug`, no fix flag - `src/Darklands.Cards/Scripts/S056/CathedralByDay.cs:362` `CathedralByDay.AcceptTheRelic`  
+- **B-7fade3** `bug`, no fix flag - `src/Darklands.Cards/Scripts/S056/CathedralByDay.cs:363` `CathedralByDay.AcceptTheRelic`  
   original: `R056+0x2782` (19C4:0EC2, asm), `R056+0x26CA` (19C4:0E0A, asm)  
   why: neither the thing fetched is taken nor the reward event ended: the relic can be taken again and again. Decision: keep, revisit later: unreachable with the shipped data (no cathedral keeps a relic or a patron saint); fixed with any row that gives cathedrals relics (the user's choice, 2026-11-25).
   decision: keep: revisit later: unreachable with the shipped data (no cathedral keeps a relic or a patron saint); fixed with any row that gives cathedrals relics (the user's choice, 2026-11-25)
@@ -967,10 +967,10 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 
 ### persistence (2)
 
-- **B-1cec30** `bug`, flag `FixSaveWriterSkipsEmptySlots` - `src/Darklands.Persistence/OriginalSaves.cs:481` `OriginalSaves.static`  
+- **B-1cec30** `bug`, flag `FixSaveWriterSkipsEmptySlots` - `src/Darklands.Persistence/OriginalSaves.cs:502` `OriginalSaves.static`  
   original: `R037+0x2ACE` (1462:2ACE, draft)  
   why: OriginalBehaviour.FixSaveWriterSkipsEmptySlots - R037+0x2ACE leaves the record out and writes the full count, so the file is short and the original's loader reads out of step.
-- **B-0c7843** `bug`, flag `FixSaveWriterSkipsEmptySlots` - `src/Darklands.Persistence/OriginalSaves.cs:493` `OriginalSaves.static`  
+- **B-0c7843** `bug`, flag `FixSaveWriterSkipsEmptySlots` - `src/Darklands.Persistence/OriginalSaves.cs:514` `OriginalSaves.static`  
   original: `R037+0x2ACE` (1462:2ACE, draft)  
   why: OriginalBehaviour.FixSaveWriterSkipsEmptySlots - the same for a slot past party-headcount: the writer tests all five ids, and a slot past party-headcount has status 0 (party-headcount is one past the last slot of status != 0), so its record is left out as well.
 
@@ -1001,19 +1001,19 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 - **B-c26daf** `bug`, flag `FixSheetSkillValueColumn` - `src/Darklands.Presentation/CharacterSheetScreen.cs:1434` `CharacterSheetScreen.DrawBoxText`  
   original: `R031+0x39C6` (1462:39C6, draft), `R031+0x39A0` (1462:39A0, draft)  
   why: OriginalBehaviour.FixSheetSkillValueColumn - the third group's values (Healing to Woodwise) are printed at the box's x + 3 (0x109), three pixels left of the two groups above (0x10C, DS:2E73 / DS:2E95's columns), so their column stands out of line. Reproduced (the original's frame of vis10 comm-inn is byte-identical to the Faithful C#'s); CharacterSheetSkillColumnTests. Fixed (an evident display fix, every player game, GitHub issue 4): at 0x10C.
-- **B-e60d2a** `bug`, flag `FixDamagedSavedGame`, `FixImpossibleSavedGame` - `src/Darklands.Presentation/DarklandsGame.cs:615` `DarklandsGame.LoadSavedGame`  
+- **B-e60d2a** `bug`, flag `FixDamagedSavedGame`, `FixImpossibleSavedGame` - `src/Darklands.Presentation/DarklandsGame.cs:685` `DarklandsGame.LoadSavedGame`  
   original: `R037+0x8ED4` (1C7D:0D24, matched)  
   why: OriginalBehaviour.FixDamagedSavedGame - R037+0x8ED4 reads a file cut short as far as it goes and plays on from what is left in its buffers (or ends in DOS); the battle file's restore (R003+0x0CE8) ends in DOS on an empty, short or corrupt .BSV.
-- **B-f523d4** `bug`, flag `FixImpossibleSavedGame` - `src/Darklands.Presentation/DarklandsGame.cs:627` `DarklandsGame.LoadSavedGame`  
+- **B-f523d4** `bug`, flag `FixImpossibleSavedGame` - `src/Darklands.Presentation/DarklandsGame.cs:697` `DarklandsGame.LoadSavedGame`  
   original: `R037+0x8ED4` (1C7D:0D24, matched)  
   why: OriginalBehaviour.FixImpossibleSavedGame - R037+0x8ED4 reads the date, location-now and the location table with no check: a hand-edited month above 11 or location-now past the places reads past the original's tables, and the rewrite then throws where it indexes them.
-- **B-14d327** `bug`, flag `FixLoadScreenEscape` - `src/Darklands.Presentation/DarklandsGame.cs:859` `DarklandsGame.LoadInGame`  
+- **B-14d327** `bug`, flag `FixLoadScreenEscape` - `src/Darklands.Presentation/DarklandsGame.cs:929` `DarklandsGame.LoadInGame`  
   original: `R037+0x8B76` (1C7D:09C6, matched)  
   why: OriginalBehaviour.FixLoadScreenEscape - Esc on the load screen goes on with the emptied slots and no events.
-- **B-f7799c** `bug`, no fix flag - `src/Darklands.Presentation/DarklandsGame.cs:1059` `DarklandsGame.FightTheBattle`  
+- **B-f7799c** `bug`, no fix flag - `src/Darklands.Presentation/DarklandsGame.cs:1139` `DarklandsGame.FightTheBattle`  
   original: `root 03A1:000A` (03A1:000A, matched)  
   why: party-member-erase-overlay-entry runs while the events are in events.tmp, so a member who died in the battle keeps the term and "has left" events (kinds 0x43/0x47) it would cancel: they come back with the table.
-- **B-7c20ca** `bug`, flag `FixLoadTwoSlotsOneRecord` - `src/Darklands.Presentation/DarklandsGame.cs:1316` `DarklandsGame.LoadShieldPictures`  
+- **B-7c20ca** `bug`, flag `FixLoadTwoSlotsOneRecord` - `src/Darklands.Presentation/DarklandsGame.cs:1403` `DarklandsGame.LoadShieldPictures`  
   original: `root 03A1:000A` (03A1:000A, matched)  
   why: OriginalBehaviour.FixLoadTwoSlotsOneRecord - after the read the load screen loads the party's shield pictures (R037+0x86DA..0x8754, every slot whose id is not -1): a slot the reader left without its record has the letter 0, "pics\shield.pic" does not open and the program ends (exit 99; lockstep session carry-dup-resave, R037+0x84BA+0x29F). Fixed (DataSafe): the game goes on with the slot empty.
 - **B-587744** `bug`, flag `FixPartyInfoBattleCycles` - `src/Darklands.Presentation/GameScreens2.cs:83` `GameScreens2.WithoutBattleCycles`  

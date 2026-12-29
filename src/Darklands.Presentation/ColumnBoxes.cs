@@ -34,6 +34,8 @@ public static class ColumnBoxes
         ("id:rw.save.rules-kept.1", null), ("id:rw.save.rules-kept.2", "rules"),
         ("id:rw.save.rules-unreadable.1", null), ("id:rw.save.rules-unreadable.2", "rules"),
         ("id:rw.save.rules-unknown.1", null), ("id:rw.save.rules-unknown.2", null), ("id:rw.save.rules-unknown.3", null),
+        ("id:rw.save.on-a-map.1", null), ("id:rw.save.on-a-map.2", null),
+        ("id:rw.new-game.original-rules.1", null), ("id:rw.new-game.original-rules.2", null), ("id:rw.new-game.original-rules.3", null),
     ];
 
     // the settings screen's texts of the row Sound volumes and its page (SettingsView.Draw, SettingsLayout): the labels in the card window's

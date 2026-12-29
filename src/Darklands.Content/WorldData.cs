@@ -35,6 +35,33 @@ public sealed class WorldData : IGameData
     // Not in the original: the 1.3 mods' quest details.
     public byte[]? WorldMapFile() => MapFile?.Invoke();
 
+    /// <inheritdoc/>
+    // Not in the original: the 1.3 mods' second map.
+    public MapInfo? Map { get; private init; }
+
+    /// <summary>
+    /// The world of a mod's own map: its cities, places, descriptions and land (<see cref="GameData.MapWorldOf"/> reads them), with the items,
+    /// saints and potions of this world. The mods' new places stand on the game's map alone.
+    /// </summary>
+    // Not in the original: the 1.3 mods' second map.
+    internal WorldData OnMap(Maps.ModMap map, DarklandCities cities, DarklandLocations places, DarklandDescriptions descriptions, byte[] land) => new(
+        cities,
+        places,
+        Items,
+        descriptions,
+        Saints,
+        _words,
+        ItemDefinitions.Where(i => i.NewItem is not null).ToDictionary(i => i.Code, i => i.NewItem!))
+    {
+        Map = new MapInfo(map.FullName, map.Name, map.Cities.Count, map.Terrain.Columns, map.Terrain.Rows),
+        MapFile = () => land,
+        SaintBases = SaintBases,
+        SaintHelps = SaintHelps,
+        PotionBases = PotionBases,
+        FormulaPotions = FormulaPotions,
+        Names = Names,
+    };
+
     public DarklandCities Cities { get; }
 
     public DarklandLocations LocationRecords { get; }
@@ -55,6 +82,13 @@ public sealed class WorldData : IGameData
     public IReadOnlyList<Darklands.Core.Characters.QuickstartName> QuickstartNames => _quickstart ??= Words.Quickstart();
 
     private IReadOnlyList<Darklands.Core.Characters.QuickstartName>? _quickstart;
+
+    /// <summary>
+    /// The text key a name or line of a city record is translated by, or null (none) on a mod's map: there <paramref name="key"/>, made of
+    /// the city's number, belongs to another city.
+    /// </summary>
+    // Not in the original: the 1.3 mods' second map.
+    public string? KeyAtHome(string? key) => Map is null ? key : null;
 
     /// <summary>The description of a city ($PlaceDesc), or "" when the file has none.</summary>
     // orig: city-description, the 0x50-byte DARKLAND.DSC record read with the city record when the party arrives in a city: fseek(city * 0x50 + 1), repeated inline in R030+0x02C0 (1462:02C0) draft (bytes match; 16 of the file's 22 functions do); tests: TextAndOpeningTests
@@ -129,12 +163,22 @@ public sealed class WorldData : IGameData
     }
 
     /// <summary>The places of DARKLAND.LOC alone, as the played mods' records leave them.</summary>
-    public List<Location> CreateGameLocations() => LocationRecords.Locations.Select(ToLocation).ToList();
+    public List<Location> CreateGameLocations() => PlacesOf(LocationRecords);
 
-    /// <summary>The name place <paramref name="index"/> has in DARKLAND.LOC ("" for none): a saved place still named so may be shown translated.</summary>
+    /// <summary>Fresh places from the records of a file in DARKLAND.LOC's form.</summary>
+    public static List<Location> PlacesOf(DarklandLocations records)
+    {
+        ArgumentNullException.ThrowIfNull(records);
+        return records.Locations.Select(ToLocation).ToList();
+    }
+
+    /// <summary>
+    /// The name place <paramref name="index"/> has in DARKLAND.LOC ("" for none): a saved place still named so may be shown translated. On a
+    /// mod's map always "": the translations go by the numbers of the game's own places, and would write another town's name over the author's.
+    /// </summary>
     // Not in the original: the 1.1 translations (the data files' names).
     public string FileLocationName(int index) =>
-        LocationRecords.Find(index) is { } r ? ReadName(r.RawBytes, 0x26, 20) : "";
+        Map is null && LocationRecords.Find(index) is { } r ? ReadName(r.RawBytes, 0x26, 20) : "";
 
     public string ItemName(int code) => code >= 0 && code < Items.Items.Count ? Items.Items[code].Name : $"item {code}";
 

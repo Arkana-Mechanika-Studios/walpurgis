@@ -214,13 +214,15 @@ public sealed class StartAt
     /// The start state: a Quick Start party (always the same), with the variant's changes and the card to start at.
     /// <paramref name="newRecordNumber"/>: the played mods' new records by kind and id, for a scenario that names one (release 1.3 R5, R5a).
     /// <paramref name="quests"/>: the played mods' quests, for one a scenario starts.
+    /// <paramref name="onMap"/>: puts the game onto the mod's map a scenario names, before the rest of it is set.
     /// </summary>
     public GameState NewState(WorldData world, Func<uint>? clockSeed = null, Content.Records.NewRecordNumber? newRecordNumber = null,
-        IReadOnlyList<Darklands.Simulation.Mods.QuestDeclaration>? quests = null)
+        IReadOnlyList<Darklands.Simulation.Mods.QuestDeclaration>? quests = null, Action<GameState>? onMap = null)
     {
         if (Scenario is { } scenario)
         {
             var state = NewGame.TranslationTest(world, scenario.Seed ?? Seed, 0, scenario.Card, clockSeed);
+            onMap?.Invoke(state);
             scenario.Apply(state, newRecordNumber, quests);
             return state;
         }

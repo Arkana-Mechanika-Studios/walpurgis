@@ -1,0 +1,300 @@
+using Darklands.Content;
+using Darklands.Content.Maps;
+using Darklands.Core.Rules;
+using Darklands.Core.World;
+using Darklands.Simulation.Overland;
+
+namespace Darklands.Simulation.Maps;
+
+/// <summary>
+/// The check of a finished map: can the party enter its cities and places, leave them, and come from one to the other? It asks the squares as
+/// the game's own step reads them (<see cref="MapSquares"/>), so it says what will happen in play.
+/// </summary>
+/// <remarks>
+/// A problem is a city that would trap the party or could never be entered; it leaves the mod out. All else is a warning: the map can be
+/// played, and its author may have meant it so. The sentences follow <c>my-mod: map "northland": </c>.
+/// </remarks>
+// Not in the original: the 1.3 mods' second map.
+public sealed class ModMapCheck
+{
+    /// <summary>Up to this column the view cannot follow the party to the west, and the game puts it out a few squares further east.</summary>
+    private const int WestEdge = 8;
+
+    private readonly ModMap _map;
+    private readonly MapSquares _squares;
+    private readonly List<string> _problems = [];
+    private readonly List<string> _warnings = [];
+
+    // the numbers of the cities and places that some square leads into
+    private readonly HashSet<int> _entered = [];
+
+    private ModMapCheck(ModMap map, MapSquares squares) => (_map, _squares) = (map, squares);
+
+    /// <summary>What there is to say of <paramref name="map"/>, whose finished world is <paramref name="world"/>.</summary>
+    public static (IReadOnlyList<string> Problems, IReadOnlyList<string> Warnings) Check(ModMap map, WorldData world)
+    {
+        ArgumentNullException.ThrowIfNull(map);
+        var check = new ModMapCheck(map, MapSquares.OfMap(world));
+        check.CheckSquares();
+        // the ways between places that stand in the sea or off the map say nothing
+        if (check._problems.Count == 0)
+        {
+            check.CheckEntrances();
+        }
+        if (check._problems.Count == 0)
+        {
+            check.CheckWays();
+        }
+        check.CheckKinds();
+        return (check._problems, check._warnings);
+    }
+
+    private static string Of(ModMapCity city) => $"city \"{city.Id}\"";
+
+    // ---- where each one stands ----
+
+    private void CheckSquares()
+    {
+        foreach (var city in _map.Cities)
+        {
+            CheckSquare(Of(city), city.X, city.Y);
+            // a party that leaves the city stands one row below its exit
+            var (column, row) = (city.ExitX, city.ExitY + 1);
+            var where = !_map.Terrain.Has(column, row) ? "off the map"
+                : _squares.KindOf(column, row) is var kind && kind is SquareKind.Rim or SquareKind.Sea or SquareKind.GreatRiver ? MapSquares.Words(kind) : null;
+            if (where is not null)
+            {
+                _problems.Add($"{Of(city)}: the exit [{city.ExitX}, {city.ExitY}] lets the party out one row below it, {where}; that square must be land");
+            }
+        }
+        foreach (var place in _map.Places)
+        {
+            CheckSquare($"place \"{place.Name}\"", place.X, place.Y);
+        }
+    }
+
+    private void CheckSquare(string what, int column, int row)
+    {
+        if (!_map.Terrain.Has(column, row))
+        {
+            _problems.Add($"{what}: the square [{column}, {row}] is off the map, which has {_map.Terrain.Columns} by {_map.Terrain.Rows} squares, counted from 0");
+            return;
+        }
+        // (the author's land, not the finished map's, where the place's own icon covers it)
+        switch (_map.Terrain[column, row])
+        {
+            case Terrain.Ocean:
+                _problems.Add($"{what}: the square [{column}, {row}] is in the sea");
+                return;
+            case Terrain.MajorRiver:
+                _warnings.Add($"{what} stands in a great river");
+                break;
+            case Terrain.Ford:
+                _warnings.Add($"{what} stands on a ford");
+                break;
+            case Terrain.Bridge:
+                _warnings.Add($"{what} stands on a bridge");
+                break;
+        }
+        if (column < WestEdge)
+        {
+            _warnings.Add($"{what} stands in the first {WestEdge} columns: a party that leaves it stands a few squares further east, as in the original game");
+        }
+    }
+
+    // ---- whether the party can go in ----
+
+    private void CheckEntrances()
+    {
+        (int Column, int Row)? idle = null;
+        var idleSquares = 0;
+        for (var row = 0; row < _squares.Height; row++)
+        {
+            for (var column = 0; column < _squares.Width; column++)
+            {
+                if (_squares.PlaceEntered(column, row) is { } place)
+                {
+                    _entered.Add(place);
+                }
+                else if (column > WestEdge && _squares.Map.TerrainAt(column, row) == Terrain.City && !IsAPlace(column, row))
+                {
+                    idle ??= (column, row);
+                    idleSquares++;
+                }
+            }
+        }
+        for (var i = 0; i < _map.Cities.Count; i++)
+        {
+            if (_entered.Contains(i))
+            {
+                continue;
+            }
+            var city = _map.Cities[i];
+            _problems.Add(GroundLeadsTo(city) is { } other
+                ? $"{Of(city)}: a step onto its ground leads into \"{NameOf(other)}\", which stands too near"
+                : $"{Of(city)}: there is no city ground (*) next to [{city.X}, {city.Y}], so the party could not enter");
+        }
+        for (var i = 0; i < _map.Places.Count; i++)
+        {
+            var place = _map.Places[i];
+            var number = Location.CityCount + i;
+            // a place the game opens later (a dragon's lair) is closed now and takes nobody in: it is asked as it will be, open
+            var into = IsClosed(number) ? _squares.PlaceEnteredFor(number, number) : _entered.Contains(number) ? number : _squares.PlaceEntered(place.X, place.Y);
+            if (into != number)
+            {
+                _warnings.Add(into is { } other
+                    ? $"the party can never enter \"{place.Name}\": \"{NameOf(other)}\" stands too near and is entered first"
+                    : $"the party can never enter \"{place.Name}\": no step leads into it");
+            }
+            // and the lair, open, may be the one that is entered first
+            if (IsClosed(number) && place.Kind.Icon == Icons.DragonLair)
+            {
+                foreach (var hidden in Enumerable.Range(number + 1, _map.Places.Count - i - 1)
+                    .Where(later => _entered.Contains(later) && _squares.PlaceEnteredFor(later, number) != later))
+                {
+                    _warnings.Add($"once a dragon has come, the party can no longer enter \"{NameOf(hidden)}\": \"{place.Name}\" stands too near and is entered first");
+                }
+            }
+        }
+        if (idle is var (c, r))
+        {
+            _warnings.Add($"terrain row {r}, column {c} is city ground (*) with no city beside it: nothing happens there"
+                + (idleSquares > 1 ? $" ({idleSquares} such squares in all)" : ""));
+        }
+    }
+
+    // a village's icon is drawn as city ground: such a square is the place's own
+    private bool IsAPlace(int column, int row) => _map.Places.Any(p => p.X == column && p.Y == row);
+
+    private bool IsClosed(int number) => _squares.Places[number].ArrivalCard == NewPlace.Closed;
+
+    private string NameOf(int number) => _squares.Places[number].Name;
+
+    // the place that takes the party in on the ground within a city's reach, or null without such ground
+    private int? GroundLeadsTo(ModMapCity city)
+    {
+        const int Reach = 4;
+        for (var row = Math.Max(0, city.Y - Reach - 1); row <= Math.Min(_squares.Height - 1, city.Y + Reach); row++)
+        {
+            for (var column = Math.Max(0, city.X - Reach - 1); column <= Math.Min(_squares.Width - 1, city.X + Reach); column++)
+            {
+                if (_squares.PlaceEntered(column, row) is { } place)
+                {
+                    return place;
+                }
+            }
+        }
+        return null;
+    }
+
+    // ---- the ways between them ----
+
+    private void CheckWays()
+    {
+        foreach (var (city, number) in _map.Cities.Select((c, i) => (c, i)))
+        {
+            foreach (var port in city.Docks.Where(p => !_map.Cities[p].Docks.Contains(number)))
+            {
+                _warnings.Add($"ships sail from \"{city.Id}\" to \"{_map.Cities[port].Id}\" but not back");
+            }
+        }
+        // a new game must be able to go somewhere
+        if (_map.NewGame is { } start)
+        {
+            foreach (var city in start.City is { } named ? [named] : Enumerable.Range(0, _map.Cities.Count))
+            {
+                if (Reached([city]).Cities.Count == 1)
+                {
+                    var name = _map.Cities[city].Id;
+                    if (start.City is not null)
+                    {
+                        _problems.Add($"\"newGame\" begins in \"{name}\", from which the party comes to no other city, on foot or by ship");
+                    }
+                    else
+                    {
+                        _warnings.Add($"\"newGame\" may begin in \"{name}\", from which the party comes to no other city, on foot or by ship");
+                    }
+                }
+            }
+        }
+        // from where the party first comes: the city a new game begins in, else the ports from the game's own lands, else the largest land
+        var first = _map.NewGame?.City is { } begin ? [begin]
+            : _map.Crossings.Count > 0 ? _map.Crossings.Select(c => c.City).Distinct().ToList()
+            : Enumerable.Range(0, _map.Cities.Count).Where(c => _squares.OutsideCity(c) is var (x, y) && _squares.CanWalkTo(x, y, _squares.MainLand)).ToList();
+        var (cities, places, lands) = Reached(first);
+        for (var i = 0; i < _map.Cities.Count; i++)
+        {
+            if (!cities.Contains(i))
+            {
+                _warnings.Add($"the party can reach \"{_map.Cities[i].Name}\" neither on foot nor by ship");
+            }
+        }
+        for (var i = 0; i < _map.Places.Count; i++)
+        {
+            var place = _map.Places[i];
+            var number = Location.CityCount + i;
+            var reached = IsClosed(number)
+                ? MapSquares.Beside(place.X, place.Y).Any(s => lands.Any(from => _squares.CanWalkTo(s.Column, s.Row, from)))
+                : places.Contains(number) || !_entered.Contains(number);
+            if (!reached)
+            {
+                _warnings.Add($"the party cannot walk to \"{place.Name}\"");
+            }
+        }
+    }
+
+    // the cities and places the party comes to from the cities given, walking and sailing, and a square of each land it walks on
+    private (HashSet<int> Cities, HashSet<int> Places, List<(int Column, int Row)> Lands) Reached(IReadOnlyList<int> from)
+    {
+        var cities = new HashSet<int>(from);
+        var places = new HashSet<int>();
+        var lands = new List<(int, int)>();
+        var open = new Queue<int>(cities);
+        while (open.TryDequeue(out var city))
+        {
+            // one walk for each land: a city walked to from another shares its walk
+            IEnumerable<int> next = _map.Cities[city].Docks;
+            if (!places.Contains(city))
+            {
+                var outside = _squares.OutsideCity(city);
+                lands.Add(outside);
+                var walked = _squares.PlacesFrom(outside);
+                places.UnionWith(walked);
+                next = next.Concat(walked.Where(p => p < Location.CityCount));
+            }
+            foreach (var other in next)
+            {
+                if (cities.Add(other))
+                {
+                    open.Enqueue(other);
+                }
+            }
+        }
+        return (cities, places, lands);
+    }
+
+    // ---- the kinds of places ----
+
+    private void CheckKinds()
+    {
+        bool Has(int icon) => _map.Places.Any(p => p.Kind.Icon == icon);
+        foreach (var (icon, missing) in new[]
+        {
+            (Icons.RaubritterCastle, "without a robber-castle, no robber knights give trouble here"),
+            (Icons.DragonLair, "without a dragon-lair, no dragon comes here"),
+            (Icons.Mines, "without a mine, there is never trouble in one here"),
+        })
+        {
+            if (!Has(icon))
+            {
+                _warnings.Add(missing);
+            }
+        }
+        // the kinds the game keeps closed until a story of its own opens them
+        foreach (var kind in _map.Places.Where((_, i) => IsClosed(Location.CityCount + i)).Select(p => p.Kind).Distinct())
+        {
+            _warnings.Add(kind.Icon == Icons.DragonLair ? $"a {kind.Word} is not seen on the map until a dragon comes"
+                : $"a {kind.Word} stays hidden: only the game's main story opens it, and that does not run on a mod's map yet");
+        }
+    }
+}

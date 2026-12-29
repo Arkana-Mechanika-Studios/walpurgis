@@ -37,6 +37,9 @@ public static class ModTextKeys
     /// <summary>The key of a new place's name (<see cref="Core.World.NewPlace.NameKey"/>): <c>mod:old-mill/place-mill-name</c>.</summary>
     public static string PlaceName(Core.World.NewPlace place) => place.NameKey;
 
+    /// <summary>The key of a map's name (<see cref="Content.Maps.ModMap.NameKey"/>): <c>mod:my-mod/map-northland-name</c>.</summary>
+    public static string MapName(Content.Maps.ModMap map) => map.NameKey;
+
     /// <summary>
     /// The key of an attached line (release 1.3 V8): <c>mod:wayside-shrine/attach-cityGate-366</c>, the second line of the mod at the
     /// same way in to the same card <c>...-366-2</c>; its hint's is the key with <c>-hint</c>.

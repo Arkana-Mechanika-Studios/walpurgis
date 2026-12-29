@@ -42,6 +42,9 @@ public sealed class GameData
     private readonly Lazy<Formats.World.Saints?> _saintTexts;
     private readonly GameData? _original;
 
+    // the mods' own maps, each made on first use, by its full name ("my-mod:northland")
+    private readonly Dictionary<string, Lazy<WorldData>> _maps;
+
     // the game files the mods change, each a patched copy made on first use (the files themselves are never written)
     private readonly Dictionary<string, Lazy<byte[]>> _patchedFiles = new(StringComparer.OrdinalIgnoreCase);
 
@@ -93,6 +96,10 @@ public sealed class GameData
         _enemies = new(() => NewEnemies.Count == 0 ? EnemyCatalogueDecoder.Decode(FileBytes(EnemyFile))
             : Records.NewEnemies.AddTo(EnemyCatalogueDecoder.Decode(FileBytes(EnemyFile)), Original.FileBytes(EnemyFile), NewEnemies,
                 code => World.Items.Items[code].Type));
+        // a map takes what its cities and places do from the game as it came (Original), and everything else from this layer: a changed
+        //   item or a new saint is the same on both maps
+        _maps = ModMaps.ToDictionary(m => m.FullName, m => new Lazy<WorldData>(() => MapWorldOf(World, m,
+            Maps.ModMapBuilder.Build(m, Original.FileBytes("DARKLAND.CTY"), Original.FileBytes("DARKLAND.LOC")))), StringComparer.Ordinal);
         _saintTexts = new(() => files.Exists("DARKLAND.SNT") ? SaintsDecoder.DecodeBytes(files.Read("DARKLAND.SNT"), "DARKLAND.SNT") : null);
     }
 
@@ -277,6 +284,24 @@ public sealed class GameData
 
     /// <summary>The items, cities, places and city descriptions (DARKLAND.LST, .CTY, .LOC, .DSC).</summary>
     public WorldData World => _world.Value;
+
+    /// <summary>The played mods' own maps, in the mods' order.</summary>
+    public IReadOnlyList<Maps.ModMap> ModMaps => [.. Mods.SelectMany(m => m.Maps)];
+
+    /// <summary>
+    /// The world of a mod's own map ("my-mod:northland"), or null when no played mod has it: its cities, places and land, with the items,
+    /// saints and potions of <see cref="World"/>. A game is played there when its state reads from it (<see cref="Core.World.IGameData.Map"/>).
+    /// </summary>
+    // Not in the original: the 1.3 mods' second map.
+    public WorldData? MapWorld(string fullName) => _maps.TryGetValue(fullName, out var map) ? map.Value : null;
+
+    /// <summary>
+    /// The world of <paramref name="map"/> beside <paramref name="home"/>: the files built for it (<see cref="Maps.ModMapBuilder"/>), which are in
+    /// the game's own form, read by the game's own decoders.
+    /// </summary>
+    internal static WorldData MapWorldOf(WorldData home, Maps.ModMap map, Maps.ModMapFiles files) => home.OnMap(map,
+        new DarklandCitiesDecoder().Decode(files.Cities, "DARKLAND.CTY"), new DarklandLocationsDecoder().Decode(files.Places, "DARKLAND.LOC"),
+        new DarklandDescriptionsDecoder().Decode(files.Descriptions, "DARKLAND.DSC"), files.Terrain);
 
     /// <summary>The 66 alchemical formulae (DARKLAND.ALC, with their names from DARKLAND.LST).</summary>
     public IReadOnlyList<Formula> Formulas => _formulas.Value;

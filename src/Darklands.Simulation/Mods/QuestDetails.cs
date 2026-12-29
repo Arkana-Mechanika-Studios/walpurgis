@@ -129,7 +129,8 @@ public static class QuestDetails
         {
             details.Giver = new ModQuestGiver(list, [.. QuestGiver.Lists[list].Select(t => random(QuestGiver.Count(t)))]);
         }
-        if (quest.Destination is { } destination)
+        // the places and squares a mod names are the game's own map's: a quest that starts on a mod's map leads nowhere yet
+        if (quest.Destination is { } destination && state.Data.Map is null)
         {
             details.Destination = chosen ?? Destination(state, random, destination, quest.Mod);
         }

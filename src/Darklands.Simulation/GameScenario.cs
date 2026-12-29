@@ -48,6 +48,14 @@ public sealed record GameScenario
     [JsonPropertyName("previousCard")]
     public int? PreviousCard { get; init; }
 
+    /// <summary>
+    /// A played mod's own map the party is on, as <c>my-mod:northland</c> or, with the id of a city, <c>my-mod:northland:harbour</c>
+    /// (<see cref="Maps.MapStartPlace.Of"/>). <see cref="Place"/>, <see cref="MapSquare"/> and the events then count on that map. Null (the
+    /// game's own) is not written to the file.
+    /// </summary>
+    [JsonPropertyName("map")]
+    public string? Map { get; init; }
+
     /// <summary>The place the party is at, by its index in DARKLAND.LOC (a city is 0..91); null leaves the Quick Start's city.</summary>
     [JsonPropertyName("place")]
     public int? Place { get; init; }

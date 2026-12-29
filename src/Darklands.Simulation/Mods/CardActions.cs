@@ -162,6 +162,13 @@ public sealed record CardPlace(int Index)
     /// <summary>The location it means now: never the open country (the game's −1), which the reputation rules read as a null record.</summary>
     public int Location(CardContext c) => Index >= 0 ? Index : c.NearestCityToParty();
 
+    /// <summary>
+    /// Whether the place named is on the game's own map while the party is on a mod's: every number a card can name is home's, and the same
+    /// number is another town there. Nothing then matches it and nothing changes it.
+    /// </summary>
+    // Not in the original: the 1.3 mods' second map.
+    public bool IsOnTheOtherMap(CardContext c) => Index >= 0 && c.State.Data?.Map is not null;
+
     /// <summary>The id of a mod's new place ("old-mill:mill"), or null for the game's places and <see cref="Here"/>.</summary>
     public string? NewPlaceId { get; init; }
 
@@ -447,7 +454,10 @@ public abstract partial record CardAction
     {
         public override bool Apply(CardContext c)
         {
-            LocationRules.AdjustReputation(c.State, At.Location(c), Low, High);
+            if (!At.IsOnTheOtherMap(c))
+            {
+                LocationRules.AdjustReputation(c.State, At.Location(c), Low, High);
+            }
             return true;
         }
     }

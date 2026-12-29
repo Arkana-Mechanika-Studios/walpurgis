@@ -93,7 +93,8 @@ internal static class BankingHouses
     // The hour is passed after the quest event in the castle branch and before the money in the far branch, as here.
     public static void GiveACommission(CardContext c, int owner, int houseCard, int deliveryPercent, int picture, int text, TextFrame frame)
     {
-        if (c.Random(100) < deliveryPercent)
+        // Not in the original: a mod's map without a robber knight's castle has only the errands.
+        if (c.Random(100) < deliveryPercent && c.RobberKnightAbout)
         {
             c.Variables.Money[0] = Money.From(c.LocationQuery(c.Here, 2) << 1, 0, 0);
             c.Screen.ShowPicture(PictureNames.Of(picture));

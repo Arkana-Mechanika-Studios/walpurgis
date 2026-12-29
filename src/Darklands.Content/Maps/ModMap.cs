@@ -1,0 +1,100 @@
+namespace Darklands.Content.Maps;
+
+/// <summary>
+/// A map of a mod's own, as its author wrote it (docs/MODS.md "A map of your own"): <c>world/&lt;id&gt;/world.json</c> and the terrain file
+/// beside it, read and checked (<see cref="ModMapReader"/>). It names towns and places by the author's words; <see cref="ModMapBuilder"/>
+/// makes from it, and from the player's own copy of the game, what the game reads.
+/// </summary>
+/// <param name="FullName">The map's name for good: the mod's id and the map's own, "my-mod:northland".</param>
+/// <param name="Id">The map's own id: its folder's name.</param>
+/// <param name="Number">The number the author gives it, from 1. Kept for the words of stories; the program tells maps apart by <paramref name="FullName"/>.</param>
+/// <param name="Name">What the player reads.</param>
+/// <param name="Terrain">The land.</param>
+/// <param name="Cities">Its cities, 2 to 92, in the author's order: their numbers in the game.</param>
+/// <param name="Places">Its other places, at most 322, in the author's order: their numbers follow the 92 of the cities.</param>
+/// <param name="Crossings">The sea passages to the game's own lands. Read and checked; no ship sails them yet.</param>
+// Not in the original: the 1.3 mods' second map.
+public sealed record ModMap(string FullName, string Id, int Number, string Name, MapTerrain Terrain, IReadOnlyList<ModMapCity> Cities,
+    IReadOnlyList<ModMapPlace> Places, IReadOnlyList<ModMapCrossing> Crossings)
+{
+    /// <summary>Where a new game may begin on this map (<c>newGame</c> in mod.json), or null: only testers can begin here.</summary>
+    public ModMapStart? NewGame { get; init; }
+
+    /// <summary>The key a translation names the map by: <c>mod:my-mod/map-northland-name</c>.</summary>
+    public string NameKey => $"mod:{FullName[..FullName.IndexOf(':', StringComparison.Ordinal)]}/map-{Id}-name";
+
+    /// <summary>The number of the city called <paramref name="id"/>, or −1.</summary>
+    public int CityNumber(string id)
+    {
+        for (var i = 0; i < Cities.Count; i++)
+        {
+            if (Cities[i].Id == id)
+            {
+                return i;
+            }
+        }
+        return -1;
+    }
+}
+
+/// <summary>Where a new game begins: the city of that number, or, when <paramref name="City"/> is null, any city of the map by chance.</summary>
+public sealed record ModMapStart(int? City);
+
+/// <summary>A city of a mod's map.</summary>
+/// <param name="Id">Its name for good.</param>
+/// <param name="Name">Its name on the map and in the texts, at most 20 letters.</param>
+/// <param name="FullName">Its long name.</param>
+/// <param name="Like">The game's city, 0 to 91, whose shops, buildings, prices and festival it has.</param>
+/// <param name="X">Its column.</param>
+/// <param name="Y">Its row.</param>
+/// <param name="ExitX">The column of the square outside its gate.</param>
+/// <param name="ExitY">The row of the square outside its gate; the party appears one row below.</param>
+/// <param name="Size">The game's own size number, or null: as large as the city it is like.</param>
+/// <param name="Docks">The numbers of the cities its ships sail to.</param>
+/// <param name="Description">The line the city's gate card tells of it.</param>
+/// <param name="Names">The names of its buildings and lords, in the game's order (<see cref="CityNames"/>); null where the author gave none.</param>
+/// <param name="ChangesHands">Whether a story may give it to its ruler for a time. Read, not used yet.</param>
+public sealed record ModMapCity(string Id, string Name, string FullName, int Like, int X, int Y, int ExitX, int ExitY, int? Size,
+    IReadOnlyList<int> Docks, string Description, IReadOnlyList<string?> Names, bool ChangesHands);
+
+/// <summary>A place of a mod's map that is no city.</summary>
+/// <param name="Id">Its name for the stories, or null.</param>
+/// <param name="Name">Its name on the map, at most 20 letters.</param>
+/// <param name="Kind">What it is.</param>
+/// <param name="X">Its column.</param>
+/// <param name="Y">Its row.</param>
+/// <param name="Size">The game's own size number, or null: as the game's places of its kind.</param>
+public sealed record ModMapPlace(string? Id, string Name, MapPlaceKind Kind, int X, int Y, int? Size);
+
+/// <summary>A sea passage: from a city of the map (its number) to a city of the game's own lands (0 to 91).</summary>
+public sealed record ModMapCrossing(int City, int HomeCity);
+
+/// <summary>A kind of place a map may have: the author's word and the game's icon for it.</summary>
+public sealed record MapPlaceKind(string Word, int Icon)
+{
+    /// <summary>Every kind, as the map files name them.</summary>
+    public static readonly IReadOnlyList<MapPlaceKind> All =
+    [
+        new("castle", 0x01), new("robber-castle", 0x02), new("monastery", 0x03), new("devils-stone", 0x04), new("cave", 0x05), new("mine", 0x06),
+        new("village", 0x08), new("tomb", 0x0D), new("dragon-lair", 0x0F), new("spring", 0x10), new("lake", 0x11), new("shrine", 0x12),
+        new("hermit-cave", 0x13), new("pagan-altar", 0x14), new("sabbat-site", 0x15),
+    ];
+
+    /// <summary>The kind the author calls <paramref name="word"/>, or null.</summary>
+    public static MapPlaceKind? Of(string word) => All.FirstOrDefault(k => k.Word == word);
+}
+
+/// <summary>
+/// The sixteen names a city's record holds, in the game's order. The game's texts say "the $marketplace", so a plain word without an
+/// article stands for a name the author left out; the name of the city it is like must never show.
+/// </summary>
+public static class CityNames
+{
+    /// <summary>The author's word for each name (null: the third one, which no text of the game shows), and the plain word in its stead.</summary>
+    public static readonly IReadOnlyList<(string? Word, string Plain)> All =
+    [
+        ("leader", "council"), ("ruler", "lord"), (null, "place"), ("square", "main square"), ("townHall", "town hall"), ("fortress", "fortress"),
+        ("cathedral", "cathedral"), ("church", "church"), ("market", "market"), ("mint", "mint"), ("slum", "poor quarter"), ("barracks", "barracks"),
+        ("pawnshop", "pawnshop"), ("monastery", "monastery"), ("inn", "inn"), ("university", "university"),
+    ];
+}

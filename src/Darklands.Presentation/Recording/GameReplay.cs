@@ -213,11 +213,11 @@ public static class GameReplay
         return new ReplayResult(reachedEnd, parted, host.Position, header.Entries, compared, notes, finalSame);
     }
 
-    /// <summary>The game in play as a .SAV (the in-battle bit set in a battle, as a save made there); null when none is.</summary>
+    /// <summary>The game in play as a .SAV (the in-battle bit set in a battle, as a save made there); null when none is, or when it is on a mod's map, which no .SAV holds.</summary>
     public static byte[]? State(DarklandsGame game)
     {
         ArgumentNullException.ThrowIfNull(game);
-        if (game.Playing is not { } playing)
+        if (game.Playing is not { } playing || playing.Data.Map is not null)
         {
             return null;
         }

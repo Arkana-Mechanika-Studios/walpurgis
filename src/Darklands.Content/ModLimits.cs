@@ -29,7 +29,7 @@ public static class ModLimits
         return path.Replace('\\', '/').Split('/').All(part => part != "..");
     }
 
-    /// <summary>Why a JSON or Fluent file of a mod is not read (too large), or null.</summary>
+    /// <summary>Why a text file of a mod (JSON, Fluent, a map's land) is not read (too large), or null.</summary>
     public static string? TextFileProblem(string path)
     {
         var info = new FileInfo(path);
@@ -50,7 +50,7 @@ public static class ModLimits
         {
             foreach (var entry in folder.EnumerateFileSystemInfos())
             {
-                if (entry.LinkTarget is not null || entry.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                if (IsLink(entry))
                 {
                     continue;
                 }
@@ -72,6 +72,30 @@ public static class ModLimits
         return found;
     }
 
+    // a file or folder that leads elsewhere
+    private static bool IsLink(FileSystemInfo entry) => entry.LinkTarget is not null || entry.Attributes.HasFlag(FileAttributes.ReparsePoint);
+
+    /// <summary>
+    /// The first link on the way from a mod's folder down to one of its files (<paramref name="path"/>, relative, with <c>/</c>), or null: a
+    /// file behind a link is not part of the mod (<see cref="Files"/> leaves it out) and must not be read.
+    /// </summary>
+    public static string? LinkOnTheWay(string modFolder, string path)
+    {
+        var steps = path.Split('/');
+        for (var i = 1; i <= steps.Length; i++)
+        {
+            var way = string.Join('/', steps[..i]);
+            var full = Path.Combine(modFolder, way);
+            FileSystemInfo entry = Directory.Exists(full) ? new DirectoryInfo(full) : new FileInfo(full);
+            // (a file that is not there has every attribute; a link that leads nowhere is there)
+            if ((int)entry.Attributes != -1 && IsLink(entry))
+            {
+                return way;
+            }
+        }
+        return null;
+    }
+
     /// <summary>The links in a mod's folder (relative paths): never followed, so whatever they lead to is not part of the mod.</summary>
     public static IReadOnlyList<string> Links(string modFolder)
     {
@@ -81,7 +105,7 @@ public static class ModLimits
         {
             foreach (var entry in folder.EnumerateFileSystemInfos())
             {
-                if (entry.LinkTarget is not null || entry.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                if (IsLink(entry))
                 {
                     links.Add(prefix + entry.Name);
                 }
@@ -130,6 +154,9 @@ public static class ModLimits
         }
         return held;
     }
+
+    /// <summary>The names of the files and folders in a mod's <c>world/</c>, in ordinal order (none when it has none): a folder for each map.</summary>
+    public static IReadOnlyList<string> WorldEntries(string modFolder) => TopEntries(Path.Combine(modFolder, Maps.ModMapReader.Folder));
 
     /// <summary>The names of the files and folders at the top of a mod's folder, in ordinal order (none when it is not there).</summary>
     public static IReadOnlyList<string> TopEntries(string modFolder) =>

@@ -273,12 +273,14 @@ public sealed partial class ModFolder
         warnings.AddRange(events.Where(e => e.Trigger is EventTrigger.WhenAsked && !eventsAskedFor.Contains(e.Id))
             .Select(e => $"{id}: event \"{e.Id}\" never comes: it has no \"on\", \"after\" or \"deadline\", and no card asks for it with \"later\""));
         var cityStates = ReadCityStates(root, id, cityStateNames, cards, Reader(), problems, warnings);
+        var mapsNamed = new HashSet<string>(StringComparer.Ordinal);
+        var maps = ReadMaps(root, id, folder, mapsNamed, problems, warnings);
         var held = ModContents.Held(folder, root, cards, cityStates, onTheMap: places.Any(p => p.PictureFile is not null) || mapEvents.Any(e => e.MarkPicture is not null));
-        ModContents.CheckFolder(folder, id, info, held, problems, warnings);
+        ModContents.CheckFolder(folder, id, info, held, mapsNamed, problems, warnings);
         // a mod without cards that holds a translation or fonts, with a pack.json saying which: a language or font pack too (step L2)
         var pack = cards.Count == 0 && (held.Contains("text") || held.Contains("fonts")) ? ModPacks.Read(folder, evenWithManifest: true) : null;
         return new ModFolder(folder, new CardSource(id, name, version), description, cards, problems, [.. state.Values], [.. quests.Values], newRecordsNamed,
-            info, warnings, held, encounters, attachments) { Pack = pack is { Language: not null } or { Fonts: true } ? pack : null, MapEvents = mapEvents, Places = places, Events = events, CityStates = cityStates };
+            info, warnings, held, encounters, attachments) { Pack = pack is { Language: not null } or { Fonts: true } ? pack : null, MapEvents = mapEvents, Places = places, Maps = maps, Events = events, CityStates = cityStates };
     }
 
     /// <summary>

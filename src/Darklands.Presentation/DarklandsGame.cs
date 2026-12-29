@@ -4,6 +4,7 @@ using Darklands.Core;
 using Darklands.Persistence;
 using Darklands.Platform;
 using Darklands.Simulation;
+using Darklands.Simulation.Maps;
 using Darklands.Simulation.Mods;
 using Darklands.Simulation.Overland;
 
@@ -32,6 +33,13 @@ public sealed partial class DarklandsGame
 
     /// <summary>The world's data, from the data layer on first use (after the program start has checked the files).</summary>
     private WorldData World => _worldData ??= GameData.For(_files).World;
+
+    /// <summary>
+    /// The world a game is played in: the game's own, or the mod's map its state reads from (<see cref="Core.World.IGameData.Map"/>). The
+    /// start screen, the character creation and the load screen belong to no game and ask <see cref="World"/>.
+    /// </summary>
+    // Not in the original: the 1.3 mods' second map.
+    private WorldData WorldOf(GameState state) => state.Data.Map is null ? World : (WorldData)state.Data;
 
     public GameUi Ui => _ui;
 
@@ -90,7 +98,8 @@ public sealed partial class DarklandsGame
     // Not in the original: the rules presets.
     public bool RecordedRules { get; set; }
 
-    // the games loaded here that play with their own recorded rules (RecordedRules): PlayEach leaves their Behaviour as it is
+    // the games that play with rules of their own: those loaded with recorded rules (RecordedRules), and those on a mod's map (BeginOnMap).
+    //   PlayEach leaves their Behaviour as it is
     private readonly System.Runtime.CompilerServices.ConditionalWeakTable<GameState, object> _ownRules = new();
 
     /// <summary>
@@ -204,6 +213,49 @@ public sealed partial class DarklandsGame
     /// <summary>A debugging aid: a Quickstart game begins at this card instead of the first (null: as the game does).</summary>
     public int? QuickstartCard { get; set; }
 
+    /// <summary>
+    /// A tester's aid (the headless host's <c>map:</c> step): a new game begins on this mod's map and the player is not asked where. Null:
+    /// the player is asked when there is a map to choose (<see cref="BeginningMenu"/>), else the game begins at home, as the original does.
+    /// </summary>
+    // Not in the original: the 1.3 mods' second map.
+    public MapStartPlace? NewGameOnMap { get; set; }
+
+    // where a new game begins: where a tester said, else where the player says; null: at home (without a map to choose nothing is asked)
+    private MapStartPlace? WhereToBegin(GameState state)
+    {
+        if (NewGameOnMap is not null)
+        {
+            return NewGameOnMap;
+        }
+        while (true)
+        {
+            var place = new BeginningMenu(_ui).Ask(state, World, BeginningMenu.MapsToBeginOn(GameData.For(_files).ModMaps, Behaviour));
+            // the settings screen opens over the question too (Alt+T), and there the player may have chosen the Original rules for new
+            //   games: he is told why the map he then chose is none for them, and is asked again among the maps left (none: the game's own lands)
+            if (place is null || MapStart.AllowedWith(Behaviour))
+            {
+                return place;
+            }
+            new MessageBox(_ui).Notice([.. ScreenTexts.NoMapWithTheOriginalRules.Select(_ui.Words)]);
+        }
+    }
+
+    // puts a game just made onto the map it is to begin on, with the rules chosen now, which it keeps to its end (PlayEach): the settings
+    //   screen cannot make it a game with the Original rules by way of the rules for new games. Without a map the game is left as it is
+    private void BeginOnMap(GameState state, MapStartPlace? on)
+    {
+        if (on is not null)
+        {
+            if (!MapStart.AllowedWith(Behaviour))
+            {
+                throw new InvalidOperationException(MapStart.NotWithTheseRules);
+            }
+            MapStart.Put(state, GameData.For(_files).MapWorld(on.Map.FullName)!, on.City);
+            state.Behaviour = Behaviour;
+            _ownRules.AddOrUpdate(state, Behaviour);
+        }
+    }
+
     /// <summary>A debugging aid: the game starts with this saved game of the folder (as the start screen's load would), null: the start screen.</summary>
     public string? StartWithSave { get; set; }
 
@@ -294,6 +346,7 @@ public sealed partial class DarklandsGame
                         quickstart.CurrentCard = QuickstartCard ?? quickstart.CurrentCard;
                         quickstart.BattleFile = ProgramBattleFile();
                         StartedWithPlaces(quickstart);
+                        BeginOnMap(quickstart, WhereToBegin(quickstart));
                         PlayFrom(quickstart);
                         break;
                     // orig: R037+0x9DB2 case 0x1454/0x1474: DS:E89A = 1; if (R037+0x81B2()) return 0x11b (play); else the start screen again
@@ -304,6 +357,7 @@ public sealed partial class DarklandsGame
                     case StartChoice.CreateCharacters when new CharacterCreationScreen(_ui, World, Seed, PartyTicks) { MadeUpName = name => _cardVariables.Named[0] = name, Behaviour = Behaviour }.Run() is { } created:
                         created.BattleFile = ProgramBattleFile();
                         StartedWithPlaces(created);
+                        BeginOnMap(created, WhereToBegin(created));
                         PlayFrom(created);
                         break;
                     default:
@@ -356,7 +410,22 @@ public sealed partial class DarklandsGame
                 {
                     at = Presentation.StartAt.FromScenario(scenario.WithCards(_mods.Cards));
                 }
-                var state = at.NewState(World, newRecordNumber: GameData.For(_files).NewRecordCode, quests: [.. _mods.Played.SelectMany(m => m.Quests)]);
+                MapStartPlace? onMap = null;
+                if (at.Scenario?.Map is { } named)
+                {
+                    onMap = MapStartPlace.Of(named, GameData.For(_files).ModMaps, out var problem);
+                    if (onMap is not null && !MapStart.AllowedWith(Behaviour))
+                    {
+                        (onMap, problem) = (null, MapStart.NotWithTheseRules);
+                    }
+                    if (onMap is null)
+                    {
+                        Log?.Invoke($"the scenario cannot be played: {problem}");
+                        break;
+                    }
+                }
+                var state = at.NewState(World, newRecordNumber: GameData.For(_files).NewRecordCode, quests: [.. _mods.Played.SelectMany(m => m.Quests)],
+                    onMap: made => BeginOnMap(made, onMap));
                 state.BattleFile = ProgramBattleFile();
                 StartedWithPlaces(state);
                 _starting = at;
@@ -582,7 +651,8 @@ public sealed partial class DarklandsGame
             {
                 _session = state;
                 _played = true;
-                // a loaded game keeps the rules it recorded (RecordedRules); every other game plays with this program's
+                // a loaded game keeps the rules it recorded (RecordedRules), a game on a mod's map those it began with; every other game plays
+                //   with this program's
                 if (!_ownRules.TryGetValue(state, out _))
                 {
                     state.Behaviour = Behaviour;
@@ -790,7 +860,7 @@ public sealed partial class DarklandsGame
             game.Playing is null || !game.RecordedRules || game.OnStartScreen ? Views.SettingsTexts.RulesNoGame
             : game.Fighting ? Views.SettingsTexts.RulesRefusedBattle
             // where the game cannot be saved (the inn's roster, a camp stay ...) it is not in a state the converted game could be saved from
-            : game._hotKeys is { SaveGameItem: not 1 } ? Views.SettingsTexts.RulesRefusedSaving
+            : game._hotKeys is { SaveGameItem: not 1 } || game.Playing.Data.Map is not null ? Views.SettingsTexts.RulesRefusedSaving
             : null;
 
         public Views.RulesChanged Convert(Core.RulePreset preset) => game.ConvertRules(preset);
@@ -890,8 +960,15 @@ public sealed partial class DarklandsGame
     private int Travel(GameState state, PartyPanel panel, Action<int> sheet, Action<int> camp, Cards.CardContext context, Simulation.Mods.ModEvents? events)
     {
         // the map's buffers are the program's; its place icons are laid at every visit from the game being played (OverlandScreen)
-        _map ??= new WorldMap(Content.Formats.Maps.WorldMapData.Decode(_ui.Assets.Files.Read("DARKLAND.MAP")), state.Locations);
-        if (state.InCity && World.Cities.Find(state.CurrentLocation) is { } city)
+        // Not in the original: a mod's map has land of its own, so the buffers and the last view are made anew when a game is on another map
+        var world = WorldOf(state);
+        if (_mapOf != world.Map?.FullName)
+        {
+            (_map, _mapMemory, _mapOf) = (null, new(), world.Map?.FullName);
+        }
+        _map ??= new WorldMap(Content.Formats.Maps.WorldMapData.Decode(world.Map is null ? _ui.Assets.Files.Read("DARKLAND.MAP") : world.WorldMapFile()!), state.Locations);
+        var atHome = world.Map is null;
+        if (state.InCity && world.Cities.Find(state.CurrentLocation) is { } city)
         {
             state.MapPosition = new Core.World.MapPosition(city.Data.ExitX, city.Data.ExitY);
         }
@@ -924,12 +1001,12 @@ public sealed partial class DarklandsGame
         {
             CharacterSheet = sheet, Camp = camp, Memory = _mapMemory, PlaceNamed = place => _cardVariables.Location = place,
             // Not in the original: the played mods' encounters on the road (release 1.3 V7); none without such a mod
-            ModEncounters = _mods.Encounters is { Count: > 0 } encounters ? new Simulation.Mods.ModEncounters(encounters, context) : null,
+            ModEncounters = atHome && _mods.Encounters is { Count: > 0 } encounters ? new Simulation.Mods.ModEncounters(encounters, context) : null,
             // Not in the original: the played mods' events at spots on the map; none without such a mod
-            ModMapEvents = _mods.MapEvents is { Count: > 0 } mapEvents ? new Simulation.Mods.ModMapEvents(mapEvents, context) : null,
+            ModMapEvents = atHome && _mods.MapEvents is { Count: > 0 } mapEvents ? new Simulation.Mods.ModMapEvents(mapEvents, context) : null,
             ModEvents = events,
             // Not in the original: the played mods' new places, opened and closed by the story; none without such a mod
-            RefreshNewPlaces = _mods.NewPlaces.Count > 0 ? () => Simulation.Mods.ModNewPlaces.Refresh(context) : null,
+            RefreshNewPlaces = atHome && _mods.NewPlaces.Count > 0 ? () => Simulation.Mods.ModNewPlaces.Refresh(context) : null,
         }.Travel(state);
     }
 
@@ -944,6 +1021,9 @@ public sealed partial class DarklandsGame
     private const int CopyProtectionHours = 0x3E80;
 
     private WorldMap? _map;
+
+    /// <summary>The mod's map <see cref="_map"/> is of ("my-mod:northland"), null for the game's own.</summary>
+    private string? _mapOf;
 
     /// <summary>The world map screen's program globals (DS:290E): one for the program, kept over every map visit and load.</summary>
     private OverlandMemory _mapMemory = new();
@@ -1120,7 +1200,7 @@ public sealed partial class DarklandsGame
         var screen = new CardScreen(_ui, () => context!, panel);
         // the developer's inspector asks the card screen what is under the pointer (it only reads)
         _ui.Inspect = screen.Inspect;
-        context = new CardContext(state, World, screen) { Variables = _cardVariables };
+        context = new CardContext(state, WorldOf(state), screen) { Variables = _cardVariables };
         // the cards' own words (their text variables, shop names) in the translation pack's language when it has them
         context.Translation = key => CardPackWords.Translation(_ui.Language, key);
         context.PackVariable = (name, female) => CardPackWords.Variable(_ui.Language, name, female);
@@ -1131,16 +1211,23 @@ public sealed partial class DarklandsGame
         context.ModText = ModTextShown;
         context.TakeEngineGlobals(_lastCards);
         _lastCards = context;
+        // Not in the original: what the mods add at spots, in towns and on dates is written for the game's own map, by its squares and place
+        //   numbers. On a mod's map all of it rests; the mods' cards, items, enemies, saints and potions work on both.
+        var atHome = state.Data.Map is null;
+        if (state.Data.Map is { } modMap)
+        {
+            Log?.Invoke($"the game is on the map {modMap.FullName}: the mods' map events, encounters, events on a date, city states, menu lines and new places rest there");
+        }
         // the mods' lines on the game's menus (release 1.3 V8); none without such a mod: every menu is the original's
-        if (_mods.Attachments is { Count: > 0 } attachments)
+        if (atHome && _mods.Attachments is { Count: > 0 } attachments)
         {
             context.Attachments = new Simulation.Mods.ModAttachments(attachments, context).At;
         }
         // Not in the original: the played mods' events on a date; none without such a mod: no menu, step or stay asks anything
-        var events = _mods.Events is { Count: > 0 } dated ? new Simulation.Mods.ModEvents(dated, context) : null;
+        var events = atHome && _mods.Events is { Count: > 0 } dated ? new Simulation.Mods.ModEvents(dated, context) : null;
         context.DueEvent = events is null ? null : events.AtMenu;
         // Not in the original: the states the played mods declare for cities; null without such a mod: every rule, menu and price is the original's
-        state.CityStates = _mods.CityStates is { Count: > 0 } cityStates
+        state.CityStates = atHome && _mods.CityStates is { Count: > 0 } cityStates
             ? Simulation.Mods.ModCityStates.Of(state, cityStates, World.CreateLocations(), GameData.For(_files).Original.World.CreateLocations())
             : null;
         context.PersonalNames = _personalNames ??= new TablePersonalNames(Content.Formats.Characters.PersonalNamesDecoder.Decode(_ui.Assets.Files.Read("DARKLAND.EXE")));
@@ -1189,7 +1276,7 @@ public sealed partial class DarklandsGame
         context.MusicPlaying = _ui.MusicPlaying;
         context.SavedMusic = _ui.SavedMusic;
         var shops = new GameScreens(_ui, panel, state, new ScreensUnavailable(screen));
-        var screens = new GameScreens2(_ui, panel, state, World, shops);
+        var screens = new GameScreens2(_ui, panel, state, WorldOf(state), shops);
         // the barter, item store and loot screens open the character sheet from their party column
         shops.Sheet = screens.CharacterSheet;
         // in a battle a member who left the field through an exit is refused by the sheet and skipped by the loot screen's D
@@ -1234,7 +1321,7 @@ public sealed partial class DarklandsGame
         try
         {
             // DIVERGENCE: no original: the mods' new places stand open or closed as the story has them, from the game's first card on
-            if (_mods.NewPlaces.Count > 0)
+            if (atHome && _mods.NewPlaces.Count > 0)
             {
                 Simulation.Mods.ModNewPlaces.Refresh(context);
             }

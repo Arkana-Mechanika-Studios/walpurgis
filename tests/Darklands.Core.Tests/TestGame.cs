@@ -15,6 +15,9 @@ internal sealed class TestData : IGameData
 
     public IReadOnlyList<ItemDefinition> ItemDefinitions => Items;
 
+    /// <summary>The mod's map the game is on; null (the game's own lands) unless a test sets it.</summary>
+    public MapInfo? Map { get; set; }
+
     public CityRecord LoadCity(int city) => new(city, CityBytes);
 }
 

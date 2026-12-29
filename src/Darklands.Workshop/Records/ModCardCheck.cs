@@ -627,6 +627,10 @@ internal static class ModCardCheck
         {
             yield return (ModTextKeys.PlaceName(place), $"place \"{place.Key}\", name", place.Name);
         }
+        foreach (var map in mod.Maps)
+        {
+            yield return (ModTextKeys.MapName(map), $"map \"{map.Id}\", name", map.Name);
+        }
         foreach (var quest in mod.Quests)
         {
             yield return (ModTextKeys.QuestTitle(mod.Source.Id, quest.Id), $"quest \"{quest.Id}\", title", quest.Title);

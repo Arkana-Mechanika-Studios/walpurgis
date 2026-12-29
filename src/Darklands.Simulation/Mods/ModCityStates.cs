@@ -88,7 +88,7 @@ public abstract partial record CardAction
         public override bool Apply(CardContext c)
         {
             var now = ModStates.HourNumber(c.State.Date);
-            foreach (var place in At)
+            foreach (var place in At.Where(p => !p.IsOnTheOtherMap(c)))
             {
                 ModStates.Of(c.State, Mod).Write(State, place.Location(c), 1, ForHours is { } hours ? now + hours : null);
             }
@@ -102,7 +102,7 @@ public abstract partial record CardAction
         public override bool Apply(CardContext c)
         {
             var mod = ModStates.Of(c.State, Mod);
-            foreach (var place in At?.Select(p => p.Location(c)).ToList() ?? [.. mod.Places.Keys])
+            foreach (var place in At?.Where(p => !p.IsOnTheOtherMap(c)).Select(p => p.Location(c)).ToList() ?? [.. mod.Places.Keys])
             {
                 mod.Write(State, place, 0, null);
             }

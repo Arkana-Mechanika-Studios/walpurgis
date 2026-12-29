@@ -31,7 +31,9 @@ public static class ModContents
         {
             held.Add("cards");
         }
-        if (root.TryGetProperty("places", out var places) && places.ValueKind == JsonValueKind.Object && places.EnumerateObject().Any(p => p.Name != "//"))
+        // (new places and maps of the mod's own)
+        if (new[] { "places", "maps" }.Any(key =>
+            root.TryGetProperty(key, out var world) && world.ValueKind == JsonValueKind.Object && world.EnumerateObject().Any(p => p.Name != "//")))
         {
             held.Add("world");
         }
@@ -50,10 +52,11 @@ public static class ModContents
     /// <summary>
     /// The checks of the folder as a whole. A spec-1 mod: a kind it holds but does not declare leaves it out (its class must follow
     /// what is really there, so a gameplay mod never passes as cosmetic); a kind declared with nothing behind it is a warning. A kind
-    /// this program does not read yet (rules, world) leaves a spec-1 mod out. Any mod: larger than 2 GB leaves it out; links are not
+    /// this program does not read yet (rules) leaves a spec-1 mod out. Any mod: larger than 2 GB leaves it out; links are not
     /// followed and files the game does not know are not read (both warnings).
     /// </summary>
-    public static void CheckFolder(string folder, string id, ModInfo info, IReadOnlyList<string> held, List<string> problems, List<string> warnings)
+    /// <param name="maps">The maps "maps" in mod.json names: the folders of <c>world/</c> that are read.</param>
+    public static void CheckFolder(string folder, string id, ModInfo info, IReadOnlyList<string> held, IReadOnlySet<string> maps, List<string> problems, List<string> warnings)
     {
         if (info.DeclaredKinds is { } declared)
         {
@@ -69,11 +72,10 @@ public static class ModContents
             {
                 problems.Add($"{id}: this program does not read the kind \"{kind}\" yet (mod spec 4, reserved)");
             }
-            // new places are written in mod.json; files of the world are not read yet
-            if (ModLimits.KindsOnDisk(folder).Contains("world"))
-            {
-                problems.Add($"{id}: this program does not read the files of a world/ folder yet (mod spec 4, reserved); new places go into \"places\" in mod.json");
-            }
+        }
+        foreach (var entry in ModLimits.WorldEntries(folder).Where(e => !maps.Contains(e)))
+        {
+            warnings.Add($"{id}: world/{entry} is not in \"maps\" in mod.json: it is not read");
         }
         if (!ModLimits.IsOnDisk(folder))
         {
@@ -107,7 +109,7 @@ public static class ModContents
         "text" => "text (text/)",
         "interface" => "interface files (interface/)",
         "rules" => "rules (rules.json)",
-        "world" => "new places (\"places\" in mod.json)",
+        "world" => "new places or maps (\"places\" and \"maps\" in mod.json, world/)",
         _ => kind,
     };
 }

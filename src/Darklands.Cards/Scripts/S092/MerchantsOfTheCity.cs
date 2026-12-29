@@ -114,6 +114,11 @@ public sealed class MerchantsOfTheCity : Card
         {
             return;
         }
+        // Not in the original: on a mod's map without a robber knight's castle the merchant has no such errand.
+        if (!c.RobberKnightAbout)
+        {
+            return;
+        }
         if (roll < 0x65)
         {
             // A merchant hires the party to carry goods to the nearest castle.

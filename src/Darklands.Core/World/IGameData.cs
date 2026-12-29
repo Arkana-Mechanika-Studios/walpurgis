@@ -68,6 +68,13 @@ public interface IGameData
     /// </summary>
     // Not in the original: the 1.3 mods' quest details (the game reads the map for its map screen only).
     byte[]? WorldMapFile() => null;
+
+    /// <summary>
+    /// The mod's map these cities and places are of, or null: they are the game's own. This is the one mark of where a game is played, so
+    /// whoever asks <c>Map is null</c> asks "is this the game's own land?".
+    /// </summary>
+    // Not in the original: the 1.3 mods' second map.
+    MapInfo? Map => null;
 }
 
 /// <summary>No game data: items are unknown (weight 0, no flags) and cities empty.</summary>

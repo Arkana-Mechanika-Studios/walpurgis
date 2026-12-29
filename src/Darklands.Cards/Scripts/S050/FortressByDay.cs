@@ -105,6 +105,15 @@ public sealed class FortressByDay : Card
         return OptionHint.ChanceOf(chance, OptionHint.WholeParty);
     }
 
+    /// <summary>
+    /// Whether the lord has something for the party: a commission to give, or one that is done to pay (the Fixed rules pay it here). In the
+    /// game's own lands always; on a mod's map without a robber knight's castle he has no commission, and the fortress refuses the party as
+    /// it does when its words do not convince the clerk.
+    /// </summary>
+    // Not in the original: the 1.3 mods' second map.
+    private static bool LordHasBusiness(CardContext c) =>
+        c.RobberKnightAbout || (c.State.Behaviour.FixFortressCommissionPay && c.Events.ResolvedQuestAt(3, 0x0A, c.Here));
+
     /// <summary>The lord's commission: quest 3 of tag 10 to a nearby site; the party then leaves to <paramref name="returnTo"/>.</summary>
     internal static void ReceiveACommission(CardContext c, Func<int> returnTo)
     {
@@ -157,7 +166,7 @@ public sealed class FortressByDay : Card
         else
         {
             var roll = c.Random(100);
-            if (roll <= chance)
+            if (roll <= chance && LordHasBusiness(c))
             {
                 var regard = c.HereQuery(0) + c.PartyGet(4) / 10;
                 if (regard >= roll)
@@ -220,7 +229,7 @@ public sealed class FortressByDay : Card
         else
         {
             var roll = c.Random(100);
-            if (roll <= chance)
+            if (roll <= chance && LordHasBusiness(c))
             {
                 var regard = c.HereQuery(0) / 3 + c.PartyGet(4) / 20;
                 if (regard >= roll)
@@ -275,7 +284,7 @@ public sealed class FortressByDay : Card
             return;
         }
         c.Variables.Chosen[1] = c.MenuMember;
-        if (answer - 1 == 0)
+        if (answer - 1 == 0 && LordHasBusiness(c))
         {
             switch (c.MenuSlot)
             {

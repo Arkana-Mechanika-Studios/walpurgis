@@ -815,7 +815,7 @@ public sealed partial class CardScreen(GameUi ui, Func<CardContext> context, Par
         {
             // the $-words of the line's own mod count here, not those of a card that ran before (docs/MODS.md "Quest details")
             var line = added[j];
-            var translatedLine = ui.Language is { } pack ? ui.ModTexts.Get(pack, line.Key) : null;
+            var translatedLine = ui.PackLine(line.Key);
             // with a translation pack the $-words by codes, so a translated name keeps letters the game's bytes do not have
             int[] lineCodes = translatedLine is not null || ui.Language is not null
                 ? line.Expand(c, () => TextVariables.Expand(translatedLine is not null
@@ -825,11 +825,13 @@ public sealed partial class CardScreen(GameUi ui, Func<CardContext> context, Par
             allBytes?.AddRange([0x0A, CardTextLayout.PlainOption, .. line.Expand(c, () => TextVariables.Expand(line.Text, c))]);
         }
         var withLines = settings.WithOptions(states);
-        // apart from each other as the card's own lines are, while all fit
-        if (ChoiceGaps.Between([.. allCodes], count) is { } spaced && CardPaging.Fits(ui.CardText, b, CardPaging.Resolve(spaced, settings.Conditions), states, DropCap, roomForPrompt: false))
+        // apart from each other as the card's own lines are, while all fit; a menu of the program's own (BeginningMenu) has only added lines,
+        //   which stand as the choices of a mod's card do
+        var alone = first == 0 && _messages!.TextKeys is not null;
+        if ((alone ? ChoiceGaps.Of([.. allCodes], states) : ChoiceGaps.Between([.. allCodes], count)) is { } spaced && CardPaging.Fits(ui.CardText, b, CardPaging.Resolve(spaced, settings.Conditions), states, DropCap, roomForPrompt: false))
         {
             allCodes = [.. spaced];
-            allBytes = allBytes is null ? null : [.. ChoiceGaps.Between(allBytes.ToArray(), count)!];
+            allBytes = allBytes is null ? null : [.. alone ? ChoiceGaps.Of(allBytes.ToArray(), states) : ChoiceGaps.Between(allBytes.ToArray(), count)!];
         }
         _options = states;
         c.AttachedFrom = first;

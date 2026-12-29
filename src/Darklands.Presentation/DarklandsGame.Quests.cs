@@ -33,7 +33,7 @@ public sealed partial class DarklandsGame
         var recorder = _ui.Tellings ?? new TellingRecorder(_ui) { Report = line => _ui.LanguageReport?.Invoke(line) };
         // a game saved before it had a journal (or a task heard where nothing recorded it): its tasks and waiting rewards told again, on a
         //   copy of the game (QuestRecovery); nothing of the game played changes
-        new QuestRecovery(_ui, World, recorder, _personalNames ??= new TablePersonalNames(Content.Formats.Characters.PersonalNamesDecoder.Decode(_ui.Assets.Files.Read("DARKLAND.EXE")))).FillGaps(state);
+        new QuestRecovery(_ui, WorldOf(state), recorder, _personalNames ??= new TablePersonalNames(Content.Formats.Characters.PersonalNamesDecoder.Decode(_ui.Assets.Files.Read("DARKLAND.EXE")))).FillGaps(state);
         var journal = QuestJournals.Find(state);
         journal?.Follow(state);
         var sources = new QuestsSources

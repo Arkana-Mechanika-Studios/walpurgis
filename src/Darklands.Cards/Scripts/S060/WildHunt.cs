@@ -221,7 +221,14 @@ public sealed class WildHunt : Card
                 // C: closest-place-of-kind(party-map-column, 8) takes the party's map position (x, y) and the village icon 8.
                 ShowPicture(c, 27);
                 c.Screen.Text(9);
-                c.State.CurrentLocation = c.NearestLocationOfType(c.State.MapPosition.X, c.State.MapPosition.Y, 8);
+                var village = c.NearestLocationOfType(c.State.MapPosition.X, c.State.MapPosition.Y, 8);
+                // Not in the original: a mod's map without a village has none to be led to; the mists hide the party from the Hunt.
+                if (c.State.Data.Map is not null && village == Core.GameState.Wilderness)
+                {
+                    LeaveForTheMap(c);
+                    return;
+                }
+                c.State.CurrentLocation = village;
                 c.Next = 0x85;
                 return;
             }

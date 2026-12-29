@@ -31,6 +31,15 @@ internal static class ScreenTexts
     public const string PressAKey = "exe:DS:0216";
 
     // the save and load screens (R037)
+    // Not in the original: a game on a mod's map cannot be saved yet (the 1.3 mods' second map); one box a line.
+    /// <summary>The notice in place of the save dialog for a game on a mod's map.</summary>
+    public static readonly IReadOnlyList<string> NoSaveOnAMap = ["id:rw.save.on-a-map.1", "id:rw.save.on-a-map.2", "id:rw.notice.press-a-key"];
+
+    // Not in the original: the Original rules chosen while the game asks where the adventure begins (the 1.3 mods' second map); one box a line.
+    /// <summary>The notice when a mod's map is chosen for a new game that would have the Original rules.</summary>
+    public static readonly IReadOnlyList<string> NoMapWithTheOriginalRules =
+        ["id:rw.new-game.original-rules.1", "id:rw.new-game.original-rules.2", "id:rw.new-game.original-rules.3", "id:rw.notice.press-a-key"];
+
     public const string SaveGameComment = "exe:DS:4204";
     public const string SavingGame = "exe:DS:4056";
     public const string DeleteThisGame = "exe:DS:47F0";

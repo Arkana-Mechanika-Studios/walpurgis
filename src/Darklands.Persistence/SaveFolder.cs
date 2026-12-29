@@ -183,6 +183,7 @@ public sealed class SaveFolder(string path)
     /// <param name="inBattle">The battle running when the game is saved inside one (its combatants are the party's records).</param>
     public string Save(GameState state, string comment, bool music, bool soundEffects, Core.Battles.Battle? inBattle = null)
     {
+        OriginalSaves.RefuseOnAMap(state);
         Directory.CreateDirectory(Path);
         var name = NextName();
         var sav = WriteFiles(Path, name, state, comment, music, soundEffects, inBattle);
@@ -205,6 +206,7 @@ public sealed class SaveFolder(string path)
     // the original's _dos_findfirst("saves\*.sav") does, which finds no folder.
     public string SaveCopy(GameState state, string comment, bool music, bool soundEffects, DateTime now)
     {
+        OriginalSaves.RefuseOnAMap(state);
         var folder = System.IO.Path.Combine(Path, CopiesFolder);
         Directory.CreateDirectory(folder);
         var slot = OriginalSaves.FileNameOf(state) is { } file ? System.IO.Path.GetFileNameWithoutExtension(file).ToLowerInvariant() : "new-game";
@@ -221,6 +223,7 @@ public sealed class SaveFolder(string path)
     // the .SAV, its battle file and (a game with mods) its companion file, under <paramref name="folder"/>; the .SAV's bytes
     private byte[] WriteFiles(string folder, string name, GameState state, string comment, bool music, bool soundEffects, Core.Battles.Battle? inBattle)
     {
+        OriginalSaves.RefuseOnAMap(state);
         var cards = ModdedSaves.CardsOf(state);
         var rules = RecordRules && RulesRecord.Records(state.Behaviour) ? state.Behaviour : null;
         // DIVERGENCE: no original: a mod's new item is written as its stand-in, in the battle file's loot and in the .SAV (release 1.3

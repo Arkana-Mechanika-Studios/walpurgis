@@ -1,4 +1,5 @@
 using Darklands.Core.Characters;
+using Darklands.Core.Rules;
 
 namespace Darklands.Cards.Scripts;
 
@@ -28,7 +29,8 @@ public sealed class DragonTidings : Card
         var previous = c.State.PreviousCard;
         if (!c.Events.ResolvedQuestExists(DragonQuest))
         {
-            if (c.Events.QuestExists(DragonQuest))
+            // Not in the original: nobody tells of a dragon on a mod's map that has no lair for it.
+            if (c.Events.QuestExists(DragonQuest) || !MapQuests.CanStart(c.State, DragonQuest))
             {
                 return c.Next = previous;
             }
