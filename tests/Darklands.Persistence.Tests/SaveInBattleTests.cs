@@ -120,7 +120,7 @@ public sealed class SaveInBattleTests
         var name = folder.Save(state, "at the mill", true, true, inBattle ? NewBattle() : null);
 
         // the .SAV: the game's own places only, and only formulae the 1992 game has
-        var saved = SaveFile.Parse(File.ReadAllBytes(Path.Combine(folder.Path, name))).Events.Select(r => EventRecords.Read(r)).Select(e => (e.Kind, e.Location, e.Type));
+        var saved = SaveFile.Parse(File.ReadAllBytes(Path.Combine(folder.Path, name.ToUpperInvariant()))).Events.Select(r => EventRecords.Read(r)).Select(e => (e.Kind, e.Location, e.Type));
         Assert.Equal([(EventKinds.Hostile, 1, 0), (EventKinds.Brew, 1, 2)], saved);
         var file = JsonNode.Parse(File.ReadAllText(Path.Combine(folder.Path, ModdedSaves.CompanionOf(name))))!;
         Assert.Equal((1, Potion, 3), ((int)file["brews"]![0]!["event"]!, (string?)file["brews"]![0]!["potion"], (int)file["brews"]![0]!["grade"]!));
