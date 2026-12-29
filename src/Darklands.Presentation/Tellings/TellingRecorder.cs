@@ -50,10 +50,7 @@ public sealed class TellingRecorder(GameUi ui)
             {
                 return;
             }
-            var journal = QuestJournals.Of(state);
-            journal.Follow(state);
-            journal.Heard(kind, subject, telling);
-            journal.Follow(state);
+            QuestJournals.Of(state).HeardIn(state, kind, subject, telling);
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {

@@ -213,10 +213,12 @@ public static class ModdedSaves
     /// <param name="formulae">The new formulae the characters know (<see cref="NewFormulaSaves"/>), written as <c>formulae</c> with those of mods not loaded now.</param>
     /// <param name="brews">The brews of new potions under way, which the .SAV holds as their bases' (<see cref="NewFormulaSaves"/>), written as <c>brews</c>.</param>
     /// <param name="mods">What the mods' dungeons are written with (<see cref="DungeonSaves"/>), as <c>dungeon</c> and in <c>state</c>.</param>
+    /// <param name="events">The game's events as the .SAV was written from them; null: as they are now (a save in a battle has emptied the table).</param>
     public static string Write(GameState state, byte[] sav, string savName, int[] cards, IReadOnlyList<ModMark> active,
         IReadOnlyList<(string Mod, IReadOnlyList<string> Kinds)>? records = null,
         IReadOnlyDictionary<string, IReadOnlyList<ModStateDeclaration>>? declared = null, IReadOnlyList<StoodIn>? items = null,
-        IReadOnlyList<KnownNewSaint>? saints = null, IReadOnlyList<KnownNewFormula>? formulae = null, IReadOnlyList<BrewOfNewPotion>? brews = null, SaveMods? mods = null)
+        IReadOnlyList<KnownNewSaint>? saints = null, IReadOnlyList<KnownNewFormula>? formulae = null, IReadOnlyList<BrewOfNewPotion>? brews = null, SaveMods? mods = null,
+        IReadOnlyList<Core.Events.TimedEvent>? events = null)
     {
         var header = SaveFile.Parse(sav).Header;
         var saved = new JsonObject();
@@ -291,7 +293,7 @@ public static class ModdedSaves
             file["state"] = kept;
         }
         // what the game remembers of the mods' new places, and whether the party is in one (only when there is something)
-        if (NewPlaceSaves.ToJson(state, mods?.NewItems ?? [], mods?.NewPotions ?? []) is { Count: > 0 } newPlaces)
+        if (NewPlaceSaves.ToJson(state, mods?.NewItems ?? [], mods?.NewPotions ?? [], events ?? state.Events.OfTheGame) is { Count: > 0 } newPlaces)
         {
             file["newPlaces"] = newPlaces;
         }
@@ -766,6 +768,10 @@ public static class ModdedSaves
             if (file["journal"] is { } journalNode && QuestJournalSaves.FromJson(journalNode, notes) is { } journal)
             {
                 QuestJournals.Set(state, journal);
+                if (journal.Reopen(state) is > 0 and var opened)
+                {
+                    notes.Add($"the quest journal had {opened} quest(s) among the done ones that are still under way; they are open again");
+                }
             }
             // the names the player typed, where the .SAV's records still hold their stand-ins (GitHub issue 20)
             TypedNameSaves.Restore(file["names"], state, notes);

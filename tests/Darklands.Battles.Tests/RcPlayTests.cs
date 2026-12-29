@@ -43,6 +43,15 @@ public sealed class RcPlayTests
         /// <summary>Called for each step <c>x:&lt;value&gt;</c> of the script, with its value: what a test looks at or does at that moment.</summary>
         public Action<string>? Reached { get; set; }
 
+        /// <summary>Leaves out the script's steps up to the next <paramref name="step"/>.</summary>
+        public void SkipTo(string step)
+        {
+            while (_script.TryPeek(out var next) && next != step)
+            {
+                _script.Dequeue();
+            }
+        }
+
         /// <summary>Presses a key now, whatever the script is at.</summary>
         public void Press(int key) => _keys.Enqueue(key);
 

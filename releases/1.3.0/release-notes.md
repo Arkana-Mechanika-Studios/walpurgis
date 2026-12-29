@@ -2,7 +2,7 @@ Walpurgis 1.3 opens the game to mods. A mod can now add cards, change the game's
 formulae and saints, add new places, items, enemy types, saints and potions, tell a whole storyline with quests, and
 redraw enemies for the battles; the launcher's new **Mods** tab ticks and orders them. Picture packs can redraw the travel
 map, its tiles and the traveller. 1.3 fixes **27 more of the 1992 game's bugs**, almost all of them in battles: 21 in
-the **Fixed** rules, and 6 that damage a game or stop it in every rule set; five mistakes of our own program are mended
+the **Fixed** rules, and 6 that damage a game or stop it in every rule set; ten mistakes of our own program are mended
 too. And the program has a new name: **Walpurgis, a
 native engine for Darklands** (below, "A new name").
 
@@ -124,6 +124,11 @@ to see it. Original keeps the 1992 behaviour for all of these.
 **Potions and saints (1 new entry)**
 - Strongedge and Great Power no longer blunt a sharp weapon: the potion's penetration adds to the weapon's.
 
+**The load screen**
+- **Esc on the load screen in a battle** goes back to the battle. From 1.2.0 to 1.3.0-rc2 the party stood before the battle again and the
+  game had lost its tasks, rewards, brews and closed gates for good, by a mistake of ours. A game saved after that cannot be
+  mended: go back to one saved before.
+
 **Party creation (1 new entry)**
 - No more free starting kits: on the party creation menu the character sheet no longer gives items to another member, so a
   member can no longer give their kit away, leave the party and come back with it again. After Begin the Adventure giving
@@ -143,6 +148,13 @@ Original included; only the testers' exact mode keeps them.
 - **A window larger than the screen** opens at the largest scale that fits, whole and centred; the setting is kept.
 - **A burnt village on the map:** the travel map shows a place as it is now each time the party comes back to it (a
   burnt village, a closed mine), as the 1992 game does. Our program laid the icons only once per start. Wrong since 0.9.0.
+- **Quests moved to Done by a battle** (rc2): saving in a battle, or opening the quest screen there, put every open quest
+  under Done in the journal. The quests themselves went on. Such a saved game is put right when you load it.
+- **A quest that came again stayed under Done** (rc2): a second dragon in the same lair, or the same patron's new task about the
+  same castle, is open in the journal again when the party hears of it.
+- **The date in the Comfort list of saved games** is whole: the last digit of a wide one was cut. Wrong since 1.1.0.
+- **With mods, a game saved in a battle** (the release candidates) lost what had happened at a mod's new places, and wrote a brew of a mod's
+  potion with a number the 1992 game does not know. Both are kept now.
 
 ### Restored
 

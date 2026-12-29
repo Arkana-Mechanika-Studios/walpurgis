@@ -930,13 +930,17 @@ public sealed partial class DarklandsGame
     // C: the battle's and the map's buffers are their screens' own here; a load from a battle leaves the battle by the jump.
     // orig: game-load-entry R037+0x8B76 (1C7D:09C6) matched: in a battle (DS:907A = 1) its buffers are freed and cards-setup-overlay-entry(0) runs
     // (R043+0x078E: srand((unsigned)time(0)), TimePassage.Reseed) before the load screen
-    private void LoadInGame(GameState state, bool inBattle = false)
+    // C: the original's cards-setup in a battle also reads the game's events back (world-read), only to free them with the rest: Esc goes on at
+    //   the card that led to the battle, with no party and no events. With FixLoadScreenEscape it goes back to the battle, which alone reads
+    //   the events back, when it ends (EventLog.Reload); leaving it here would lose them. The new seed stays: the battle draws on from it.
+    // Returns false when the question was answered with no, true when a battle goes on after the load screen; else it does not return.
+    private bool LoadInGame(GameState state, bool inBattle = false)
     {
         // orig: R037+0x8B76 card-text-window->f10 = 3 first: the question is in font 3 from Alt-L too (GameUi.CardWindowFont)
         _ui.CardWindowFont = 3;
         if (!new MessageBox(_ui).Ask(_ui.Words("exe:DS:4825")))
         {
-            return;
+            return false;
         }
         if (inBattle)
         {
@@ -952,6 +956,10 @@ public sealed partial class DarklandsGame
         }
         var screen = new LoadGameScreen(_ui, Saves, LoadScreenTexts) { Playing = OriginalSaves.FileNameOf(state) };
         var loaded = screen.Run(fromStartScreen: false, name => LoadSavedGame(name, state));
+        if (loaded is null && inBattle && state.Behaviour.FixLoadScreenEscape)
+        {
+            return true;
+        }
         throw new LoadGameRequestedException(loaded?.State ?? state);
     }
 
@@ -1254,7 +1262,7 @@ public sealed partial class DarklandsGame
         {
             _battleViewCentre = battles.CurrentViewCentre;
             _seenPositions = battles.SeenPositions;
-            LoadInGame(state, inBattle: true);
+            return LoadInGame(state, inBattle: true);
         };
         // orig: battle-driver R029+0x2278: a card's own battle (battle-entry with mode 0).
         context.Battle = (battlefieldType, seed, p) => battles.Battle(new BattleRequest(battlefieldType, seed,

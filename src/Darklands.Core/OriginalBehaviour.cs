@@ -725,7 +725,7 @@ public sealed class OriginalBehaviour
     /// <summary>
     /// Loading from inside a game (Alt-L) clears the party's slots and the events before the load
     /// screen opens; leaving that screen with Esc goes on with that emptied game; fixed: Esc goes
-    /// back to the game as it was.
+    /// back to the game as it was, in a battle back to the battle.
     /// </summary>
     // orig: game-load-entry R037+0x8B76 (1C7D:09C6) matched: `party[i][0] = 0` and the events freed, then R037+0x81B2 and longjmp(DS:A752, -1) whatever it returned
     public bool FixLoadScreenEscape { get => _on[RuleTable.FixLoadScreenEscape]; set => _on[RuleTable.FixLoadScreenEscape] = value; }

@@ -232,4 +232,111 @@ public sealed class QuestJournalSaveTests
         journal.Follow(state);
         Assert.Equal(QuestGroup.Done, entry.Group);
     }
+
+    // the quest event of each kind of quest that can come again, with the entry it is told in (as the cards make them)
+    private static (QuestSubject Subject, Action<EventLog> Begin) OfKind(QuestKind kind) => kind switch
+    {
+        QuestKind.RobberKnight => (Knight, log => log.Create(10, 2, 0x5F, EventKinds.Quest, 5, 1, 0, 24, 0, 3)),
+        QuestKind.Errand => (new QuestSubject(10, 3, 1, 6, 9), log => log.Create(6, 3, 0x5F, EventKinds.Quest, 9, 1, 0, 24, 0, 10)),
+        QuestKind.Dragon => (new QuestSubject(5, 2), log => log.Create(-2, 2, 0, EventKinds.Quest, 0, 0, 0, 24, 0, 5)),
+        QuestKind.Mine => (new QuestSubject(12, 3), log => log.Create(-2, 3, 0, EventKinds.Quest, 0, 0, 0, 24, 0, 12)),
+        QuestKind.Politics => (new QuestSubject(2, 1), log => log.Create(-2, 1, 0, EventKinds.Quest, 0, 1, 0, 24, 0, 2)),
+        QuestKind.WildHunt => (new QuestSubject(7, -1), log => log.Create(-2, -1, 0, EventKinds.Quest, 0, 0, 0, 24, 0, 7)),
+        _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+    };
+
+    /// <summary>
+    /// The same quest a second time (the castle built anew and named by the same giver, a second dragon in the same lair): its entry is under
+    /// Done with the old ending. It is opened when the party hears of the new one, not before, and closes with an ending of its own.
+    /// </summary>
+    [Theory]
+    [InlineData(QuestKind.RobberKnight)]
+    [InlineData(QuestKind.Errand)]
+    [InlineData(QuestKind.Dragon)]
+    [InlineData(QuestKind.Mine)]
+    [InlineData(QuestKind.Politics)]
+    [InlineData(QuestKind.WildHunt)]
+    public void AQuestThatComesAgainIsOpenedWhenThePartyHearsOfIt(QuestKind kind)
+    {
+        var state = Game();
+        var journal = QuestJournals.Of(state);
+        var (subject, begin) = OfKind(kind);
+        begin(state.Events);
+        var entry = journal.HeardIn(state, kind, subject, Telling("news"));
+        Assert.Equal(JournalEntry.InitialGroup(kind), entry.Group);
+        // the game lets the first one lapse (the Wild Hunt's entry has no such ending)
+        state.Date = state.Date.AddHours(30);
+        state.Events.Clear();
+        journal.Follow(state);
+        var lapsed = kind switch
+        {
+            QuestKind.WildHunt => QuestEnding.None,
+            QuestKind.RobberKnight or QuestKind.Errand => QuestEnding.TaskLapsed,
+            _ => QuestEnding.RumourLapsed,
+        };
+        Assert.Equal((QuestGroup.Done, lapsed), (entry.Group, entry.Ending));
+
+        // the second one begins: the party does not know of it yet
+        state.Date = state.Date.AddHours(100);
+        begin(state.Events);
+        journal.Follow(state);
+        Assert.Equal((QuestGroup.Done, lapsed), (entry.Group, entry.Ending));
+
+        // it hears of it, in the very words of the first: one entry, open, with both tellings
+        Assert.Same(entry, journal.HeardIn(state, kind, subject, Telling("news", hour: 230)));
+        Assert.Equal((JournalEntry.InitialGroup(kind), QuestEnding.None), (entry.Group, entry.Ending));
+        Assert.Equal([100, 230], entry.Tellings.Select(t => t.Hour));
+        Assert.Single(journal.Entries);
+        // the same page drawn again is no third telling
+        journal.HeardIn(state, kind, subject, Telling("news", hour: 230));
+        Assert.Equal(2, entry.Tellings.Count);
+
+        // the party ends this one in time
+        state.Events.Clear();
+        journal.Follow(state);
+        Assert.Equal((QuestGroup.Done, QuestEnding.None), (entry.Group, entry.Ending));
+    }
+
+    /// <summary>Old news of a quest truly over (the peasants' words over the dead dragon) are kept with it: it stays done, and its ending stays.</summary>
+    [Theory]
+    [InlineData(QuestKind.RobberKnight, true)]
+    [InlineData(QuestKind.Errand, false)]
+    [InlineData(QuestKind.Dragon, false)]
+    [InlineData(QuestKind.Dragon, true)]
+    [InlineData(QuestKind.Mine, true)]
+    [InlineData(QuestKind.Politics, false)]
+    [InlineData(QuestKind.WildHunt, false)]
+    public void OldNewsOfAQuestTrulyOverDoesNotOpenIt(QuestKind kind, bool lapsed)
+    {
+        var state = Game();
+        var journal = QuestJournals.Of(state);
+        var (subject, begin) = OfKind(kind);
+        begin(state.Events);
+        var entry = journal.HeardIn(state, kind, subject, Telling("news"));
+        state.Date = state.Date.AddHours(lapsed ? 30 : 10);
+        state.Events.Clear();
+        journal.Follow(state);
+        var ended = (entry.Group, entry.Ending);
+        Assert.Equal((QuestGroup.Done, lapsed), (ended.Group, ended.Ending != QuestEnding.None));
+
+        // long after its record would have ended: it is not taken for lapsed now
+        state.Date = state.Date.AddHours(500);
+        Assert.Same(entry, journal.HeardIn(state, kind, subject, Telling("old news", hour: 600)));
+        Assert.Equal((ended, 2), ((entry.Group, entry.Ending), entry.Tellings.Count));
+    }
+
+    /// <summary>A sabbat's entry is about its one night: another planned at the same site is another entry, and the old one stays done.</summary>
+    [Fact]
+    public void AnotherSabbatAtTheSameSiteIsAnotherEntry()
+    {
+        var state = Game();
+        var journal = QuestJournals.Of(state);
+        QuestSubject On(GameDate night) => new(1, 3, Day: night.DayOfYear, Year: night.Year);
+        var first = On(state.Date.AddHours(48));
+        var old = journal.HeardIn(state, QuestKind.Sabbat, first, Telling("a night"));
+        state.Date = state.Date.AddHours(24 * 3);
+        var next = journal.HeardIn(state, QuestKind.Sabbat, On(state.Date.AddHours(48)), Telling("another night"));
+        journal.HeardIn(state, QuestKind.Sabbat, first, Telling("a night, told late"));
+        Assert.Equal([(QuestGroup.Done, 2), (QuestGroup.Rumours, 1)], new[] { old, next }.Select(e => (e.Group, e.Tellings.Count)));
+    }
 }

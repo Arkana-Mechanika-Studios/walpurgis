@@ -42,7 +42,8 @@ A few things on purpose:
   when the reward is collected it moves to Done. When the game lets a task or a reward lapse, the entry moves to Done with a
   plain line ("This task has lapsed."); a sabbat moves to Done after its night.
 * **Hearing it again adds to it.** A card that tells of a quest again adds its words to that quest's page; the same words twice
-  in a row are kept once.
+  in a row are kept once. When a quest that is over comes again (a new robber knight in the same castle for the same patron, a second
+  dragon in the same lair, new trouble at the same mine) and the party hears of it, its page is opened again, the old words before the new.
 * **Two givers, two entries.** When two people ask the party about the same robber knight, each task is its own entry.
 * **Town trouble is not a quest**, and a city's unrest is listed only from the travellers' news.
 
@@ -64,6 +65,9 @@ screen.
 waiting rewards the game's own records hold are told again from their offers, on a copy of the game, and marked **Recovered from
 the saved game**. A waiting reward whose offer cannot be told again in full gets a plain line instead ("The ring was found; the
 reward waits in Erfurt."). Rumours are not recovered: they appear once the party hears them again.
+
+**A game saved in a battle by 1.3.0-rc2** has all its quests under Done, by a mistake of that version. Loading it opens
+each one again whose record is still in the game ([FIXED.md](FIXED.md#quests-moved-to-done-by-a-battle)).
 
 ## Mods
 

@@ -254,8 +254,38 @@ public sealed partial class BattleScreen
         {
             // C: the load leaves DS:A532 as this battle has it (a battle taken up from the game loaded starts from it)
             _battle.KeepModifiers();
-            _owner.Load?.Invoke();
+            var bringBack = ScreenAsItIs();
+            if (_owner.Load?.Invoke() == true)
+            {
+                bringBack();
+            }
         }
+    }
+
+    /// <summary>
+    /// The screen as it is now, to be put back with the returned action after the load screen was left without a load
+    /// (FixLoadScreenEscape): the battle's view, or a screen open over it (the character sheet, the loot). The battle stood still meanwhile.
+    /// </summary>
+    // Not in the original: there the load screen always leaves the battle.
+    private Action ScreenAsItIs()
+    {
+        var (screen, page) = (_ui.Canvas.SaveScreen(), _ui.PicturePage);
+        var (visible, shape, hotSpot) = (_ui.PointerVisible, _ui.PointerShape, _ui.PointerHotSpot);
+        var running = _ui.Cycles.Running;
+        var turning = Enumerable.Range(1, PaletteCycles.Slots).Where(_ui.Cycles.Turning).ToList();
+        return () =>
+        {
+            _ui.Canvas.Restore(screen);
+            _ui.PicturePage = page;
+            (_ui.PointerVisible, _ui.PointerShape, _ui.PointerHotSpot) = (visible, shape, hotSpot);
+            _ui.PaletteSet();
+            turning.ForEach(_ui.Cycles.Resume);
+            _ui.RunCycles(running);
+            // a click made on the load screen is not the battle's
+            _ui.TakeLeftReleases();
+            _releases = 0;
+            _resyncClock = true;
+        };
     }
 
     /// <summary>difficulty-easy-set / _standard / _expert (root 0000:1408..0x1428): the game's difficulty, which the battle reads too, and its box.</summary>

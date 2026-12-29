@@ -88,7 +88,8 @@ internal static class NewPlaceSaves
     /// <summary>The <c>newPlaces</c> object of a game being saved, empty when there is nothing to remember.</summary>
     /// <param name="newItems">The played mods' new items (<see cref="SaveMods.NewItems"/>), of which a place's things may be.</param>
     /// <param name="newPotions">Their new potions, which may be brewing there.</param>
-    public static JsonObject ToJson(GameState state, IReadOnlyList<SavedNewItem> newItems, IReadOnlyList<SavedNewPotion> newPotions)
+    /// <param name="events">The game's events as the .SAV was written from them (<see cref="Core.Events.EventLog.OfTheGame"/>): a save in a battle empties the table.</param>
+    public static JsonObject ToJson(GameState state, IReadOnlyList<SavedNewItem> newItems, IReadOnlyList<SavedNewPotion> newPotions, IReadOnlyList<TimedEvent> events)
     {
         var all = new JsonObject();
         if (IsNew(state, state.CurrentLocation))
@@ -104,7 +105,7 @@ internal static class NewPlaceSaves
         var places = new JsonObject();
         for (var i = Location.GameCount; i < state.Locations.Count; i++)
         {
-            if (state.Locations[i].ModPlace is { } added && ToJson(state, state.Locations[i], newItems, newPotions) is { } one)
+            if (state.Locations[i].ModPlace is { } added && ToJson(state, state.Locations[i], newItems, newPotions, events) is { } one)
             {
                 places[added.Id] = one;
             }
@@ -124,10 +125,11 @@ internal static class NewPlaceSaves
     }
 
     // one place's own record, its events and the characters left there, or null when it is as a new game has it
-    private static JsonObject? ToJson(GameState state, Location place, IReadOnlyList<SavedNewItem> newItems, IReadOnlyList<SavedNewPotion> newPotions)
+    private static JsonObject? ToJson(GameState state, Location place, IReadOnlyList<SavedNewItem> newItems, IReadOnlyList<SavedNewPotion> newPotions,
+        IReadOnlyList<TimedEvent> log)
     {
         // a brew of a mod's potion is written as its base's, and named by the potion's id beside it, as in the .SAV: its number may be another's later
-        var here = state.Events.All().Select(e => e.Event).Where(e => e.Location == place.Index).ToList();
+        var here = log.Where(e => e.Location == place.Index).ToList();
         var brews = new List<BrewOfNewPotion>();
         var putBack = NewFormulaSaves.BrewsAsBase(here, newPotions, brews);
         var events = here.Select(e => (JsonNode)JsonValue.Create(Convert.ToHexString(EventRecords.Write(e)))!).ToArray();

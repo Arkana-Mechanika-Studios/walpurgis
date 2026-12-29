@@ -156,11 +156,14 @@ public sealed class JournalEntry(QuestKind kind, QuestSubject subject)
     public static QuestGroup InitialGroup(QuestKind kind) =>
         kind is QuestKind.Dragon or QuestKind.Mine or QuestKind.Sabbat or QuestKind.Politics ? QuestGroup.Rumours : QuestGroup.Tasks;
 
-    /// <summary>Adds a telling unless it repeats the newest one; returns whether it was added.</summary>
-    public bool Add(QuestTelling telling)
+    /// <summary>
+    /// Adds a telling unless it repeats the newest one (<paramref name="anew"/>: also then, as it is of another quest); returns whether
+    /// it was added.
+    /// </summary>
+    public bool Add(QuestTelling telling, bool anew = false)
     {
         ArgumentNullException.ThrowIfNull(telling);
-        if (Tellings.Count > 0 && Tellings[^1].SameAs(telling))
+        if (!anew && Tellings.Count > 0 && Tellings[^1].SameAs(telling))
         {
             return false;
         }
@@ -192,10 +195,36 @@ public sealed class QuestJournal
     public JournalEntry? Find(QuestKind kind, QuestSubject subject) => Entries.FirstOrDefault(e => e.Kind == kind && e.Subject == subject);
 
     /// <summary>
-    /// Records a telling about the quest of <paramref name="kind"/> and <paramref name="subject"/>: a new entry the first time, else
-    /// the entry's next telling (not when it repeats the newest). Returns the entry.
+    /// The party hears of the quest of <paramref name="kind"/> and <paramref name="subject"/> in the game <paramref name="state"/>: the
+    /// telling is recorded (<see cref="Heard"/>) and the entries are where the game's records have them (<see cref="Follow(GameState)"/>).
     /// </summary>
-    public JournalEntry Heard(QuestKind kind, QuestSubject subject, QuestTelling telling)
+    /// <remarks>
+    /// The same quest can come again: the castle built anew and named by the same giver, a second dragon in the same lair, new trouble at
+    /// the same mine. Its entry is under Done then, with the old ending. It is opened, the old telling before the new one, but only when the
+    /// game has a record of the quest now: old news of something truly over (the peasants' words over the dead dragon) leaves the entry
+    /// done and its ending as it was.
+    /// </remarks>
+    public JournalEntry HeardIn(GameState state, QuestKind kind, QuestSubject subject, QuestTelling telling)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        // first what the records say: the old quest may have ended since anybody looked
+        Follow(state);
+        var again = Find(kind, subject) is { Group: QuestGroup.Done } done && HasRecord(done, state.Events.OfTheGame);
+        var entry = Heard(kind, subject, telling, again);
+        if (again)
+        {
+            (entry.Group, entry.Ending, entry.Until) = (JournalEntry.InitialGroup(kind), QuestEnding.None, -1);
+        }
+        Follow(state);
+        return entry;
+    }
+
+    /// <summary>
+    /// Records a telling about the quest of <paramref name="kind"/> and <paramref name="subject"/>: a new entry the first time, else
+    /// the entry's next telling (not when it repeats the newest, unless it is of a new quest, <paramref name="anew"/>). It leaves the
+    /// entry's group alone (<see cref="HeardIn"/> asks the game's records). Returns the entry.
+    /// </summary>
+    public JournalEntry Heard(QuestKind kind, QuestSubject subject, QuestTelling telling, bool anew = false)
     {
         var entry = Find(kind, subject);
         if (entry is null)
@@ -204,7 +233,7 @@ public sealed class QuestJournal
             Entries.Add(entry);
             KeepWithinLimit();
         }
-        entry.Add(telling);
+        entry.Add(telling, anew);
         return entry;
     }
 
@@ -222,20 +251,72 @@ public sealed class QuestJournal
     /// Moves each entry to the group the game's records give it now (decision QUESTS-Q15): a task while its quest is under way, a
     /// waiting reward while the resolved quest is, Done once neither is (lapsed when the record's end had come); a rumour while its
     /// quest is under way (a sabbat until its told night has passed), Done after. Reads the event log only through
-    /// <see cref="EventLog.All"/>, which changes nothing (not even the log's last-visited slot).
+    /// <see cref="EventLog.OfTheGame"/>, which changes nothing (not even the log's last-visited slot) and has the game's events in a battle too.
     /// </summary>
     public void Follow(GameState state)
     {
         ArgumentNullException.ThrowIfNull(state);
         var now = ModStates.HourNumber(state.Date);
-        var events = state.Events.All().Select(e => e.Event).ToList();
+        var events = state.Events.OfTheGame;
         foreach (var entry in Entries.Where(e => e.Group != QuestGroup.Done))
         {
             Follow(entry, events, state.Date, now);
         }
     }
 
-    private static void Follow(JournalEntry entry, List<TimedEvent> events, GameDate date, int now)
+    /// <summary>
+    /// Opens again what a game saved or looked at in a battle by 1.3.0-rc2 has among the Done quests by mistake: that version looked
+    /// for its record in the battle's own, empty table. An entry is only opened when the game's record of that very quest is still there, which
+    /// a quest truly done never has; returns how many were.
+    /// </summary>
+    public int Reopen(GameState state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        var events = state.Events.OfTheGame;
+        var lost = Entries.Where(e => e.Group == QuestGroup.Done && StillRuns(e, events)).ToList();
+        foreach (var entry in lost)
+        {
+            (entry.Group, entry.Ending) = (JournalEntry.InitialGroup(entry.Kind), QuestEnding.None);
+        }
+        if (lost.Count > 0)
+        {
+            // a waiting reward finds its group by its record
+            Follow(state);
+        }
+        return lost.Count;
+    }
+
+    private static bool StillRuns(JournalEntry entry, IReadOnlyList<TimedEvent> events)
+    {
+        var s = entry.Subject;
+        return entry.Kind switch
+        {
+            // a task's record names its target, giver, owner and sort
+            QuestKind.RobberKnight or QuestKind.Errand => HasRecord(entry, events),
+            // the sabbat goes by its night, not by a record
+            QuestKind.Sabbat => false,
+            // a later dragon in the same lair is another one, of which the party has not heard: it began after the last telling
+            _ => QuestRecords.Quest(events, s.Tag, s.Place) is { } quest && HourOf(quest.Created) <= entry.LastHour,
+        };
+    }
+
+    // whether the game has a record of what the entry is about now, be it the quest the entry was made for or a later one
+    private static bool HasRecord(JournalEntry entry, IReadOnlyList<TimedEvent> events)
+    {
+        var s = entry.Subject;
+        return entry.Kind switch
+        {
+            // a reward's record without a target (one that lapsed) may be another task's
+            QuestKind.RobberKnight or QuestKind.Errand => QuestRecords.Task(events, s) is not null || QuestRecords.Reward(events, s) is { } reward && reward.Data2 == s.Place,
+            // its subject names its one night: once done it is past
+            QuestKind.Sabbat => false,
+            // the hunt goes with the party, wherever it began
+            QuestKind.WildHunt => QuestRecords.Quest(events, s.Tag, -1) is not null,
+            _ => QuestRecords.Quest(events, s.Tag, s.Place) is not null,
+        };
+    }
+
+    private static void Follow(JournalEntry entry, IReadOnlyList<TimedEvent> events, GameDate date, int now)
     {
         var s = entry.Subject;
         switch (entry.Kind)
@@ -287,7 +368,7 @@ public sealed class QuestJournal
     private static int HourOf(GameDate date) => ModStates.HourNumber(date);
 }
 
-/// <summary>The game's records of a quest, found by reading the event log without changing it (<see cref="EventLog.All"/>).</summary>
+/// <summary>The game's records of a quest, found by reading the event log without changing it.</summary>
 public static class QuestRecords
 {
     /// <summary>The quest event of <paramref name="tag"/> at <paramref name="place"/> (−1: any place, or a politics quest naming the city in its value), or null.</summary>

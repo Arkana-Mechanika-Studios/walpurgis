@@ -231,11 +231,18 @@ Under **To see it**, each entry says how you notice it in play.
 - **Pressing Esc on the load screen left the party empty.** Open the load screen with Alt-L in the middle of a game and
   change your mind: in the 1992 game Esc went on with the party's slots emptied and no events.
 
-  **Now:** the game goes back as it was.
+  **Now:** the game goes back as it was. In a battle the party goes back to its battle, which stood still meanwhile.
 
-  **To see it:** press Alt-L, then Esc, and look at the party panel: the party is still there.
+  **In a battle this was wrong from 1.2.0 to 1.3.0-rc2,** by a mistake of our program: the party was there after Esc, but it
+  stood before the battle again, and everything the game had noted was gone for good: the tasks, the rewards waiting, the brews
+  at work, the towns that had shut their gates. If you went on and saved such a game, the saved game does not have them either, and
+  nothing can bring them back; only a game saved before that battle has them. It is right since 1.3.0.
 
-  *Rules:* Fixed, Restored. *Since:* 1.2.0. *Register:* [B-14d327](faithfulness/ORIGINAL_BUGS.md).
+  **To see it:** press Alt-L, then Esc, and look at the party panel: the party is still there. In a battle: Alt-L, yes, Esc,
+  and the fight goes on; after it the quest screen (Alt-J) has the tasks it had.
+
+  *Rules:* Fixed, Restored. *Since:* 1.2.0, in a battle 1.3.0. *Register:* [B-14d327](faithfulness/ORIGINAL_BUGS.md), the
+  tests `LoadInBattleTests`.
 
   | Before (the 1992 game): Alt-L, Esc | Now: Alt-L, Esc |
   |---|---|
@@ -1187,6 +1194,64 @@ map: the village shows the ruined village's icon straight away, without starting
 
 *Rules:* every rule set (Original, Fixed, Restored). *Since:* 1.3.0 (wrong since 0.9.0). *Register:* found and fixed with
 release 1.3 step R6 (the test `AVillageBurntSinceTheLastVisitShowsItsNewIconAtTheNextVisit`).
+
+### Quests moved to Done by a battle
+
+The quest journal (Alt-J) is new in 1.3 and looks in the game's own records to see which quests are still open. While a battle
+runs, the game keeps those records apart, and our program looked for them in the wrong place. So saving the game in a battle, or
+opening the quest screen there, moved every open task, waiting reward and rumour to **Done**. The quests themselves went on: the
+tasks could be finished and the rewards fetched, only the journal was wrong. This was a mistake of our program, in the test
+version 1.3.0-rc2.
+
+**Now:** the journal is right in a battle too. A game that version saved is put right when you load it: each quest whose record
+is still in the game is open again. A reward that has lapsed stays under Done.
+
+**To see it:** with a task open, save in a battle and load the game: the task is still under Tasks.
+
+*Rules:* every rule set (Original, Fixed, Restored). *Since:* 1.3.0 (wrong in 1.3.0-rc2). *Register:* the tests
+`SaveInBattleTests`.
+
+### A quest that came again stayed under Done
+
+Some quests can come a second time: the same patron names the same castle again when a new robber knight sits in it, a second
+dragon settles in the same lair, there is new trouble at the same mine. The quest journal, new in 1.3, had such a quest in its list already,
+under **Done**, and left it there with its old ending ("lapsed", say), however often the party heard of the new one. Only the journal was wrong. This
+was a mistake of our program, in the test version 1.3.0-rc2.
+
+**Now:** when the party hears of the new quest, its entry is open again, with what was told of the old one kept before the new
+words. Old news of a quest that is truly over still leave it under Done. An entry a saved game has under Done by this mistake
+opens the next time the party hears of the quest.
+
+**To see it:** after a knight's end, take the same patron's task about the same castle again: it is under Tasks.
+
+*Rules:* every rule set (Original, Fixed, Restored). *Since:* 1.3.0 (wrong in 1.3.0-rc2). *Register:* the tests
+`QuestJournalSaveTests`.
+
+### With mods: a game saved in a battle lost what a new place remembered
+
+Two mistakes of the same kind, in games with mods. A game saved in a battle left out the events at a mod's new place, such as
+gates closed to the party or a brew begun there. And a brew of a mod's own potion under way elsewhere stood in the
+`.SAV` with a number the 1992 game does not know. Neither can be put right afterwards in a game saved that way.
+
+**Now:** a game saved in a battle keeps both, as one saved anywhere else.
+
+**To see it:** it works behind the scenes: load a game saved in a battle, and the mod's place still knows what happened there.
+
+*Rules:* every rule set (Original, Fixed, Restored). *Since:* 1.3.0 (wrong in 1.3.0-rc2, the brews since rc1). *Register:* the tests
+`SaveInBattleTests`.
+
+### The date in the list of saved games
+
+With the Comfort interface the list of saved games shows, under its buttons, when the chosen game was saved. The line had too
+little room: the last digit of a wide date ("2026-12-29 18:29") was cut in half. This was a mistake of our program, there since 1.1.0. The classic list,
+which has no such line, was never touched.
+
+**Now:** the date and the time are whole, whatever their digits. The lines begin at the buttons' left edge.
+
+**To see it:** open the list of saved games with the Comfort interface on.
+
+*Rules:* every rule set (Original, Fixed, Restored). *Since:* 1.3.0 (wrong since 1.1.0). *Register:* the test
+`TheDetailsHaveTheWholeDate`.
 
 ## In every rule set: our own HD fonts and language packs
 

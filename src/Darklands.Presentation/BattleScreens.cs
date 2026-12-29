@@ -116,8 +116,12 @@ public sealed class BattleScreens
     /// <summary>Save Game inside a battle (Alt-S and the Game menu while the battle offers it): the game's save of the battle running.</summary>
     public Action<Core.Battles.Tactics.TacticalBattle>? Save { get; set; }
 
-    /// <summary>Load Saved Game inside a battle (Alt-L and the Game menu): the game's load; a loaded game leaves the battle.</summary>
-    public Action? Load { get; set; }
+    /// <summary>
+    /// Load Saved Game inside a battle (Alt-L and the Game menu): the game's load. A loaded game leaves the battle, so it comes back only
+    /// when none was: true when the load screen was up (the battle goes on, FixLoadScreenEscape, and needs its screen again), false when the
+    /// question before it was answered with no.
+    /// </summary>
+    public Func<bool>? Load { get; set; }
 
     /// <summary>DS:0FD8 " finished" (DS:11F2): the Orders entry "&lt;name&gt; finished".</summary>
     public const int FinishedText = 0x0FD8;

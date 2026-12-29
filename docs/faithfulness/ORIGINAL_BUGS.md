@@ -685,21 +685,21 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 - **B-dcf1be** `bug`, flag `FixEverybodyBoostsUndone` - `src/Darklands.Core/Events/EventExpiry.cs:164` `EventExpiry.UndoBoost`  
   original: `R029+0x448A` (0E76:448A, draft)  
   why: the recorded amount is taken off whatever the attribute is by then (raise-attribute-by(owner, type, -value)): a boost that a night's rest (Endurance back to its maximum) or wounds (Strength) have already used up is taken off again and leaves the attribute below where it was; a saint's lowering (a negative value) is given back the same way.
-- **B-e1b48f** `bug`, flag `FixBattleEventsKept` - `src/Darklands.Core/Events/EventLog.cs:99` `EventLog.Reload`  
+- **B-e1b48f** `bug`, flag `FixBattleEventsKept` - `src/Darklands.Core/Events/EventLog.cs:122` `EventLog.Reload`  
   original: `R043+0x0100` (1462:0100, matched)  
   why: the table comes back compacted, and what a battle put into the slots below the count is lost: a saint's boost (kind 0x48/0x49) or a price called in a battle is never undone, as its event, which would end it, is gone. Fixed (FixBattleEventsKept, keepNew): the events the battle made in those slots move to free slots after the reload, so they end as they should. Decision: fix, in Fixed (the user's choice, 2026-11-25, F-1 set 1).
   decision: fix: in Fixed (the user's choice, 2026-11-25, F-1 set 1)
-- **B-8f44e7** `bug`, no fix flag - `src/Darklands.Core/Events/EventLog.cs:152` `EventLog.Create`  
+- **B-8f44e7** `bug`, no fix flag - `src/Darklands.Core/Events/EventLog.cs:180` `EventLog.Create`  
   original: `R029+0x2C4E` (0E76:2C4E, draft), `R029+0x3034` (0E76:3034, draft)  
   why: "forever" events end on 31 December 1499: 9999 hours is the fixed end 23:00 31.12.1499, not an open end, so on 1 January 1500 every such event expires (a quest clears its facts) and one created later expires at the next expiry pass; the witches' sabbat quest and its planned sabbat end for good.
-- **B-8d31a1** `bug`, flag `FixNewEventAddDoubles` - `src/Darklands.Core/Events/EventLog.cs:237` `EventLog.Update`  
+- **B-8d31a1** `bug`, flag `FixNewEventAddDoubles` - `src/Darklands.Core/Events/EventLog.cs:265` `EventLog.Update`  
   original: `R029+0x2E74` (0E76:2E74, draft)  
   why: the new event already holds the value before the op (FixNewEventAddDoubles).
-- **B-d8f504** `bug`, flag `FixFactsIgnoreQuests` - `src/Darklands.Core/Events/EventLog.cs:292` `EventLog.Next`  
+- **B-d8f504** `bug`, flag `FixFactsIgnoreQuests` - `src/Darklands.Core/Events/EventLog.cs:320` `EventLog.Next`  
   original: `R029+0x324C` (0E76:324C, draft)  
   why: asking for kind 0x1C (location facts) also returns the kind 8 events (R029+0x3279..0x3281: `cmp cx,0x1c`, `cmp ax,8`): every fact scan (place-flag, place-flag-value and the like) sees the quests. A city's politics quest (type 0, value = the city's number) answers "fact 0" of that city, which should be the leaning. Seen in play: a dragon quest of sort 1 answers for the blight (the nearest city's number is read and grown instead), the mine statue at $MineT10 never curses in a sort-2 mine, a robber knight's raids start at a city's number. Fixed (FixFactsIgnoreQuests): fact reads and updates skip quests everywhere; ClearFacts and the expiry still take a quest with its facts. Decision: fix, in Fixed (the user's choice, 2026-11-27, F-1 set 3).
   decision: fix: in Fixed (the user's choice, 2026-11-27, F-1 set 3)
-- **B-65b0bf** `bug`, no fix flag - `src/Darklands.Core/Events/EventLog.cs:602` `EventLog.FreeSlot`  
+- **B-65b0bf** `bug`, no fix flag - `src/Darklands.Core/Events/EventLog.cs:630` `EventLog.FreeSlot`  
   original: `R029+0x3144` (0E76:3144, draft)  
   why: the table has 300 slots and only an event's end frees one; nothing limits how many notes a repeated action makes (the tower notes of RobberKnightsTower, R029+0x2930), so a long game can fill the table. With no free slot R029+0x3144 shows the message "EVENT Failure" and the creator is told -1: the new event is lost (a quest does not start, a fact is not recorded) and the caller goes on as if it had been made (for a few callers it then writes through the -1 slot; see DIVERGENCE_REVIEW). A full table is reproduced (the ev300 sessions). Decision: never, 300 live events is not a realistic state without such a repeating source; the rows of the sources are the ones to fix.
   decision: never: 300 live events is not a realistic state without such a repeating source; the rows of the sources are the ones to fix
@@ -1010,10 +1010,10 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 - **B-14d327** `bug`, flag `FixLoadScreenEscape` - `src/Darklands.Presentation/DarklandsGame.cs:929` `DarklandsGame.LoadInGame`  
   original: `R037+0x8B76` (1C7D:09C6, matched)  
   why: OriginalBehaviour.FixLoadScreenEscape - Esc on the load screen goes on with the emptied slots and no events.
-- **B-f7799c** `bug`, no fix flag - `src/Darklands.Presentation/DarklandsGame.cs:1139` `DarklandsGame.FightTheBattle`  
+- **B-f7799c** `bug`, no fix flag - `src/Darklands.Presentation/DarklandsGame.cs:1147` `DarklandsGame.FightTheBattle`  
   original: `root 03A1:000A` (03A1:000A, matched)  
   why: party-member-erase-overlay-entry runs while the events are in events.tmp, so a member who died in the battle keeps the term and "has left" events (kinds 0x43/0x47) it would cancel: they come back with the table.
-- **B-7c20ca** `bug`, flag `FixLoadTwoSlotsOneRecord` - `src/Darklands.Presentation/DarklandsGame.cs:1403` `DarklandsGame.LoadShieldPictures`  
+- **B-7c20ca** `bug`, flag `FixLoadTwoSlotsOneRecord` - `src/Darklands.Presentation/DarklandsGame.cs:1411` `DarklandsGame.LoadShieldPictures`  
   original: `root 03A1:000A` (03A1:000A, matched)  
   why: OriginalBehaviour.FixLoadTwoSlotsOneRecord - after the read the load screen loads the party's shield pictures (R037+0x86DA..0x8754, every slot whose id is not -1): a slot the reader left without its record has the letter 0, "pics\shield.pic" does not open and the program ends (exit 99; lockstep session carry-dup-resave, R037+0x84BA+0x29F). Fixed (DataSafe): the game goes on with the slot empty.
 - **B-587744** `bug`, flag `FixPartyInfoBattleCycles` - `src/Darklands.Presentation/GameScreens2.cs:83` `GameScreens2.WithoutBattleCycles`  

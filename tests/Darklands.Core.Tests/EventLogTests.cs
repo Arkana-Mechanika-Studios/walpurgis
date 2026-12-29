@@ -259,6 +259,20 @@ public sealed class EventLogTests
     }
 
     [Fact]
+    public void ATableEmptiedInABattleIsTheGamesAgain()
+    {
+        // the original's Esc on the load screen in a battle: the game goes on without events, and those in the work file are nobody's
+        var s = TestGame.Create();
+        s.Events.Create(-2, 1, 0, EventKinds.Brew, 0, 0, 0, 100, 0, 0);
+        s.Events.Shutdown();
+        s.Events.Clear();
+        Assert.False(s.Events.InBattle);
+        Assert.Empty(s.Events.OfTheGame);
+        s.Events.Create(-2, 2, 0, EventKinds.Brew, 0, 0, 0, 100, 0, 0);
+        Assert.Equal([2], s.Events.OfTheGame.Select(e => e.Location));
+    }
+
+    [Fact]
     public void AReloadBeforeAnyShutdownChangesNothing()
     {
         var s = TestGame.Create();

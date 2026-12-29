@@ -241,6 +241,33 @@ public sealed class LoadScreenTests
         }
     }
 
+    /// <summary>The comfort list's details have the date and time a game was saved whole, to the last digit of the widest one.</summary>
+    [Theory]
+    [InlineData(2026, 12, 29, 18, 29)]
+    [InlineData(2026, 8, 28, 20, 8)]
+    [InlineData(2046, 10, 26, 22, 56)]
+    [InlineData(2026, 11, 11, 11, 11)]
+    public void TheDetailsHaveTheWholeDate(int year, int month, int day, int hour, int minute)
+    {
+        if (GameFolder.Files is not { } files || Copy(files, "DKSAVE1.SAV") is not { } folder)
+        {
+            return;
+        }
+        File.SetLastWriteTime(Path.Combine(folder.Path, "DKSAVE1.SAV"), new DateTime(year, month, day, hour, minute, 0));
+        var host = new KeyHost();
+        var ui = new GameUi(host, new GameAssets(files)) { ComfortInterface = true };
+        new LoadGameScreen(ui, folder, Content.Formats.Saves.LoadScreenTexts.Decode(files.Read("DARKLAND.EXE"))).Run(fromStartScreen: true, _ => null);
+
+        // the line's ink from the plates' left edge to the list's box, against the same words drawn where nothing cuts them
+        const int left = 0x46, top = 0x63 + 3 * 9 + 4;
+        var width = ui.Text.Measure($"{year}-{month:00}-{day:00} {hour:00}:{minute:00}");
+        ui.Canvas.Fill(0, 0, Screen.Width, 20, 0);
+        ui.Text.Draw(ui.Canvas, 0, 0, $"{year}-{month:00}-{day:00} {hour:00}:{minute:00}", 0x10);
+        string Ink(byte[] pixels, int x, int y) =>
+            string.Join('/', Enumerable.Range(0, 8).Select(row => string.Concat(Enumerable.Range(0, width).Select(column => pixels[(y + row) * Screen.Width + x + column] == 0x10 ? '#' : '.'))));
+        Assert.Equal(Ink([.. ui.Canvas.Screen.Pixels], 0, 0), Ink(host.Last!, left, top));
+    }
+
     private static int Key(char c) => Keys.ForCharacter(c);
 
     /// <summary>A copy of some of the player's saved games in a new temporary folder.</summary>

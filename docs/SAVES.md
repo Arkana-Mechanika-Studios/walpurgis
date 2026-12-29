@@ -227,7 +227,8 @@ file, as in the original). Load Saved Game works in a battle and leaves it.
   cities' range uses the lazy city 0 where the original keeps the start-up city's record.
 
 Reproduced on purpose: Alt-L empties the party slots and the events before the load screen, and
-Esc there goes on with that game (`OriginalBehaviour.FixLoadScreenEscape` fixes it); a game
+Esc there goes on with that game, in a battle at the card that led to it (`OriginalBehaviour.FixLoadScreenEscape`
+fixes it: back to the game as it was, in a battle back to the battle, whose end alone reads the game's events back); a game
 saved in this session is named in lower case (`DS:A680`) and can be deleted from the list (the
 original compares the names case-sensitively); the wilderness `city-record` after a load is the
 first 0x26E bytes of DARKLAND.CTY; the delete label is redrawn a pixel lower; stale row names

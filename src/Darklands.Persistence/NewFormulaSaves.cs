@@ -144,7 +144,7 @@ public static class NewFormulaSaves
     public static Action BrewsAsBase(GameState state, IReadOnlyList<SavedNewPotion> potions, List<BrewOfNewPotion> brews)
     {
         // (an event at a mod's new place is not in the .SAV, so it does not count: NewPlaceSaves writes it, and its brews, with the place)
-        return BrewsAsBase(state.Events.All().Select(e => e.Event).Where(e => !NewPlaceSaves.IsNew(state, e.Location)), potions, brews);
+        return BrewsAsBase(state.Events.OfTheGame.Where(e => !NewPlaceSaves.IsNew(state, e.Location)), potions, brews);
     }
 
     /// <summary>The same for a list of <paramref name="events"/>, each brew noted by its place in that list.</summary>

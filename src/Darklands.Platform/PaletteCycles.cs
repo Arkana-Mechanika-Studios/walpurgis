@@ -69,6 +69,16 @@ public sealed class PaletteCycles
         s.Counter = s.Reload;
     }
 
+    /// <summary>Lets a slot (1..8) that was stopped turn on, in its direction and from where it stood.</summary>
+    // Not in the original: a battle's screen comes back after the load screen, which stops the slots (FixLoadScreenEscape).
+    public void Resume(int slot)
+    {
+        if ((uint)(slot - 1) < Slots)
+        {
+            _slots[slot - 1].Counter = _slots[slot - 1].Reload;
+        }
+    }
+
     /// <summary>Stops slot <paramref name="slot"/> (1..8): its colours stay as the last step left them.</summary>
     // orig: root 047C:040B(slot): slot - 1 >= 8 (unsigned): nothing; +8 = 0
     public void Stop(int slot)

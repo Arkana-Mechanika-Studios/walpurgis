@@ -181,7 +181,8 @@ public sealed class LoadGameScreen(GameUi ui, SaveFolder folder, IReadOnlyList<s
     // the date column's left edge (one column for every row, as wide as the widest date of the folder)
     private int _dateX;
 
-    // the details under the buttons
+    // the details under the buttons, from the plates' left edge
+    private const int DetailsX = 0x46;
     private const int DetailsTop = 0x63;
     private const int DetailsLine = 9;
 
@@ -208,7 +209,9 @@ public sealed class LoadGameScreen(GameUi ui, SaveFolder folder, IReadOnlyList<s
         var c = ui.Canvas;
         var black = c[0xC3, 0x64];
         var grey = c[0xC2, 0x64];
-        _plateRight = Math.Min(0xBE, ButtonsX + Enumerable.Range(0, 3).Max(i => ui.Text.Measure(ComfortLabel(i))) + 12);
+        // as wide as the longest label, and as the date and time in the details under them (up to _panelLeft - 6) where the labels are short
+        var dates = folder.Names().Select(n => ui.Text.Measure(SavedAtText(folder.SavedAt(n)))).DefaultIfEmpty(0).Max();
+        _plateRight = Math.Min(0xBE, Math.Max(ButtonsX + Enumerable.Range(0, 3).Max(i => ui.Text.Measure(ComfortLabel(i))) + 12, DetailsX + dates - 2));
         _panelLeft = _plateRight + 8;
         // the plates (rows 0x2c..0x38, 0x3b..0x47, 0x4a..0x56): each one's last six columns at its new end
         for (var plate = 0; plate < 3; plate++)
@@ -312,11 +315,10 @@ public sealed class LoadGameScreen(GameUi ui, SaveFolder folder, IReadOnlyList<s
         Highlight(true);
     }
 
-    // under the buttons, the highlighted game: its place and the game's date and hour, and the real date and time it was saved,
-    //   from the left of the labels' text
+    // under the buttons, the highlighted game: its place and the game's date and hour, and the real date and time it was saved
     private void DrawDetails()
     {
-        var x = ButtonsX + ui.Text.Measure(" ");
+        const int x = DetailsX;
         var right = _panelLeft - 6;
         ui.Canvas.CopyFrom(_page, 0x44, DetailsTop - 1, right - 0x44 + 2, 5 * DetailsLine);
         if (_cursorRow < 0 || _cursorRow >= _rowsShown || _names[_cursorRow] is not { } name)

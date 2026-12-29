@@ -67,13 +67,35 @@ public sealed class EventLog
     /// <summary>Puts an event into a slot (loading a saved game).</summary>
     public void Put(int slot, TimedEvent? e) => _slots[slot] = e;
 
-    /// <summary>Empties every slot.</summary>
-    public void Clear() => Array.Clear(_slots);
+    /// <summary>
+    /// Empties every slot: the game has no events any more. Also in a battle, which is left then without the reading back
+    /// (<see cref="Reload(OriginalBehaviour)"/>): those that wait in the work file are nobody's.
+    /// </summary>
+    public void Clear()
+    {
+        Array.Clear(_slots);
+        _inBattle = false;
+    }
 
     // ---- the work file around a battle (EVENTS.TMP) ---------------------------------
 
     /// <summary>The records of EVENTS.TMP as <see cref="Shutdown"/> last wrote them (null: not written yet).</summary>
     private TimedEvent[]? _workFile;
+
+    // between Shutdown and the Reload after the battle: the table is the battle's, the game's events wait in the work file
+    private bool _inBattle;
+
+    /// <summary>A battle runs: the table is its own, and the game's events wait in the work file.</summary>
+    // Not in the original.
+    public bool InBattle => _inBattle;
+
+    /// <summary>
+    /// The game's events, wherever they are: those of the table, and while a battle runs those that wait in the work file, followed by the
+    /// battle's own past their slots. It is what a saved game has at that moment, in the .SAV's order. Reading it changes nothing.
+    /// </summary>
+    // Not in the original: whatever this program keeps beside the .SAV (the quest journal, the companion file) has to be right in a battle too.
+    public IReadOnlyList<TimedEvent> OfTheGame =>
+        _inBattle && _workFile is not null ? [.. _workFile, .. _slots.Skip(_workFile.Length).OfType<TimedEvent>()] : [.. _slots.OfType<TimedEvent>()];
 
     /// <summary>
     /// Before a battle (<c>cards-teardown</c>): the events in use are written to the work file
@@ -84,6 +106,7 @@ public sealed class EventLog
     public void Shutdown()
     {
         _workFile = All().Select(x => Record(x.Event)).ToArray();
+        _inBattle = true;
         Array.Clear(_slots);
     }
 
@@ -109,6 +132,7 @@ public sealed class EventLog
         {
             return;
         }
+        _inBattle = false;
         var made = keepNew ? _slots.Take(_workFile.Length).Where(e => e is not null).ToList() : [];
         for (var i = 0; i < _workFile.Length; i++)
         {
@@ -130,7 +154,11 @@ public sealed class EventLog
     /// </summary>
     // orig: R037+0x2ACE (1462:2ACE) draft, 1462:37C8-3832: with DS:907A == 1, after the file is written, the 300 slots are freed and
     //   emptied (also those the battle filled at slot n and up, which were just saved with the game).
-    public void ReleaseAfterSave() => Array.Clear(_slots);
+    public void ReleaseAfterSave()
+    {
+        Array.Clear(_slots);
+        _inBattle = true;
+    }
 
     /// <summary>An event as its 0x30-byte record holds it: every field a 16-bit word.</summary>
     private static TimedEvent Record(TimedEvent e) => new()

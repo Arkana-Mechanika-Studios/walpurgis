@@ -240,6 +240,8 @@ public sealed class SaveFolder(string path)
         var putBackBrews = newPotions.Count > 0 ? NewFormulaSaves.BrewsAsBase(state, newPotions, brews) : () => { };
         // the character each file record is written from: for the new formulae they know and the saint bits set aside (release 1.3 R5b, R5c)
         var written = newPotions.Count > 0 || Mods?.NewSaints is { Count: > 0 } ? new List<Core.Characters.Character>() : null;
+        // what happened at the mods' new places is the companion file's; in a battle the writer leaves the event table empty (as the original does)
+        var events = state.Events.OfTheGame;
         byte[] sav, bsv;
         try
         {
@@ -280,7 +282,7 @@ public sealed class SaveFolder(string path)
         if (ModdedSaves.ModsUsed(state).Count > 0 || ModdedSaves.HasOwnRecords(state))
         {
             File.WriteAllText(companion ?? System.IO.Path.Combine(folder, ModdedSaves.CompanionOf(name)), ModdedSaves.Write(state, sav, name, cards, active, Mods?.Records, Mods?.State, stoodIn, knownSaints,
-                knownFormulae, brews, Mods));
+                knownFormulae, brews, Mods, events));
         }
         else if (companion is not null)
         {
