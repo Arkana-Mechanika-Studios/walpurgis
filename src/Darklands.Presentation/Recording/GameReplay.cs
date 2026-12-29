@@ -213,19 +213,15 @@ public static class GameReplay
         return new ReplayResult(reachedEnd, parted, host.Position, header.Entries, compared, notes, finalSame);
     }
 
-    /// <summary>The game in play as a .SAV (the in-battle bit set in a battle, as a save made there); null when none is, or when it is on a mod's map, which no .SAV holds.</summary>
+    /// <summary>The game in play as a .SAV (the in-battle bit set in a battle, as a save made there); null when none is. Of a game on a mod's map, the .SAV and then what the companion file keeps of the maps.</summary>
     public static byte[]? State(DarklandsGame game)
     {
         ArgumentNullException.ThrowIfNull(game);
-        if (game.Playing is not { } playing || playing.Data.Map is not null)
+        if (game.Playing is not { } playing)
         {
             return null;
         }
-        var (sav, _) = Persistence.OriginalSaves.Write(playing, "Darklands", game.Options.Music, game.Options.SoundEffects, savedCardOf: game.SavedCardOf);
-        if (game.Fighting)
-        {
-            Persistence.OriginalSaves.MarkWrittenInBattle(sav);
-        }
-        return sav;
+        var (sav, maps) = game.InMemory(playing);
+        return maps is null ? sav : [.. sav, .. System.Text.Encoding.UTF8.GetBytes(maps)];
     }
 }

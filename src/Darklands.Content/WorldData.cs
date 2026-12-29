@@ -53,7 +53,7 @@ public sealed class WorldData : IGameData
         _words,
         ItemDefinitions.Where(i => i.NewItem is not null).ToDictionary(i => i.Code, i => i.NewItem!))
     {
-        Map = new MapInfo(map.FullName, map.Name, map.Cities.Count, map.Terrain.Columns, map.Terrain.Rows),
+        Map = new MapInfo(map.FullName, map.Name, map.Cities.Count, map.Terrain.Columns, map.Terrain.Rows) { Places = map.PlaceNames() },
         MapFile = () => land,
         SaintBases = SaintBases,
         SaintHelps = SaintHelps,

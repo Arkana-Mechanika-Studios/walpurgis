@@ -123,7 +123,7 @@ public static class QuestDetails
         {
             return null;
         }
-        var details = new ModQuestDetails { OnRoad = !InAPlace(state) };
+        var details = new ModQuestDetails { OnRoad = !InAPlace(state), Map = state.Data.Map?.FullName };
         details.From = details.OnRoad ? LocationRules.NearestCity(state, state.MapPosition.X, state.MapPosition.Y) : state.CurrentLocation;
         if (quest.Giver is { List: { } list })
         {
@@ -261,7 +261,7 @@ public static class QuestDetails
     /// The party is at the quest's destination: in that very place, not on the road near it; or, for a spot on the map, on the road within
     /// <see cref="QuestDestination.SpotReach"/> squares of it. False for a quest with no destination, or not started.
     /// </summary>
-    public static bool AtDestination(GameState state, ModQuest? quest) => quest?.Details?.Destination switch
+    public static bool AtDestination(GameState state, ModQuest? quest) => quest?.Details is { } details && InItsLand(state, details) && details.Destination switch
     {
         ModQuestTarget.Place place => InAPlace(state) && state.CurrentLocation == place.Index,
         ModQuestTarget.Square spot => !InAPlace(state)
@@ -271,7 +271,10 @@ public static class QuestDetails
 
     /// <summary>The party is in the place where the quest was given (the nearest city, for one given on the road).</summary>
     public static bool AtGiver(GameState state, ModQuest? quest) =>
-        quest?.Details is { From: >= 0 } details && InAPlace(state) && state.CurrentLocation == details.From;
+        quest?.Details is { From: >= 0 } details && InItsLand(state, details) && InAPlace(state) && state.CurrentLocation == details.From;
+
+    // the party is in the land the quest's places are of: in another one their numbers are other places
+    private static bool InItsLand(GameState state, ModQuestDetails details) => details.Map == state.Data?.Map?.FullName;
 
     /// <summary>The reward still waits: something was promised, it was not paid, and the quest did not fail or run out at <paramref name="hour"/>.</summary>
     public static bool CanBePaid(ModQuest? quest, int hour) =>
@@ -309,7 +312,12 @@ public abstract partial record CardAction
             }
             if (amounts.Reputation > 0 && details.From >= 0)
             {
-                LocationRules.SetReputation(c.State, details.From, Math.Clamp(LocationRules.Reputation(c.State, details.From) + amounts.Reputation, -99, 99));
+                // the people of the place where the quest was given, whichever land the party is in now
+                var places = details.Map == c.State.Data.Map?.FullName ? c.State.Locations : c.State.Lands.Of(details.Map)?.Places;
+                if (places?[details.From] is { } giver)
+                {
+                    giver.Reputation = Math.Clamp(giver.Reputation + amounts.Reputation, -99, 99);
+                }
             }
             return true;
         }

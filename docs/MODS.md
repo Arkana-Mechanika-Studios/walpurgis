@@ -1627,11 +1627,11 @@ For a programmer: [which code sees them](https://github.com/Arkana-Mechanika-Stu
 
 ### A map of your own
 
-A mod can bring **a whole second map**: another land, with its own coast, roads, cities, villages and castles. The party can begin a new game
-there. The game's own lands stay as they are, and a game that is played there does not change.
+A mod can bring **a whole second map**: another land, with its own coast, roads, cities, villages and castles. The party sails there from a
+harbour of the game's own lands and back again, or begins a new game there. The game's own lands stay as they are, and a game that never
+leaves them does not change.
 
-> **Unfinished.** This is the first part. A party on such a map [cannot save its game yet](#not-yet), and no ship sails between the two
-> lands yet. Use it to draw a map and to walk about in it.
+> **Unfinished.** The mods' stories have no words for a map yet, and the game's main story does not start there ([not yet](#not-yet)).
 
 A mod names its maps at the top of `mod.json`, each by its id, and has `world` among its `kinds`. The map itself is in a folder of that name:
 
@@ -1668,6 +1668,7 @@ the game begins in its own lands.
 ```json
 {
   "id": "northland", "number": 1, "name": "The Northland", "map": "terrain.txt",
+  "crossings": [ { "city": "harbour", "homeCity": 0 } ],
   "cities": [
     { "id": "harbour", "name": "Seaham", "like": 12, "x": 20, "y": 12, "exit": [20, 15], "docks": ["isle"],
       "description": "Ships from every coast lie here.", "names": { "market": "Fish Market", "inn": "Blue Whale" } },
@@ -1688,7 +1689,7 @@ the game begins in its own lands.
 | `map` | required | the file with the land |
 | `cities` | required | 2 to 92 cities |
 | `places` | | at most 322 other places |
-| `crossings` | | the sea passages to the game's own lands: `{ "city": "harbour", "homeCity": 12 }`. Checked, but no ship sails them yet |
+| `crossings` | | the ships to the game's own lands and back, a list: `[{ "city": "harbour", "homeCity": 12 }]`, a city of your map and the number of one of the game's cities, which must have docks ([below](#ships-between-the-lands)) |
 
 | field of a city | | |
 |---|---|---|
@@ -1699,7 +1700,7 @@ the game begins in its own lands.
 | `x`, `y` | required | its square |
 | `exit` | required | `[column, row]`, the square outside its gate. The party comes out **one row below** it: that square must be land |
 | `size` | as the city it is like | the game's own number for its size, 3 to 8 |
-| `docks` | none | the cities its ships sail to, by their ids. With the `crossings` from here, at most four. Without any, it has no docks |
+| `docks` | none | the cities its ships sail to, by their ids. With the `crossings` from here, at most four. Without either, it has no docks |
 | `description` | none | a line of at most 79 letters, read at its gate |
 | `names` | plain words | the names of its buildings and lords, at most 31 letters each: `leader`, `ruler`, `square`, `townHall`, `fortress`, `cathedral`, `church`, `market`, `mint`, `slum`, `barracks`, `pawnshop`, `monastery`, `inn`, `university`. For one left out the game says a plain word, such as "market" |
 | `changesHands` | | read, but not used yet |
@@ -1732,8 +1733,38 @@ the game begins in its own lands.
   never follows one.
 * **A row may change from one land to another at most about 210 times.** The game has no room for more. Only a very wide map comes near it.
 
+#### Ships between the lands
+
+Each entry of `crossings` is a passage both ways, at the docks by day. The docks of the game's city name your port with its land, "Harbour
+(Northland)"; on your map the way back reads "Groningen (Germany)". Fare, days, waiting and dangers are those of any passage of the game: a few
+pfennigs a head, every third day a ship, two to four days at sea.
+
+* **Who can sail:** any party with the Fixed or the Restored rules, also one whose game began without the mod. With the Original rules, the game
+  of 1992, no ship sails there.
+* **Which cities of the game:** 79 of the 92 have docks. These have none, and the check refuses them: 14, 17, 20, 24, 27, 28, 33, 45, 47,
+  55, 61, 63 and 75.
+* **Room at the docks:** the card has room for five ships. Twelve harbours (9, 10, 12, 23, 31, 32, 37, 38, 60, 67, 70 and 85) sail to four ports
+  already, so only one crossing finds room there; the others have two or more free. Two mods may want the same place: the one played first has it, and
+  the other is named in the log and in the list of mods.
+* **Give the party a second way out.** A party that is hunted in its only harbour cannot easily leave. A crossing from another city, or a city whose
+  `docks` lead to that harbour, helps; the check says so.
+* **If the map cannot be made** (a file that is gone, say), the docks leave its line out: the player sees no ship to it, and only the log says why. When
+  it fails later, as the party asks for the passage, the card says that no ship sails. The party stays and pays nothing, and the log says why.
+* **A map needs a way in:** a crossing or a `newGame`. With `newGame` alone it is a world of its own, and no ship leads home.
+
+**What travels and what stays.** The party takes along everything it carries, its money, its fame, its potions at work. What
+belongs to a land waits there: its towns' opinion of the party, its quests and errands, things and friends left behind. **Time passes in both.** A deadline at
+home runs out while the party is abroad. But nothing new begins in a land the party is not in: no dragon comes, no mine is lost. Only the robber
+knights build their castles up again.
+
+**Saved games.** The party can be saved on your map as anywhere. Without the mod, and in the 1992 game, the same saved game has the party in the
+harbour it sailed from, with everything it carries, and a notice says so. With the mod switched on again, that saved game goes on where it was, on
+your map. A game played on at home and saved there meanwhile goes on at home; your map waits as the party left it, with everybody who was left there, until a ship sails to it. When you change your map, saved games
+follow the `id` of each city and place (a place without one goes by its kind and square): keep the ids, and never give an old id to another place. If the
+place the party stood in is gone, the party is moved to the nearest city, and the player is told.
+
 **The mod check** (`--check-mod`) walks over the finished map. It refuses a city that cannot be entered or left, a square in the sea or off the
-map, and a `newGame` city from which the party comes to no other city. It warns about what may be meant: a place the party can never reach or never enter, a ship
+map, a map nobody can come to, a crossing to a city without docks, and a `newGame` city from which the party comes to no other city. It warns about what may be meant: a place the party can never reach or never enter, a ship
 that sails one way only, a kind of place that is missing. A place that is still hidden, such as a dragon's lair, is asked as it will be once it is open; the check
 also names the places a lair will stand in the way of.
 
@@ -1746,7 +1777,7 @@ date](#events-on-a-date), [city states](#city-states), [attachments](#attachment
 lands: on a mod's map they rest. A number of a city or a place in a card (`city:12`) always means the game's own, so on a mod's map it matches nothing and
 changes nothing.
 
-**To try it** without a new game's list: the headless host's step `map:my-mod:northland:isle` begins there, in any city and on a map
+**To try it** without the ships: the headless host's step `map:my-mod:northland:isle` begins there, in any city and on a map
 without `newGame` too; a scenario file has a field `"map": "my-mod:northland"`. Both need the Fixed or the Restored rules.
 
 The map's name can be [translated](#translating-a-mod): its key is `mod-<id>-map-<map>-name`. Everything on the map must be your own: do not copy
@@ -2291,8 +2322,7 @@ whole `CardContext`: the party, the events, the battles, the screens. Such a car
 
 ## Not yet
 
-[A map of your own](#a-map-of-your-own) is only begun. A game on it cannot be saved: the save dialog says so, and no file is written. No ship sails between
-the two lands. The small map of the party information (F6) still shows the game's own lands, and a rumour may still name one of their towns. A mod's stories
+[A map of your own](#a-map-of-your-own) is not finished. The small map of the party information (F6) still shows the game's own lands, and a rumour may still name one of their towns. A mod's stories
 have no words for a map yet, and the game's main story does not start there.
 
 The game's own war, which would besiege cities by itself, is not something a mod switches on: bringing it back belongs to the

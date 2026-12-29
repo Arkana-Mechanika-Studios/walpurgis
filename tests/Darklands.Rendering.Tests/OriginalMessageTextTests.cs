@@ -279,11 +279,12 @@ public sealed class OriginalMessageTextTests
                 ("music", "80"), ("effects", "100"), ("percent", "75"), ("place", "Erfurt"), ("item", "ring"), ("city", "Erfurt"),
                 ("title", "A quest"), ("mod", "A mod"), ("year", "1403"),
                 ("giver", "Konrad Weber"), ("road", "the road near Erfurt"), ("reward", "7 florins"),
-                ("ground", "in the forest"), ("walk", "two days north of Erfurt"), ("way", "north")));
+                ("ground", "in the forest"), ("walk", "two days north of Erfurt"), ("way", "north"), ("land", "The Northland")));
             Assert.NotEqual(id, words);
             Assert.False(string.IsNullOrWhiteSpace(words), id);
-            // a notice is a sentence; the settings and quest screens' labels and values may be one word ("Close", "On", "Quests")
-            if (!id.StartsWith("id:rw.settings.", StringComparison.Ordinal) && !id.StartsWith("id:rw.quests.", StringComparison.Ordinal))
+            // a notice is a sentence; the settings and quest screens' labels and values may be one word ("Close", "On", "Quests"), and so is the
+            //   name of the game's own lands
+            if (id != "id:rw.lands.home" && !id.StartsWith("id:rw.settings.", StringComparison.Ordinal) && !id.StartsWith("id:rw.quests.", StringComparison.Ordinal))
             {
                 Assert.Contains(" ", words, StringComparison.Ordinal);
             }

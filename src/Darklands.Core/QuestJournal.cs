@@ -58,9 +58,9 @@ public enum QuestEnding
 /// What one entry is about, as numbers the game's own records hold (never shown: a lair's or a mine's number is a key only). The robber
 /// knight and the errand: the quest's tag, its target (the castle, the site), the giver's place, the giver kind (the quest's owner) and
 /// the quest's type (the knight's name seed, the errand's sort). The sabbat: its site and the day and year of its night. The others: the
-/// tag and the place.
+/// tag and the place. <paramref name="Land"/> says whose places the numbers are: a mod's map by its full name, or null, the game's own.
 /// </summary>
-public sealed record QuestSubject(int Tag, int Place, int Giver = -1, int Owner = -1, int Type = -1, int Day = -1, int Year = -1);
+public sealed record QuestSubject(int Tag, int Place, int Giver = -1, int Owner = -1, int Type = -1, int Day = -1, int Year = -1, string? Land = null);
 
 /// <summary>
 /// One piece of a $-word's value as the card showed it: plain words (<paramref name="Key"/> null), or words a language pack may
@@ -88,6 +88,9 @@ public sealed class QuestTelling
 
     /// <summary>The place where the party stood (−1: on the road).</summary>
     public int At { get; init; } = GameState.Wilderness;
+
+    /// <summary>The land <see cref="At"/> and <see cref="PlainPlace"/> are places of: a mod's map by its full name, or null, the game's own.</summary>
+    public string? Land { get; init; }
 
     /// <summary>The card's message file ("$Raubi00"); empty for a plain telling.</summary>
     public string Card { get; init; } = "";
@@ -196,7 +199,7 @@ public sealed class QuestJournal
 
     /// <summary>
     /// The party hears of the quest of <paramref name="kind"/> and <paramref name="subject"/> in the game <paramref name="state"/>: the
-    /// telling is recorded (<see cref="Heard"/>) and the entries are where the game's records have them (<see cref="Follow(GameState)"/>).
+    /// telling is recorded (<see cref="Heard"/>) and the entries are where the game's records have them (<see cref="Follow(GameState, bool)"/>).
     /// </summary>
     /// <remarks>
     /// The same quest can come again: the castle built anew and named by the same giver, a second dragon in the same lair, new trouble at
@@ -209,7 +212,7 @@ public sealed class QuestJournal
         ArgumentNullException.ThrowIfNull(state);
         // first what the records say: the old quest may have ended since anybody looked
         Follow(state);
-        var again = Find(kind, subject) is { Group: QuestGroup.Done } done && HasRecord(done, state.Events.OfTheGame);
+        var again = Known(kind, subject) is { Group: QuestGroup.Done } done && HasRecord(done, [.. state.Events.OfTheGame, .. state.Lands.EventsWaiting]);
         var entry = Heard(kind, subject, telling, again);
         if (again)
         {
@@ -226,7 +229,7 @@ public sealed class QuestJournal
     /// </summary>
     public JournalEntry Heard(QuestKind kind, QuestSubject subject, QuestTelling telling, bool anew = false)
     {
-        var entry = Find(kind, subject);
+        var entry = Known(kind, subject);
         if (entry is null)
         {
             entry = new JournalEntry(kind, subject);
@@ -235,6 +238,16 @@ public sealed class QuestJournal
         }
         entry.Add(telling, anew);
         return entry;
+    }
+
+    // the entry a telling belongs to, or null: the Wild Hunt follows the party into another land and forgets on the way where it began, so
+    //   its one open entry goes on
+    private JournalEntry? Known(QuestKind kind, QuestSubject subject)
+    {
+        var entry = Find(kind, subject);
+        return kind == QuestKind.WildHunt && subject.Place == GameState.Wilderness && entry is not { Group: not QuestGroup.Done }
+            ? Entries.LastOrDefault(e => e.Kind == kind && e.Group != QuestGroup.Done) ?? entry
+            : entry;
     }
 
     // beyond the limit: the oldest Done entry goes, else the oldest
@@ -252,13 +265,17 @@ public sealed class QuestJournal
     /// waiting reward while the resolved quest is, Done once neither is (lapsed when the record's end had come); a rumour while its
     /// quest is under way (a sabbat until its told night has passed), Done after. Reads the event log only through
     /// <see cref="EventLog.OfTheGame"/>, which changes nothing (not even the log's last-visited slot) and has the game's events in a battle too.
+    /// What the party left behind in another land stays as it was heard: its records are there, not here. The Wild Hunt is wherever the party
+    /// is; while a land is caught up without the party, its events are not there to ask (<paramref name="withoutTheParty"/>).
     /// </summary>
-    public void Follow(GameState state)
+    public void Follow(GameState state, bool withoutTheParty = false)
     {
         ArgumentNullException.ThrowIfNull(state);
         var now = ModStates.HourNumber(state.Date);
-        var events = state.Events.OfTheGame;
-        foreach (var entry in Entries.Where(e => e.Group != QuestGroup.Done))
+        // (an event that waits for room in the log is one of the game's as well)
+        var events = state.Events.OfTheGame.Concat(state.Lands.EventsWaiting).ToList();
+        var land = state.Data.Map?.FullName;
+        foreach (var entry in Entries.Where(e => e.Group != QuestGroup.Done && (e.Kind == QuestKind.WildHunt ? !withoutTheParty : e.Subject.Land == land)))
         {
             Follow(entry, events, state.Date, now);
         }
@@ -269,11 +286,16 @@ public sealed class QuestJournal
     /// for its record in the battle's own, empty table. An entry is only opened when the game's record of that very quest is still there, which
     /// a quest truly done never has; returns how many were.
     /// </summary>
+    /// <remarks>
+    /// It is called when a saved game's journal has been read and before the entries of its mods' maps are: those need no opening, as no
+    /// version with the mistake had maps.
+    /// </remarks>
     public int Reopen(GameState state)
     {
         ArgumentNullException.ThrowIfNull(state);
         var events = state.Events.OfTheGame;
-        var lost = Entries.Where(e => e.Group == QuestGroup.Done && StillRuns(e, events)).ToList();
+        var land = state.Data.Map?.FullName;
+        var lost = Entries.Where(e => e.Group == QuestGroup.Done && e.Subject.Land == land && StillRuns(e, events)).ToList();
         foreach (var entry in lost)
         {
             (entry.Group, entry.Ending) = (JournalEntry.InitialGroup(entry.Kind), QuestEnding.None);

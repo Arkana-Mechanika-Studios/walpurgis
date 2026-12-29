@@ -145,7 +145,9 @@ public sealed class ModMapGameTests
                     {
                         // outside the cities a card goes by the record of the city read last (its government chooses a menu): the same one for both
                         var atHome = AtHome(set, (uint)(option + 7));
+                        //   and on the road by the square the party stands on (the names of those it meets)
                         atHome.State.City = onTheMap.State.City;
+                        atHome.State.MapPosition = onTheMap.State.MapPosition;
                         var home = Outcome(card, atHome, place == village ? 120 : place == MadeUpMap.Isle ? 50 : place, option);
                         Assert.True(home.Failed == failed, $"card 0x{card.Number:X} at {place}, option {option}, on the map: {failed}; at home: {home.Failed ?? "nothing"}");
                     }

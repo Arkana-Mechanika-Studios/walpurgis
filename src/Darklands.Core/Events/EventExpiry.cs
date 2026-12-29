@@ -14,29 +14,36 @@ public static class EventExpiry
     // C: after the handler the original reads events[i]->kind again even if the handler freed the slot (a null pointer, not kind 8, then event-release does nothing); here a freed slot is skipped.
     public static void Run(GameState s)
     {
-        var log = s.Events;
         for (var i = 0; i < EventLog.Capacity; i++)
         {
-            if (!log.HasEnded(i))
+            if (s.Events.HasEnded(i))
             {
-                continue;
+                End(s, i);
             }
-            if (log[i]!.Flags.HasFlag(EventFlags.CallExpiryHandler))
-            {
-                Handle(s, log[i]!);
-            }
-            if (log[i] is not { } e)
-            {
-                continue;
-            }
-            if (e.Kind == EventKinds.Quest)
-            {
-                log.ClearFacts(e.Tag, e.Location);
-            }
-            else
-            {
-                log.Free(i);
-            }
+        }
+        // Not in the original: the 1.3 mods' second map (events of the party that found no room when it changed lands; none in any other game)
+        s.Lands.PutWaitingEvents(s);
+    }
+
+    /// <summary>Ends the event in a slot: its handler, then the slot is free; a quest takes its facts with it.</summary>
+    internal static void End(GameState s, int slot)
+    {
+        var log = s.Events;
+        if (log[slot]!.Flags.HasFlag(EventFlags.CallExpiryHandler))
+        {
+            Handle(s, log[slot]!);
+        }
+        if (log[slot] is not { } e)
+        {
+            return;
+        }
+        if (e.Kind == EventKinds.Quest)
+        {
+            log.ClearFacts(e.Tag, e.Location);
+        }
+        else
+        {
+            log.Free(slot);
         }
     }
 

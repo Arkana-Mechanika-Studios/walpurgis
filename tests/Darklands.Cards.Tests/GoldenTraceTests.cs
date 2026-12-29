@@ -265,6 +265,12 @@ public sealed class GoldenTraceTests
                     // what a mod says of a place it adds (release 1.3, new places), added after the traces: left out while the mods add none
                     || value is Core.World.Location && property.Name == nameof(Core.World.Location.ModPlace) && got is null
                     || value is GameState && property.Name == nameof(GameState.GamePlaceCount) && got is Core.World.Location.GameCount
+                    // the lands the party has left, whom it left there, and the ships to them (the 1.3 mods' second map), added after the traces: left
+                    //   out in a game that never left home
+                    || got is Core.Lands.LandsAway { All.Count: 0, EventsWaiting.Count: 0 }
+                    || value is Core.Characters.Character && property.Name == nameof(Core.Characters.Character.RosterMap) && got is null
+                    || value is CardContext && property.Name is nameof(CardContext.Crossings) or nameof(CardContext.Sailed) or nameof(CardContext.NotSailed)
+                        or nameof(CardContext.HomePlaceShown) && got is null
                     // the items of a stack that are a mod's not played now (release 1.3), added after the traces: left out while there are none
                     || value is Core.Characters.ItemStack && property.Name == nameof(Core.Characters.ItemStack.Absent) && got is null
                     || value is Core.Items.StoredItem && property.Name == nameof(Core.Items.StoredItem.Absent) && got is null

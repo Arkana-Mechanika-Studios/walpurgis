@@ -146,7 +146,7 @@ public static class DungeonSaves
     /// A battlefield as the companion file keeps it: its bytes packed (<c>data</c>), and the ids of the mods' items and enemies in it under
     /// the numbers they had, with their stand-ins (<c>items</c>, <c>enemies</c>; left out when there are none).
     /// </summary>
-    private static JsonObject FieldToJson(BattleFile field, SaveMods mods)
+    internal static JsonObject FieldToJson(BattleFile field, SaveMods mods)
     {
         var (items, sheets) = (new SortedSet<int>(), new SortedSet<int>());
         foreach (var enemies in field.Levels.Select(l => (byte[])l.Enemies.Clone()).Append(null))
@@ -186,7 +186,7 @@ public static class DungeonSaves
     }
 
     /// <summary>Reads it back with the numbers the mods' items and enemies have now; one no mod adds now becomes its stand-in.</summary>
-    private static BattleFile? FieldFromJson(JsonNode? saved, SaveMods mods)
+    internal static BattleFile? FieldFromJson(JsonNode? saved, SaveMods mods)
     {
         if (saved is not JsonObject json || Unpack((string?)json["data"] ?? "") is not { } field)
         {

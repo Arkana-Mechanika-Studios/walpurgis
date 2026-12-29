@@ -339,4 +339,18 @@ public sealed class QuestJournalSaveTests
         journal.HeardIn(state, QuestKind.Sabbat, first, Telling("a night, told late"));
         Assert.Equal([(QuestGroup.Done, 2), (QuestGroup.Rumours, 1)], new[] { old, next }.Select(e => (e.Group, e.Tellings.Count)));
     }
+
+    /// <summary>The Wild Hunt in another land has forgotten where it began: what is told there goes to the hunt that runs, not to an older one that is over.</summary>
+    [Fact]
+    public void TheWildHuntsTellingsGoToTheHuntThatRuns()
+    {
+        var state = Game();
+        var journal = QuestJournals.Of(state);
+        var over = journal.Heard(QuestKind.WildHunt, new QuestSubject(7, -1), Telling("the first hunt"));
+        over.Group = QuestGroup.Done;
+        state.Events.Create(-2, -1, 0, EventKinds.Quest, 0, 0, 0, 500, 0, 7);
+        var running = journal.Heard(QuestKind.WildHunt, new QuestSubject(7, 1), Telling("the second hunt"));
+        Assert.Same(running, journal.HeardIn(state, QuestKind.WildHunt, new QuestSubject(7, -1), Telling("the second hunt goes on")));
+        Assert.Equal((QuestGroup.Done, 1), (over.Group, over.Tellings.Count));
+    }
 }

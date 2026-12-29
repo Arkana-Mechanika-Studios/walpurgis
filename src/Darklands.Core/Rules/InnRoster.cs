@@ -67,7 +67,8 @@ public static class InnRoster
         {
             var record = s.Roster.StoredRecord(i);
             var status = (int)record.Status;
-            if ((record.RosterLocation == s.CurrentLocation || status != 0) && status != (int)CharacterStatus.Away
+            // Not in the original: whoever was left in another land is not at this inn (the 1.3 mods' second map)
+            if (((record.RosterLocation == s.CurrentLocation && record.RosterMap == s.Data.Map?.FullName) || status != 0) && status != (int)CharacterStatus.Away
                 && (status == 0 || !s.Events.TypeAt(EventKinds.MemberTerm, PartyRules.SlotOfCharacter(s, i), staleLocation)))
             {
                 var row = rows.Count;
@@ -298,7 +299,7 @@ public static class InnRoster
     // orig: R037+0x38AA (1462:38AA) draft (bytes match): count + 1, the record written at the end with its first word = DS:907E
     public static void AddNew(GameState s, Character made)
     {
-        made.RosterLocation = s.CurrentLocation;
+        (made.RosterLocation, made.RosterMap) = (s.CurrentLocation, s.Data.Map?.FullName);
         s.Roster.Characters.Add(made);
     }
 

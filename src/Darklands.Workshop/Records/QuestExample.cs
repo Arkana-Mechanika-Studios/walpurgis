@@ -120,7 +120,7 @@ internal sealed class QuestExample
             Now = hour,
             ModQuests = [shown],
             Words = Words,
-            PlaceName = PlaceName,
+            PlaceName = (_, place) => PlaceName(place),
             ItemName = speech.Item,
             MonthName = month => _world.Words.Text(OriginalWords.MonthNames, month),
             TellingWords = t => t.Text,

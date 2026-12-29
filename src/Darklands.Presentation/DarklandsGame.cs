@@ -160,6 +160,7 @@ public sealed partial class DarklandsGame
             CardNumber = mods.Cards.NumberOf,
             Records = [.. mods.Records.Where(r => r.Kinds.Count > 0).Select(r => (r.ModId, r.Kinds))],
             NewPlaces = mods.NewPlaces,
+            Maps = Simulation.Maps.MapStart.FilesOf(layer),
             State = mods.State,
             Quests = mods.Quests,
             NewItems = SavedNewItems(layer),
@@ -177,6 +178,23 @@ public sealed partial class DarklandsGame
     /// <summary>The played mods' new enemy types as a save writes their stand-ins: ids, sheets and the game's sheets they copy.</summary>
     public static IReadOnlyList<Persistence.SavedNewEnemy> SavedNewEnemies(GameData layer) =>
         [.. layer.NewEnemies.Select(n => new Persistence.SavedNewEnemy(n.Enemy.Id, n.FirstSheet, n.BaseSheets))];
+
+    /// <summary>
+    /// The game in play as a saved game's bytes, for a recording's end and a tester's comparison: the .SAV (the in-battle bit set in a battle,
+    /// as a save made there), and for a game on a mod's map what the companion file keeps of the maps, else null.
+    /// </summary>
+    public (byte[] Sav, string? Maps) InMemory(GameState playing)
+    {
+        ArgumentNullException.ThrowIfNull(playing);
+        var (sav, maps) = playing.Data.Map is null
+            ? (OriginalSaves.Write(playing, "Darklands", Options.Music, Options.SoundEffects, savedCardOf: SavedCardOf).Sav, null)
+            : ModdedSaves.OnAMapInMemory(playing, "Darklands", Options.Music, Options.SoundEffects, SaveMods);
+        if (Fighting)
+        {
+            OriginalSaves.MarkWrittenInBattle(sav);
+        }
+        return (sav, maps);
+    }
 
     /// <summary>The card numbers a saved game's header takes for the mods' new cards (the headless host's state writer), null without mods.</summary>
     public Func<int, int?>? SavedCardOf => SaveMods?.SavedCardOf;
@@ -250,7 +268,7 @@ public sealed partial class DarklandsGame
             {
                 throw new InvalidOperationException(MapStart.NotWithTheseRules);
             }
-            MapStart.Put(state, GameData.For(_files).MapWorld(on.Map.FullName)!, on.City);
+            MapStart.Put(state, GameData.For(_files).MapWorld(on.Map.FullName)!, on.City, on.Map.Crossings is [var first, ..] ? first.HomeCity : null);
             state.Behaviour = Behaviour;
             _ownRules.AddOrUpdate(state, Behaviour);
         }
@@ -659,7 +677,12 @@ public sealed partial class DarklandsGame
                 }
                 state.Parameters = Parameters;
                 Playing = state;
-                Play(state);
+                // Not in the original: in another land the game is set up anew, with the same party (the 1.3 mods' second map)
+                var sailed = false;
+                while (Play(state, sailed))
+                {
+                    sailed = true;
+                }
                 return;
             }
             catch (GameOverException)
@@ -770,7 +793,13 @@ public sealed partial class DarklandsGame
             lines.Add(_ui.Words("id:rw.save.mods-places.end.2"));
             box.Notice(lines);
         }
-        if (loaded.Mods.MissingMods is { Count: > 0 } missing)
+        // Not in the original: a game saved on a mod's map that cannot be taken up there (the 1.3 mods' second map)
+        if (loaded.Mods.Map is { } onMap)
+        {
+            TellOfTheMap(name, loaded.State, onMap);
+        }
+        // (the notice about the map has said already that its mod is missing)
+        if (loaded.Mods.MissingMods.Where(m => loaded.Mods.Map?.Why != LeftAbroad.ModNotPlayed || m.Id != loaded.Mods.Map.Mod?.Id).ToList() is { Count: > 0 } missing)
         {
             Log?.Invoke($"{name} was saved with mods not loaded now ({string.Join(", ", missing)}): the game goes on without them; their state is kept for when they return");
             var one = missing.Count == 1;
@@ -784,6 +813,46 @@ public sealed partial class DarklandsGame
         }
         return loaded;
     }
+
+    // Not in the original: why the party is not where the game was saved, on a mod's map: in full sentences, as it is news of its whereabouts
+    private void TellOfTheMap(string name, GameState state, MapLoaded map)
+    {
+        if (map.Why is null && map.MovedTo is null)
+        {
+            return;
+        }
+        var land = map.Map is { } fullName ? ModTextShown(Core.World.MapInfo.KeyOf(fullName)) ?? map.Name ?? fullName : "";
+        var reason = WhyNotThere(map, _mods);
+        Log?.Invoke($"{name}: saved on the map {map.Map ?? "of a mod"}; " + (reason is not null ? $"not taken up there: {reason}" : $"the place the party was in is gone: it is in {map.MovedTo!.Name}"));
+        new MessageBox(_ui).Notice(_ui.Words(Core.GameText.Of(reason is { } why ? NoticeOf(why) : "id:rw.save.map.moved",
+            ("file", ModdedSaves.CompanionOf(name)), ("city", state.Here is { } here ? _ui.PlaceName(here) : ""), ("land", land), ("mod", map.Mod?.ToString() ?? ""))));
+    }
+
+    /// <summary>
+    /// Why the party is not on the map it was saved on, as the player is told; null when it is there. To the saved game a mod is played or not;
+    /// but one that is switched on and was refused (its map fails the check, say) must not be called switched off: then the land cannot be used,
+    /// and the log, which has what the check found, says why.
+    /// </summary>
+    // Not in the original: the 1.3 mods' second map.
+    public static LeftAbroad? WhyNotThere(MapLoaded map, ModSet mods)
+    {
+        ArgumentNullException.ThrowIfNull(map);
+        ArgumentNullException.ThrowIfNull(mods);
+        return map.Why == LeftAbroad.ModNotPlayed && mods.Mods.Any(m => m.Source.Id == map.Mod?.Id) ? LeftAbroad.MapNotUsable : map.Why;
+    }
+
+    // the notice for each reason; $file, $land, $mod and $city are given to each
+    private static string NoticeOf(LeftAbroad why) => why switch
+    {
+        LeftAbroad.NoFile => "id:rw.save.map.no-file",
+        LeftAbroad.FileNewer => "id:rw.save.map.file-newer",
+        LeftAbroad.FileOfAnother => "id:rw.save.map.file-of-another",
+        LeftAbroad.ModNotPlayed => "id:rw.save.map.mod-off",
+        LeftAbroad.MapGone => "id:rw.save.map.gone",
+        LeftAbroad.MapNotUsable => "id:rw.save.map.not-usable",
+        LeftAbroad.RulesNotRead => "id:rw.save.map.rules",
+        _ => "id:rw.save.map.file-not-read",
+    };
 
     // Not in the original: a saved game plays with the rules its header recorded (RulesRecord), not with the preset chosen now
     //   (rules.preset applies to new games only); when they differ from those the player is told once, as the game loads. A save
@@ -860,7 +929,9 @@ public sealed partial class DarklandsGame
             game.Playing is null || !game.RecordedRules || game.OnStartScreen ? Views.SettingsTexts.RulesNoGame
             : game.Fighting ? Views.SettingsTexts.RulesRefusedBattle
             // where the game cannot be saved (the inn's roster, a camp stay ...) it is not in a state the converted game could be saved from
-            : game._hotKeys is { SaveGameItem: not 1 } || game.Playing.Data.Map is not null ? Views.SettingsTexts.RulesRefusedSaving
+            : game._hotKeys is { SaveGameItem: not 1 } ? Views.SettingsTexts.RulesRefusedSaving
+            // Not in the original: a game on a mod's map keeps its rules (the 1.3 mods' second map)
+            : game.Playing.Data.Map is not null ? Views.SettingsTexts.RulesRefusedMap
             : null;
 
         public Views.RulesChanged Convert(Core.RulePreset preset) => game.ConvertRules(preset);
@@ -1199,9 +1270,13 @@ public sealed partial class DarklandsGame
         keys.Read(v.AsSpan(Core.Battles.BattleVariables.CursorKeys, 6));
     }
 
-    /// <summary>Plays one game: wires its card context, screens, hot keys and menu bar together, then runs the card loop until the game ends.</summary>
+    /// <summary>
+    /// Plays one game: wires its card context, screens, hot keys and menu bar together, then runs the card loop until the game ends. True:
+    /// the party has come to another land (a mod's map, or home again), and the game goes on there with everything wired for it.
+    /// </summary>
     // orig: the do/while of root 03A1:000A: a screen function returns the next screen number; 0x0C is the overland map (world-map-entry), -2..-6 start a battle, 0x62 ends the game, -0x63 quits
-    private void Play(GameState state)
+    // (sailed: not begun or loaded now, but come from another land: what only a load sets stays as the game has it)
+    private bool Play(GameState state, bool sailed)
     {
         CardContext? context = null;
         var panel = new PartyPanel(_ui);
@@ -1221,7 +1296,19 @@ public sealed partial class DarklandsGame
         _lastCards = context;
         // Not in the original: what the mods add at spots, in towns and on dates is written for the game's own map, by its squares and place
         //   numbers. On a mod's map all of it rests; the mods' cards, items, enemies, saints and potions work on both.
-        var atHome = state.Data.Map is null;
+        var land = state.Data.Map?.FullName;
+        var atHome = land is null;
+        // a place of home is named on a map as at home, in the language played
+        context.HomePlaceShown = _ui.PlaceName;
+        // the passages between the lands; without a mod's map the docks ask nothing
+        if (GameData.For(_files) is { ModMaps.Count: > 0 } withMaps)
+        {
+            context.Crossings = () => Crossings.At(state, withMaps,
+                (map, e) => Log?.Invoke($"no ship sails to {map}: the map cannot be made: {e.GetType().Name}: {e.Message}"));
+            context.NotSailed = e => Log?.Invoke($"no ship sails to the other land: {e.GetType().Name}: {e.Message}; the party stays where it is");
+            context.Sailed = unseen => Log?.Invoke($"the party comes to {_ui.PlaceName(state.Here!)}, "
+                + $"{Core.Lands.LandNames.Of(state.Data.Map, _ui.Words, ModTextShown)}" + (unseen.Count > 0 ? $"; not shown of what ended there meanwhile: {string.Join(", ", unseen.Select(m => m.ToString()))}" : ""));
+        }
         if (state.Data.Map is { } modMap)
         {
             Log?.Invoke($"the game is on the map {modMap.FullName}: the mods' map events, encounters, events on a date, city states, menu lines and new places rest there");
@@ -1252,7 +1339,7 @@ public sealed partial class DarklandsGame
         // drawn around the centre the battle left had (R014+0x02FF), and so its members' screen positions (+0x00 / +0x02) as its next save
         // writes them (lockstep session savemid-mine)
         battles.ViewCentre = _battleViewCentre;
-        if (state.BattleFile is { } held)
+        if (!sailed && state.BattleFile is { } held)
         {
             TakeBattleReload(held, _generationMemory, _cursorKeys);
         }
@@ -1351,10 +1438,16 @@ public sealed partial class DarklandsGame
             }
             while (true)
             {
+                if (state.Data.Map?.FullName != land)
+                {
+                    // what a load keeps of the battles is kept here too
+                    (_battleViewCentre, _seenPositions) = (battles.CurrentViewCentre, battles.SeenPositions);
+                    return true;
+                }
                 var card = state.CurrentCard;
                 if (card is CardDispatcher.EndOfCards or CardDispatcher.QuitGame)
                 {
-                    return;
+                    return false;
                 }
                 // C: a game saved in a battle skips the map's pass too (it is a card of the table, see below): its battle is taken up first
                 if (card == CardDispatcher.OverlandMap && !state.ResumeBattle)

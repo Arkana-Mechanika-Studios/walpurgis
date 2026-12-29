@@ -49,11 +49,16 @@ internal static class NewPlaceSaves
 
     /// <summary>
     /// A character's record as the .SAV holds it: one left at a new place waits in the city nearest to it, for a game without the mod.
+    /// One left on a mod's map waits in the harbour the party sailed from (<see cref="Core.Lands.LandsAway.HarbourOf"/>).
     /// The record is changed in place and given back; every other is left alone.
     /// </summary>
     public static byte[] InSave(GameState state, byte[] record, Core.Characters.Character who)
     {
-        if (IsNew(state, who.RosterLocation))
+        if (who.RosterMap is { } map)
+        {
+            RecordBytes.PutWord(record, CharacterRecords.RosterLocationAt, state.Lands.HarbourOf(map));
+        }
+        else if (IsNew(state, who.RosterLocation))
         {
             RecordBytes.PutWord(record, CharacterRecords.RosterLocationAt, WaitsIn(state, state.Locations[who.RosterLocation]));
         }
@@ -148,7 +153,7 @@ internal static class NewPlaceSaves
             ["reputation"] = place.Reputation, ["flags"] = place.Flags, ["mark"] = place.Mark, ["localValues"] = Numbers(place.LocalValues),
             ["recorded"] = Numbers(place.Recorded), ["cacheHandle"] = place.CacheHandle,
         };
-        if (NewPlaceStores.ToJson(state, place, newItems) is { } things)
+        if (NewPlaceStores.ToJson(state.ItemStores, place, newItems) is { } things)
         {
             one["store"] = things;
         }

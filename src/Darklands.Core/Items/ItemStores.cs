@@ -61,6 +61,18 @@ public sealed class ItemStores
         _absent = [];
     }
 
+    /// <summary>The stores as they are now, with what is known of absent mods' items, to be put back with <see cref="PutBack"/>.</summary>
+    // Not in the original: the 1.3 mods' second map (a land put away).
+    public object Contents() => ((byte[])[.. _file], new Dictionary<int, AbsentItems>(_absent));
+
+    /// <summary>Puts back what <see cref="Contents"/> gave.</summary>
+    public void PutBack(object contents)
+    {
+        var (file, absent) = ((byte[], Dictionary<int, AbsentItems>))contents;
+        _file = [.. file];
+        _absent = new(absent);
+    }
+
     /// <summary>
     /// Says that entry <paramref name="entry"/> of store <paramref name="handle"/> holds <paramref name="items"/> of a mod not played now
     /// (null: none). Not in the original; a saved game's companion file remembers them.

@@ -22,6 +22,10 @@ public sealed record LoadedGame(GameState State, bool Music, bool SoundEffects, 
     /// <summary>The party slots naming a record an earlier slot already named: the reader left them empty, their shield letter 0.</summary>
     // orig: R037+0x96BE..0x96D3 (the record read into the first slot naming it); the load screen then asks for "picsshield.pic" (OriginalBehaviour.FixLoadTwoSlotsOneRecord)
     public IReadOnlyList<int> SlotsWithoutRecord { get; init; } = [];
+
+    /// <summary>The game was saved on a mod's map: its .SAV says so, and shows the party in the harbour it sailed from (<see cref="MapSaves.Mark"/>).</summary>
+    // Not in the original: the 1.3 mods' second map.
+    public bool SavedOnAMap { get; init; }
 }
 
 /// <summary>
@@ -300,6 +304,7 @@ public static class OriginalSaves
         {
             SlotsWithoutRecord = slotsWithoutRecord,
             Rules = RulesRecord.Read(h),
+            SavedOnAMap = MapSaves.IsMarked(h),
         };
     }
 
@@ -331,16 +336,15 @@ public static class OriginalSaves
     public static bool WrittenInBattle(ReadOnlySpan<byte> sav) => (sav[DifficultyAt] & InBattleBit) != 0;
 
     /// <summary>
-    /// Stops the saving of a game on a mod's map: its 414 places are the mod's, and the original game, or this one without the mod, would
-    /// take them for its own. The player never comes here: the save dialog and the settings refuse before (SaveGameDialog, DarklandsGame).
+    /// Keeps a mod's map out of the .SAV: its 414 places are the mod's, and the original game, or this one without the mod, would take them
+    /// for its own. A game on a map is written as at home (<see cref="Core.Lands.AsAtHome"/>, by <see cref="SaveFolder"/>); this is the last guard.
     /// </summary>
-    // Not in the original: the 1.3 mods' second map; saving there comes with its own file.
-    public static void RefuseOnAMap(GameState state)
+    // Not in the original: the 1.3 mods' second map.
+    private static void RefuseOnAMap(GameState state)
     {
-        ArgumentNullException.ThrowIfNull(state);
         if (state.Data.Map is { } map)
         {
-            throw new InvalidOperationException($"a game on a mod's map ({map.FullName}) cannot be saved yet");
+            throw new InvalidOperationException($"the places of a mod's map ({map.FullName}) cannot be in a .SAV");
         }
     }
 
@@ -351,6 +355,8 @@ public static class OriginalSaves
     /// <param name="comment">The comment typed in the save dialog; null keeps the one the game was read with.</param>
     /// <param name="staysInMemory">The bytes are read back at once and never written to a file: only then may a game on a mod's map be
     /// written, since its places are not the game's (<see cref="RefuseOnAMap"/>).</param>
+    /// <param name="fightAbroad">A battle under way on a mod's map while the game is written as at home: the party is written as it would
+    /// be had it got away from the fight this moment (<see cref="MapSaves"/> keeps the battle); else null.</param>
     // orig: R037+0x2ACE (1462:2ACE) draft (unmatched: the `nel > ixn` loop test's operand order)
     // C: `if (DS:907A == 1)` (saving in a battle): the members' readied items are put away (thunk 09C0:1CCF/1cc5/1cbb), difficulty-setting |= 0x80,
     // locs.tmp and events.tmp are read back into memory first (the events into slots 0..n-1 over the battle's: EventLog.Reload), and the
@@ -377,7 +383,7 @@ public static class OriginalSaves
     //   (a mod's new formulae, release 1.3 step R5c, are listed by record in the companion file); the file is the same either way.
     public static (byte[] Sav, byte[] Bsv) Write(GameState state, string? comment = null, bool music = true, bool soundEffects = true,
         Core.Battles.Battle? inBattle = null, Func<int, int?>? savedCardOf = null, OriginalBehaviour? rulesRecord = null,
-        List<Character>? written = null, bool staysInMemory = false)
+        List<Character>? written = null, bool staysInMemory = false, Core.Battles.Battle? fightAbroad = null)
     {
         if (!staysInMemory)
         {
@@ -505,7 +511,9 @@ public static class OriginalSaves
                 {
                     continue;
                 }
-                file.Characters.Add(fighting ? PartyRecordInBattle(member, inBattle![slot]) : NewPlaceSaves.InSave(state, CharacterRecords.Write(member), member));
+                file.Characters.Add(fighting ? PartyRecordInBattle(member, inBattle![slot])
+                    : fightAbroad is not null && slot < Core.Battles.Combatant.PartySlots && fightAbroad[slot].Member == member ? MapSaves.GotAway(member, fightAbroad[slot])
+                    : NewPlaceSaves.InSave(state, CharacterRecords.Write(member), member));
                 written?.Add(member);
                 nextStoredRecord++;
             }
@@ -566,7 +574,7 @@ public static class OriginalSaves
     //   (lockstep sessions b3-save-fight, -2, -3: five saves of four members in the walking pose, all 0x80 bytes agree, +0x0E = DS:CAB4 +
     //   0x90 x slot). A save is refused in real combat (DS:9920 = 2, R014+0x0000), so the fighting and hit poses are not saved; the dying and
     //   reload pointers are from the asm (R014+0x3C2E..0x3C38).
-    private static byte[] PartyRecordInBattle(Character member, Core.Battles.Combatant c)
+    internal static byte[] PartyRecordInBattle(Character member, Core.Battles.Combatant c)
     {
         var copy = member.Copy();
         copy.Status = c.Status;
@@ -590,7 +598,7 @@ public static class OriginalSaves
     }
 
     // C: DOS takes the name at offset 0x26 for locations 0 through 0x19D. Use "Wilderness" outside that range or when the record is missing.
-    private static string PlaceName(GameState state) =>
+    internal static string PlaceName(GameState state) =>
         state.CurrentLocation >= 0 && state.CurrentLocation < SaveFile.LocationCount && state.CurrentLocation < state.Locations.Count
             ? state.Locations[state.CurrentLocation].Name
             : Wilderness;

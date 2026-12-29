@@ -10,7 +10,8 @@ namespace Darklands.Persistence;
 /// <c>"from": 3, "onRoad": false, "giver": { "list": "merchant", "names": [17, 4] }, "destination": { "place": 41 },
 /// "reward": { "florins": 7, "reputation": 2 }, "paid": false</c>; a spot on the map is <c>"destination": { "square": [152, 410] }</c>.
 /// Numbers only, so a game shows them in any language; a mod's new place alone is written by its id (<c>"place": "old-mill:mill"</c>),
-/// as its number is another in a game with other mods.
+/// as its number is another in a game with other mods. A quest given on a mod's map has <c>"map": "my-mod:northland"</c>, and its places are
+/// that map's, by their names (<c>"from": "my-mod:northland:harbour"</c>).
 /// </summary>
 /// <remarks>
 /// New code (no original). A quest without details has none of these keys. The destination is an object so that another kind of
@@ -19,9 +20,14 @@ namespace Darklands.Persistence;
 internal static class QuestDetailsJson
 {
     /// <summary>Writes the details into the quest's object.</summary>
-    public static void Write(JsonObject quest, ModQuestDetails details, GameState state)
+    public static void Write(JsonObject quest, ModQuestDetails details, GameState state, MapPlaces names)
     {
-        quest["from"] = NewPlaceSaves.PlaceToJson(state, details.From);
+        JsonNode PlaceToJson(int place) => details.Map is { } map ? names.FullToJson(map, place) : NewPlaceSaves.PlaceToJson(state, place);
+        if (details.Map is not null)
+        {
+            quest["map"] = details.Map;
+        }
+        quest["from"] = PlaceToJson(details.From);
         quest["onRoad"] = details.OnRoad;
         if (details.Giver is { } giver)
         {
@@ -34,7 +40,7 @@ internal static class QuestDetailsJson
         switch (details.Destination)
         {
             case ModQuestTarget.Place place:
-                quest["destination"] = new JsonObject { ["place"] = NewPlaceSaves.PlaceToJson(state, place.Index) };
+                quest["destination"] = new JsonObject { ["place"] = PlaceToJson(place.Index) };
                 break;
             case ModQuestTarget.Square square:
                 quest["destination"] = new JsonObject { ["square"] = new JsonArray(square.Column, square.Row) };
@@ -45,32 +51,50 @@ internal static class QuestDetailsJson
             quest["reward"] = new JsonObject { ["florins"] = reward.Florins, ["reputation"] = reward.Reputation };
             quest["paid"] = details.Paid;
         }
+        MapPlaces.WriteKept(details, quest);
     }
 
     /// <summary>
     /// Reads the details of a saved quest, or null when it has none (a quest without details, or one saved before there were any: its
     /// words stay neutral, nothing is drawn now). A part that cannot be read is left out.
     /// </summary>
-    public static ModQuestDetails? Read(JsonObject quest, GameState state)
+    public static ModQuestDetails? Read(JsonObject quest, GameState state, MapPlaces names)
     {
         if (Number(quest["from"]) is null && quest["from"]?.GetValueKind() != JsonValueKind.String)
         {
             return null;
         }
+        var map = quest["map"]?.GetValueKind() == JsonValueKind.String ? (string?)quest["map"] : null;
+        // what is said of a place of a map that is not there now is written again by every save
+        var said = new JsonObject();
+        int? PlaceFromJson(string part, JsonNode? saved)
+        {
+            if (map is null)
+            {
+                return NewPlaceSaves.PlaceFromJson(state, saved);
+            }
+            var place = names.FromFull(map, saved);
+            if (place is null && saved?.GetValueKind() == JsonValueKind.String)
+            {
+                said[part] = quest[part]!.DeepClone();
+            }
+            return place;
+        }
         var details = new ModQuestDetails
         {
-            From = NewPlaceSaves.PlaceFromJson(state, quest["from"]) ?? -1,
+            Map = map,
+            From = PlaceFromJson("from", quest["from"]) ?? -1,
             OnRoad = quest["onRoad"]?.GetValueKind() == JsonValueKind.True,
             Paid = quest["paid"]?.GetValueKind() == JsonValueKind.True,
         };
-        if (quest["giver"] is JsonObject giver && giver["list"]?.GetValueKind() == JsonValueKind.String && giver["names"] is JsonArray names
-            && names.Select(Number).ToList() is var read && read.All(n => n is >= 0))
+        if (quest["giver"] is JsonObject giver && giver["list"]?.GetValueKind() == JsonValueKind.String && giver["names"] is JsonArray drawn
+            && drawn.Select(Number).ToList() is var read && read.All(n => n is >= 0))
         {
             details.Giver = new ModQuestGiver((string)giver["list"]!, [.. read.Select(n => n!.Value)]);
         }
         if (quest["destination"] is JsonObject destination)
         {
-            if (NewPlaceSaves.PlaceFromJson(state, destination["place"]) is { } place)
+            if (PlaceFromJson("destination", destination["place"]) is { } place)
             {
                 details.Destination = new ModQuestTarget.Place(place);
             }
@@ -82,6 +106,10 @@ internal static class QuestDetailsJson
         if (quest["reward"] is JsonObject reward)
         {
             details.Reward = new ModQuestReward(Math.Clamp(Number(reward["florins"]) ?? 0, 0, 1000), Math.Clamp(Number(reward["reputation"]) ?? 0, 0, 99));
+        }
+        if (said.Count > 0)
+        {
+            MapPlaces.Keep(details, said);
         }
         return details;
     }

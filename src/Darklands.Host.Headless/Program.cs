@@ -64,7 +64,8 @@ using Darklands.Rendering;
 //                                the wav has the replacements mixed in; soundfont:<file> plays its .mid files (else sound.soundFont, else
 //                                the first .sf2 of SOUNDFONT next to the program); the .mid files are rendered before the run
 //   map:<mod>:<map>[:<city>]     a new game (quickstart or created) begins on that map of a played mod, in the city of that id, else where the
-//                                mod's newGame says, else in any of its cities (docs/MODS.md "A map of your own"); state: writes nothing there.
+//                                mod's newGame says, else in any of its cities (docs/MODS.md "A map of your own"); state:<name> writes there
+//                                <name>.maps.json beside <name>.sav, which has the party in its harbour at home.
 //                                Only with rules:fixed or rules:restored: a game with the Original rules is never on a mod's map
 //   mod:<folder or name>         plays with that mod (docs/MODS.md; one step per mod, in load order; the settings file's mods
 //                                are not read here): its cards are registered and its saves get a companion file
@@ -754,19 +755,15 @@ Darklands.DevConsole.GameCommands.Register(developerConsole, () => game.Playing)
 Darklands.DevConsole.DeveloperCommands.RegisterRule(developerConsole, () => game.Playing);
 host.State = name =>
 {
-    if (game.Playing?.Data.Map is { } onMap)
+    if (game.Playing is { } playing)
     {
-        // no .SAV holds a mod's map yet (OriginalSaves.RefuseOnAMap)
-        Console.WriteLine($"state {name}: not written, the game is on the mod's map {onMap.FullName}");
-    }
-    else if (game.Playing is { } playing)
-    {
-        var (sav, _) = Darklands.Persistence.OriginalSaves.Write(playing, "Darklands", game.Options.Music, game.Options.SoundEffects, savedCardOf: game.SavedCardOf);
-        if (game.Fighting)
+        // (a state taken while a battle runs has the in-battle bit, as the original's writer sets it (R037+0x2AEF, DS:907A == 1), whether the
+        //   battle was begun or taken up from a save; the state step passes no battle: it must not put the members' items away nor reload
+        //   the events. On a mod's map the .SAV has the party in its harbour, and the map is in a file beside it)
+        var (sav, maps) = game.InMemory(playing);
+        if (maps is not null)
         {
-            // a state taken while a battle runs: the original's writer (R037+0x2AEF, DS:907A == 1) sets the in-battle bit, whether the battle
-            // was begun or taken up from a save; the state step passes no battle (it must not put the members' items away nor reload the events)
-            Darklands.Persistence.OriginalSaves.MarkWrittenInBattle(sav);
+            File.WriteAllText(Path.Combine(output, name + ".maps.json"), maps);
         }
         File.WriteAllBytes(Path.Combine(output, name + ".sav"), sav);
         var random = playing.Random is Darklands.Core.Randomness.MscRandom msc ? msc.State.ToString("X8", System.Globalization.CultureInfo.InvariantCulture) : "?";

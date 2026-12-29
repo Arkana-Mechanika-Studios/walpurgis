@@ -1,7 +1,8 @@
 using Darklands.Content;
 using Darklands.Content.Maps;
 using Darklands.Core;
-using Darklands.Core.Events;
+using Darklands.Core.Lands;
+using Darklands.Simulation.Overland;
 
 namespace Darklands.Simulation.Maps;
 
@@ -49,46 +50,52 @@ public sealed record MapStartPlace(ModMap Map, int? City)
 /// before its first card: the party then gathers at an inn of one of the map's cities.
 /// </summary>
 /// <remarks>
-/// The game's own world is dropped here, for a game on a map cannot be saved yet. To sail between the two, it has to be put away instead.
+/// The step itself is the one a ship makes (<see cref="LandChange"/>): the game's own lands wait as on the first day of the game.
 /// Whoever begins a game asks <see cref="AllowedWith"/> first: a game with the Original rules never comes here.
 /// </remarks>
 // Not in the original: the 1.3 mods' second map.
 public static class MapStart
 {
     /// <summary>
-    /// Whether a game with these rules may be on a mod's map: never with the Original rules, nor with a custom set made from them, nor as
-    /// the testers' faithful game. Those are the game of 1992, and it knows one world. (The rules of a game that is on a map cannot be
-    /// changed: DarklandsGame.RulesOfThisGame refuses it, and so does the developer console's <c>rule</c>.)
+    /// Whether a game with these rules may be on a mod's map (<see cref="LandChange.AllowedWith"/>). The rules of a game that is on a map
+    /// cannot be changed: DarklandsGame.RulesOfThisGame refuses it, and so does the developer console's <c>rule</c>.
     /// </summary>
-    public static bool AllowedWith(OriginalBehaviour rules)
+    public static bool AllowedWith(OriginalBehaviour rules) => LandChange.AllowedWith(rules);
+
+    /// <summary>The files of the map <paramref name="world"/> (<see cref="GameData.MapWorld"/>), as a ship and a saved game ask for them.</summary>
+    public static LandFiles FilesOf(WorldData world)
     {
-        ArgumentNullException.ThrowIfNull(rules);
-        return rules.Preset is not (RulePreset.Original or RulePreset.Faithful);
+        ArgumentNullException.ThrowIfNull(world);
+        var squares = new Lazy<MapSquares>(() => MapSquares.OfMap(world));
+        return new(world, world.CreateLocations)
+        {
+            // (the party stands on a place's own square when it has just left it, but never on the ground inside a city's walls)
+            CanStand = (x, y) => squares.Value.KindOf(x, y) switch
+            {
+                SquareKind.Rim or SquareKind.Sea or SquareKind.GreatRiver => false,
+                SquareKind.Place => world.CreateLocations().Any(p => p.X == x && p.Y == y),
+                _ => true,
+            },
+        };
+    }
+
+    /// <summary>The files of every map of the played mods, by their full names; each is made when it is first asked for.</summary>
+    public static IReadOnlyDictionary<string, Func<LandFiles>> FilesOf(GameData data)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        return data.ModMaps.ToDictionary(m => m.FullName, m => (Func<LandFiles>)(() => FilesOf(data.MapWorld(m.FullName)!)), StringComparer.Ordinal);
     }
 
     /// <summary>What a tester is told who asks for a map with the Original rules.</summary>
     public const string NotWithTheseRules = "a game with the Original rules is never on a mod's map; choose the Fixed or the Restored rules";
 
     /// <summary>
-    /// The kinds of events that belong to the party and not to a place: a brew, a hireling's term, a member who has left, raised attributes
-    /// and skills, potions and saints' help, the camp's risk, the caravan just met, the copy-protection note. Everything else tells of a
-    /// place of the world left, by a number that is another place on the map.
-    /// </summary>
-    private static readonly HashSet<int> OfTheParty =
-    [
-        EventKinds.Brew, EventKinds.MemberTerm, EventKinds.MemberLeft, EventKinds.AttributeBoost, EventKinds.SkillBoost, EventKinds.PotionBonus,
-        EventKinds.TravelBlessing, SparedFromAmbush, CaravanMet, SaintsHour, EventKinds.CampDiscovered, EventKinds.SafeCamping, EventKinds.CampRisk,
-        CopyProtectionPassed,
-    ];
-
-    // kinds without a name in EventKinds
-    private const int SparedFromAmbush = 0x4F, CaravanMet = 0x57, SaintsHour = 0x5D, CopyProtectionPassed = 0x63;
-
-    /// <summary>
     /// Puts <paramref name="state"/>, a new game, onto the map <paramref name="world"/> (<see cref="GameData.MapWorld"/>), into the city of number
-    /// <paramref name="city"/>, or into one drawn with the game's own generator.
+    /// <paramref name="city"/>, or into one drawn with the game's own generator. The game's own lands are put away as they are on the first
+    /// day, the party standing in <paramref name="homeCity"/>, the harbour the map's ships sail to; without one, in the city the new game
+    /// would have begun in.
     /// </summary>
-    public static void Put(GameState state, WorldData world, int? city)
+    public static void Put(GameState state, WorldData world, int? city, int? homeCity = null)
     {
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(world);
@@ -97,13 +104,9 @@ public static class MapStart
         {
             throw new ArgumentOutOfRangeException(nameof(city), city, $"{map.FullName} has {map.CityCount} cities");
         }
-        state.Data = world;
-        state.Locations.Clear();
-        state.Locations.AddRange(world.CreateLocations());
-        foreach (var (slot, _) in state.Events.All().Where(e => !OfTheParty.Contains(e.Event.Kind)).ToList())
-        {
-            state.Events.Put(slot, null);
-        }
-        state.CurrentLocation = city ?? state.Random.Below(map.CityCount);
+        LandChange.Sail(state, FilesOf(world), city ?? state.Random.Below(map.CityCount));
+        var home = state.Lands.Home!;
+        home.Place = homeCity ?? home.Place;
+        home.Square = home.Places[home.Place].Position;
     }
 }

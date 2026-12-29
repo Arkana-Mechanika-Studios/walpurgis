@@ -129,6 +129,9 @@ public sealed class ModState
     }
 }
 
+/// <summary>The values one mod holds per place of one land, and the hours they end at, as <see cref="ModState"/> keeps them.</summary>
+public sealed record ModPlaceValues(Dictionary<int, Dictionary<string, int>> Places, Dictionary<string, int> Until);
+
 /// <summary>What a game remembers of one map event of a mod (docs/MODS.md "Map events").</summary>
 /// <param name="MetHour">The absolute hour (<see cref="ModStates.HourNumber"/>) it last came up, or null: not yet.</param>
 /// <param name="Resting">It had its turn and the party has not left its circle since: it waits until the party has gone and come back.</param>
@@ -272,6 +275,53 @@ public static class ModStates
     /// </summary>
     public static IReadOnlyDictionary<string, string> Dormant(GameState state) =>
         Stores.TryGetValue(state, out var store) ? store.Dormant : new Dictionary<string, string>();
+
+    /// <summary>
+    /// The values the mods hold per place, with the hours they end at. They are of the land the party is in: their numbers are other places
+    /// in another one, so they are put away with it. <see cref="SetPlaceValues"/> brings them back.
+    /// </summary>
+    // Not in the original: the 1.3 mods' second map.
+    public static Dictionary<string, ModPlaceValues> PlaceValuesOf(GameState state)
+    {
+        var values = new Dictionary<string, ModPlaceValues>(StringComparer.Ordinal);
+        foreach (var (id, mod) in All(state))
+        {
+            var until = mod.Until.Where(u => IsOfAPlace(u.Key)).ToDictionary(StringComparer.Ordinal);
+            if (mod.Places.Count > 0 || until.Count > 0)
+            {
+                values[id] = new(mod.Places.ToDictionary(), until);
+            }
+        }
+        return values;
+    }
+
+    /// <summary>Gives the mods the values per place of another land in the stead of those they hold (<see cref="PlaceValuesOf"/>).</summary>
+    public static void SetPlaceValues(GameState state, IReadOnlyDictionary<string, ModPlaceValues> values)
+    {
+        ArgumentNullException.ThrowIfNull(values);
+        foreach (var mod in All(state).Values)
+        {
+            mod.Places.Clear();
+            foreach (var key in mod.Until.Keys.Where(IsOfAPlace).ToList())
+            {
+                mod.Until.Remove(key);
+            }
+        }
+        foreach (var (id, one) in values)
+        {
+            var mod = Of(state, id);
+            foreach (var (place, held) in one.Places)
+            {
+                mod.Places[place] = held;
+            }
+            foreach (var (key, hour) in one.Until)
+            {
+                mod.Until[key] = hour;
+            }
+        }
+    }
+
+    private static bool IsOfAPlace(string key) => key.StartsWith("places/", StringComparison.Ordinal);
 
     /// <summary>
     /// Whether the cards running now were started by a mod's encounter on the road (release 1.3 V7): when they lead back to the map,

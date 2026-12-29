@@ -12,7 +12,7 @@ namespace Darklands.Content.Maps;
 /// <param name="Terrain">The land.</param>
 /// <param name="Cities">Its cities, 2 to 92, in the author's order: their numbers in the game.</param>
 /// <param name="Places">Its other places, at most 322, in the author's order: their numbers follow the 92 of the cities.</param>
-/// <param name="Crossings">The sea passages to the game's own lands. Read and checked; no ship sails them yet.</param>
+/// <param name="Crossings">The sea passages to the game's own lands and back, each once.</param>
 // Not in the original: the 1.3 mods' second map.
 public sealed record ModMap(string FullName, string Id, int Number, string Name, MapTerrain Terrain, IReadOnlyList<ModMapCity> Cities,
     IReadOnlyList<ModMapPlace> Places, IReadOnlyList<ModMapCrossing> Crossings)
@@ -21,7 +21,25 @@ public sealed record ModMap(string FullName, string Id, int Number, string Name,
     public ModMapStart? NewGame { get; init; }
 
     /// <summary>The key a translation names the map by: <c>mod:my-mod/map-northland-name</c>.</summary>
-    public string NameKey => $"mod:{FullName[..FullName.IndexOf(':', StringComparison.Ordinal)]}/map-{Id}-name";
+    public string NameKey => Core.World.MapInfo.KeyOf(FullName);
+
+    /// <summary>What a saved game calls each of the 414 numbers (<see cref="Core.World.MapInfo.Places"/>).</summary>
+    public IReadOnlyList<Core.World.MapPlaceName> PlaceNames()
+    {
+        var names = new Core.World.MapPlaceName[Core.World.Location.GameCount];
+        Array.Fill(names, new("", ""));
+        for (var i = 0; i < Cities.Count; i++)
+        {
+            names[i] = new(Cities[i].Id, "city");
+        }
+        for (var i = 0; i < Places.Count; i++)
+        {
+            var place = Places[i];
+            names[Core.World.Location.CityCount + i] = new(place.Id
+                ?? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{place.Kind.Word}@{place.X},{place.Y}"), place.Kind.Word);
+        }
+        return names;
+    }
 
     /// <summary>The number of the city called <paramref name="id"/>, or −1.</summary>
     public int CityNumber(string id)

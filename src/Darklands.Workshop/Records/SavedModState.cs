@@ -25,6 +25,9 @@ internal sealed record SavedValue(string Name, int? Place, int Value);
 /// </remarks>
 internal sealed record SavedModState(string Save, string Comment, GameDate Date, IReadOnlyList<SavedQuest> Quests, IReadOnlyList<SavedValue> Values)
 {
+    /// <summary>The name of the mod's map the game was saved on (docs/MODS.md "A map of your own"), or null: at home.</summary>
+    public string? Map { get; init; }
+
     /// <summary>
     /// The state of mod <paramref name="mod"/> in each saved game of <paramref name="folder"/> that has some, newest name last
     /// (DKSAVE0, DKSAVE1 …). A save without a companion file, or one that holds nothing of the mod, is left out; so is a companion
@@ -53,7 +56,7 @@ internal sealed record SavedModState(string Save, string Comment, GameDate Date,
                 }
                 var summary = saves.Summary(name);
                 var date = new GameDate((short)summary.Hour, (short)summary.Day, (short)summary.Month, (short)summary.Year);
-                found.Add(FromJson(name, summary.Comment, date, state));
+                found.Add(FromJson(name, summary.Comment, date, state) with { Map = summary.Map?.Name });
             }
             catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException or InvalidOperationException or FormatException)
             {

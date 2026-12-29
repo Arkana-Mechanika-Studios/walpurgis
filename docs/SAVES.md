@@ -118,7 +118,7 @@ editor such as DKED changed: it leaves these bytes alone). `RulesRecord` writes 
 | then | (n + 7) / 8 | the switches set by hand (developer mode's `rule`, [SETTINGS.md](SETTINGS.md#developer-mode-sdl-host)), one bit each as above |
 | then | 1 | its own check byte: the low byte of the sum of the bytes from "H" on |
 
-The rest of the 64 bytes stays zero. The list of switches set by hand comes after the record's check byte, which 1.2 reads as the
+The rest of the 64 bytes stays zero, but for the last two (+0xED) of a game on [a mod's map](#a-second-map). The list of switches set by hand comes after the record's check byte, which 1.2 reads as the
 end of the record, so 1.2 loads a Custom game with its switches as played and shows its preset. A list that cannot be read (a
 damaged byte) leaves the switches as recorded and the game shows its preset, with a notice. The record holds every switch's state as played, not its difference from the preset,
 so a later version that changes what a preset turns on still plays the game as it was saved; a switch newer than the record
@@ -253,10 +253,36 @@ game's quest journal (`journal`: the tellings the party heard, [QUESTS.md](QUEST
 too once its journal has an entry; such a file has no mods and does not mark the game as modded on the load screen. A game with
 neither mods nor a journal writes no companion file, and the .SAV is the same either way.
 
-A game on [a map of a mod's own](MODS.md#a-map-of-your-own) is not saved yet. Its cities and places have the numbers of the game's own, so a .SAV of
-it would put the party into a town of the game with the same number. The save dialog says that it cannot be saved, and the writers refuse
-(`OriginalSaves.RefuseOnAMap`, asked by `OriginalSaves.Write` and by `SaveFolder` before it makes a folder or a file), so no way of saving writes
-anything. Loading a saved game while on such a map works as always and leads back to the game's own lands.
+### A second map
+
+The original format has one world, so a game on [a map of a mod's own](MODS.md#a-map-of-your-own) is written in two halves. **The .SAV holds the game's own
+lands**, as the party left them, with the party in the harbour it sailed from, on the date of today and with everything it carries
+(`AsAtHome` shows the game so to the writer, and puts it back afterwards). Any program that reads the format reads an ordinary game. **The
+companion file holds the maps** (`maps`, written by `MapSaves`), and the last two bytes of the header's spare room (+0xED) are "MP", so that
+the .SAV alone can say that a file belongs to it. Whenever the companion file holds maps, also
+for a game that is back at home, the .SAV is written last, after the .BSV and the companion file: if the disk is full by then, there is no saved game in the
+list whose maps are missing. If it fills during the .SAV itself, a .SAV cut short can stay in the list; the companion file does not belong to
+that one (its checksum differs), so it is refused as damaged or loads without its maps, and says so. (A game without maps is written as always, the .SAV first.)
+
+| In `maps` | |
+|---|---|
+| `on` | where the party is: `map` (the full name), `name` and `place` for the load screen, `card`, `homeLeftOn`; in a battle also `battle` |
+| `lands` | each map the party has been to, by its full name: `party` (where it stands or stood), `harbour` and `leftOn` (for the map the party is on: the harbour where the .SAV has it, and today), `places`, `events`, `characters`, `values` (the mods' own), `journal`, the last dungeon and castle, `field` (the last battle's level) |
+| `moreEvents`, `moreBrews` | events of the party that found no room among the 300 of the log |
+
+* **Only what differs from the mod's own files is written**, and every place goes by its `id` (one without by its kind and square, `mine@61,80`), so that a new
+  version of the mod may add, move and reorder places. What belonged to a place that is gone is kept as it is for a version that has it again; if
+  the party stood there it is put into the nearest city, and a notice says so. A place that has kept its `id` but is of another kind now is another place:
+  what is known of the older kinds stays in its entry, in the list `was`.
+* The file's `format` is 2 when it has `maps`, else 1 as before. An older Walpurgis does not use a file of format 2 and plays the .SAV.
+* **Characters left on a map** are in the .SAV in the harbour the party last used for that map; the companion file knows where they wait.
+
+A game that is marked but cannot go on there is played at home, and one notice says why: no companion file, a damaged one, one of a newer
+version, one that belongs to another .SAV (files copied by hand), the mod not switched on, the map gone from the mod, the map not usable (also when the mod is
+switched on but was refused; the log says why), or rules that cannot be read (`LeftAbroad`; the texts are `id:rw.save.map.…`). When the 1992 game has saved
+over the file, the mark is gone, as that game writes zeros there: the save is then an ordinary game at home and no notice comes; the log says that the
+companion file belongs to an earlier game. `maps` stays in every later save of that game, so the map comes back with the mod.
+A battle on a map is not in the .SAV: its .BSV is the last one fought at home.
 
 A mod's [new places](MODS.md#new-places) (numbered from 414 while the game runs) are never in the .SAV, which always holds the 414. A party
 in one is written as standing on the map at its square (location −1, card 12), a character left there as in the nearest city. The companion file's
@@ -304,6 +330,8 @@ shipped a companion file with `rules`, so a stale one is ignored: it is not read
   preset, a format), a save editor's change elsewhere, a switch newer than the record and one this version lacks; the
   standings before the record. `RcPlayTests` (Battles.Tests): the record through the player's game loop, and the notice of
   an unreadable record.
+* `MapSaveTests` (Cards.Tests): a game on a mod's map there and back, in a battle too; the .SAV read as a plain game; every reason to be at home instead; a map
+  its author has changed; a hundred random journeys. `ModMapPlayTests` (Battles.Tests): the same in the program itself.
 * `ModCardTests` (Cards.Tests): the companion file written, read back with and without the mod, ignored when stale or
   broken, deleted with its save; no card above 365 in a modded .SAV; a Classic save unchanged.
 * `TypedNameSaveTests` (Persistence.Tests): the stand-ins; typed names in the companion file's `names` with the .SAV the same

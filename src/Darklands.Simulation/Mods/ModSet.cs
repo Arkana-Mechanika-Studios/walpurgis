@@ -141,10 +141,10 @@ public sealed class ModSet
             // whether the party can enter, leave and come to the cities and places of the mod's own maps, each made as it will be played
             if (game is not null && mod.Maps.Count > 0 && problems.Count == 0)
             {
-                var withMaps = GameData.With(game.Files, [new ModRecords(mod.Source.Id, "", "", []) { Maps = mod.Maps }]);
+                var withMaps = GameData.With(game.Files, [new ModRecords(mod.Source.Id, "", "", patches) { Maps = mod.Maps }]);
                 foreach (var map in mod.Maps)
                 {
-                    var (refused, known) = Maps.ModMapCheck.Check(map, withMaps.MapWorld(map.FullName)!);
+                    var (refused, known) = Maps.ModMapCheck.Check(map, withMaps.MapWorld(map.FullName)!, withMaps.World);
                     problems.AddRange(refused.Select(r => $"{mod.Source.Id}: map \"{map.Id}\": {r}"));
                     foreach (var warning in known.Select(k => $"{mod.Source.Id}: map \"{map.Id}\": {k}"))
                     {
@@ -434,6 +434,18 @@ public sealed class ModSet
             changes[numberedMod] = changes[read] with { Patches = numberedMod.NumberedPatches(running, changes[read].Patches) };
             set._mods[set._mods.IndexOf(read)] = numberedMod;
             candidates[i] = numberedMod;
+        }
+        // two mods may want the same harbour at home, and a ship that finds no line at its docks does not sail from there
+        if (game is not null && candidates.Any(m => m.Maps.Count > 0))
+        {
+            foreach (var (map, crossing) in Maps.Crossings.WithoutALine(game.Original.World, [.. candidates.SelectMany(m => m.Maps)]))
+            {
+                var harbour = game.Original.World.CreateLocations()[crossing.HomeCity].Name;
+                var warning = $"{candidates.First(m => m.Maps.Contains(map)).Source.Id}: map \"{map.Id}\": no ship sails from {harbour} ({crossing.HomeCity}) to "
+                    + $"\"{map.Cities[crossing.City].Id}\": the docks there have no line left";
+                candidates.First(m => m.Maps.Contains(map)).Warn(warning);
+                Write(warning);
+            }
         }
         set.Cards.Logger = Write;
         // the names the cards' texts are found by: two mods' cards may have the same one (the Workshop's $Mod366), so a later one's is told apart

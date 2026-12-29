@@ -68,7 +68,7 @@ public sealed class QuestRecovery(GameUi ui, WorldData world, TellingRecorder re
         ArgumentNullException.ThrowIfNull(state);
         var journal = QuestJournals.Find(state);
         var events = state.Events.All().Select(e => e.Event).ToList();
-        bool Known(QuestKind kind, QuestSubject subject) => journal?.Find(kind, subject) is not null;
+        bool Known(QuestKind kind, QuestSubject subject) => journal?.Find(kind, subject with { Land = state.Data.Map?.FullName }) is not null;
         foreach (var e in events)
         {
             if (e.Kind == EventKinds.Quest && e.Tag is RobberKnightTag or ErrandTag
@@ -93,7 +93,7 @@ public sealed class QuestRecovery(GameUi ui, WorldData world, TellingRecorder re
         var e = gap.Event;
         var (place, giver, type) = gap.Resolved ? (e.Data2, e.Location, e.Value) : (e.Location, e.Value, e.Type);
         var kind = KindOf(e.Tag);
-        var subject = new QuestSubject(e.Tag, place, giver, e.Owner, type);
+        var subject = new QuestSubject(e.Tag, place, giver, e.Owner, type, Land: state.Data.Map?.FullName);
         if (giver < 0 || giver >= state.Locations.Count || place < 0 || place >= state.Locations.Count)
         {
             return null;
@@ -184,6 +184,7 @@ public sealed class QuestRecovery(GameUi ui, WorldData world, TellingRecorder re
         Recovered = true,
         PlainItem = item,
         PlainPlace = giver,
+        Land = state.Data.Map?.FullName,
     };
 
     /// <summary>

@@ -11,7 +11,47 @@ namespace Darklands.Core.World;
 /// <param name="Columns">How many squares the map is wide.</param>
 /// <param name="Rows">How many rows its author drew. A low map has rows of sea below them (Content's <c>MapTerrain</c>).</param>
 // Not in the original: the 1.3 mods' second map.
-public sealed record MapInfo(string FullName, string Name, int CityCount, int Columns, int Rows);
+public sealed record MapInfo(string FullName, string Name, int CityCount, int Columns, int Rows)
+{
+    /// <summary>
+    /// What its author calls each of its 414 numbers, for the saved games: a number may be another place's in the next version of the mod, the
+    /// name for good is the same (<see cref="MapPlaceName"/>).
+    /// </summary>
+    public IReadOnlyList<MapPlaceName> Places { get; init; } = [];
+
+    /// <summary>The name for good of place <paramref name="number"/>, or null: a closed number or none.</summary>
+    public string? IdOf(int number) => number >= 0 && number < Places.Count && Places[number].Id.Length > 0 ? Places[number].Id : null;
+
+    /// <summary>The number of the place with that name, or null: the map has none (any more).</summary>
+    public int? NumberOf(string? id)
+    {
+        for (var i = 0; id is { Length: > 0 } && i < Places.Count; i++)
+        {
+            if (Places[i].Id == id)
+            {
+                return i;
+            }
+        }
+        return null;
+    }
+
+    /// <summary>The key a translation names the map by: <c>mod:my-mod/map-northland-name</c>.</summary>
+    public string NameKey => KeyOf(FullName);
+
+    /// <summary>The key of the name of the map with that full name.</summary>
+    public static string KeyOf(string fullName)
+    {
+        ArgumentNullException.ThrowIfNull(fullName);
+        var colon = fullName.IndexOf(':', StringComparison.Ordinal);
+        return $"mod:{fullName[..colon]}/map-{fullName[(colon + 1)..]}-name";
+    }
+}
+
+/// <summary>What the author of a map calls a city or a place of it.</summary>
+/// <param name="Id">Its <c>id</c>; a place without one goes by its kind and square, <c>mine@61,80</c>. Empty for a closed number.</param>
+/// <param name="Kind">What it is, by the author's word: <c>city</c>, <c>mine</c>. Empty for a closed number.</param>
+// Not in the original: the 1.3 mods' second map.
+public readonly record struct MapPlaceName(string Id, string Kind);
 
 /// <summary>
 /// A number a mod's map has no place for. The game always counts 92 cities and 414 places; a smaller map closes what is left over, so that

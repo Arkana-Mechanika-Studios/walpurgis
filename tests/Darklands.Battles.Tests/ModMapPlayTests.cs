@@ -11,8 +11,8 @@ namespace Darklands.Battles.Tests;
 
 /// <summary>
 /// A new game on a mod's own map (docs/MODS.md "A map of your own"), played through the whole game loop on a host without a window: the
-/// question where the adventure begins, when it is asked and when not, that a game at home is the same with and without the mod, and that a
-/// game on a map is not saved. The map is made up; the player's game folder is only read.
+/// question where the adventure begins, when it is asked and when not, that a game at home is the same with and without the mod, and and that
+/// a game on a map is saved and goes on there. The map is made up; the player's game folder is only read.
 /// </summary>
 public sealed class ModMapPlayTests
 {
@@ -21,6 +21,7 @@ public sealed class ModMapPlayTests
         { "id": "ID", "number": NUMBER, "name": "NAME", "map": "terrain.txt",
           "cities": [ { "id": "east", "name": "Eastham", "like": 12, "x": 18, "y": 20, "exit": [18, 23] },
                       { "id": "west", "name": "Westham", "like": 50, "x": 12, "y": 40, "exit": [12, 43] } ],
+          "crossings": [ { "city": "east", "homeCity": HOME } ],
           "places": [ { "name": "Thornby", "kind": "village", "x": 14, "y": 30 } ] }
         """;
 
@@ -48,12 +49,14 @@ public sealed class ModMapPlayTests
                 { "spec": 1, "id": "far-lands", "name": "Far Lands", "description": "Made up.", "version": "1.0.0", "authors": ["a tester"], "licence": "CC0-1.0",
                   "engine": ">=1.3", "kinds": ["world"], "maps": { "north": {{north}}, "south": {{south}} } }
                 """);
-            foreach (var (id, number, name) in new[] { ("north", "1", "The North"), ("south", "2", "The South") })
+            // the north's ships sail from a harbour whose four lines are full, the south's from one with free lines
+            foreach (var (id, number, name, home) in new[] { ("north", "1", "The North", "12"), ("south", "2", "The South", "0") })
             {
                 var map = Directory.CreateDirectory(Path.Combine(folder, "world", id)).FullName;
                 File.WriteAllText(Path.Combine(map, "terrain.txt"), Land());
                 File.WriteAllText(Path.Combine(map, "world.json"), World.Replace("ID", id, StringComparison.Ordinal)
-                    .Replace("NUMBER", number, StringComparison.Ordinal).Replace("NAME", name, StringComparison.Ordinal));
+                    .Replace("NUMBER", number, StringComparison.Ordinal).Replace("NAME", name, StringComparison.Ordinal)
+                    .Replace("HOME", home, StringComparison.Ordinal));
             }
             var set = ModSet.Load([ModFolders.Read(folder)], game: GameData.For(files));
             Assert.Single(set.Played);
@@ -78,15 +81,15 @@ public sealed class ModMapPlayTests
 
     // plays the script, then random keys and clicks for some frames; at each step x:<name> the named thing is written down
     private static Run Play(GameFiles files, ModSet? mods, OriginalBehaviour rules, IEnumerable<string> script, MapStartPlace? tester = null,
-        int randomFrames = 0, int seed = 0, int? card = null, int runs = 1)
+        int randomFrames = 0, int seed = 0, int? card = null, int runs = 1, string? saves = null, Presentation.StartAt? begin = null)
     {
-        var saves = Path.Combine(Path.GetTempPath(), "rw-map-play-saves-" + Guid.NewGuid().ToString("N")[..8]);
+        saves ??= Path.Combine(Path.GetTempPath(), "rw-map-play-saves-" + Guid.NewGuid().ToString("N")[..8]);
         var host = new RcPlayTests.RcHost(script, randomFrames, seed);
         var game = new DarklandsGame(host, files)
         {
             Seed = () => 27, PartyTicks = () => 27, PlayOpening = false, ShowStartUp = false, SaveDirectory = saves, Behaviour = rules, NewGameOnMap = tester,
             // as the player's program has it: each game keeps the rules it began with
-            QuickstartCard = card, RecordedRules = true,
+            QuickstartCard = card, RecordedRules = true, StartAt = begin,
         };
         var run = new Run(null, [], [], saves);
         game.Log = run.Log.Add;
@@ -201,7 +204,7 @@ public sealed class ModMapPlayTests
         Assert.Equal(["no", map, map.EndsWith("north", StringComparison.Ordinal) ? "Westham" : "Eastham"], [run.Seen[0], run.Seen[2], run.Seen[3]]);
         Assert.Contains(run.Log, line => line.StartsWith($"the game is on the map {map}:", StringComparison.Ordinal));
         // the rules of a game on a map stay as they are: the Original rules never come to one
-        Assert.Equal(Presentation.Views.SettingsTexts.RulesRefusedSaving, run.Seen[4]);
+        Assert.Equal(Presentation.Views.SettingsTexts.RulesRefusedMap, run.Seen[4]);
     }
 
     /// <summary>The party made on the creation screen is asked too, and goes to the map as it was made.</summary>
@@ -251,9 +254,61 @@ public sealed class ModMapPlayTests
         var place = MapStartPlace.Of("far-lands:north:west", GameData.With(files, mods.Records).ModMaps, out _);
         var run = Play(files, mods, Fixed, ["k:q", "w:60", "x:map"], place, randomFrames: 20000, seed, card);
         Assert.Equal(["far-lands:north"], run.Seen);
-        // to the last frame, and never anywhere else: the program did not end early, and the game did not leave the map
+        // to the last frame: the program did not end early; and wherever its ships took the party, it was one of the two lands
         Assert.True(run.Frames > 20000, $"{run.Frames} frames");
-        Assert.Equal(["none", "far-lands:north"], run.Where);
+        Assert.Equal(["none", "far-lands:north"], run.Where.Take(2));
+        Assert.All(run.Where, where => Assert.Contains(where, new[] { "none", "far-lands:north", "home" }));
+    }
+
+    // the docks of a harbour on that day of the year, at home or on a map, a party with money, as the Workshop's scenarios begin
+    private static Presentation.StartAt Docks(int city, int day, string? map = null) => Presentation.StartAt.FromScenario(new Simulation.GameScenario
+    {
+        Card = 0x1F, PreviousCard = 6, Place = city, Hour = 9, DayOfYear = day, Map = map, Title = "docks",
+    });
+
+    /// <summary>
+    /// Played in the program itself: from a harbour at home to the map, a saved game there, loaded again and home by the next ship. A game
+    /// that was begun without a thought of the map.
+    /// </summary>
+    [Fact]
+    public void ThePartySailsToTheMapAndHomeAgain()
+    {
+        if (GameFolder.Files is not { } files)
+        {
+            return;
+        }
+        var mods = Mod(files, "{ }", "{ }");
+        // Groningen, whose four lines are free: the south's ship has the first, and sails on the second day of June
+        string[] sail = ["w:60", "k:space", "w:60", "k:space", "w:60", "x:map", "k:1", "w:200", "k:space", "w:200", "k:space", "w:200"];
+        var there = Play(files, mods, Fixed, [.. sail, "x:map", "x:town", "x:party", "c:1F00", "w:30", "k:enter", "w:100", "x:map"], begin: Docks(0, 153));
+        Assert.Equal(["home", "far-lands:south", "Eastham", there.Seen[3], "far-lands:south"], there.Seen);
+        Assert.Equal(["home", "far-lands:south"], there.Where);
+        Assert.Contains("the party comes to Eastham, The South", there.Log);
+
+        // loaded in a new program
+        var loaded = Play(files, mods, Fixed, ["k:t", "w:40", "k:l", "w:60", "x:map", "x:town", "x:party"], saves: there.Saves);
+        Assert.Equal(["far-lands:south", "Eastham", there.Seen[3]], loaded.Seen);
+        // and from the map's docks home, where the arrival at the city is the game's own
+        var home = Play(files, mods, Fixed, [.. sail, "x:map", "x:town"], begin: Docks(0, 153, "far-lands:south"));
+        Assert.Equal(["far-lands:south", "home", GameData.For(files).World.CreateLocations()[0].Name], home.Seen);
+        Assert.Equal(["far-lands:south", "home"], home.Where.TakeLast(2));
+    }
+
+    /// <summary>Random keys and clicks from the docks of either land: ships, streets, battles and roads, and the program goes on.</summary>
+    [Theory]
+    [InlineData(11, 0, 153)]
+    [InlineData(12, 0, 153)]
+    [InlineData(13, 12, 151)]
+    [InlineData(14, 12, 151)]
+    public void RandomPlayFromTheDocksGoesOn(int seed, int city, int day)
+    {
+        if (GameFolder.Files is not { } files)
+        {
+            return;
+        }
+        var run = Play(files, Mod(files, "{ }", "{ }"), Fixed, ["w:60"], randomFrames: 20000, seed: seed, begin: Docks(city, day));
+        Assert.True(run.Frames > 20000, $"{run.Frames} frames");
+        Assert.All(run.Where, where => Assert.Contains(where, new[] { "none", "far-lands:north", "far-lands:south", "home" }));
     }
 
     /// <summary>
@@ -333,20 +388,29 @@ public sealed class ModMapPlayTests
         Assert.All(GameData.For(files).World.CreateLocations().Take(Core.World.Location.CityCount), city => Assert.DoesNotContain(city.Name, told, StringComparison.Ordinal));
     }
 
-    /// <summary>The menu's Save says why it cannot, and no file is written.</summary>
+    /// <summary>
+    /// A game saved on a map goes on there, in the same town with the same party. Without the mod the party is at home: the player is told
+    /// why, and reads of the mod in that one notice only.
+    /// </summary>
     [Fact]
-    public void AGameOnAMapIsNotSaved()
+    public void AGameSavedOnAMapGoesOnThere()
     {
         if (GameFolder.Files is not { } files)
         {
             return;
         }
-        // Alt-S opens the save dialog; the notice waits for a key, then the game goes on
-        var run = Play(files, Mod(files, "{ \"newGame\": \"west\" }"), Fixed,
-            [.. Begin, "k:space", "w:60", "k:2", "w:60", "k:space", "w:60", "x:screen", "c:1F00", "w:30", "x:screen", "k:space", "w:30", "x:screen", "x:map"]);
-        Assert.NotEqual(run.Seen[2], run.Seen[3]);
-        Assert.Equal(run.Seen[2], run.Seen[4]);
-        Assert.Equal("far-lands:north", run.Seen[5]);
-        Assert.True(!Directory.Exists(run.Saves) || Directory.GetFiles(run.Saves).Length == 0);
+        var mods = Mod(files, "{ \"newGame\": \"west\" }");
+        // Alt-S, and the comment as it is offered
+        var saved = Play(files, mods, Fixed, [.. Begin, "k:space", "w:60", "k:2", "w:60", "k:space", "w:60", "c:1F00", "w:30", "k:enter", "w:60", "x:map", "x:party", "x:bytes"]);
+        Assert.Equal("far-lands:north", saved.Seen[2]);
+        Assert.Equal(["DKSAVE0.BSV", "DKSAVE0.MODS.JSON", "DKSAVE0.SAV"], Directory.GetFiles(saved.Saves).Select(f => Path.GetFileName(f).ToUpperInvariant()).Order());
+
+        string[] load = ["k:t", "w:40", "k:l", "w:60"];
+        var there = Play(files, mods, Fixed, [.. load, "x:map", "x:town", "x:party", "x:rules", "x:refusal", "w:200", "x:map"], saves: saved.Saves);
+        Assert.Equal(["far-lands:north", "Westham", saved.Seen[3], "Fixed", Presentation.Views.SettingsTexts.RulesRefusedMap, "far-lands:north"], there.Seen);
+
+        var without = Play(files, null, Fixed, [.. load, "x:playing", "k:space", "w:40", "x:playing", "x:map", "x:party"], saves: saved.Saves);
+        Assert.Equal(["no", "yes", "home", saved.Seen[3]], without.Seen);
+        Assert.Contains("DKSAVE0.SAV: saved on the map far-lands:north; not taken up there: ModNotPlayed", without.Log);
     }
 }

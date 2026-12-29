@@ -31,12 +31,6 @@ public sealed class SaveGameDialog(GameUi ui, SaveFolder folder)
     {
         // its texts as a translation pack lays them out (interface/layout.json), its hit tests and highlights with them
         using var laidOut = ui.OnScreen("SaveGameDialog");
-        // Not in the original: a .SAV knows the game's own places only, so a game on a mod's map is refused before anything is asked
-        if (state.Data.Map is not null)
-        {
-            new MessageBox(ui).Notice([.. ScreenTexts.NoSaveOnAMap.Select(ui.Words)]);
-            return null;
-        }
         var comment = new TextInputBox(ui).Ask(ui.Words(ScreenTexts.SaveGameComment), CommentLength, OriginalSaves.DefaultComment);
         if (comment.Length == 0)
         {

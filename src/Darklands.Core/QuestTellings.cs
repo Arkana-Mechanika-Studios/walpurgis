@@ -60,6 +60,12 @@ public static class QuestTellings
     public static (QuestKind Kind, QuestSubject Subject)? Classify(string card, int block, string original, GameState state, int location)
     {
         ArgumentNullException.ThrowIfNull(state);
+        // the numbers are of the land the party is in
+        return Told(card, block, original, state, location) is var (kind, subject) ? (kind, subject with { Land = state.Data.Map?.FullName }) : null;
+    }
+
+    private static (QuestKind Kind, QuestSubject Subject)? Told(string card, int block, string original, GameState state, int location)
+    {
         var name = (card ?? "").ToUpperInvariant();
         var here = state.CurrentLocation;
         if (name == RobberKnightOffer && (block is >= 0 and <= 8 || block == RobberKnightPlaceBlock))

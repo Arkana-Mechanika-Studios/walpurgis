@@ -13,6 +13,10 @@ public sealed class ModQuestDetails
     /// <summary>Where the quest was given: the place the party was in, or the city nearest to it on the road; −1 when that is not known.</summary>
     public int From { get; set; } = -1;
 
+    /// <summary>The land the quest was given in, and its places are of: a mod's map by its full name, or null, the game's own.</summary>
+    // Not in the original: the 1.3 mods' second map.
+    public string? Map { get; set; }
+
     /// <summary>The party was on the road when the quest started: <see cref="From"/> is then only the nearest city.</summary>
     public bool OnRoad { get; set; }
 

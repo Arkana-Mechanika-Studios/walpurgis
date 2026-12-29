@@ -260,7 +260,6 @@ public sealed class ModMapTests
         Assert.Equal(
         [
             Map + "world.json has \"weather\", which this program does not read",
-            Map + "\"crossings\" are read, but no ship sails between a map and the game's own lands yet",
             Map + "\"maps\" in mod.json has \"music\" for it, which this program does not read",
             Map + "\"gameQuests\" is read, but not used yet: every quest of the game that finds its places runs here",
             "test-land: world/southland is not in \"maps\" in mod.json: it is not read",
@@ -286,7 +285,7 @@ public sealed class ModMapTests
         var rows = MadeUpMap.Land().Select(r => r.ToCharArray()).ToArray();
         land?.Invoke(rows);
         var map = ModOf(MadeUpMap.Write(world, string.Join("\n", rows.Select(r => new string(r))), manifest)).Maps.Single();
-        return ModMapCheck.Check(map, MadeUpMap.Finished(map));
+        return ModMapCheck.Check(map, MadeUpMap.Finished(map), MadeUpMap.Home);
     }
 
     private static string With(string good, string changed)
@@ -302,6 +301,7 @@ public sealed class ModMapTests
         Assert.Empty(problems);
         Assert.Equal(
         [
+            "no ship leads here or away: only a new game is played on this map, and it never comes to the game's own lands",
             "a devils-stone stays hidden: only the game's main story opens it, and that does not run on a mod's map yet",
             "a dragon-lair is not seen on the map until a dragon comes",
             "a sabbat-site stays hidden: only the game's main story opens it, and that does not run on a mod's map yet",
@@ -328,6 +328,44 @@ public sealed class ModMapTests
         Assert.Empty(problems);
         Assert.Contains("\"newGame\" may begin in \"isle\", from which the party comes to no other city, on foot or by ship", warnings);
         Assert.Contains("ships sail from \"harbour\" to \"isle\" but not back", warnings);
+    }
+
+    // the good map with these crossings, without the docks its harbour and its island have
+    private static string Crossing(string crossings, bool docks = true)
+    {
+        var world = With("\"places\": [", $"\"crossings\": [{crossings}], \"places\": [");
+        return docks ? world : world.Replace("\"docks\": [\"isle\"], ", "", StringComparison.Ordinal).Replace(", \"docks\": [\"harbour\"]", "", StringComparison.Ordinal);
+    }
+
+    /// <summary>A map nobody could come to is refused, and so is a ship to a city of the game without docks (in the made-up home: every odd one).</summary>
+    [Fact]
+    public void AMapNeedsAWayInAndItsShipsAHarbour()
+    {
+        Assert.Equal("nobody can come here: give the map a crossing in \"crossings\", or a \"newGame\" in mod.json",
+            Assert.Single(Check(manifest: MadeUpMap.Manifest("{ }")).Problems));
+        Assert.Empty(Check(Crossing("{ \"city\": \"harbour\", \"homeCity\": 12 }"), manifest: MadeUpMap.Manifest("{ }")).Problems);
+        Assert.Equal("a crossing leads to the game's city 13, Home13, which has no docks; choose a city with a harbour",
+            Assert.Single(Check(Crossing("{ \"city\": \"harbour\", \"homeCity\": 13 }")).Problems));
+    }
+
+    /// <summary>What an author should know of his ships: the one harbour, and the towns a ship by way of home reaches.</summary>
+    [Fact]
+    public void TheAdviceAboutTheShips()
+    {
+        const string OneHarbour = "the party can leave this map from \"harbour\" only, and no ship of the map sails there; "
+            + "a second crossing, or docks in another city, help a party that is not welcome there";
+        const string NoWayToTheIsle = "the party can reach \"Isle Town\" neither on foot nor by ship";
+        var alone = Check(Crossing("{ \"city\": \"harbour\", \"homeCity\": 12 }", docks: false)).Warnings;
+        Assert.Contains(OneHarbour, alone);
+        Assert.Contains(NoWayToTheIsle, alone);
+        // the island's docks lead to the harbour
+        Assert.DoesNotContain(OneHarbour, Check(Crossing("{ \"city\": \"harbour\", \"homeCity\": 12 }")).Warnings);
+        // each has its own ship from home, so the party comes from one to the other by way of it
+        var both = Check(Crossing("{ \"city\": \"harbour\", \"homeCity\": 12 }, { \"city\": \"isle\", \"homeCity\": 40 }", docks: false),
+            manifest: MadeUpMap.Manifest("{ \"newGame\": \"isle\" }"));
+        Assert.Empty(both.Problems);
+        Assert.DoesNotContain(OneHarbour, both.Warnings);
+        Assert.DoesNotContain(NoWayToTheIsle, both.Warnings);
     }
 
     [Theory]
@@ -483,20 +521,10 @@ public sealed class ModMapTests
     // ---- a saved game never holds a map ----------------------------------------------------------------------------------------
 
     [Fact]
-    public void AGameOnAMapIsNeverWrittenToAFile()
+    public void APlaceOfAMapIsNeverWrittenIntoASav()
     {
         var state = MadeUpMap.Game(MadeUpMap.FinishedWithout());
-        var path = Path.Combine(TempCopies.Create("rw-map-saves-"), "SAVES");
-        var saves = new SaveFolder(path);
-        foreach (var save in new Action[]
-        {
-            () => saves.Save(state, "test", true, true), () => saves.SaveCopy(state, "test", true, true, new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc)),
-            () => OriginalSaves.Write(state),
-        })
-        {
-            Assert.Equal("a game on a mod's map (test-land:northland) cannot be saved yet", Assert.Throws<InvalidOperationException>(save).Message);
-        }
-        Assert.False(Directory.Exists(path));
+        Assert.Equal("the places of a mod's map (test-land:northland) cannot be in a .SAV", Assert.Throws<InvalidOperationException>(() => OriginalSaves.Write(state)).Message);
         // the quest screen's copy in memory is read back at once
         var (sav, bsv) = OriginalSaves.Write(state, staysInMemory: true);
         Assert.Equal("Harbour Town", OriginalSaves.Read(sav, bsv, "COPY.SAV", state.Data).State.Here?.Name);

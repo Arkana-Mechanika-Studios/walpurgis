@@ -316,7 +316,7 @@ public sealed class QuestSpotTests
         {
             Words = t => OriginalMessageText.OwnWords(t)!, Place = i => i == 7 ? "Ulm" : "?", Spot = (_, _) => look, Item = _ => "", Name = (_, _) => "", Money = _ => "", ModText = _ => null,
         };
-        string? Name(SpotLook? look) => QuestWords.DestinationName(new ModQuestTarget.Square(1, 2), Speech(look));
+        string? Name(SpotLook? look) => QuestWords.DestinationName(new ModQuestDetails { Destination = new ModQuestTarget.Square(1, 2) }, Speech(look));
         Assert.Equal("a spot in the forest, two days north of Ulm", Name(new SpotLook(SpotGround.Woods, 7, SpotWay.North, SpotWalk.Days, 2)));
         Assert.Equal("a spot on the road, a day south-west of Ulm", Name(new SpotLook(SpotGround.Road, 7, SpotWay.SouthWest, SpotWalk.Day, 0)));
         Assert.Equal("a spot in the open country, half a day east of Ulm", Name(new SpotLook(SpotGround.Open, 7, SpotWay.East, SpotWalk.HalfDay, 0)));

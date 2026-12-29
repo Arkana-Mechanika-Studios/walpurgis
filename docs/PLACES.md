@@ -23,8 +23,8 @@ months, every card of the game, a long walk and the bytes of the `.SAV` are the 
 ## On a map of a mod's own
 
 A game may be on [a map of a mod's own](MODS.md#a-map-of-your-own) instead of the game's lands. Its places are then **the** game's places: the same list, the same
-414 numbers, built from the mod's files (`GameData.MapWorld`) and put in the place of the old ones when the game begins
-(`Simulation/Maps/MapStart.cs`). Everything below reads them as it reads the game's own. Four things are different:
+414 numbers, built from the mod's files (`GameData.MapWorld`) and put in the place of the old ones when the party comes there
+([two lands](#two-lands)). Everything below reads them as it reads the game's own. Four things are different:
 
 1. **A number without a place is closed for good** (`Core/World/MapInfo.cs`, `ClosedPlace`): a map has fewer than 92 cities and 322 places. Such a number has
    an icon no search asks for (99), stands 30000 columns to the east, farther than any search looks, and its arrival card is 0x62. So no
@@ -41,6 +41,20 @@ A game may be on [a map of a mod's own](MODS.md#a-map-of-your-own) instead of th
 
 At home none of this is asked for more than `GameState.Data.Map` being null, and no random number is drawn for it. `ModMapGameTests` plays every card and fourteen months at
 home with and without such a mod and compares the bytes of the `.SAV`; `ModMapQuestTests` takes each kind of place away in turn.
+
+### Two lands
+
+One land is in the game at a time. `Core/Lands/LandChange.cs` puts the one the party leaves away whole (`Core/Lands/LandAway.cs`: its data, places, events, stores,
+the mods' values of its places, the last battle) and brings the other in; `GameState.Lands` holds those away. **A place's number means a place of the
+land the party is in**, and nothing else: whatever is kept across a passage says its land too (a quest's telling, a character's town) or belongs to no
+place.
+
+* `StateOwnershipTests` lists every property of `GameState` as the party's, a land's or the program's. A new property fails it until it is listed.
+* `Core/Events/TravellingEvents.cs` says of every kind of event whether it goes with the party; `Core/Events/EventPlaces.cs` says which of its words hold a place's
+  number. `TravellingEventsTests` holds both against every event the source makes.
+* `Core/Lands/CatchUp.cs` ends what ran out in a land while the party was away, by date, before the party steps ashore.
+* `Core/Lands/LandNames.cs` names a place of the other land: "Harbour (Northland)".
+* `Simulation/Maps/Crossings.cs` says which docks have a ship to the other land, and on which line of the card.
 
 ## Searches and walks over all places
 
@@ -97,7 +111,10 @@ A mod's place reaches one of them only when the mod's own card leads to that gam
 | `Content/WorldData.cs` | `CreateGameLocations`: the 414; `CreateLocations`: with the played mods' places after them | makes them |
 | `Simulation/NewGame.cs`, `Presentation/CharacterCreationScreen.cs` | the list of a new game | yes |
 | `Content/GameData.cs`, `Content/Maps/ModMapBuilder.cs` | the places of a mod's own map, in the form of `DARKLAND.LOC` | no |
-| `Simulation/Maps/MapStart.cs` | puts a new game onto such a map: its places take the place of the game's | no |
+| `Core/Lands/LandAway.cs`, `Core/Lands/LandChange.cs`, `Core/Lands/CatchUp.cs` | the places of the land the party leaves are put away, the other's brought in | with their land: home's list is put away and brought back whole |
+| `Core/Lands/LandNames.cs`, `Simulation/Maps/Crossings.cs` | a place of another land by its number there, for its name | no |
+| `Simulation/Maps/MapStart.cs` | puts a new game onto such a map | no |
+| `Persistence/MapSaves.cs`, `Persistence/MapPlaces.cs`, `Core/Lands/AsAtHome.cs` | the companion file's `maps`: a map's places by their ids; the game as at home, for the `.SAV` | home's, as `NewPlaceSaves.cs` has them |
 | `Core/World/NewPlace.cs` | `LayOn`: puts the played mods' places on a loaded game; `Find`: the number of an id | yes |
 | `Persistence/OriginalSaves.cs`, `Persistence/SaveFile.cs` | the `.SAV` | no: the first 414, always |
 | `Persistence/NewPlaceSaves.cs` | the companion file's `newPlaces`; where the party and a character stand in the `.SAV` | only those |

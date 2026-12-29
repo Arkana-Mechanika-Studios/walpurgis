@@ -1,6 +1,7 @@
 using Darklands.Cards;
 using Darklands.Content.Formats.Text.Strings;
 using Darklands.Core;
+using Darklands.Core.Lands;
 using Darklands.Presentation.Tellings;
 using Darklands.Presentation.Views;
 using Darklands.Simulation.Mods;
@@ -42,7 +43,7 @@ public sealed partial class DarklandsGame
             Now = ModStates.HourNumber(state.Date),
             ModQuests = ModQuestsShown(state),
             Words = _ui.Words,
-            PlaceName = i => i >= 0 && i < state.Locations.Count ? _ui.PlaceName(state.Locations[i]) : "",
+            PlaceName = (land, i) => PlaceIn(state, land, i),
             ItemName = code => _ui.ItemName(code, state.Item(code).Name),
             MonthName = month => _ui.Word(OriginalWords.MonthNames, month),
             TellingWords = recorder.Words,
@@ -83,6 +84,9 @@ public sealed partial class DarklandsGame
         return shown;
     }
 
+    // a place's name; one of a land the party is not in, with that land's name
+    private string PlaceIn(GameState state, string? land, int index) => LandNames.PlaceIn(state, land, index, _ui.PlaceName, _ui.Words, ModTextShown);
+
     private string ModWords(string key, string own) => ModTextShown(key) is { } words ? TextCodes.FromTags(words) : own;
 
     // a mod's own text in the language played, by its key, or null: as the mod wrote it
@@ -95,7 +99,9 @@ public sealed partial class DarklandsGame
         return new QuestSpeech
         {
             Words = _ui.Words,
-            Place = i => i >= 0 && i < state.Locations.Count ? _ui.PlaceName(state.Locations[i]) : "",
+            Place = i => PlaceIn(state, state.Data.Map?.FullName, i),
+            PlaceElsewhere = (land, i) => PlaceIn(state, land, i),
+            Land = state.Data.Map?.FullName,
             Spot = (column, row) => Simulation.Overland.OnFoot.LookAt(state, column, row),
             Item = code => _ui.ItemName(code, state.Item(code).Name),
             Substance = code => QuestWords.IsSubstance(state.Item(code).Type),

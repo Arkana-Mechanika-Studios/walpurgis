@@ -181,6 +181,9 @@ public sealed class LoadGameScreen(GameUi ui, SaveFolder folder, IReadOnlyList<s
     // the date column's left edge (one column for every row, as wide as the widest date of the folder)
     private int _dateX;
 
+    // where the list's own lines are cut off: the inside of its frame
+    private const int ListRight = 0x13B;
+
     // the details under the buttons, from the plates' left edge
     private const int DetailsX = 0x46;
     private const int DetailsTop = 0x63;
@@ -276,6 +279,31 @@ public sealed class LoadGameScreen(GameUi ui, SaveFolder folder, IReadOnlyList<s
         ? ui.Words(Darklands.Core.GameText.Of("id:rw.save.list.saved-at", ("date", t.ToString("yyyy-MM-dd", Invariant)), ("time", t.ToString("HH:mm", Invariant))))
         : "";
 
+    // the place a game was saved in; on a mod's map with the map's name, "Harbour (Northland)", where there is room for it, else the place
+    //   alone, and one too long even so with a full stop for its last letters: the date after it stays whole (not in the original: the 1.3
+    //   mods' second map)
+    private string PlaceOf(Persistence.SaveSummary s, Func<string, bool> fits)
+    {
+        if (s.Map is not var (fullName, name))
+        {
+            return ui.SavedPlaceName(s.Place);
+        }
+        var land = ui.Language is { } pack ? ui.ModTexts.Get(pack, Core.World.MapInfo.KeyOf(fullName)) ?? name : name;
+        var place = ui.Words(Core.GameText.Of(Core.Lands.LandNames.PlaceThere, ("place", s.Place), ("land", land)));
+        if (fits(place) || fits(s.Place))
+        {
+            return fits(place) ? place : s.Place;
+        }
+        var letters = s.Place.Length - 1;
+        while (letters > 1 && !fits(Shortened(letters)))
+        {
+            letters--;
+        }
+        return Shortened(letters);
+
+        string Shortened(int length) => s.Place[..length].TrimEnd() + ".";
+    }
+
     private void DrawComfortList()
     {
         ui.Canvas.CopyFrom(_page, _panelLeft + 2, PanelTop + 2, PanelRight - _panelLeft - 3, PanelBottom - PanelTop - 3);
@@ -327,7 +355,7 @@ public sealed class LoadGameScreen(GameUi ui, SaveFolder folder, IReadOnlyList<s
         }
         var s = folder.Summary(name);
         // the place, then the game's date and hour (the original's line without its place)
-        Shadowed(x, DetailsTop, ui.SavedPlaceName(s.Place), right);
+        Shadowed(x, DetailsTop, PlaceOf(s, place => x + ui.Text.Measure(place) <= right), right);
         Shadowed(x, DetailsTop + DetailsLine, ui.Format(ScreenTexts.SavedGameLine, "", s.Year, s.Month + 1, s.Day, s.Hour).Trim(), right);
         Shadowed(x, DetailsTop + 2 * DetailsLine + 4, ui.Words(Darklands.Core.GameText.Of("id:rw.save.list.saved")), right);
         Shadowed(x, DetailsTop + 3 * DetailsLine + 4, SavedAtText(folder.SavedAt(name)), right);
@@ -445,13 +473,14 @@ public sealed class LoadGameScreen(GameUi ui, SaveFolder folder, IReadOnlyList<s
             }
             _names[_rowsShown - 1] = name;
             var s = folder.Summary(name);
-            var line = ui.Format(ScreenTexts.SavedGameLine, ui.SavedPlaceName(s.Place), s.Year, s.Month + 1, s.Day, s.Hour);
+            string Line(string place) => ui.Format(ScreenTexts.SavedGameLine, place, s.Year, s.Month + 1, s.Day, s.Hour);
             var y = _rowsShown << 4;
             // DIVERGENCE: no original: with GameOptions.CleanDrawing (the Fixed and Classic + comfort presets) a saved game of a modded game
             //   (its own companion file, SaveFolder.IsModded) carries the mod mark at the right end of its first line, which stops short of it.
             //   Classic draws the list as the original.
             var modded = ui.Options.CleanDrawing && folder.IsModded(name);
             var right = modded ? ModMarkX - 3 : int.MaxValue;
+            var line = Line(PlaceOf(s, place => 0xC6 + ui.Text.Measure(Line(place)) <= Math.Min(right, ListRight)));
             ui.Text.Draw(ui.Canvas, 0xC6, y + 7, line, LineShadow, modded ? right + 1 : right);
             ui.Text.Draw(ui.Canvas, 0xC6, y + 0xF, s.Comment, LineShadow);
             ui.Text.Draw(ui.Canvas, 0xC5, y + 6, line, LineColor, right);

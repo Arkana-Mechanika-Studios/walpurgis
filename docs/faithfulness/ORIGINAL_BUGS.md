@@ -27,17 +27,17 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 - **B-126118** `bug`, no fix flag - `src/Darklands.Core/Characters/Creation/CharacterCreation.cs:295` `CharacterCreation.Back`  
   original: `R037+0x4664` (18C8:0004, draft)  
   why: Esc from the childhood attributes goes back to the background list at age 15; a background row then serves the adult occupation of that number (Recruit..Knight), as in the original.
-- **B-047d71** `bug`, flag `FixBankStandingsSaved` - `src/Darklands.Core/GameState.cs:211` `GameState.HanseStanding`  
+- **B-047d71** `bug`, flag `FixBankStandingsSaved` - `src/Darklands.Core/GameState.cs:220` `GameState.HanseStanding`  
   original: `R037+0x2ACE` (1462:2ACE, draft), `R037+0x8ED4` (1C7D:0D24, matched), `R039+0x715A` (165C:51BA, matched)  
   why: so the party's standing with the Fugger, the Medici and the Hanse is lost by saving: a load keeps the last game's (or the start's 0). Fixed (FixBankStandingsSaved): the three are kept in the save's spare header words behind a marker (+0xA7..+0xAE; DKED keeps them, the original's own save clears them). Decision: fix, in Fixed (the user's choice, 2026-11-25, F-1 set 1b).
   decision: fix: in Fixed (the user's choice, 2026-11-25, F-1 set 1b)
-- **B-85e0e4** `bug`, flag `FixCacheStoreLimit`, `FixInnCacheRewrite` - `src/Darklands.Core/Items/ItemStores.cs:191` `ItemStores.Close`  
+- **B-85e0e4** `bug`, flag `FixCacheStoreLimit`, `FixInnCacheRewrite` - `src/Darklands.Core/Items/ItemStores.cs:203` `ItemStores.Close`  
   original: `R035+0x04BC` (1462:04BC, matched), `R035+0x1468` (1462:1468, matched)  
   why: OriginalBehaviour.FixInnCacheRewrite - a known store's rewrite (stash-store R035+0x1468) lays the file out with a 101-byte header over offsets of a 198-byte one.
-- **B-3de49c** `bug`, flag `FixCacheStoreLimit`, `FixInnCacheRewrite` - `src/Darklands.Core/Items/ItemStores.cs:192` `ItemStores.Close`  
+- **B-3de49c** `bug`, flag `FixCacheStoreLimit`, `FixInnCacheRewrite` - `src/Darklands.Core/Items/ItemStores.cs:204` `ItemStores.Close`  
   original: `R035+0x04BC` (1462:04BC, matched), `R035+0x1468` (1462:1468, matched)  
   why: OriginalBehaviour.FixCacheStoreLimit - the append (stash-store(-1) R035+0x1468, the offset written at R035+0x1532) has no limit: the 99th store's offset lands at 198..199, over store 1's count byte and its first item.
-- **B-cf6bdb** `bug`, flag `FixCacheStoreLimit`, `FixInnCacheRewrite` - `src/Darklands.Core/Items/ItemStores.cs:322` `ItemStores.Rewrite`  
+- **B-cf6bdb** `bug`, flag `FixCacheStoreLimit`, `FixInnCacheRewrite` - `src/Darklands.Core/Items/ItemStores.cs:334` `ItemStores.Rewrite`  
   original: `R035+0x04BC` (1462:04BC, matched), `R035+0x1468` (1462:1468, matched)  
   why: the rewrite finds store 1 by the signed low byte of its offset (p = buf + (signed char)buf[2], cbw R035+0x1615 after the load at R035+0x15A2): with store 1 at 0x80 or later (a table of 128 bytes or more, the 198-byte one of a game's file too) the other stores are copied from the wrong bytes; and it reopens the file without truncating it (R035+0x15DD, mode 1), so bytes left after a shrunk store stay and a store appended after them is later copied into an earlier one. The compact layout (126-byte table, store 1 at 126) avoids the first; the second is reproduced. Decision: covered, by the data-safety switches FixInnCacheRewrite and FixCacheStoreLimit, on in Original and Fixed (the user's choice, 2026-11-25).
   decision: covered: by the data-safety switches FixInnCacheRewrite and FixCacheStoreLimit, on in Original and Fixed (the user's choice, 2026-11-25)
@@ -85,10 +85,10 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 - **B-074e99** `bug`, no fix flag - `src/Darklands.Core/Rules/DayJobs.cs:65` `DayJobs.static`  
   original: `R036+0x197E` (1462:197E, draft)  
   why: the second contents test is written `!otherContents & city.Contents`, so a job with OtherContents != 0 is never open.
-- **B-1d4d7c** `bug`, flag `FixRosterStaleRow` - `src/Darklands.Core/Rules/InnRoster.cs:141` `InnRoster.SlotOfRow`  
+- **B-1d4d7c** `bug`, flag `FixRosterStaleRow` - `src/Darklands.Core/Rules/InnRoster.cs:142` `InnRoster.SlotOfRow`  
   original: `R038+0x02F8` (1462:02F8, draft)  
   why: OriginalBehaviour.FixRosterStaleRow - the highlight reaches every row up to the number of records (DS:E7DC), listed or not, and a row the list did not fill keeps the entry an earlier listing left there (0 before any: the data segment's start value): H or S on such an empty row changes the shield or the figure of the member whose record that entry is (saved with the game). Measured: vis10 roster-stale (DKSAVE0: six records, five listed; Gretchen, record 0, joins, then H and S on the empty sixth row change her shield and figure in the original's member data). Fixed (data safety, DataSafe): nobody's on a row the list did not show.
-- **B-9db08d** `bug`, flag `FixRosterColourRow` - `src/Darklands.Core/Rules/InnRoster.cs:279` `InnRoster.CycleColour`  
+- **B-9db08d** `bug`, flag `FixRosterColourRow` - `src/Darklands.Core/Rules/InnRoster.cs:280` `InnRoster.CycleColour`  
   original: `R038+0x02F8` (1462:02F8, draft)  
   why: OriginalBehaviour.FixRosterColourRow - the colour keys compare the highlighted ROW number with the slots' roster entries, not the row's entry DS:8D06[row] as H and S do: once a record before a member is not listed (left at another inn, away), the row and the entry differ and a colour key changes the figure colours of ANOTHER member (the one whose entry equals the row number), or of nobody; the colours are saved with the game. Measured: vis10 roster-colour (synthetic save DKSAVE0-unlist0, record 0 not listed): key 1 on Ebhard's row 2 (entry 3, slot 1) changes slot 2's (Hans's) colours in the original's member data. Fixed (data safety, DataSafe): the highlighted row's own character's slot (none on a row the list did not show).
 - **B-b28ef4** `bug`, flag `FixItemQualityByFlags` - `src/Darklands.Core/Rules/Inventory.cs:134` `Inventory.BestQualityByFlags`  
@@ -413,7 +413,7 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 - **B-86c8e5** `bug`, flag `FixWelcomeAppointment` - `src/Darklands.Cards/Scripts/S050/FortressByDay.cs:246` `FortressByDay.SeekService`  
   original: `R050+0x2298` (1A06:05B8, matched)  
   why: OriginalBehaviour.FixWelcomeAppointment - the "come back" appointment is never kept: the event names expiry handler 4 (a one-day welcome, event 0x3B) but its flags are 0, so the handler never runs (R029+0x3F30, R050+0x2298).
-- **B-a73a8e** `bug`, no fix flag - `src/Darklands.Cards/Scripts/S051/Docks.cs:154` `Docks.PassageHint`  
+- **B-a73a8e** `bug`, no fix flag - `src/Darklands.Cards/Scripts/S051/Docks.cs:171` `Docks.PassageHint`  
   original: `R051+0x2332` (19F2:0792, matched), `R051+0x2546` (19F2:09A6, matched), `R051+0x275A` (19F2:0BBA, matched) +2 more  
   why: the hint shows R136+0x8690+0x1E5F ("You need a missile weapon") where "Not enough money" was surely meant.
 - **B-e95c32** `bug`, no fix flag - `src/Darklands.Cards/Scripts/S051/InnByDay.cs:178` `InnByDay.VisitTheStables`  
@@ -672,34 +672,34 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 
 ### events (9)
 
-- **B-ace31b** `bug`, flag `FixBrewMishapRisk` - `src/Darklands.Core/Events/EventExpiry.cs:112` `EventExpiry.AlchemyResult`  
+- **B-ace31b** `bug`, flag `FixBrewMishapRisk` - `src/Darklands.Core/Events/EventExpiry.cs:119` `EventExpiry.AlchemyResult`  
   original: `R029+0x3FB2` (0E76:3FB2, draft)  
   why: the formula's risk works backwards: the explosion (longer = 1, the inn barred 120 days) comes when roll-below(4 - risk) is not 0, so a low-risk formula (0) explodes three times in four and a high-risk one (2) half the time. Fixed (FixBrewMishapRisk): a low-risk formula never makes a mishap; a moderate one half the time, an explosion in 1 of 3 mishaps (roll-below(3) is 0); a high-risk one half the time, an explosion in 3 of 4 (roll-below(4) is not 0), as the manual has the risk. Two draws in the original's order, one generator step each, so everything drawn afterwards is the original's. Decision: fix, in Fixed (the user's choice, 2026-11-27, F-1 set 3).
   decision: fix: in Fixed (the user's choice, 2026-11-27, F-1 set 3)
-- **B-024865** `bug`, flag `FixEverybodyBoostsUndone` - `src/Darklands.Core/Events/EventExpiry.cs:161` `EventExpiry.UndoBoost`  
+- **B-024865** `bug`, flag `FixEverybodyBoostsUndone` - `src/Darklands.Core/Events/EventExpiry.cs:168` `EventExpiry.UndoBoost`  
   original: `R029+0x448A` (0E76:448A, draft)  
   why: boosts given to the whole party are never taken back (FixEverybodyBoostsUndone).
-- **B-2c6441** `bug`, flag `FixEverybodyBoostsUndone` - `src/Darklands.Core/Events/EventExpiry.cs:162` `EventExpiry.UndoBoost`  
+- **B-2c6441** `bug`, flag `FixEverybodyBoostsUndone` - `src/Darklands.Core/Events/EventExpiry.cs:169` `EventExpiry.UndoBoost`  
   original: `R029+0x448A` (0E76:448A, draft)  
   why: the weapon potions' kind 0x4A events (Deadly Blade, Strongedge, Great Power: PotionEffects.Drink) run out here and nothing is undone: only kinds 0x48 and 0x49 are, so the bonus byte (+0x34) keeps them for good.
-- **B-dcf1be** `bug`, flag `FixEverybodyBoostsUndone` - `src/Darklands.Core/Events/EventExpiry.cs:164` `EventExpiry.UndoBoost`  
+- **B-dcf1be** `bug`, flag `FixEverybodyBoostsUndone` - `src/Darklands.Core/Events/EventExpiry.cs:171` `EventExpiry.UndoBoost`  
   original: `R029+0x448A` (0E76:448A, draft)  
   why: the recorded amount is taken off whatever the attribute is by then (raise-attribute-by(owner, type, -value)): a boost that a night's rest (Endurance back to its maximum) or wounds (Strength) have already used up is taken off again and leaves the attribute below where it was; a saint's lowering (a negative value) is given back the same way.
-- **B-e1b48f** `bug`, flag `FixBattleEventsKept` - `src/Darklands.Core/Events/EventLog.cs:122` `EventLog.Reload`  
+- **B-e1b48f** `bug`, flag `FixBattleEventsKept` - `src/Darklands.Core/Events/EventLog.cs:140` `EventLog.Reload`  
   original: `R043+0x0100` (1462:0100, matched)  
   why: the table comes back compacted, and what a battle put into the slots below the count is lost: a saint's boost (kind 0x48/0x49) or a price called in a battle is never undone, as its event, which would end it, is gone. Fixed (FixBattleEventsKept, keepNew): the events the battle made in those slots move to free slots after the reload, so they end as they should. Decision: fix, in Fixed (the user's choice, 2026-11-25, F-1 set 1).
   decision: fix: in Fixed (the user's choice, 2026-11-25, F-1 set 1)
-- **B-8f44e7** `bug`, no fix flag - `src/Darklands.Core/Events/EventLog.cs:180` `EventLog.Create`  
+- **B-8f44e7** `bug`, no fix flag - `src/Darklands.Core/Events/EventLog.cs:198` `EventLog.Create`  
   original: `R029+0x2C4E` (0E76:2C4E, draft), `R029+0x3034` (0E76:3034, draft)  
   why: "forever" events end on 31 December 1499: 9999 hours is the fixed end 23:00 31.12.1499, not an open end, so on 1 January 1500 every such event expires (a quest clears its facts) and one created later expires at the next expiry pass; the witches' sabbat quest and its planned sabbat end for good.
-- **B-8d31a1** `bug`, flag `FixNewEventAddDoubles` - `src/Darklands.Core/Events/EventLog.cs:265` `EventLog.Update`  
+- **B-8d31a1** `bug`, flag `FixNewEventAddDoubles` - `src/Darklands.Core/Events/EventLog.cs:283` `EventLog.Update`  
   original: `R029+0x2E74` (0E76:2E74, draft)  
   why: the new event already holds the value before the op (FixNewEventAddDoubles).
-- **B-d8f504** `bug`, flag `FixFactsIgnoreQuests` - `src/Darklands.Core/Events/EventLog.cs:320` `EventLog.Next`  
+- **B-d8f504** `bug`, flag `FixFactsIgnoreQuests` - `src/Darklands.Core/Events/EventLog.cs:338` `EventLog.Next`  
   original: `R029+0x324C` (0E76:324C, draft)  
   why: asking for kind 0x1C (location facts) also returns the kind 8 events (R029+0x3279..0x3281: `cmp cx,0x1c`, `cmp ax,8`): every fact scan (place-flag, place-flag-value and the like) sees the quests. A city's politics quest (type 0, value = the city's number) answers "fact 0" of that city, which should be the leaning. Seen in play: a dragon quest of sort 1 answers for the blight (the nearest city's number is read and grown instead), the mine statue at $MineT10 never curses in a sort-2 mine, a robber knight's raids start at a city's number. Fixed (FixFactsIgnoreQuests): fact reads and updates skip quests everywhere; ClearFacts and the expiry still take a quest with its facts. Decision: fix, in Fixed (the user's choice, 2026-11-27, F-1 set 3).
   decision: fix: in Fixed (the user's choice, 2026-11-27, F-1 set 3)
-- **B-65b0bf** `bug`, no fix flag - `src/Darklands.Core/Events/EventLog.cs:630` `EventLog.FreeSlot`  
+- **B-65b0bf** `bug`, no fix flag - `src/Darklands.Core/Events/EventLog.cs:648` `EventLog.FreeSlot`  
   original: `R029+0x3144` (0E76:3144, draft)  
   why: the table has 300 slots and only an event's end frees one; nothing limits how many notes a repeated action makes (the tower notes of RobberKnightsTower, R029+0x2930), so a long game can fill the table. With no free slot R029+0x3144 shows the message "EVENT Failure" and the creator is told -1: the new event is lost (a quest does not start, a fact is not recorded) and the caller goes on as if it had been made (for a few callers it then writes through the -1 slot; see DIVERGENCE_REVIEW). A full table is reproduced (the ev300 sessions). Decision: never, 300 live events is not a realistic state without such a repeating source; the rows of the sources are the ones to fix.
   decision: never: 300 live events is not a realistic state without such a repeating source; the rows of the sources are the ones to fix
@@ -967,10 +967,10 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 
 ### persistence (2)
 
-- **B-1cec30** `bug`, flag `FixSaveWriterSkipsEmptySlots` - `src/Darklands.Persistence/OriginalSaves.cs:502` `OriginalSaves.static`  
+- **B-1cec30** `bug`, flag `FixSaveWriterSkipsEmptySlots` - `src/Darklands.Persistence/OriginalSaves.cs:508` `OriginalSaves.static`  
   original: `R037+0x2ACE` (1462:2ACE, draft)  
   why: OriginalBehaviour.FixSaveWriterSkipsEmptySlots - R037+0x2ACE leaves the record out and writes the full count, so the file is short and the original's loader reads out of step.
-- **B-0c7843** `bug`, flag `FixSaveWriterSkipsEmptySlots` - `src/Darklands.Persistence/OriginalSaves.cs:514` `OriginalSaves.static`  
+- **B-0c7843** `bug`, flag `FixSaveWriterSkipsEmptySlots` - `src/Darklands.Persistence/OriginalSaves.cs:522` `OriginalSaves.static`  
   original: `R037+0x2ACE` (1462:2ACE, draft)  
   why: OriginalBehaviour.FixSaveWriterSkipsEmptySlots - the same for a slot past party-headcount: the writer tests all five ids, and a slot past party-headcount has status 0 (party-headcount is one past the last slot of status != 0), so its record is left out as well.
 
@@ -1001,19 +1001,19 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 - **B-c26daf** `bug`, flag `FixSheetSkillValueColumn` - `src/Darklands.Presentation/CharacterSheetScreen.cs:1434` `CharacterSheetScreen.DrawBoxText`  
   original: `R031+0x39C6` (1462:39C6, draft), `R031+0x39A0` (1462:39A0, draft)  
   why: OriginalBehaviour.FixSheetSkillValueColumn - the third group's values (Healing to Woodwise) are printed at the box's x + 3 (0x109), three pixels left of the two groups above (0x10C, DS:2E73 / DS:2E95's columns), so their column stands out of line. Reproduced (the original's frame of vis10 comm-inn is byte-identical to the Faithful C#'s); CharacterSheetSkillColumnTests. Fixed (an evident display fix, every player game, GitHub issue 4): at 0x10C.
-- **B-e60d2a** `bug`, flag `FixDamagedSavedGame`, `FixImpossibleSavedGame` - `src/Darklands.Presentation/DarklandsGame.cs:685` `DarklandsGame.LoadSavedGame`  
+- **B-e60d2a** `bug`, flag `FixDamagedSavedGame`, `FixImpossibleSavedGame` - `src/Darklands.Presentation/DarklandsGame.cs:708` `DarklandsGame.LoadSavedGame`  
   original: `R037+0x8ED4` (1C7D:0D24, matched)  
   why: OriginalBehaviour.FixDamagedSavedGame - R037+0x8ED4 reads a file cut short as far as it goes and plays on from what is left in its buffers (or ends in DOS); the battle file's restore (R003+0x0CE8) ends in DOS on an empty, short or corrupt .BSV.
-- **B-f523d4** `bug`, flag `FixImpossibleSavedGame` - `src/Darklands.Presentation/DarklandsGame.cs:697` `DarklandsGame.LoadSavedGame`  
+- **B-f523d4** `bug`, flag `FixImpossibleSavedGame` - `src/Darklands.Presentation/DarklandsGame.cs:720` `DarklandsGame.LoadSavedGame`  
   original: `R037+0x8ED4` (1C7D:0D24, matched)  
   why: OriginalBehaviour.FixImpossibleSavedGame - R037+0x8ED4 reads the date, location-now and the location table with no check: a hand-edited month above 11 or location-now past the places reads past the original's tables, and the rewrite then throws where it indexes them.
-- **B-14d327** `bug`, flag `FixLoadScreenEscape` - `src/Darklands.Presentation/DarklandsGame.cs:929` `DarklandsGame.LoadInGame`  
+- **B-14d327** `bug`, flag `FixLoadScreenEscape` - `src/Darklands.Presentation/DarklandsGame.cs:1000` `DarklandsGame.LoadInGame`  
   original: `R037+0x8B76` (1C7D:09C6, matched)  
   why: OriginalBehaviour.FixLoadScreenEscape - Esc on the load screen goes on with the emptied slots and no events.
-- **B-f7799c** `bug`, no fix flag - `src/Darklands.Presentation/DarklandsGame.cs:1147` `DarklandsGame.FightTheBattle`  
+- **B-f7799c** `bug`, no fix flag - `src/Darklands.Presentation/DarklandsGame.cs:1218` `DarklandsGame.FightTheBattle`  
   original: `root 03A1:000A` (03A1:000A, matched)  
   why: party-member-erase-overlay-entry runs while the events are in events.tmp, so a member who died in the battle keeps the term and "has left" events (kinds 0x43/0x47) it would cancel: they come back with the table.
-- **B-7c20ca** `bug`, flag `FixLoadTwoSlotsOneRecord` - `src/Darklands.Presentation/DarklandsGame.cs:1411` `DarklandsGame.LoadShieldPictures`  
+- **B-7c20ca** `bug`, flag `FixLoadTwoSlotsOneRecord` - `src/Darklands.Presentation/DarklandsGame.cs:1504` `DarklandsGame.LoadShieldPictures`  
   original: `root 03A1:000A` (03A1:000A, matched)  
   why: OriginalBehaviour.FixLoadTwoSlotsOneRecord - after the read the load screen loads the party's shield pictures (R037+0x86DA..0x8754, every slot whose id is not -1): a slot the reader left without its record has the letter 0, "pics\shield.pic" does not open and the program ends (exit 99; lockstep session carry-dup-resave, R037+0x84BA+0x29F). Fixed (DataSafe): the game goes on with the slot empty.
 - **B-587744** `bug`, flag `FixPartyInfoBattleCycles` - `src/Darklands.Presentation/GameScreens2.cs:83` `GameScreens2.WithoutBattleCycles`  

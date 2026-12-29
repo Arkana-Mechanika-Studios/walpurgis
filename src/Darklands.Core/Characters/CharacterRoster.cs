@@ -145,6 +145,13 @@ public sealed class CharacterRoster
         }
     }
 
+    /// <summary>
+    /// An entry has left the roster for good, and those after it have moved down: whoever keeps numbers of the roster outside the game's own
+    /// event log (a land put away) follows.
+    /// </summary>
+    // Not in the original: the 1.3 mods' second map. The game's own log is left as the original leaves it: its numbers do not follow.
+    public event Action<int>? Forgotten;
+
     /// <summary>A character leaves the roster for good; the entries after it move down.</summary>
     // orig: R037+0x4048 (1462:4048) matched: n--, ids[i] == c -> -1, ids[i] > c -> ids[i] - 1, records c+1.. copied down
     public void Forget(Character character)
@@ -156,6 +163,7 @@ public sealed class CharacterRoster
         }
         Characters.RemoveAt(entry);
         _stored.Remove(character);
+        Forgotten?.Invoke(entry);
         for (var slot = 0; slot < PartySlots.Length; slot++)
         {
             if (PartySlots[slot] == entry)

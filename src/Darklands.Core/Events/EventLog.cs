@@ -77,6 +77,24 @@ public sealed class EventLog
         _inBattle = false;
     }
 
+    /// <summary>
+    /// The whole log as it is now, to be put back with <see cref="PutBack"/>: the slots (the events themselves, not copies), the last slot
+    /// visited, and the work file of a battle with whether one runs.
+    /// </summary>
+    // Not in the original: the 1.3 mods' second map (a land put away).
+    public object Contents() => ((TimedEvent?[])_slots.Clone(), Last, _workFile, _inBattle);
+
+    /// <summary>Puts back what <see cref="Contents"/> gave.</summary>
+    public void PutBack(object contents)
+    {
+        var (slots, last, workFile, inBattle) = ((TimedEvent?[], int, TimedEvent[]?, bool))contents;
+        slots.CopyTo(_slots, 0);
+        (Last, _workFile, _inBattle) = (last, workFile, inBattle);
+    }
+
+    /// <summary>The slots in use; at most <see cref="Capacity"/>.</summary>
+    public int InUse => _slots.Count(e => e is not null);
+
     // ---- the work file around a battle (EVENTS.TMP) ---------------------------------
 
     /// <summary>The records of EVENTS.TMP as <see cref="Shutdown"/> last wrote them (null: not written yet).</summary>

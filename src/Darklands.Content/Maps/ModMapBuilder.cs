@@ -61,14 +61,15 @@ public static class ModMapBuilder
         {
             var record = file.AsSpan(1 + i * CityRecord.Size, CityRecord.Size);
             GameCity(gameCities, map.Cities[i].Like).CopyTo(record);
-            Write(record, map.Cities[i], i);
+            Write(record, map.Cities[i], i, map.Crossings.Any(c => c.City == i));
         }
         return file;
     }
 
     private static ReadOnlySpan<byte> GameCity(byte[] gameCities, int city) => gameCities.AsSpan(1 + city * CityRecord.Size, CityRecord.Size);
 
-    private static void Write(Span<byte> record, ModMapCity city, int number)
+    // (a city with a passage to the game's own lands has docks, though no ship of this map may sail there)
+    private static void Write(Span<byte> record, ModMapCity city, int number, bool hasCrossing)
     {
         Name(record[..CityNameSize], city.Name);
         Name(record.Slice(CityFullName, CityNameSize), city.FullName);
@@ -88,7 +89,7 @@ public static class ModMapBuilder
         // the number that makes the city's people, teachers and stocks its own: two cities like the same one are no twins
         Word(record, CityNumber, number);
         var contents = (CityContents)BinaryPrimitives.ReadUInt16LittleEndian(record[CityContentsWord..]);
-        Word(record, CityContentsWord, (int)(city.Docks.Count > 0 ? contents | CityContents.Docks : contents & ~CityContents.Docks));
+        Word(record, CityContentsWord, (int)(city.Docks.Count > 0 || hasCrossing ? contents | CityContents.Docks : contents & ~CityContents.Docks));
         // every name is written, so that none of the city it is like can show
         for (var i = 0; i < CityNames.All.Count; i++)
         {

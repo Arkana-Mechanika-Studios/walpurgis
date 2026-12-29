@@ -71,6 +71,10 @@ public sealed class TimedEvent
     // orig: date-plus-hours R029+0x58FA (1367:09EA) matched
     public void Extend(int hours) => End = End.AddHours(hours);
 
+    /// <summary>A separate copy.</summary>
+    // Not in the original: the 1.3 mods' second map.
+    public TimedEvent Copy() => (TimedEvent)MemberwiseClone();
+
     public override string ToString() =>
         $"kind {Kind:X2} type {Type} owner {Owner} loc {Location} value {Value} tag {Tag} {Start}..{End}";
 }

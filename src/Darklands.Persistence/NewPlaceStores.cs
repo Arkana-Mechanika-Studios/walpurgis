@@ -40,10 +40,10 @@ internal static class NewPlaceStores
 
     /// <summary>The place's things as the companion file lists them, or null for none.</summary>
     /// <param name="newItems">The played mods' new items, which the .SAV holds as their stand-ins.</param>
-    public static JsonArray? ToJson(GameState state, Location place, IReadOnlyList<SavedNewItem> newItems)
+    public static JsonArray? ToJson(ItemStores stores, Location place, IReadOnlyList<SavedNewItem> newItems)
     {
-        var things = state.ItemStores.HasStore(place)
-            ? new JsonArray([.. state.ItemStores.All[place.CacheHandle - 1].Select(entry => (JsonNode)ToJson(entry, newItems))]) : [];
+        var things = stores.HasStore(place)
+            ? new JsonArray([.. stores.All[place.CacheHandle - 1].Select(entry => (JsonNode)ToJson(entry, newItems))]) : [];
         if (Waiting.TryGetValue(place, out var waiting))
         {
             foreach (var one in JsonNode.Parse(waiting)!.AsArray())
@@ -139,15 +139,23 @@ internal static class NewPlaceStores
             place.CacheHandle = handle;
             return null;
         }
-        return newItems =>
+        return newItems => PutBack(state.ItemStores, state.Locations, place, place.ModPlace!.Id, saved, newItems, notes);
+    }
+
+    /// <summary>
+    /// Puts the things a companion file lists for <paramref name="place"/> (called <paramref name="id"/> there) into a store of its own.
+    /// When the stores have no room they wait, and every save lists them again.
+    /// </summary>
+    /// <param name="places">The places whose stores these are: none of theirs is lost.</param>
+    public static void PutBack(ItemStores stores, IReadOnlyList<Location> places, Location place, string id, JsonNode saved, IReadOnlyList<SavedNewItem> newItems, List<string> notes)
+    {
+        var things = Read(saved);
+        stores.Close(place, [.. things.SelectMany(t => Entries(t, newItems))], SafeStores, places);
+        if (place.CacheHandle == -1 && things.Count > 0)
         {
-            state.ItemStores.Close(place, [.. things.SelectMany(t => Entries(t, newItems))], SafeStores, state.Locations);
-            if (place.CacheHandle == -1 && things.Count > 0)
-            {
-                Waiting.AddOrUpdate(place, saved.ToJsonString());
-                notes.Add($"there is no room in the saved game for the things left in {place.ModPlace!.Id}: they are kept, and come back once there is");
-            }
-        };
+            Waiting.AddOrUpdate(place, saved.ToJsonString());
+            notes.Add($"there is no room in the saved game for the things left in {id}: they are kept, and come back once there is");
+        }
     }
 
     // one thing of a saved store: its word in the .SAV, and the mod's item some or all of them are

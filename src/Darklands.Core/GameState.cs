@@ -1,6 +1,7 @@
 using Darklands.Core.Characters;
 using Darklands.Core.Events;
 using Darklands.Core.Items;
+using Darklands.Core.Lands;
 using Darklands.Core.Randomness;
 using Darklands.Core.Time;
 using Darklands.Core.World;
@@ -25,6 +26,7 @@ public sealed class GameState
     {
         Random = random;
         Events = new EventLog(this);
+        Lands = new LandsAway(Roster);
     }
 
     public Party Party { get; set; } = new();
@@ -38,6 +40,13 @@ public sealed class GameState
     public Difficulty Difficulty { get; set; } = Difficulty.Standard;
 
     public List<Location> Locations { get; } = [];
+
+    /// <summary>
+    /// The lands the party is not in, as it left them (docs/PLACES.md "Two lands"): none in a game that has never sailed to a mod's map.
+    /// What this state holds of places, events and stores is always the land the party is in (<see cref="IGameData.Map"/>).
+    /// </summary>
+    // Not in the original: the 1.3 mods' second map.
+    public LandsAway Lands { get; }
 
     /// <summary>Index of the location the party is at, or <see cref="Wilderness"/>.</summary>
     public int CurrentLocation { get; set; } = Wilderness;

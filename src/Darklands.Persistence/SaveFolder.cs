@@ -8,7 +8,15 @@ namespace Darklands.Persistence;
 /// <param name="FileName">The file's name in the folder ("DKSAVE3.SAV").</param>
 /// <param name="Place">The place name (0x15 bytes).</param>
 /// <param name="Comment">The comment (0x4F bytes).</param>
-public sealed record SaveSummary(string FileName, string Place, string Comment, int Year, int Month, int Day, int Hour);
+public sealed record SaveSummary(string FileName, string Place, string Comment, int Year, int Month, int Day, int Hour)
+{
+    /// <summary>
+    /// For a game saved on a mod's map: the map's full name and its name; <see cref="Place"/> is then the place there. Null for any other,
+    /// and when the companion file cannot say (the place is then the harbour, as the .SAV has it).
+    /// </summary>
+    // Not in the original: the 1.3 mods' second map.
+    public (string FullName, string Name)? Map { get; init; }
+}
 
 /// <summary>
 /// The SAVES folder: the saved games (*.sav) with their battle files (*.bsv) and the companion files of modded games, the next free name,
@@ -61,9 +69,28 @@ public sealed class SaveFolder(string path)
     public SaveSummary Summary(string fileName)
     {
         using var file = File.OpenRead(FindIgnoringCase(fileName) ?? throw new FileNotFoundException(fileName));
-        var h = new byte[0x70];
+        var h = new byte[SaveFile.HeaderSize];
         file.ReadAtLeast(h, h.Length, throwOnEndOfStream: false);
-        return new SaveSummary(fileName, Text(h, 0, 0x15), Text(h, 0x15, 0x4F), Word(h, 0x68), Word(h, 0x6A), Word(h, 0x6C), Word(h, 0x6E));
+        var summary = new SaveSummary(fileName, Text(h, 0, 0x15), Text(h, 0x15, 0x4F), Word(h, 0x68), Word(h, 0x6A), Word(h, 0x6C), Word(h, 0x6E));
+        return MapSaves.IsMarked(h) && OnTheMap(fileName) is var (place, map, name) ? summary with { Place = place, Map = (map, name) } : summary;
+    }
+
+    // where a game saved on a mod's map is, as its companion file says; null when it cannot be read or is another game's
+    private (string Place, string Map, string Name)? OnTheMap(string fileName)
+    {
+        if (FindIgnoringCase(ModdedSaves.CompanionOf(fileName)) is not { } companion || FindIgnoringCase(fileName) is not { } sav)
+        {
+            return null;
+        }
+        try
+        {
+            var json = File.ReadAllText(companion);
+            return ModdedSaves.IsCompanionOf(json, File.ReadAllBytes(sav)) ? MapSaves.WhereIn(json) : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     /// <summary>
@@ -148,19 +175,24 @@ public sealed class SaveFolder(string path)
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                return loaded with { Mods = new ModdedLoad([], $"the companion file cannot be read ({e.Message}); the game loads as a plain saved game") };
+                return AtHome(loaded with { Mods = new ModdedLoad([], $"the companion file cannot be read ({e.Message}); the game loads as a plain saved game") });
             }
-            var applied = ModdedSaves.Apply(text, sav, loaded.State, Mods);
+            // (a game whose rules are not recorded, or cannot be read, goes on with the Original rules)
+            var applied = ModdedSaves.Apply(text, sav, loaded.State, Mods, RecordRules ? loaded.Rules.Rules ?? OriginalBehaviour.Original : null);
             // a file that cannot be used may have been put back in part: the game is read again, so that it is the plain saved game
-            return (applied.Problem is null ? loaded : ReadPlain(sav, bsv, fileName, data, running)) with { Mods = applied };
+            return AtHome((applied.Problem is null ? loaded : ReadPlain(sav, bsv, fileName, data, running)) with { Mods = applied });
         }
         // a game saved without mods, loaded with a mod that changes places: it keeps its own places (release 1.3 R6)
         if (ModdedSaves.PlacesLater(Mods, []) is { Count: > 0 } placesLater)
         {
-            return loaded with { Mods = new ModdedLoad([], null, [.. placesLater.Select(ModdedSaves.PlacesLaterNote)]) { PlacesLater = placesLater } };
+            loaded = loaded with { Mods = new ModdedLoad([], null, [.. placesLater.Select(ModdedSaves.PlacesLaterNote)]) { PlacesLater = placesLater } };
         }
-        return loaded;
+        return loaded.SavedOnAMap ? loaded with { Mods = loaded.Mods with { Map = new(LeftAbroad.NoFile) } } : loaded;
     }
+
+    // a game its .SAV says was saved on a mod's map, whose companion file could not be used: the party is in the harbour, and the player is told why
+    private static LoadedGame AtHome(LoadedGame loaded) =>
+        loaded.SavedOnAMap && loaded.Mods.Map is null ? loaded with { Mods = loaded.Mods with { Map = new(loaded.Mods.Fault) } } : loaded;
 
     // the saved game without its companion file
     private LoadedGame ReadPlain(byte[] sav, byte[] bsv, string fileName, IGameData data, GameState? running)
@@ -183,7 +215,6 @@ public sealed class SaveFolder(string path)
     /// <param name="inBattle">The battle running when the game is saved inside one (its combatants are the party's records).</param>
     public string Save(GameState state, string comment, bool music, bool soundEffects, Core.Battles.Battle? inBattle = null)
     {
-        OriginalSaves.RefuseOnAMap(state);
         Directory.CreateDirectory(Path);
         var name = NextName();
         var sav = WriteFiles(Path, name, state, comment, music, soundEffects, inBattle);
@@ -206,7 +237,6 @@ public sealed class SaveFolder(string path)
     // the original's _dos_findfirst("saves\*.sav") does, which finds no folder.
     public string SaveCopy(GameState state, string comment, bool music, bool soundEffects, DateTime now)
     {
-        OriginalSaves.RefuseOnAMap(state);
         var folder = System.IO.Path.Combine(Path, CopiesFolder);
         Directory.CreateDirectory(folder);
         var slot = OriginalSaves.FileNameOf(state) is { } file ? System.IO.Path.GetFileNameWithoutExtension(file).ToLowerInvariant() : "new-game";
@@ -223,7 +253,13 @@ public sealed class SaveFolder(string path)
     // the .SAV, its battle file and (a game with mods) its companion file, under <paramref name="folder"/>; the .SAV's bytes
     private byte[] WriteFiles(string folder, string name, GameState state, string comment, bool music, bool soundEffects, Core.Battles.Battle? inBattle)
     {
-        OriginalSaves.RefuseOnAMap(state);
+        // DIVERGENCE: no original: a game on a mod's map is written as at home, the party in the harbour it sailed from, as the .SAV has
+        //   room for one land; the companion file keeps the map (MapSaves). A game at home is written exactly as before.
+        var names = MapPlaces.Of(state);
+        var on = MapSaves.OnToJson(state, inBattle, Mods);
+        using var home = on is null ? null : new Core.Lands.AsAtHome(state);
+        var fightAbroad = on is null ? null : inBattle;
+        inBattle = on is null ? inBattle : null;
         var cards = ModdedSaves.CardsOf(state);
         var rules = RecordRules && RulesRecord.Records(state.Behaviour) ? state.Behaviour : null;
         // DIVERGENCE: no original: a mod's new item is written as its stand-in, in the battle file's loot and in the .SAV (release 1.3
@@ -245,7 +281,7 @@ public sealed class SaveFolder(string path)
         byte[] sav, bsv;
         try
         {
-            (sav, bsv) = OriginalSaves.Write(state, comment, music, soundEffects, inBattle, Mods?.SavedCardOf, rules, written);
+            (sav, bsv) = OriginalSaves.Write(state, comment, music, soundEffects, inBattle, Mods?.SavedCardOf, rules, written, fightAbroad: fightAbroad);
         }
         finally
         {
@@ -268,7 +304,17 @@ public sealed class SaveFolder(string path)
         {
             sav = NewSaintSaves.InSave(sav, written!, newSaints, knownSaints);
         }
-        File.WriteAllBytes(System.IO.Path.Combine(folder, name.ToUpperInvariant()), sav);
+        if (on is not null)
+        {
+            MapSaves.Mark(sav);
+        }
+        // when the companion file holds maps, the .SAV comes last: on a full disk there is then no game in the list whose maps are lost
+        var maps = on is not null || MapSaves.Has(state);
+        void WriteSav() => File.WriteAllBytes(System.IO.Path.Combine(folder, name.ToUpperInvariant()), sav);
+        if (!maps)
+        {
+            WriteSav();
+        }
         var battle = BattleFileOf(name);
         File.WriteAllBytes(FindIgnoringCase(folder, battle) ?? System.IO.Path.Combine(folder, battle.ToUpperInvariant()), bsv);
         // DIVERGENCE: no original: a game with mods (loaded now, or played with before) is marked by a companion file beside the .SAV;
@@ -279,14 +325,18 @@ public sealed class SaveFolder(string path)
         ModdedSaves.MarkUsed(state, active);
         var companion = FindIgnoringCase(folder, ModdedSaves.CompanionOf(name));
         // DIVERGENCE: no original: likewise for the names the player typed with a translation pack on (TypedNameSaves; GitHub issue 20)
-        if (ModdedSaves.ModsUsed(state).Count > 0 || ModdedSaves.HasOwnRecords(state))
+        if (maps || ModdedSaves.ModsUsed(state).Count > 0 || ModdedSaves.HasOwnRecords(state))
         {
             File.WriteAllText(companion ?? System.IO.Path.Combine(folder, ModdedSaves.CompanionOf(name)), ModdedSaves.Write(state, sav, name, cards, active, Mods?.Records, Mods?.State, stoodIn, knownSaints,
-                knownFormulae, brews, Mods, events));
+                knownFormulae, brews, Mods, maps ? MapSaves.ToJson(state, home, on, Mods, names) : null, names, events));
         }
         else if (companion is not null)
         {
             File.Delete(companion);
+        }
+        if (maps)
+        {
+            WriteSav();
         }
         return sav;
     }

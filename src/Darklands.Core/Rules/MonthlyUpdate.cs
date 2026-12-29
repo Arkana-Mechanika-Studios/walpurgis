@@ -1,3 +1,5 @@
+using Darklands.Core.World;
+
 namespace Darklands.Core.Rules;
 
 /// <summary>
@@ -32,17 +34,7 @@ public static class MonthlyUpdate
         }
         if (month % 3 == 0)
         {
-            var searchOrigin = s.Here?.Position ?? s.MapPosition;
-            var castle = LocationRules.FarOfType(s, searchOrigin.X, searchOrigin.Y, Icons.RuinedRaubritterCastle);
-            if (castle != s.CurrentLocation && castle != -1)
-            {
-                var place = s.Locations[castle];
-                place.Icon = Icons.RaubritterCastle;
-                place.Flags = 0;
-                place.ArrivalCard = 0x93;
-                place.EncounterCard = 0x92;
-                place.NoticeRange = 4;
-            }
+            RebuildRobberCastle(s, s.Here?.Position ?? s.MapPosition);
         }
         if (!s.Events.QuestExists(Quests.Dragon) && s.Random.Below(4) == 0)
         {
@@ -55,6 +47,21 @@ public static class MonthlyUpdate
         if (!s.Events.QuestExists(Quests.Sabbat))
         {
             Quests.StartSabbat(s);
+        }
+    }
+
+    /// <summary>One ruined robber knight's castle, the farthest within reach of <paramref name="searchOrigin"/>, becomes a robber knight's castle again.</summary>
+    internal static void RebuildRobberCastle(GameState s, MapPosition searchOrigin)
+    {
+        var castle = LocationRules.FarOfType(s, searchOrigin.X, searchOrigin.Y, Icons.RuinedRaubritterCastle);
+        if (castle != s.CurrentLocation && castle != -1)
+        {
+            var place = s.Locations[castle];
+            place.Icon = Icons.RaubritterCastle;
+            place.Flags = 0;
+            place.ArrivalCard = 0x93;
+            place.EncounterCard = 0x92;
+            place.NoticeRange = 4;
         }
     }
 }

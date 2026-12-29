@@ -96,6 +96,7 @@ public static class SettingsTexts
     public const string RulesNotSaved = "id:rw.settings.rules-game.not-saved";
     public const string RulesRefusedBattle = "id:rw.settings.rules-game.refused.battle";
     public const string RulesRefusedSaving = "id:rw.settings.rules-game.refused.saving";
+    public const string RulesRefusedMap = "id:rw.settings.rules-game.refused.map";
     public const string Yes = "id:rw.settings.yes";
     public const string No = "id:rw.settings.no";
     public const string Language = "id:rw.settings.row.language";

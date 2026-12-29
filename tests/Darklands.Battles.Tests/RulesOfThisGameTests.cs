@@ -307,6 +307,7 @@ public sealed class RulesOfThisGameTests
             SettingsTexts.RulesThisGame, SettingsTexts.Yes, SettingsTexts.No, SettingsTexts.AppliesThisGame, SettingsTexts.RulesNoGame, SettingsTexts.RulesQuestion,
             SettingsTexts.RulesKeepsEffects, SettingsTexts.RulesKeepsState, SettingsTexts.RulesStandings, SettingsTexts.RulesGoingBack, SettingsTexts.RulesCopy,
             SettingsTexts.RulesChanged, SettingsTexts.RulesNotChanged, SettingsTexts.RulesNotSaved, SettingsTexts.RulesRefusedBattle, SettingsTexts.RulesRefusedSaving,
+            SettingsTexts.RulesRefusedMap,
             "id:rw.save.rules-switch.1", "id:rw.save.rules-switch.2", "id:rw.save.rules-switch.3", "id:rw.save.rules-copy-comment", "id:rw.save.rules-comment",
         ];
         Assert.All(ids, id => Assert.Contains(id, OriginalMessageText.OwnIds));

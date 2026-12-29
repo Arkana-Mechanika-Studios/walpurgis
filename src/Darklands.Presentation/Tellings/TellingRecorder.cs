@@ -83,6 +83,7 @@ public sealed class TellingRecorder(GameUi ui)
         {
             Hour = ModStates.HourNumber(c.State.Date),
             At = c.State.CurrentLocation,
+            Land = c.State.Data.Map?.FullName,
             Card = messages.Name,
             Block = block,
             Text = text.Length > QuestTelling.MaxText ? text[..QuestTelling.MaxText] : text,

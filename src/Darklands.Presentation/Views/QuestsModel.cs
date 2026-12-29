@@ -96,7 +96,7 @@ public sealed record ModQuestDetailsShown(string? Giver, string? From, bool OnRo
         ArgumentNullException.ThrowIfNull(progress);
         return progress.Details is not { } details ? null
             : new ModQuestDetailsShown(QuestWords.GiverName(quest, details, speech), QuestWords.FromName(details, speech),
-                details.OnRoad, QuestWords.DestinationName(details.Destination, speech),
+                details.OnRoad, QuestWords.DestinationName(details, speech),
                 QuestWords.RewardList(quest, details, speech), quest.Reward?.Hidden == true);
     }
 }
@@ -117,7 +117,7 @@ public sealed class QuestsSources
     public required Func<GameText, string> Words { get; init; }
 
     /// <summary>A place's name as the screens show it.</summary>
-    public required Func<int, string> PlaceName { get; init; }
+    public required Func<string?, int, string> PlaceName { get; init; }
 
     /// <summary>An item's name as the screens show it.</summary>
     public required Func<int, string> ItemName { get; init; }
@@ -168,7 +168,7 @@ public static class QuestsModel
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentNullException.ThrowIfNull(sources);
         string W(string id, params (string, object)[] args) => sources.Words(GameText.Of(id, args));
-        var giver = entry.Subject.Giver >= 0 ? sources.PlaceName(entry.Subject.Giver) : "";
+        var giver = entry.Subject.Giver >= 0 ? sources.PlaceName(entry.Subject.Land, entry.Subject.Giver) : "";
         return entry.Kind switch
         {
             // the knight's name is the offer card's $NamedTwoName (the castle's own made-up name)
@@ -220,7 +220,7 @@ public static class QuestsModel
         {
             var telling = entry.Tellings[i];
             var words = telling.IsPlain
-                ? sources.Words(GameText.Of(QuestsTexts.RewardWaits, ("item", sources.ItemName(telling.PlainItem)), ("place", sources.PlaceName(telling.PlainPlace))))
+                ? sources.Words(GameText.Of(QuestsTexts.RewardWaits, ("item", sources.ItemName(telling.PlainItem)), ("place", sources.PlaceName(telling.Land, telling.PlainPlace))))
                 : sources.TellingWords(telling);
             page.Add(new QuestParagraph(Heading(telling, sources), words, Date: DateWords(telling.Hour, sources)));
         }
@@ -235,7 +235,7 @@ public static class QuestsModel
             return sources.Words(GameText.Of(QuestsTexts.Recovered));
         }
         return telling.At >= 0
-            ? sources.Words(GameText.Of(QuestsTexts.HeardIn, ("place", sources.PlaceName(telling.At))))
+            ? sources.Words(GameText.Of(QuestsTexts.HeardIn, ("place", sources.PlaceName(telling.Land, telling.At))))
             : sources.Words(GameText.Of(QuestsTexts.HeardOnTheRoad));
     }
 

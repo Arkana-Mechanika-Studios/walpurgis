@@ -177,7 +177,7 @@ public static class PartyRules
             {
                 record.Status = CharacterStatus.Empty;
             }
-            record.RosterLocation = s.CurrentLocation;
+            (record.RosterLocation, record.RosterMap) = (s.CurrentLocation, s.Data.Map?.FullName);
             // C: the slot's memory keeps the record's bytes (name, pack, formulas, saints) with status 0: a copy, apart from the roster's record.
             var residue = record.Copy();
             residue.Status = CharacterStatus.Empty;

@@ -1,5 +1,7 @@
+using Darklands.Core;
 using Darklands.Core.Characters;
 using Darklands.Core.Economy;
+using Darklands.Core.Lands;
 
 namespace Darklands.Cards.Scripts;
 
@@ -23,6 +25,9 @@ public sealed class Docks : Card
 
     private const int Challenged = 0x01, CityOutskirts = 0x04, MainStreet = 0x06, MainStreetAtNight = 0x08,
         SideStreet = 0x09, SideStreetAtNight = 0x0A, Arrival = 0x5A;
+
+    // the docks by night are a card of their own
+    private const int AtNight = 0x20;
 
     /// <summary>The city record's words of the ports ships sail to (−1 none).</summary>
     private static readonly int[] PortWords = [0x4A, 0x4C, 0x4E, 0x50, 0x52];
@@ -86,6 +91,13 @@ public sealed class Docks : Card
         {
             states[k] = city.Word(PortWords[k]) == -1 ? OptionState.Hidden : sails[k] ? OptionState.Enabled : OptionState.Shown;
         }
+        // Not in the original: the passages to another land (the 1.3 mods' second map) take the lines no port has, the fifth last. Fare, days
+        //   and dangers are any port's. Without a mod's map there are none, and nothing here asks or draws anything.
+        var crossings = c.Crossings?.Invoke() ?? [];
+        foreach (var passage in crossings)
+        {
+            c.Variables.Named[passage.Line] = c.PortName(passage);
+        }
 
         while (true)
         {
@@ -110,19 +122,24 @@ public sealed class Docks : Card
             {
                 menu[k] = states[k];
             }
+            // (a besieged city's texts have no words for a passage: no ship sails to another land then)
+            foreach (var passage in crossings.Where(_ => block is 0 or 1))
+            {
+                menu[passage.Line] = sails[passage.Line] ? OptionState.Enabled : OptionState.Shown;
+            }
             c.Next = Number;
             var next = menu.Run(
                 // orig: R051+0x2332 (19F2:0792) + R051+0x21A4 (19F2:0604) R051 seg 19F2 unmatched; checked against asm
-                Passage(c, 0),
+                Passage(c, 0, crossings),
                 // orig: R051+0x2546 (19F2:09A6) + R051+0x23B8 (19F2:0818) R051 seg 19F2 unmatched
-                Passage(c, 1),
+                Passage(c, 1, crossings),
                 // orig: R051+0x275A (19F2:0BBA) + R051+0x25CC (19F2:0A2C) R051 seg 19F2 unmatched
-                Passage(c, 2),
+                Passage(c, 2, crossings),
                 // orig: R051+0x2970 (19F2:0DD0) + R051+0x27E2 (19F2:0C42) R051 seg 19F2 unmatched
-                Passage(c, 3),
+                Passage(c, 3, crossings),
                 // orig: R051+0x2B84 (19F2:0FE4) + R051+0x29F6 (19F2:0E56) R051 seg 19F2 unmatched
-                // DORMANT: card-option-flag-4 is 0: the fifth port (record word 0x52) is never offered.
-                Passage(c, 4),
+                // DORMANT: card-option-flag-4 is 0: the fifth port (record word 0x52) is never offered. (A passage to a mod's map may take the line.)
+                Passage(c, 4, crossings),
                 // orig: R051+0x2CBA (19F2:111A) + R051+0x2C0C (19F2:106C) R051 seg 19F2 unmatched
                 // DORMANT: card-option-flag-5 is 0: the private passage is never offered (its event 0x39 then never set here).
                 new MenuLine(chance => SeekAPrivatePassage(c, chance), () => PrivateChance(c)),
@@ -157,13 +174,20 @@ public sealed class Docks : Card
             ? OptionHint.ChanceOf(QuaySafety(c), OptionHint.WholeParty)
             : OptionHint.Say(c.State.Party.Purse >= c.Variables.Money[port] ? SuccessAssured : CardContext.NeedMissileWeapon);
 
+    // Not in the original: the other land cannot be reached (the log says why); the party goes on at the docks.
+    private static void NoShipSails(CardContext c, Crossing passage)
+    {
+        c.Screen.Tell(GameText.Of("id:rw.docks.no-ship", ("place", c.PortName(passage))));
+        c.Next = c.IsDaylight ? CardNumber : AtNight;
+    }
+
     /// <summary>
     /// Books a passage: in a hostile city a roll within a fresh quay danger brings the watch;
     /// a party that can pay sails (1..3 hours of waiting, then 48..95 hours at sea) and arrives
     /// at the port (its city record is loaded); one that cannot is turned away (one text for a
     /// party with horses, another without) and goes back where it came from.
     /// </summary>
-    private static MenuLine Passage(CardContext c, int port) =>
+    private static MenuLine Passage(CardContext c, int port, IReadOnlyList<Crossing> crossings) =>
         new(_ =>
             {
                 // C: the roll is drawn before the danger (checked against asm), and only in a hostile city.
@@ -174,11 +198,32 @@ public sealed class Docks : Card
                 }
                 if (c.State.Party.Purse >= c.Variables.Money[port])
                 {
-                    c.State.Party.Purse = c.State.Party.Purse.Subtract(c.Variables.Money[port]);
+                    // Not in the original: whether the other land can be reached is known before the party pays or an hour passes
+                    if (crossings.FirstOrDefault(p => p.Line == port) is { } wanted && !c.ReadyToSail(wanted))
+                    {
+                        NoShipSails(c, wanted);
+                        return;
+                    }
+                    var purse = c.State.Party.Purse;
+                    c.State.Party.Purse = purse.Subtract(c.Variables.Money[port]);
                     var wait = c.Random(3) + 1;
                     c.Variables.Numbers[0] = wait;
                     c.Screen.Text(9);
                     c.PassHours(wait);
+                    // Not in the original: to another land. The days at sea belong to the land the party leaves; it comes ashore at their end
+                    if (crossings.FirstOrDefault(p => p.Line == port) is { } passage)
+                    {
+                        c.PassHours(c.Random(0x30) + 0x30);
+                        if (c.SailTo(passage))
+                        {
+                            c.Next = Arrival;
+                            return;
+                        }
+                        // something went wrong all the same: the party has its money back and stands at the quay again, some days later
+                        c.State.Party.Purse = purse;
+                        NoShipSails(c, passage);
+                        return;
+                    }
                     var destination = c.City.Word(PortWords[port]);
                     c.State.CurrentLocation = destination;
                     // C: the original reads darkland.cty and darkland.dsc by hand for the port (its record and description).

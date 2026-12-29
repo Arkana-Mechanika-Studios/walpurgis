@@ -31,6 +31,12 @@ public sealed class OriginalMessageText(DarklandsExecutable exe)
 
     private const int MaxLength = 200;
 
+    // the end of every notice about a map a saved game cannot go on in, and what a translator should know of those notices
+    private static string InTheHarbour(GameText t) => $"Your party is in {t.Word("city")}, where it took ship, with everything it carries.";
+
+    private const string InTheHarbourNote = "a game saved on a mod's map that cannot go on there: $city is the city at home the party is in now, "
+        + "$land the map, $mod the mod's name and version, $file the name of a file beside the saved game";
+
     // The rewrite's own notices (no original text: the screens a test host does not have, the dispatcher's and mod cards' notices).
     private static readonly Dictionary<string, Func<GameText, string>> Own = new(StringComparer.Ordinal)
     {
@@ -60,6 +66,8 @@ public sealed class OriginalMessageText(DarklandsExecutable exe)
         ["id:rw.card.more-choices.hint"] = _ => "The other choices.",
         // a shop a mod's city state has closed (CardContext.Barter); own text
         ["id:rw.city.shop-closed"] = t => $"{t.Word("name")}: closed.",
+        // Not in the original: a passage to a mod's map that fails (the 1.3 mods' second map); the fare has been given back
+        ["id:rw.docks.no-ship"] = t => $"No ship sails to {t.Word("place")}.",
         ["id:rw.save.mods-missing.one"] = _ => "This game was saved with the mod",
         ["id:rw.save.mods-missing.many"] = _ => "This game was saved with the mods",
         ["id:rw.save.mods-missing.more"] = t => $"and {t.Word("count")} more",
@@ -97,9 +105,19 @@ public sealed class OriginalMessageText(DarklandsExecutable exe)
         ["id:rw.new-game.original-rules.1"] = _ => "With the Original rules there is no",
         ["id:rw.new-game.original-rules.2"] = _ => "other land. The adventure begins",
         ["id:rw.new-game.original-rules.3"] = _ => "in the game's own lands.",
-        // a game on a mod's own map: it cannot be saved yet
-        ["id:rw.save.on-a-map.1"] = _ => "This adventure is on a mod's map.",
-        ["id:rw.save.on-a-map.2"] = _ => "It cannot be saved yet.",
+        // a game saved on a mod's own map that cannot go on there: one text in one box, broken into lines by the program
+        ["id:rw.save.map.no-file"] = t => $"This game was saved in another land, but the file {t.Word("file")} that belongs to it is not there. {InTheHarbour(t)}",
+        ["id:rw.save.map.file-not-read"] = t => $"This game was saved in another land, but the file {t.Word("file")} that belongs to it cannot be read. {InTheHarbour(t)}",
+        ["id:rw.save.map.file-newer"] = t =>
+            $"This game was saved in another land, but the file {t.Word("file")} that belongs to it was written by a newer version of Walpurgis. {InTheHarbour(t)}",
+        ["id:rw.save.map.file-of-another"] = t =>
+            $"This game was saved in another land, but the file {t.Word("file")} beside it belongs to another saved game. {InTheHarbour(t)}",
+        ["id:rw.save.map.mod-off"] = t => $"Your party was in {t.Word("land")}, a land of the mod {t.Word("mod")}. The mod is not switched on. {InTheHarbour(t)} "
+            + $"To go on in {t.Word("land")}, switch the mod on and load this saved game again.",
+        ["id:rw.save.map.gone"] = t => $"Your party was in {t.Word("land")}, but the mod {t.Word("mod")} no longer has this land. {InTheHarbour(t)}",
+        ["id:rw.save.map.not-usable"] = t => $"Your party was in {t.Word("land")}, but this land cannot be used; the program's log says why. {InTheHarbour(t)}",
+        ["id:rw.save.map.rules"] = t => $"Your party was in {t.Word("land")}. This game's rules cannot be read, and with the Original rules there is no other land. {InTheHarbour(t)}",
+        ["id:rw.save.map.moved"] = t => $"The place in {t.Word("land")} where your party was is no longer there. Your party is in {t.Word("city")}.",
         // the load screen's comfort list (the Interface switch on Comfort): the real date and time a game was saved, short in the list
         //   (day, month: its number and its English short name, time) and whole under the buttons
         ["id:rw.save.list.saved-short"] = t => $"{t.Word("day")} {t.Word("monthName")} {t.Word("time")}",
@@ -175,6 +193,9 @@ public sealed class OriginalMessageText(DarklandsExecutable exe)
         ["id:rw.quests.word.measure"] = t => $"a measure of {ItemInASentence.Small(t.Word("item"))}",
         ["id:rw.quests.word.measures"] = t => $"{SmallNumber(t.Word("count"))} measures of {ItemInASentence.Small(t.Word("item"))}",
         ["id:rw.quests.word.fame"] = _ => "fame",
+        // a mod's own map and the game's own lands: a place of the one named in the other
+        ["id:rw.lands.home"] = _ => "Germany",
+        ["id:rw.lands.place"] = t => $"{t.Word("place")} ({t.Word("land")})",
         ["id:rw.quests.word.standing"] = t => $"a better name in {t.Word("place")}",
         ["id:rw.quests.word.list"] = t => $"{t.Word("a")}, {t.Word("b")}",
         ["id:rw.quests.word.and"] = t => $"{t.Word("a")} and {t.Word("b")}",
@@ -231,6 +252,7 @@ public sealed class OriginalMessageText(DarklandsExecutable exe)
         ["id:rw.settings.rules-game.not-saved"] = t => $"This game now plays with the {t.Word("rules")} rules, but it could not be saved: {t.Word("reason")} Save it yourself.",
         ["id:rw.settings.rules-game.refused.battle"] = _ => "Not in a battle: finish the fight first.",
         ["id:rw.settings.rules-game.refused.saving"] = _ => "Not on this screen: the game cannot be saved here.",
+        ["id:rw.settings.rules-game.refused.map"] = _ => "Not in another land: sail home first.",
         // a saved game whose rules differ from the ones chosen for new games: where to switch it (the settings screen's row)
         // the comments of the two saves a change of the game's rules writes (23 letters at most): the copy kept first, the game after
         ["id:rw.save.rules-copy-comment"] = _ => "Before rules changed",
@@ -335,6 +357,18 @@ public sealed class OriginalMessageText(DarklandsExecutable exe)
         ["id:rw.quests.word.measure"] = "a part of a promised reward, one of an alchemist's component or potion: $item is its name as the item lists write it",
         ["id:rw.quests.word.measures"] = "a part of a promised reward, several of an alchemist's component or potion: $item is its name, $count how many (2 and more)",
         ["id:rw.quests.word.standing"] = "a part of a promised reward: the people of $place think better of the party",
+        ["id:rw.docks.no-ship"] = "at the docks, when the party asks for a passage to a mod's map that cannot be reached; it has paid nothing. $place is the harbour with its land's name in brackets",
+        ["id:rw.save.map.no-file"] = InTheHarbourNote,
+        ["id:rw.save.map.file-not-read"] = InTheHarbourNote,
+        ["id:rw.save.map.file-newer"] = InTheHarbourNote,
+        ["id:rw.save.map.file-of-another"] = InTheHarbourNote,
+        ["id:rw.save.map.mod-off"] = InTheHarbourNote,
+        ["id:rw.save.map.gone"] = InTheHarbourNote,
+        ["id:rw.save.map.not-usable"] = InTheHarbourNote,
+        ["id:rw.save.map.rules"] = InTheHarbourNote,
+        ["id:rw.save.map.moved"] = "a game saved on a mod's map whose author has since taken the place away: $land is the map, $city the city of it nearest to the place",
+        ["id:rw.lands.home"] = "the lands of the game itself, as a person of another land calls them; it stands in brackets after a city's name: Lübeck (Germany)",
+        ["id:rw.lands.place"] = "a place of another land than the one the party is in: $place is its name, $land the land's (a mod's map, or rw.lands.home)",
         ["id:rw.quests.word.list"] = "the parts of a promised reward but the last, two at a time: $a may be a list of such parts already",
         ["id:rw.quests.word.and"] = "the last part of a promised reward joined to those before it: $a may be a list of such parts already, $b is the last",
         ["id:rw.quests.word.spot"] = "where a mod's quest leads, a spot on the travel map: $ground is one of the texts spot-open to spot-road (in the forest), $walk one of spot-short to spot-days (two days north of Ulm)",

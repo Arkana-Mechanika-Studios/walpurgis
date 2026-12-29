@@ -237,19 +237,19 @@ Each is a core-logic divergence where the C# does something the original does no
 
 #### deliberate-fix (9)
 
-- **D-2a45ce** `deliberate-fix` - `src/Darklands.Core/Items/ItemStores.cs:126` `ItemStores.CanPut`  
+- **D-2a45ce** `deliberate-fix` - `src/Darklands.Core/Items/ItemStores.cs:138` `ItemStores.CanPut`  
   original: `R035+0x1350` (1462:1350, matched)  
   divergence: with OriginalBehaviour.FixCacheStoreLimit (or FixInnCacheRewrite) the original's Put never refuses; here a Put that would need a 63rd live store or a 128th entry of a store is refused when it is made (stash-screen-keys, R035 keys 0x1950/0x1970), the item staying in the member's pack, so that closing the screen cannot lose items.  
   recommendation: **justify** (checked against the original) - Data safety, switchable (OriginalBehaviour.FixCacheStoreLimit): the original's Put never refuses, but the compact layout holds 62 stores and 127 entries a store; Put is refused when it is made so that closing the screen cannot lose items.
-- **D-fefefc** `deliberate-fix` - `src/Darklands.Core/Items/ItemStores.cs:143` `ItemStores.CanPut`  
+- **D-fefefc** `deliberate-fix` - `src/Darklands.Core/Items/ItemStores.cs:155` `ItemStores.CanPut`  
   original: `R035+0x1350` (1462:1350, matched)  
   divergence: data safety (FixCacheStoreLimit): a new entry or store that no layout of the live stores can hold within 16-bit offsets and a file of at most 0xFFFF bytes is refused too (the file is then only ever written in place, see CloseCompact), the item staying in the pack.  
   recommendation: **justify** (checked against the original) - Data safety, switchable (OriginalBehaviour.FixCacheStoreLimit): a new entry or store that no layout of the live stores can hold within 16-bit offsets and a file of at most 0xFFFF bytes (stash-store R035+0x1468 computes the next store position in 16 bits) is refused at Put; the item stays in the pack. Test: CacheStoreLimitTests (a file just under and one over 64 KiB).
-- **D-856386** `deliberate-fix` - `src/Darklands.Core/Items/ItemStores.cs:213` `ItemStores.CloseCompact`  
+- **D-856386** `deliberate-fix` - `src/Darklands.Core/Items/ItemStores.cs:225` `ItemStores.CloseCompact`  
   original: `R035+0x04BC` (1462:04BC, matched), `R035+0x1468` (1462:1468, matched)  
   divergence: with OriginalBehaviour.FixInnCacheRewrite or FixCacheStoreLimit (data safety, switchable; on in the player's game) the append and the rewrite of a known store (stash-store R035+0x1468) are not made: the stores the places refer to are read by their offsets and the file is laid out compactly, the way the original's own stash-store reads and rewrites it without loss: byte 0 = 124, byte 1 the store count, the offsets from 2 (store h at 2h), store 1 at 126, the stores packed in handle order and nothing after the last. At most 62 stores, 127 entries a store; stores no place refers to are dropped and the places' handles (Location +0x18) renumbered. The original lays out a 198-byte table, whose rewrite loses stores (cbw R035+0x1615), and has no limit (the append at R035+0x1532). Put is refused beyond the limits (CanPut). A file the original itself wrote can already hold more than 62 live stores or a store of more than 127 entries: closing in it never fails and loses nothing; the stores are laid out in a table large enough for them (the original's 198-byte one, or byte 0 = half the table with 2 bytes a store), a file beyond what the original's own rewrite handles, as its own files are. A file whose stores cannot be laid out within 16-bit offsets and 0xFFFF bytes at all is never laid out again, see WriteInPlace. A place's handle that names no store (not -1, past the file's count) has nothing to drop: only the handle is reset to -1, which reads an empty store just as the invalid one does.  
   recommendation: **justify** (checked against the original) - Data safety, switchable (OriginalBehaviour.FixCacheStoreLimit and FixInnCacheRewrite, on in the player's game; the testers and the lockstep oracle stay faithful): the original's rewrite of a known store loses or garbles the other stores of the file (it finds store 1 by the signed low byte of its offset), and its append has no limit (the 99th store's offset lands over store 1); fixed, the file is laid out compactly (byte 0 = 124, a 126-byte table, at most 62 stores, 127 entries a store, unreferenced stores dropped and the places' handles renumbered) and the original reads, appends and rewrites it with no loss (emulated runs compact60-*, kept in the tests).
-- **D-02cb31** `deliberate-fix` - `src/Darklands.Core/Items/ItemStores.cs:261` `ItemStores.WriteInPlace`  
+- **D-02cb31** `deliberate-fix` - `src/Darklands.Core/Items/ItemStores.cs:273` `ItemStores.WriteInPlace`  
   original: `R035+0x04BC` (1462:04BC, matched), `R035+0x1468` (1462:1468, matched)  
   divergence: data safety (FixCacheStoreLimit): when no layout keeps every store offset and the file size within 16 bits (a file of at most 0xFFFF bytes: the original computes the next store's position, the file size, in 16 bits at stash-store R035+0x1468, so a size of 0x10000 or more wraps to 0 or low), the file is not laid out again. The store the screen is left from is written over its old bytes when it is no longer than they are (a Get only shrinks it, a Put onto an existing entry changes a count; the stale bytes after a shrunk store stay, as in the original's own rewrite, and no offset moves), else nothing is written. Places' handles stay. No offset past 0xFFFF is ever written; Put of a new entry or store is refused (CanPut, Storing.NoRoomMessage). Opened and left without a change, the file is byte-identical.  
   recommendation: **justify** (checked against the original) - Data safety, switchable (OriginalBehaviour.FixCacheStoreLimit): a file that cannot be laid out within 16-bit offsets and 0xFFFF bytes is not laid out again; the open store is written over its old bytes when no longer than they are (no offset moves, none past 0xFFFF), else nothing is written; the message of a refused Put is the existing own text (D-508756).
@@ -480,14 +480,14 @@ Each is a core-logic divergence where the C# does something the original does no
 
 #### not-modelled (1)
 
-- **D-cd116a** `not-modelled` - `src/Darklands.Persistence/OriginalSaves.cs:133` `OriginalSaves.Read`  
+- **D-cd116a** `not-modelled` - `src/Darklands.Persistence/OriginalSaves.cs:137` `OriginalSaves.Read`  
   original: `R037+0x8ED4` (1C7D:0D24, matched)  
   divergence: not modelled: on a hand-edited month outside 0..11, location-now outside the places or a short location table the original reads past its tables where they are indexed (undefined memory); the rewrite reads the values as they are and throws IndexOutOfRange in the code that indexes them. The player's game refuses such a file first (OriginalBehaviour.FixImpossibleSavedGame).  
   recommendation: **keep** (checked against the original) - Only a hand-edited (or another tool's) saved game holds a month outside 0..11, location-now outside the places or a location table shorter than the game's: no play writes one (every real, synthesised and community save is inside the ranges: ImpossibleSaveTests, DamagedSaveTests). The original then reads past its month table, days-per-month table or place records (heap and data-segment bytes, card fuzz rounds 1 and 2 of 2026-11-07); that memory is not modelled, so the rewrite reads the values as they are and throws where it indexes. Data safety, switchable: the player's game refuses such a file first (OriginalBehaviour.FixImpossibleSavedGame, D-9d110d); the testers keep the loader as it was.
 
 #### deliberate-fix (1)
 
-- **D-1ebf76** `deliberate-fix` - `src/Darklands.Persistence/OriginalSaves.cs:503` `OriginalSaves.static`  
+- **D-1ebf76** `deliberate-fix` - `src/Darklands.Persistence/OriginalSaves.cs:509` `OriginalSaves.static`  
   original: `R037+0x2ACE` (1462:2ACE, draft)  
   divergence: with the fix (data safety, switchable; on in the player's game) the record of the status-0 slot is written like the others and the count is true.  
   recommendation: **justify** (checked against the original) - Data safety, switchable (OriginalBehaviour.FixSaveWriterSkipsEmptySlots, on in the player's game): the original writes a short file for a party slot of status 0 (the Wild Hunt) that it can crash loading; fixed, every roster record is written and the count is true. The faithful short file is reproduced (D-be90b2).
@@ -506,11 +506,11 @@ Each is a core-logic divergence where the C# does something the original does no
   original: `R003+0x0CE8` (0E76:0CE8, draft), `R003+0x19CA` (0E76:19CA, draft), `R003+0x19E8` (0E76:19E8, draft)  
   divergence: the original ends the program with those messages; here the read fails with them.  
   recommendation: **justify** - Host difference: the original shuts the game down and returns to DOS with the message ("EOF-" or "Corrupt file-" and the block's name); here the load fails with an exception carrying the same text and the caller reports it. Only damaged battle files reach it.
-- **D-12437c** `other` - `src/Darklands.Persistence/OriginalSaves.cs:538` `OriginalSaves.static`  
+- **D-12437c** `other` - `src/Darklands.Persistence/OriginalSaves.cs:546` `OriginalSaves.static`  
   original: `R037+0x2ACE` (1462:2ACE, draft)  
   divergence: the original always writes 414 records; a state with another number of places (tests) writes what it has.  
   recommendation: **justify** - Only tests use a state with another number of places; the game always has 414.
-- **D-6051e1** `other` - `src/Darklands.Persistence/SaveFolder.cs:234` `SaveFolder.WriteFiles`  
+- **D-6051e1** `other` - `src/Darklands.Persistence/SaveFolder.cs:270` `SaveFolder.WriteFiles`  
   original: `R037+0x8896` (1C7D:06E6, matched)  
   divergence: no original: a game saved inside a mod's dungeon writes the game's enemies and items for the mods' (DungeonSaves)  
   recommendation: **keep** (checked against the original) - New code for mods (1.3 S6): inside a mod's dungeon the battle file names the game's own enemies and items in place of the mod's while it is written, and they are put back after; without a mod's dungeon the files are written as before. Tests: ModDungeonSaveTests.
@@ -521,15 +521,15 @@ Where the original reads or writes outside its defined data, the outcome can sti
 
 ### rules (42)
 
-- **D-92e987** `undefined-memory` - `src/Darklands.Core/Items/ItemStores.cs:91` `ItemStores.Open`  
+- **D-92e987** `undefined-memory` - `src/Darklands.Core/Items/ItemStores.cs:103` `ItemStores.Open`  
   original: `R035+0x1350` (1462:1350, matched)  
   divergence: a store read past the file's end reads the heap after its buffer in the original (handle 0's offset is bytes 0..1, a handle past the table a zero offset word or the stores' bytes); an empty store here.  
   deterministic: **no** (checked against the original); action: **keep** - stash-load (R035+0x1350) reads the store at the offset word 2h of a buffer of the file's size (request-work-buffer(ft.size)); an offset or a count that goes past the file's end reads the heap after the buffer. Handles are -1 or what stash-store assigned (1..ncache), whose offsets are inside the file, so it needs a file damaged by the 99th-store overwrite or edited by hand. Keep the empty store.
-- **D-7ca3a3** `undefined-memory` - `src/Darklands.Core/Items/ItemStores.cs:326` `ItemStores.Rewrite`  
+- **D-7ca3a3** `undefined-memory` - `src/Darklands.Core/Items/ItemStores.cs:338` `ItemStores.Rewrite`  
   original: `R035+0x04BC` (1462:04BC, matched), `R035+0x1468` (1462:1468, matched)  
   divergence: a store copied from bytes outside the file (that read before the buffer, or past its end) copies heap memory in the original; here such a store is written as its offset reads it. With only the store being saved (one store, the usual first revisit) nothing is copied and the file is the original's; once the header is 101 bytes p starts at store 1 and the copies read the file.  
   deterministic: **partly** (checked against the original); action: **keep** - stash-store of a known store (R035+0x1468) starts its copy at buf + (char)buf[2]: for the 198-byte header of a new or loaded game's file (0xC6) that is offset 0xFFC6 of the buffer's segment, heap memory; every store but the one saved is then copied from there (merle's inn cache bug, groups.io #3470/#3471). With one store nothing is copied and the file is the original's (lockstep cache-revisit agrees); once the header is 101 bytes the copy reads the file. With two or more stores at the first rewrite the copied bytes are heap residue: written here as each store's offset reads it.
-- **D-05b2a4** `undefined-memory` - `src/Darklands.Core/Items/ItemStores.cs:393` `ItemStores.Put`  
+- **D-05b2a4** `undefined-memory` - `src/Darklands.Core/Items/ItemStores.cs:405` `ItemStores.Put`  
   original: `R035+0x04BC` (1462:04BC, matched), `R035+0x1468` (1462:1468, matched)  
   divergence: a write past the file's end (an offset word of a file shorter than its offset area) leaves DOS's undefined bytes before it; zeros here.  
   deterministic: **no** (checked against the original); action: **keep** - stash-store writes offset words at (i+1)*2 / (ncache+1)*2 through fseek; a file shorter than that (only a saved game whose tail was cut or edited) is extended by DOS with whatever the clusters held. Zeros here.
@@ -553,11 +553,11 @@ Where the original reads or writes outside its defined data, the outcome can sti
   original: `R038+0x23EC` (1462:23EC, draft), `R038+0x02F8` (1462:02F8, draft)  
   divergence: rows past the 20th write past the row table into the record buffer, which the next read replaces (from the 39th the name drawn is changed); here the rows are listed and the table keeps its 20 entries.  
   deterministic: **yes** (checked against the original); action: **document** - R038+0x23EC stores each listed row's entry at DS:8D06 + 2 x row; from the 21st row the word lands in the record buffer DS:8D2E that the next record read (0x80 bytes) replaces, so only rows from the 39th (word offset 0x24 = the name at +0x25) change the name drawn before it is drawn. It needs more than 20 characters listed at one place (the party and 17 characters made or left at that inn); deterministic but far from any normal game. Documented; the list here shows every row.
-- **D-ba3c6e** `undefined-memory` - `src/Darklands.Core/Rules/InnRoster.cs:87` `InnRoster.RowEntry`  
+- **D-ba3c6e** `undefined-memory` - `src/Darklands.Core/Rules/InnRoster.cs:88` `InnRoster.RowEntry`  
   original: `R038+0x23EC` (1462:23EC, draft), `R038+0x02F8` (1462:02F8, draft)  
   divergence: a row outside the table (the highlight below a 20th row, or −1) reads the words around it (the record buffer DS:8D2E after it, DS:8D04 before it); here it shows no entry (−1).  
   deterministic: **yes** (checked against the original); action: **justify** - The highlight can go below the listed rows (DS:E7DC counts every record) and below row 19 only with more than 20 records; then DS:8D06[row] is a word of the record buffer DS:8D2E, i.e. a word of the last record R038+0x23EC read (deterministic: the last roster record). Row -1 needs an empty roster, which the game never has (the party is in it). Reproducing needs the record bytes in the core model (CharacterRecords is in Persistence). Justified for 1.0: the case needs more than 20 characters at one inn (the party plus 17 made or left there), a state no play reaches near the game's own start; the C# shows no entry, which is the safe reading of the original's stray word.
-- **D-6f60dd** `undefined-memory` - `src/Darklands.Core/Rules/InnRoster.cs:168` `InnRoster.AddOrRemove`  
+- **D-6f60dd** `undefined-memory` - `src/Darklands.Core/Rules/InnRoster.cs:169` `InnRoster.AddOrRemove`  
   original: `root 0000:1716` (0000:1716, draft), `R038+0x02F8` (1462:02F8, draft), `R029+0x392C` (0E76:392C, draft) +2 more  
   divergence: an entry past the roster's end (a stale row after a character was deleted) reads past the file's records: nothing is read and the slot's old bytes get status 1; here nobody joins (the original's slot would hold the previous occupant's record).  
   deterministic: **yes**; action: **justify** - A stale row (DS:8D06 kept from an earlier listing) can name an entry past the roster only after a character was deleted from CHARACTR.TMP (R037+0x4048, a hireling dismissed or the dead after a battle) and the highlight is moved below the listed rows. The original then seeks past the records: fread returns nothing, the slot keeps its old bytes and gets status 1 (the previous occupant comes back unequipped), and the slot's id names a missing record. Deterministic; reproducing needs the slot residue as a member, which Party.Slot models. Justified for 1.0: it needs a character deleted from the roster file and the highlight moved below the listed rows; the C# lets nobody join, where the original brings back the previous occupant of the slot unequipped (an oddity of the original the C# does not reproduce).
@@ -609,7 +609,7 @@ Where the original reads or writes outside its defined data, the outcome can sti
   original: `R029+0x4B08` (0E76:4B08, draft)  
   divergence: member -2's skill is a byte before the records in the original (undefined); here 0.  
   deterministic: **n/a** (checked against the original); action: **document** - skill-temporary-drop (4b08) has a -2 branch (member-ability(-2,k) = DS:9BC0+k, BSS bytes before the combatant area, effectively 0), but its only callers are the saint functions in R039 seg 165C with who = DS:89EA (-1 for a normal prayer, or a chosen member 0..4, see R034); nobody passes -2 (stat-temporary-boost(-2) is used by R130, a different function). Unreachable; the C# 0 matches the BSS value anyway.
-- **D-c22bd4** `undefined-memory` - `src/Darklands.Core/Rules/MonthlyUpdate.cs:20` `MonthlyUpdate.Run`  
+- **D-c22bd4** `undefined-memory` - `src/Darklands.Core/Rules/MonthlyUpdate.cs:22` `MonthlyUpdate.Run`  
   original: `R029+0x281C` (0E76:281C, draft)  
   divergence: in the wilderness the original reads locations[-1] (an undefined record) for the castle search; here the party's map position.  
   deterministic: **no** (checked against the original); action: **keep** - 281c reads locations[location-now]->x,y with location-now=-1 in the wilderness (month rollover while travelling: reachable every third month): locations[-1] is the far pointer at 2e38:10BA (last 4 bytes of the enemy item area, null in practice) so x,y are the words at 0000:0004/0006, the INT 1 vector (offset, segment) - BIOS/DOS dependent - and far_of_type(0x1a) then searches from that point. Not a function of game state; the C# uses the party position, which is a sensible choice. Keep.
@@ -1169,15 +1169,15 @@ Where the original reads or writes outside its defined data, the outcome can sti
 
 ### persistence (4)
 
-- **D-be90b2** `undefined-memory` - `src/Darklands.Persistence/OriginalSaves.cs:128` `OriginalSaves.Read`  
+- **D-be90b2** `undefined-memory` - `src/Darklands.Persistence/OriginalSaves.cs:132` `OriginalSaves.Read`  
   original: `R037+0x8ED4` (1C7D:0D24, matched)  
   divergence: depending on those bytes the original either goes on with the garbled game (DKSAVE40's re-save) or stops with run-time error R6001, "null pointer assignment", back to DOS (a re-save after losing to the Wild Hunt; card oracle, then the lockstep oracle); the rewrite loads the garbled game and goes on, never crashing.  
   deterministic: **no** (checked against the original); action: **keep** - Checked against the original: losing to the Wild Hunt (card 0x41, card oracle with the battle lost, 24 runs) makes 483.07 write a save one record short; loading that file in the lockstep oracle ends in run-time error R6001 (null pointer assignment, exit 255) inside R037+0x8ED4, while DKSAVE40's own short re-save loads garbled. Which happens depends on heap and file bytes; a crash to DOS is not reproduced on purpose (user decision 2026-10-22): the rewrite loads the garbled game. A later 'fixed' mode would stop the Wild Hunt writing such files.
-- **D-d544c3** `undefined-memory` - `src/Darklands.Persistence/OriginalSaves.cs:255` `OriginalSaves.Read`  
+- **D-d544c3** `undefined-memory` - `src/Darklands.Persistence/OriginalSaves.cs:259` `OriginalSaves.Read`  
   original: `R037+0x8ED4` (1C7D:0D24, matched)  
   divergence: more than 300 events would overrun the original's table; the rest are dropped.  
   deterministic: **n/a** (checked against the original); action: **document** - R037+0x8ED4 reads nevents from the save and does events[id]=request-work-buffer(0x30)+read for id<n with no bound; the game itself writes only non-empty slots (at most 300), so only a hand-edited or corrupt .sav can exceed 300, and then events[300..] would run on into 2E38:1FDC.. (the data before the R136+0xF92C icon table). Cannot occur with the game's own saves; keep the C# truncation.
-- **D-255393** `undefined-memory` - `src/Darklands.Persistence/OriginalSaves.cs:367` `OriginalSaves.static`  
+- **D-255393** `undefined-memory` - `src/Darklands.Persistence/OriginalSaves.cs:373` `OriginalSaves.static`  
   original: `R037+0x2ACE` (1462:2ACE, draft)  
   divergence: the bytes after the place name and the comment are stack left-overs in the original; a new text is followed by zeros.  
   deterministic: **no** (checked against the original); action: **keep** - R037+0x2ACE fwrite()s the 22-byte stack array placeb (only the place name and its NUL set) for 0x15 bytes and the comment buffer for 0x4F bytes, but game-store-entry's comment is a 0x29-byte local ('Darklands' padded with zeros, then the typed text, max 0x17 chars), so the last 38 bytes are the caller's stack (saved BP, return address, menu locals). The values depend on the call chain at save time and the loader reads both fields as C strings, so they are never used; keep the zero fill.

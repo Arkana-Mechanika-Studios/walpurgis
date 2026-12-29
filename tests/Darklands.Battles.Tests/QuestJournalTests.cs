@@ -325,7 +325,7 @@ public sealed class QuestJournalTests
         {
             Journal = journal,
             Words = t => t.Id + "|" + string.Join(",", t.Args.OrderBy(a => a.Key).Select(a => a.Key + "=" + a.Value)),
-            PlaceName = i => "P" + i,
+            PlaceName = (_, i) => "P" + i,
             ItemName = i => "I" + i,
             MonthName = m => "M" + m,
             TellingWords = t => t.Text,
@@ -350,7 +350,7 @@ public sealed class QuestJournalTests
             Now = 24 * 400,
             ModQuests = [new ModQuestShown("M", "q", "T", progress, new Dictionary<string, string> { ["asked"] = "Asked." }) { Details = details }],
             Words = t => t.Id[(t.Id.LastIndexOf('.') + 1)..] + "|" + string.Join(",", t.Args.OrderBy(a => a.Key).Select(a => a.Value)),
-            PlaceName = i => "P" + i,
+            PlaceName = (_, i) => "P" + i,
             ItemName = i => "I" + i,
             MonthName = m => "M" + m,
             TellingWords = t => t.Text,

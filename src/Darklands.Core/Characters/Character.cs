@@ -220,6 +220,13 @@ public sealed class Character
     public int RosterLocation { get; set; }
 
     /// <summary>
+    /// The land <see cref="RosterLocation"/> is a place of: a mod's map by its full name, or null, the game's own. City 3 of a map is another
+    /// town than city 3 at home, and a character waits in one of them only.
+    /// </summary>
+    // Not in the original: the 1.3 mods' second map.
+    public string? RosterMap { get; set; }
+
+    /// <summary>
     /// The 0x22A-byte record this character was read from (CHARACTR.TMP / a saved game), kept by
     /// the persistence layer so that the bytes this model does not name are written back as
     /// they were; for a hireling, the member record (at least <see cref="MemberRecordSize"/>
@@ -296,7 +303,7 @@ public sealed class Character
             Image = Image, ImagePalette = [.. ImagePalette],
             VitalArmor = VitalArmor, LimbArmor = LimbArmor, Weapon = Weapon, MissileWeapon = MissileWeapon, Shield = Shield,
             Encumbrance = Encumbrance, WeaponPotions = WeaponPotions, ArmourPotions = ArmourPotions,
-            FirewallStrength = FirewallStrength, RosterLocation = RosterLocation, OriginalRecord = OriginalRecord,
+            FirewallStrength = FirewallStrength, RosterLocation = RosterLocation, RosterMap = RosterMap, OriginalRecord = OriginalRecord,
             TypedName = TypedName, TypedShortName = TypedShortName,
         };
         Attributes.CopyTo(copy.Attributes, 0);

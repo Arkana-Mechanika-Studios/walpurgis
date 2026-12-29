@@ -210,7 +210,8 @@ internal sealed partial class RecordsView
         foreach (var save in saved)
         {
             var one = new StackPanel { Spacing = 3 };
-            one.Children.Add(Row(Words(save.Save, 13), Words(save.Comment, 12, WorkshopTheme.Muted), Words(SavedModState.Words(save.Date), 12, WorkshopTheme.Faint)));
+            one.Children.Add(Row(Words(save.Save, 13), Words(save.Comment, 12, WorkshopTheme.Muted), Words(SavedModState.Words(save.Date), 12, WorkshopTheme.Faint),
+                Words(save.Map is { } map ? $"saved in {map}" : "", 12, WorkshopTheme.Faint)));
             foreach (var quest in save.Quests)
             {
                 var declared = quests.FirstOrDefault(q => q.Id == quest.Id);

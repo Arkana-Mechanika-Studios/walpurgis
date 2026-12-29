@@ -148,10 +148,6 @@ public sealed partial class ModMapReader
         {
             return null;
         }
-        if (crossings.Count > 0)
-        {
-            _warnings.Add("\"crossings\" are read, but no ship sails between a map and the game's own lands yet");
-        }
         if (readCities.Any(c => c!.ChangesHands))
         {
             _warnings.Add("\"changesHands\" is read, but not used yet");
@@ -284,7 +280,7 @@ public sealed partial class ModMapReader
             {
                 _problems.Add($"a crossing names \"{city}\", no city of this map");
             }
-            else if (city is not null && homeCity is { } home)
+            else if (city is not null && homeCity is { } home && !crossings.Contains(new(numbers[city], home)))
             {
                 crossings.Add(new(numbers[city], home));
             }

@@ -30,11 +30,16 @@ public sealed class ModMapCheck
 
     private ModMapCheck(ModMap map, MapSquares squares) => (_map, _squares) = (map, squares);
 
-    /// <summary>What there is to say of <paramref name="map"/>, whose finished world is <paramref name="world"/>.</summary>
-    public static (IReadOnlyList<string> Problems, IReadOnlyList<string> Warnings) Check(ModMap map, WorldData world)
+    /// <summary>
+    /// What there is to say of <paramref name="map"/>, whose finished world is <paramref name="world"/>; <paramref name="home"/> are the game's
+    /// own lands, with the mod's changes, whose harbours its ships sail to.
+    /// </summary>
+    public static (IReadOnlyList<string> Problems, IReadOnlyList<string> Warnings) Check(ModMap map, WorldData world, WorldData home)
     {
         ArgumentNullException.ThrowIfNull(map);
+        ArgumentNullException.ThrowIfNull(home);
         var check = new ModMapCheck(map, MapSquares.OfMap(world));
+        check.CheckCrossings(home);
         check.CheckSquares();
         // the ways between places that stand in the sea or off the map say nothing
         if (check._problems.Count == 0)
@@ -50,6 +55,35 @@ public sealed class ModMapCheck
     }
 
     private static string Of(ModMapCity city) => $"city \"{city.Id}\"";
+
+    // ---- the ships from the game's own lands ----
+
+    private void CheckCrossings(WorldData home)
+    {
+        if (_map.Crossings.Count == 0)
+        {
+            if (_map.NewGame is null)
+            {
+                _problems.Add("nobody can come here: give the map a crossing in \"crossings\", or a \"newGame\" in mod.json");
+            }
+            else
+            {
+                _warnings.Add("no ship leads here or away: only a new game is played on this map, and it never comes to the game's own lands");
+            }
+            return;
+        }
+        foreach (var city in _map.Crossings.Select(c => c.HomeCity).Distinct().Where(c => (CityFile.Read(home, c, null)!.Contents & (int)CityContents.Docks) == 0))
+        {
+            _problems.Add($"a crossing leads to the game's city {city}, {home.CreateLocations()[city].Name}, which has no docks; choose a city with a harbour");
+        }
+        var harbours = _map.Crossings.Select(c => c.City).Distinct().ToList();
+        // a party that is not welcome in the one harbour could not leave
+        if (harbours is [var only] && !_map.Cities.Any(c => c.Docks.Contains(only)))
+        {
+            _warnings.Add($"the party can leave this map from \"{_map.Cities[only].Id}\" only, and no ship of the map sails there; "
+                + "a second crossing, or docks in another city, help a party that is not welcome there");
+        }
+    }
 
     // ---- where each one stands ----
 
@@ -203,7 +237,8 @@ public sealed class ModMapCheck
         {
             foreach (var city in start.City is { } named ? [named] : Enumerable.Range(0, _map.Cities.Count))
             {
-                if (Reached([city]).Cities.Count == 1)
+                // (one with a crossing leads to the game's own lands)
+                if (Reached([city]).Cities.Count == 1 && !_map.Crossings.Any(c => c.City == city))
                 {
                     var name = _map.Cities[city].Id;
                     if (start.City is not null)
@@ -254,6 +289,11 @@ public sealed class ModMapCheck
         {
             // one walk for each land: a city walked to from another shares its walk
             IEnumerable<int> next = _map.Cities[city].Docks;
+            // by way of the game's own lands, every harbour with a crossing leads to every other
+            if (_map.Crossings.Any(c => c.City == city))
+            {
+                next = next.Concat(_map.Crossings.Select(c => c.City));
+            }
             if (!places.Contains(city))
             {
                 var outside = _squares.OutsideCity(city);

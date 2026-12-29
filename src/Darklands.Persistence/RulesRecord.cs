@@ -52,8 +52,8 @@ public static class RulesRecord
     /// <summary>Where the record starts in the header: after the bank standings (+0xA7..+0xAE), in the 36 spare words the original discards.</summary>
     public const int At = 0xAF;
 
-    /// <summary>The room for it: the rest of the header, +0xAF..+0xEE.</summary>
-    public const int Room = SaveFile.HeaderSize - At;
+    /// <summary>The room for it: the rest of the header, +0xAF..+0xEE, but for the two bytes at its end that mark a game saved on a mod's map.</summary>
+    public const int Room = SaveFile.HeaderSize - At - MapSaves.MarkSize;
 
     /// <summary>The marker "RL" (R, then L): tells a record from the zeros the original writes there.</summary>
     private static ReadOnlySpan<byte> Marker => "RL"u8;

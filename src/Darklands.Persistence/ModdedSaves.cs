@@ -99,6 +99,27 @@ public sealed class SaveMods
     /// keeps them out of the .SAV (<see cref="NewPlaceSaves"/>).
     /// </summary>
     public IReadOnlyList<Core.World.NewPlace> NewPlaces { get; init; } = [];
+
+    /// <summary>
+    /// The loaded mods' own maps, by their full names (<c>my-mod:northland</c>): the files of each, read when a saved game that remembers it
+    /// is loaded. What cannot be read throws, and the game goes on at home (<see cref="MapSaves"/>).
+    /// </summary>
+    public IReadOnlyDictionary<string, Func<Core.Lands.LandFiles>> Maps { get; init; } = new Dictionary<string, Func<Core.Lands.LandFiles>>();
+
+    // the names of their places, for the parts of the file that speak of places of a map from elsewhere
+    internal MapPlaces MapPlaces => _mapPlaces ??= new(name =>
+    {
+        try
+        {
+            return Maps.TryGetValue(name, out var files) ? files().Data.Map : null;
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            return null;
+        }
+    });
+
+    private MapPlaces? _mapPlaces;
 }
 
 /// <summary>What a saved game's companion file changed while it loaded, and what it could not do.</summary>
@@ -124,6 +145,12 @@ public sealed record ModdedLoad(IReadOnlyList<ModMark> MissingMods, string? Prob
     /// game goes on with each as it is now, and the player is told.
     /// </summary>
     public IReadOnlyList<ChangedMod> ChangedMods { get; init; } = [];
+
+    /// <summary>For a game saved on a mod's map: whether the party is there again, and if not why. Null for any other game.</summary>
+    public MapLoaded? Map { get; init; }
+
+    /// <summary>With a <see cref="Problem"/>: its kind, as the notice about a map needs it.</summary>
+    internal LeftAbroad Fault { get; init; } = LeftAbroad.FileNotRead;
 }
 
 /// <summary>A mod of a saved game that is loaded now at another version or with other files: as saved, and as loaded now.</summary>
@@ -162,7 +189,14 @@ public static class ModdedSaves
     /// <summary>The companion file's ending, after the save's name less ".SAV".</summary>
     public const string Ending = ".MODS.JSON";
 
+    /// <summary>The format of a file without a mod's map: any version of this program that knows companion files reads it.</summary>
     public const int Format = 1;
+
+    /// <summary>
+    /// The format of a file with <c>maps</c>, the newest this program reads. A version without maps would load the game as if the party had
+    /// never been away, and its next save would lose the map: it refuses a newer format by its own rule and loads the plain saved game.
+    /// </summary>
+    public const int FormatWithMaps = 2;
 
     /// <summary>The mod spec's major version this program reads mods under, written as the companion file's <c>spec</c> (mod spec §8).</summary>
     public const int SpecVersion = 1;
@@ -213,13 +247,16 @@ public static class ModdedSaves
     /// <param name="formulae">The new formulae the characters know (<see cref="NewFormulaSaves"/>), written as <c>formulae</c> with those of mods not loaded now.</param>
     /// <param name="brews">The brews of new potions under way, which the .SAV holds as their bases' (<see cref="NewFormulaSaves"/>), written as <c>brews</c>.</param>
     /// <param name="mods">What the mods' dungeons are written with (<see cref="DungeonSaves"/>), as <c>dungeon</c> and in <c>state</c>.</param>
+    /// <param name="maps">The mods' maps the game remembers (<see cref="MapSaves"/>), or null: none.</param>
+    /// <param name="names">The names of the maps' places; null when the game remembers no map.</param>
     /// <param name="events">The game's events as the .SAV was written from them; null: as they are now (a save in a battle has emptied the table).</param>
-    public static string Write(GameState state, byte[] sav, string savName, int[] cards, IReadOnlyList<ModMark> active,
+    internal static string Write(GameState state, byte[] sav, string savName, int[] cards, IReadOnlyList<ModMark> active,
         IReadOnlyList<(string Mod, IReadOnlyList<string> Kinds)>? records = null,
         IReadOnlyDictionary<string, IReadOnlyList<ModStateDeclaration>>? declared = null, IReadOnlyList<StoodIn>? items = null,
         IReadOnlyList<KnownNewSaint>? saints = null, IReadOnlyList<KnownNewFormula>? formulae = null, IReadOnlyList<BrewOfNewPotion>? brews = null, SaveMods? mods = null,
-        IReadOnlyList<Core.Events.TimedEvent>? events = null)
+        JsonObject? maps = null, MapPlaces? names = null, IReadOnlyList<Core.Events.TimedEvent>? events = null)
     {
+        names ??= MapPlaces.Of(state);
         var header = SaveFile.Parse(sav).Header;
         var saved = new JsonObject();
         var real = new JsonObject();
@@ -242,7 +279,7 @@ public static class ModdedSaves
             }).ToArray());
         var file = new JsonObject
         {
-            ["format"] = Format,
+            ["format"] = maps is null ? Format : FormatWithMaps,
             // the mod spec's major version the mods were read under (mod spec §8, release 1.3 L1)
             ["spec"] = SpecVersion,
             ["modded"] = active.Count > 0 || ModsUsed(state).Count > 0,
@@ -288,7 +325,7 @@ public static class ModdedSaves
             file["brews"] = NewFormulaSaves.BrewsToJson(brews);
         }
         // the mods' own state (only when a mod holds a value: a card mod without state writes the file as before)
-        if (StateToJson(state, active, declared, mods) is { Count: > 0 } kept)
+        if (StateToJson(state, active, declared, mods, names) is { Count: > 0 } kept)
         {
             file["state"] = kept;
         }
@@ -328,17 +365,36 @@ public static class ModdedSaves
             file["placeCards"] = placeCards;
         }
         // the names the player typed with a translation pack on, beside the stand-ins the .SAV holds (GitHub issue 20; only when there is one)
-        if (TypedNameSaves.ToJson(state) is { Count: > 0 } names)
+        if (TypedNameSaves.ToJson(state) is { Count: > 0 } typed)
         {
-            file["names"] = names;
+            file["names"] = typed;
         }
         // the quest journal: the quests the party has heard of, in the cards' words (decision QUESTS-2; only when there is one)
         if (QuestJournals.Find(state) is { Entries.Count: > 0 } journal)
         {
             journal.Follow(state);
-            file["journal"] = QuestJournalSaves.ToJson(journal);
+            file["journal"] = QuestJournalSaves.ToJson(journal, names);
+        }
+        // the mods' maps the party is on or has been to (docs/SAVES.md "A second map"; only when there is one)
+        if (maps is not null)
+        {
+            file["maps"] = maps;
         }
         return file.ToJsonString(IndentedJson);
+    }
+
+    /// <summary>
+    /// A game on a mod's map as its files would hold it, without writing any: the .SAV, the party in the harbour it sailed from, and the
+    /// companion's <c>maps</c>. A battle under way is not in it (its battlefield is, as it was last written).
+    /// </summary>
+    public static (byte[] Sav, string Maps) OnAMapInMemory(GameState state, string comment, bool music, bool soundEffects, SaveMods? mods)
+    {
+        var names = MapPlaces.Of(state);
+        var on = MapSaves.OnToJson(state, null, mods) ?? throw new ArgumentException("the game is at home", nameof(state));
+        using var home = new Core.Lands.AsAtHome(state);
+        var (sav, _) = OriginalSaves.Write(state, comment, music, soundEffects, savedCardOf: mods?.SavedCardOf);
+        MapSaves.Mark(sav);
+        return (sav, MapSaves.ToJson(state, home, on, mods, names)!.ToJsonString(IndentedJson));
     }
 
     /// <summary>Whether the game has a quest journal to keep in a companion file (decision QUESTS-Q11: written for a game without mods too).</summary>
@@ -348,7 +404,7 @@ public static class ModdedSaves
     /// Whether a game without mods still writes a companion file: it has a quest journal (<see cref="HasJournal"/>) or names the player
     /// typed with a translation pack on (<see cref="TypedNameSaves.Has"/>).
     /// </summary>
-    public static bool HasOwnRecords(GameState state) => HasJournal(state) || TypedNameSaves.Has(state);
+    public static bool HasOwnRecords(GameState state) => HasJournal(state) || TypedNameSaves.Has(state) || MapSaves.Has(state);
 
     /// <summary>
     /// The places whose arrival or encounter card is a mod's new card (above 365), by place number: <c>{ "12": { "arrivalCard": "wayside-shrine:366" } }</c>.
@@ -434,7 +490,7 @@ public static class ModdedSaves
     /// read (the user's choice, 2026-12-12: it comes back with the mod).
     /// </summary>
     private static JsonObject StateToJson(GameState state, IReadOnlyList<ModMark> active,
-        IReadOnlyDictionary<string, IReadOnlyList<ModStateDeclaration>>? declared, SaveMods? mods)
+        IReadOnlyDictionary<string, IReadOnlyList<ModStateDeclaration>>? declared, SaveMods? mods, MapPlaces names)
     {
         var all = new JsonObject();
         var now = ModStates.HourNumber(state.Date);
@@ -465,7 +521,7 @@ public static class ModdedSaves
             // its quests (release 1.3 V6): only when it started one, so a mod of values only writes its state as before
             if (values.Quests.Count > 0)
             {
-                one["quests"] = QuestsToJson(state, values);
+                one["quests"] = QuestsToJson(state, values, names);
             }
             // when its encounters with a "notAgainDays" were last met, by card (release 1.3 V7): only once one was met
             if (values.EncountersMet.Count > 0)
@@ -563,7 +619,7 @@ public static class ModdedSaves
     /// A mod's started quests, by id: <c>{ "status": "active", "start": hour, "deadline": hour, "entries": ["asked", "one"] }</c>
     /// (no <c>deadline</c> when it has none). The hours are <see cref="ModStates.HourNumber"/>s; the entries are names, oldest first.
     /// </summary>
-    private static JsonObject QuestsToJson(GameState state, ModState values)
+    private static JsonObject QuestsToJson(GameState state, ModState values, MapPlaces names)
     {
         var quests = new JsonObject();
         foreach (var (id, quest) in values.Quests.OrderBy(q => q.Key, StringComparer.Ordinal))
@@ -577,7 +633,7 @@ public static class ModdedSaves
             // a quest with a giver, a destination or a reward (docs/MODS.md "Quest details"); any other is written as it always was
             if (quest.Details is { } details)
             {
-                QuestDetailsJson.Write(one, details, state);
+                QuestDetailsJson.Write(one, details, state, names);
             }
             quests[id] = one;
         }
@@ -588,7 +644,7 @@ public static class ModdedSaves
     /// Reads one loaded mod's saved quests into the game (release 1.3 V6). A quest the mod no longer declares, or whose status cannot
     /// be read, is dropped with one line in <paramref name="notes"/>; so is an entry the quest no longer has (the others are kept).
     /// </summary>
-    private static void QuestsFromJson(GameState state, ModState values, string mod, JsonObject saved, IReadOnlyList<ModQuestDeclaration> now, string version, List<string> notes)
+    private static void QuestsFromJson(GameState state, ModState values, string mod, JsonObject saved, IReadOnlyList<ModQuestDeclaration> now, string version, MapPlaces names, List<string> notes)
     {
         foreach (var (id, node) in saved)
         {
@@ -606,7 +662,7 @@ public static class ModdedSaves
                 notes.Add($"{mod} {version}: the saved quest \"{id}\" cannot be read; it is dropped");
                 continue;
             }
-            var quest = new ModQuest { Status = status, StartHour = start, DeadlineHour = Hour(one["deadline"]), Details = QuestDetailsJson.Read(one, state) };
+            var quest = new ModQuest { Status = status, StartHour = start, DeadlineHour = Hour(one["deadline"]), Details = QuestDetailsJson.Read(one, state, names) };
             if (one["destination"] is JsonObject { Count: > 0 } to && quest.Details?.Destination is null)
             {
                 notes.Add($"{mod} {version}: the quest \"{id}\" led to {to.ToJsonString()}, which is not there any more; it leads nowhere now");
@@ -633,14 +689,14 @@ public static class ModdedSaves
     /// against the quests it declares now (<see cref="QuestsFromJson"/>).
     /// </summary>
     private static void StateFromJson(GameState state, string mod, JsonObject saved, IReadOnlyList<ModStateDeclaration> now,
-        IReadOnlyList<ModQuestDeclaration> quests, string version, List<string> notes)
+        IReadOnlyList<ModQuestDeclaration> quests, string version, MapPlaces names, List<string> notes)
     {
         var then = saved["declared"] as JsonObject ?? [];
         var values = ModStates.Of(state, mod);
         values.Version = version;
         var hour = ModStates.HourNumber(state.Date);
         var until = saved["until"] as JsonObject ?? [];
-        QuestsFromJson(state, values, mod, saved["quests"] as JsonObject ?? [], quests, version, notes);
+        QuestsFromJson(state, values, mod, saved["quests"] as JsonObject ?? [], quests, version, names, notes);
         // the hours its encounters were last met (release 1.3 V7); one that cannot be read is dropped (the encounter can be met at once)
         foreach (var (card, node) in saved["encountersMet"] as JsonObject ?? [])
         {
@@ -690,9 +746,9 @@ public static class ModdedSaves
         {
             Take(name, null, node);
         }
-        foreach (var (place, names) in saved["places"] as JsonObject ?? [])
+        foreach (var (place, held) in saved["places"] as JsonObject ?? [])
         {
-            if (NewPlaceSaves.FromKey(state, place) is not { } location || names is not JsonObject list)
+            if (NewPlaceSaves.FromKey(state, place) is not { } location || held is not JsonObject list)
             {
                 notes.Add($"{mod} {version}: the saved place \"{place}\" is not one of the game's places, nor one a loaded mod adds; its values are dropped");
                 continue;
@@ -709,7 +765,8 @@ public static class ModdedSaves
     /// with, and the mods' card numbers come back where a loaded mod has the card. Never throws for a bad file: it then says why the file
     /// is not used (<see cref="ModdedLoad.Problem"/>), and <paramref name="state"/> may be half changed: the caller reads the game afresh.
     /// </summary>
-    public static ModdedLoad Apply(string json, byte[] sav, GameState state, SaveMods? mods)
+    /// <param name="rules">The rules the game goes on with, which decide whether it may be on a mod's map; null when nobody recorded them.</param>
+    public static ModdedLoad Apply(string json, byte[] sav, GameState state, SaveMods? mods, OriginalBehaviour? rules = null)
     {
         try
         {
@@ -717,13 +774,13 @@ public static class ModdedSaves
             {
                 return new ModdedLoad([], "the companion file is not one this program writes; the game loads as a plain saved game");
             }
-            if ((int)file["format"]! > Format)
+            if ((int)file["format"]! > FormatWithMaps)
             {
-                return new ModdedLoad([], "the companion file was written by a newer version; the game loads as a plain saved game");
+                return new ModdedLoad([], "the companion file was written by a newer version; the game loads as a plain saved game") { Fault = LeftAbroad.FileNewer };
             }
             if (!string.Equals((string?)file["sha256"], Convert.ToHexString(SHA256.HashData(sav)), StringComparison.OrdinalIgnoreCase))
             {
-                return new ModdedLoad([], "the companion file belongs to an earlier game saved under this name; it is ignored");
+                return new ModdedLoad([], "the companion file belongs to an earlier game saved under this name; it is ignored") { Fault = LeftAbroad.FileOfAnother };
             }
             if (CompanionShape.Fault(file) is { } fault)
             {
@@ -756,7 +813,7 @@ public static class ModdedSaves
                 }
                 if (active.FirstOrDefault(m => m.Id == mod) is { } loaded)
                 {
-                    StateFromJson(state, mod, one, mods!.State.GetValueOrDefault(mod) ?? [], mods.Quests.GetValueOrDefault(mod) ?? [], loaded.Version, notes);
+                    StateFromJson(state, mod, one, mods!.State.GetValueOrDefault(mod) ?? [], mods.Quests.GetValueOrDefault(mod) ?? [], loaded.Version, mods.MapPlaces, notes);
                     DungeonSaves.FromJson(ModStates.Of(state, mod), mod, one["dungeons"] as JsonObject ?? [], mods, notes);
                 }
                 else
@@ -765,7 +822,7 @@ public static class ModdedSaves
                 }
             }
             // the quest journal (decision QUESTS-2): the quests the party has heard of, whatever mods are loaded
-            if (file["journal"] is { } journalNode && QuestJournalSaves.FromJson(journalNode, notes) is { } journal)
+            if (file["journal"] is { } journalNode && QuestJournalSaves.FromJson(journalNode, (mods ?? new SaveMods()).MapPlaces, notes) is { } journal)
             {
                 QuestJournals.Set(state, journal);
                 if (journal.Reopen(state) is > 0 and var opened)
@@ -852,7 +909,9 @@ public static class ModdedSaves
                     }
                 }
             }
-            return new ModdedLoad(missing, null, notes) { ChangedMods = changed, PlacesLater = placesLater };
+            // last, the mods' maps: all that is the party's or home's is in its place, and the party goes back to the map it was on
+            var map = file["maps"] is JsonObject maps ? MapSaves.Restore(maps, state, mods, savedWith, CardNow, rules, notes) : null;
+            return new ModdedLoad(missing, null, notes) { ChangedMods = changed, PlacesLater = placesLater, Map = map };
         }
         // (whatever a file nobody can foresee makes a reader do: the saved game itself is whole, and has to load)
         catch (Exception e) when (e is not OutOfMemoryException)
@@ -899,7 +958,7 @@ public static class ModdedSaves
     {
         try
         {
-            if (JsonNode.Parse(json) is not JsonObject file || file["format"]?.GetValueKind() != JsonValueKind.Number || (int)file["format"]! > Format)
+            if (JsonNode.Parse(json) is not JsonObject file || file["format"]?.GetValueKind() != JsonValueKind.Number || (int)file["format"]! > FormatWithMaps)
             {
                 return false;
             }

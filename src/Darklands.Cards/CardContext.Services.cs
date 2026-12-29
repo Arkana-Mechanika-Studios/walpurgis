@@ -91,6 +91,88 @@ public sealed partial class CardContext
     public string PlaceNameShown(int index) => index >= 0 && index < State.Locations.Count ? TextVariables.PlaceShown(this, index) : "";
 
     /// <summary>
+    /// The name of a place of another land (<paramref name="map"/>: a mod's map by its full name, null the game's own), with that land's name:
+    /// "Harbour (Northland)".
+    /// </summary>
+    // Not in the original: the 1.3 mods' second map.
+    public string PlaceNameElsewhere(string? map, int index) => Core.Lands.LandNames.PlaceIn(State, map, index, place => HomePlaceShown?.Invoke(place) ?? place.Name,
+        text => OwnWords?.Invoke(text) ?? text.Id, ModText);
+
+    /// <summary>The passages to another land from the docks of the city the party is in; null: no mod with a map is played.</summary>
+    // Not in the original: the 1.3 mods' second map.
+    public Func<IReadOnlyList<Core.Lands.Crossing>>? Crossings { get; set; }
+
+    /// <summary>The port of such a passage as the docks name it: "Harbour (Northland)", or on a map "Lübeck (Germany)".</summary>
+    // Not in the original: the 1.3 mods' second map.
+    public string PortName(Core.Lands.Crossing passage)
+    {
+        ArgumentNullException.ThrowIfNull(passage);
+        // (home's places are named in the language played, a map's as its author wrote them)
+        return passage.To.Data.Map is { } map ? Core.Lands.LandNames.There(passage.CityName, map, text => OwnWords?.Invoke(text) ?? text.Id, ModText)
+            : PlaceNameElsewhere(null, passage.City);
+    }
+
+    /// <summary>
+    /// The party comes ashore in another land. This context still belongs to the land it left: a card that calls this ends then, and the
+    /// game goes on with one made for the new land. False: something was wrong with that land, and the party is where it was
+    /// (<see cref="NotSailed"/> hears why).
+    /// </summary>
+    // Not in the original: the 1.3 mods' second map.
+    public bool SailTo(Core.Lands.Crossing passage)
+    {
+        ArgumentNullException.ThrowIfNull(passage);
+        IReadOnlyList<Core.GameMessage> unseen;
+        try
+        {
+            unseen = Core.Lands.LandChange.Sail(State, passage.To, passage.City);
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            NotSailed?.Invoke(e);
+            return false;
+        }
+        LoadCity(passage.City);
+        Sailed?.Invoke(unseen);
+        return true;
+    }
+
+    /// <summary>
+    /// Whether a ship can sail there: a land the party has not been to is made from its files once, for a trial, before the party pays.
+    /// Nothing of the game is changed and nothing drawn. False: <see cref="NotSailed"/> has heard why not.
+    /// </summary>
+    // Not in the original: the 1.3 mods' second map.
+    public bool ReadyToSail(Core.Lands.Crossing passage)
+    {
+        ArgumentNullException.ThrowIfNull(passage);
+        try
+        {
+            if (State.Lands.Of(passage.To.Data.Map?.FullName) is null)
+            {
+                Core.Lands.LandAway.Fresh(passage.To, State.Date);
+            }
+            passage.To.Data.LoadCity(passage.City);
+            return true;
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            NotSailed?.Invoke(e);
+            return false;
+        }
+    }
+
+    /// <summary>Hears why a passage to another land failed, for the log.</summary>
+    // Not in the original: the 1.3 mods' second map.
+    public Action<Exception>? NotSailed { get; set; }
+
+    /// <summary>Hears of a passage to another land, with the messages of what ended there while the party was away; the player is not shown them.</summary>
+    // Not in the original: the 1.3 mods' second map.
+    public Action<IReadOnlyList<Core.GameMessage>>? Sailed { get; set; }
+
+    /// <summary>The name of one of the game's own places in the language played, for a party on a mod's map (null: as the game has it).</summary>
+    // Not in the original: the 1.3 mods' second map.
+    public Func<Core.World.Location, string>? HomePlaceShown { get; set; }
+
+    /// <summary>
     /// An amount in a translation pack's money words (<c>$Money1</c>..<c>$Money5</c>: GameTextIds.MoneyWords), or null (no pack, or
     /// one that does not translate them: Money.ToString, the original's words).
     /// </summary>

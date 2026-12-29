@@ -96,12 +96,58 @@ internal static class CompanionShape
         ("recorded", ListOf(GameWord, 3)), ("cacheHandle", Whole), ("store", Things), ("events", ListOf(EventRecord)), ("brews", Brews),
         ("characters", ListOf(Either(Whole, With(("at", Whole), ("in", Whole), ("name", Word), ("short", Word))))));
 
-    private static readonly Shape Telling = With(("hour", Whole), ("at", Whole), ("item", Whole), ("place", Whole), ("card", Word), ("block", Whole), ("text", Word), ("language", Word),
-        ("conditions", ListOf(Flag)), ("values", Each(With(("shown", Word), ("parts", ListOf(Either(Word, With(("key", Word), ("text", Word)))))))), ("recovered", Flag));
+    // a part of the journal, made for how it writes a place: by its number for the game's own, and where the part names a mod's map as its
+    //   "land", also by the place's name there
+    private static Shape WithPlaces(Func<Shape, Shape> part)
+    {
+        var (numbered, named) = (part(Whole), part(Either(Whole, Word)));
+        return node => node is JsonObject one && one.ContainsKey("land") ? named(node) : numbered(node);
+    }
 
-    private static readonly Shape Journal = With(("version", Whole), ("entries", ListOf(With(("kind", Word),
-        ("subject", With(("tag", Whole), ("place", Whole), ("giver", Whole), ("owner", Whole), ("type", Whole), ("day", Whole), ("year", Whole))),
-        ("group", Word), ("ending", Word), ("until", Whole), ("tellings", ListOf(Telling))))));
+    private static readonly Shape Telling = WithPlaces(place => With(("hour", Whole), ("at", place), ("land", Word), ("item", Whole), ("place", place), ("card", Word),
+        ("block", Whole), ("text", Word), ("language", Word), ("conditions", ListOf(Flag)),
+        ("values", Each(With(("shown", Word), ("parts", ListOf(Either(Word, With(("key", Word), ("text", Word)))))))), ("recovered", Flag)));
+
+    private static readonly Shape Entries = ListOf(With(("kind", Word),
+        ("subject", WithPlaces(place => With(("tag", Whole), ("land", Word), ("place", place), ("giver", place), ("owner", Whole), ("type", Whole), ("day", Whole), ("year", Whole)))),
+        ("group", Word), ("ending", Word), ("until", Whole), ("tellings", ListOf(Telling))));
+
+    private static readonly Shape Journal = With(("version", Whole), ("entries", Entries));
+
+    // ---- the mods' maps (MapSaves) ----
+
+    // a member's record in a battle, as hexadecimal digits; null for a slot that was not in it
+    private static readonly Shape Fighter = node => node is null
+        || (node.GetValueKind() == JsonValueKind.String && (string)node! is { Length: 2 * CombatantRecords.Size } digits && digits.All(char.IsAsciiHexDigit)) ? null : "";
+
+    private static readonly Shape Square = ListOf(GameWord, 2);
+
+    private static readonly Shape Date = ListOf(GameWord, 4);
+
+    private static readonly Shape Visit = With(("mod", Word), ("card", NumberOrId), ("page", Word), ("previous", NumberOrId), ("definition", Word), ("newEachTime", Flag), ("castle", Flag),
+        ("leader", Flag), ("leaderEndsTheVisit", Flag), ("clearedLevels", Whole), ("carried", Whole), ("object", NumberOrId), ("field", Field));
+
+    private static readonly Shape Menu = With(("card", NumberOrId), ("previous", NumberOrId), ("arrival", Flag));
+
+    // a place, and what the game remembers of other kinds of place that had its name before
+    private static readonly Shape MapPlace = WithPlaceAnd(("was", ListOf(WithPlaceAnd())));
+
+    private static Shape WithPlaceAnd(params (string Name, Shape Is)[] more) => With([.. more, ("kind", Word), ("icon", GameWord), ("noticed", GameWord), ("reputation", GameWord), ("flags", GameWord), ("mark", GameWord),
+        ("arrivalCard", NumberOrId), ("encounterCard", NumberOrId), ("localValues", ListOf(GameWord, 3)), ("recorded", ListOf(GameWord, 3)), ("store", Things)]);
+
+    // an event always has its record
+    private static readonly Shape MapEvent = node => node is JsonObject one && one.ContainsKey("record")
+        ? With(("record", EventRecord), ("location", Word), ("value", Word), ("data1", Word), ("data2", Word), ("who", With(("name", Word), ("short", Word))))(node) : "record";
+
+    private static readonly Shape Land = With(("party", With(("at", Word), ("standsAt", Square), ("square", Square), ("leftTheMap", Whole))), ("harbour", Whole), ("leftOn", Date),
+        ("places", Each(MapPlace)), ("events", ListOf(MapEvent)), ("characters", ListOf(With(("at", Whole), ("in", Word), ("square", Square), ("name", Word), ("short", Word)))),
+        ("values", Each(With(("places", Each(Each(Whole))), ("until", Each(Whole))))), ("journal", Entries),
+        ("lastDungeon", With(("at", Word), ("levels", Whole))), ("lastCastle", Whole), ("field", Field));
+
+    private static readonly Shape Maps = With(
+        ("on", With(("map", Word), ("name", Word), ("place", Word), ("card", NumberOrId), ("homeLeftOn", Date), ("encounterUnderWay", Flag), ("interrupted", Menu),
+            ("battle", With(("leader", Whole), ("members", ListOf(Fighter)), ("dungeon", Visit))))),
+        ("lands", Each(Land)), ("moreEvents", ListOf(EventRecord)), ("moreBrews", Brews));
 
     private static readonly Shape File = With(("format", Whole), ("mods", Marks), ("playedWith", Marks), ("cards", Each(NumberOrId)),
         ("items", ListOf(With(("in", Word), ("at", ListOf(Whole)), ("item", Word), ("standIn", Whole), ("count", Whole)))),
@@ -110,9 +156,7 @@ internal static class CompanionShape
         ("brews", Brews),
         ("state", Each(ModState)),
         ("newPlaces", With(("party", Word), ("atArrival", Flag), ("battle", Word), ("places", Each(Place)))),
-        ("encounterUnderWay", Flag), ("interrupted", With(("card", NumberOrId), ("previous", NumberOrId), ("arrival", Flag))),
-        ("dungeon", With(("mod", Word), ("card", NumberOrId), ("page", Word), ("previous", NumberOrId), ("definition", Word), ("newEachTime", Flag), ("castle", Flag),
-            ("leader", Flag), ("leaderEndsTheVisit", Flag), ("clearedLevels", Whole), ("carried", Whole), ("object", NumberOrId), ("field", Field))),
+        ("encounterUnderWay", Flag), ("interrupted", Menu), ("dungeon", Visit), ("maps", Maps),
         ("placesFrom", ListOf(Word)), ("placeCards", Each(Each(NumberOrId))),
         ("names", ListOf(With(("savedAs", Word), ("shortSavedAs", Word), ("name", Word), ("short", Word)))), ("journal", Journal));
 }

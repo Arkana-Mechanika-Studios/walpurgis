@@ -17,6 +17,17 @@ public sealed class QuestSpeech
     /// <summary>A place's name.</summary>
     public required Func<int, string> Place { get; init; }
 
+    /// <summary>A place's name in another land than the party is in, with that land's name (<see cref="Core.Lands.LandNames"/>); null: as <see cref="Place"/>.</summary>
+    // Not in the original: the 1.3 mods' second map.
+    public Func<string?, int, string>? PlaceElsewhere { get; init; }
+
+    /// <summary>The land the party is in: a mod's map by its full name, or null, the game's own.</summary>
+    public string? Land { get; init; }
+
+    /// <summary>The name of a place of the quest with these details.</summary>
+    internal string PlaceOf(ModQuestDetails details, int place) =>
+        details.Map != Land && PlaceElsewhere is { } elsewhere ? elsewhere(details.Map, place) : Place(place);
+
     /// <summary>Where a square of the travel map is (<see cref="OnFoot.LookAt"/>), or null: not known.</summary>
     public required Func<int, int, SpotLook?> Spot { get; init; }
 
@@ -43,6 +54,8 @@ public sealed class QuestSpeech
         {
             Words = text => c.OwnWords?.Invoke(text) ?? text.Id,
             Place = c.PlaceNameShown,
+            PlaceElsewhere = c.PlaceNameElsewhere,
+            Land = c.State.Data?.Map?.FullName,
             Spot = (column, row) => OnFoot.LookAt(c.State, column, row),
             // a mod's new item has a mod key: its name in the mod's own translation
             Item = code => c.ModText?.Invoke(c.World.Names.Item(code)) ?? c.ItemNameShown(code),
@@ -195,7 +208,7 @@ public static class QuestWords
         {
             Giver => GiverName(quest, details, speech) ?? speech.Words(GameText.Of(QuestWordTexts.Someone)),
             From => FromName(details, speech) ?? speech.Words(GameText.Of(QuestWordTexts.APlace)),
-            Destination => DestinationName(details?.Destination, speech) ?? speech.Words(GameText.Of(QuestWordTexts.APlace)),
+            Destination => DestinationName(details, speech) ?? speech.Words(GameText.Of(QuestWordTexts.APlace)),
             Reward => RewardList(quest, details, speech) ?? speech.Words(GameText.Of(QuestWordTexts.AReward)),
             _ => DaysWords(quest, progress, hour, speech),
         };
@@ -227,18 +240,21 @@ public static class QuestWords
     {
         ArgumentNullException.ThrowIfNull(speech);
         return details is not { From: >= 0 } ? null
-            : details.OnRoad ? speech.Words(GameText.Of(QuestWordTexts.RoadNear, ("place", speech.Place(details.From))))
-            : speech.Place(details.From);
+            : details.OnRoad ? speech.Words(GameText.Of(QuestWordTexts.RoadNear, ("place", speech.PlaceOf(details, details.From))))
+            : speech.PlaceOf(details, details.From);
     }
 
-    /// <summary>The destination's name, or null for none: a place's, or where a spot on the map is.</summary>
-    public static string? DestinationName(ModQuestTarget? destination, QuestSpeech speech)
+    /// <summary>
+    /// The destination's name, or null for none: a place's, or where a spot on the map is. While the party is in another land a spot has no
+    /// name: the ways to it are told from the map the party is on.
+    /// </summary>
+    public static string? DestinationName(ModQuestDetails? details, QuestSpeech speech)
     {
         ArgumentNullException.ThrowIfNull(speech);
-        return destination switch
+        return details?.Destination switch
         {
-            ModQuestTarget.Place place => speech.Place(place.Index),
-            ModQuestTarget.Square square => speech.Spot(square.Column, square.Row) is { City: >= 0 } look ? SpotName(look, speech) : null,
+            ModQuestTarget.Place place => speech.PlaceOf(details, place.Index),
+            ModQuestTarget.Square square when details.Map == speech.Land => speech.Spot(square.Column, square.Row) is { City: >= 0 } look ? SpotName(look, speech) : null,
             _ => null,
         };
     }
@@ -284,7 +300,7 @@ public static class QuestWords
         }
         if (amounts.Reputation > 0 && details.From >= 0)
         {
-            parts.Add(speech.Words(GameText.Of(QuestWordTexts.Standing, ("place", speech.Place(details.From)))));
+            parts.Add(speech.Words(GameText.Of(QuestWordTexts.Standing, ("place", speech.PlaceOf(details, details.From)))));
         }
         return Joined(parts, speech.Words);
     }

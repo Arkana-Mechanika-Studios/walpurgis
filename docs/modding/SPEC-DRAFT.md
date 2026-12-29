@@ -138,7 +138,7 @@ Derived, not written: **class** = gameplay if `kinds` holds a gameplay kind, els
 | cards | gameplay | add cards, override the game's cards, encounters, quests; effects | card number, page id | cards v0 **[now]**; vocabulary grows [reserved] |
 | records | gameplay | change fields of items, saints, formulae, cities, places, enemies; add new ones | record kind + id | changes and new items [v1]; other new records [reserved] |
 | rules | gameplay | turn switches of the rule table on or off; rule parameters | switch id | [reserved] |
-| world | gameplay | new places (`places` in mod.json); maps of the mod's own (`maps` in mod.json, `world/<map>/`); changes to the game's own map | place id; map id; tile | places [now]; maps [now, in part: a new game on them]; changes to the game's map [reserved] |
+| world | gameplay | new places (`places` in mod.json); maps of the mod's own (`maps` in mod.json, `world/<map>/`); changes to the game's own map | place id; map id; tile | places [now]; maps [now, in part: a new game on them, ships to them and back]; changes to the game's map [reserved] |
 | interface: views | gameplay if it adds behaviour | new or alternative views, built only of the game's own commands | view id | [reserved] |
 
 **Layouts today.** A language pack's `interface/layout.json` holds
