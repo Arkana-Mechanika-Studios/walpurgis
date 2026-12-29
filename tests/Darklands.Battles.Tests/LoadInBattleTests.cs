@@ -3,6 +3,7 @@ using Darklands.Core;
 using Darklands.Core.Battles.Tactics;
 using Darklands.Core.Characters;
 using Darklands.Core.Events;
+using Darklands.Platform;
 using Darklands.Presentation;
 
 namespace Darklands.Battles.Tests;
@@ -208,6 +209,206 @@ public sealed class LoadInBattleTests
             Assert.NotEqual(sheet, played.Game.Ui.Canvas.Screen.Pixels);
             Assert.True(played.Game.Ui.Cycles.Running);
             seen = 3;
+        };
+        played.Game.Run();
+        Assert.Equal(3, seen);
+    }
+
+    // the battle a test looks at stands still but for the colours that turn
+    private static void Pause(Played played)
+    {
+        if (!played.Battle.Paused)
+        {
+            played.Battle.TogglePause();
+        }
+    }
+
+    // what the battle's menus and its marching order are
+    private static string MenusOf(TacticalBattle battle) =>
+        $"{battle.Menus.OrdersMenu}{battle.Menus.AttackMenu}{battle.Menus.PartyMenu}{battle.Menus.MarchingOrder} order {string.Join(",", battle.MarchingOrder)}";
+
+    // the orders given to the party
+    private static string OrdersOf(TacticalBattle battle) =>
+        string.Join("; ", Enumerable.Range(0, Core.Battles.Combatant.PartySlots).Select(i => $"{battle.Battle[i].Action} {battle.Battle[i].Target}")) + $" moves {battle.MoveMode} {battle.Battle.Result}";
+
+    private static bool PointerIsTheGauntlet(GameUi ui) => ui is { PointerVisible: true, PointerShape: null, PointerHotSpot: (0, 0) };
+
+    /// <summary>
+    /// On the load screen the pointer is the gauntlet, and the battle behind it takes no orders: Alt-O does not change the marching order, and
+    /// of the bar's menus only Game opens (F10), so no Walk, Flee or Surrender. A save made there (Alt-S) leaves nothing on the battle's screen.
+    /// </summary>
+    [Theory]
+    [InlineData("Alt-O", "c:1800", "w:10", "c:3C00", "w:10", "c:3B00", "w:10", "c:3D00", "w:10", "c:3E00", "w:10", "c:3F00", "w:10")]
+    [InlineData("the bar's Party menu", "c:4400", "w:10", "k:down", "w:10", "c:4D00", "w:10", "c:4D00", "w:10", "c:4D00", "w:10", "k:down", "w:10", "k:enter", "w:90",
+        "c:3C00", "w:10", "c:3B00", "w:10", "c:3D00", "w:10", "c:3E00", "w:10", "c:3F00", "w:10")]
+    [InlineData("Alt-S", "c:1F00", "w:20", "k:a", "w:5", "k:enter", "w:60")]
+    public void TheBattleTakesNoOrdersOnTheLoadScreen(string what, params string[] keys)
+    {
+        if (GameFolder.Files is not { } files)
+        {
+            return;
+        }
+        var played = Game(files, OriginalBehaviour.Of(RulePreset.Fixed), BattleOfTheCard,
+            ["x:pause", "w:5", "x:before", "c:2600", "w:30", "k:y", "w:30", "x:load screen", .. keys, "x:after the keys",
+            .. Enumerable.Repeat(new[] { "x:until the battle again", "k:esc", "w:20" }, 4).SelectMany(s => s), "w:20", "x:after"]);
+        var ui = played.Game.Ui;
+        // the original's own drawing keeps the save's leftover on the battle's screen: the one of the load screen is not to be among it
+        ui.Options.CleanDrawing = false;
+        (string Menus, string Orders, byte[] Pixels, bool Pointer) before = ("", "", [], false);
+        uint[] palette = [];
+        var seen = 0;
+        played.At["pause"] = () => Pause(played);
+        played.At["before"] = () =>
+        {
+            palette = [.. ui.Canvas.Screen.Palette];
+            before = (MenusOf(played.Battle), OrdersOf(played.Battle), [.. ui.Canvas.Screen.Pixels], ui.PointerVisible);
+        };
+        played.At["load screen"] = () =>
+        {
+            Assert.True(PointerIsTheGauntlet(ui));
+            Assert.StartsWith("2222", MenusOf(played.Battle), StringComparison.Ordinal);
+            if (what == "Alt-S")
+            {
+                // only a dungeon's battle offers its save: this one is made to
+                played.Battle.Menus.SaveGame = 1;
+            }
+            seen++;
+        };
+        played.At["after the keys"] = () => seen++;
+        played.At["until the battle again"] = () =>
+        {
+            if (ui.Canvas.Screen.Palette.SequenceEqual(palette))
+            {
+                played.Host.SkipTo("w:20");
+            }
+        };
+        played.At["after"] = () =>
+        {
+            Assert.True(played.Game.Fighting);
+            Assert.Equal((before.Menus, before.Orders, before.Pointer), (MenusOf(played.Battle), OrdersOf(played.Battle), ui.PointerVisible));
+            Assert.InRange(before.Pixels.Zip(ui.Canvas.Screen.Pixels).Count(p => p.First != p.Second), 0, 400);
+            Assert.Equal(what == "Alt-S" ? 1 : 0, Directory.GetFiles(played.Game.SaveDirectory!, "*.SAV").Length);
+            seen++;
+        };
+        played.Game.Run();
+        Assert.Equal(3, seen);
+    }
+
+    /// <summary>Load Saved Game chosen in the battle's Game menu, by the keys, does the same as Alt-L.</summary>
+    [Fact]
+    public void EscGoesBackToTheBattleFromTheGameMenusLoadToo()
+    {
+        if (GameFolder.Files is not { } files)
+        {
+            return;
+        }
+        var played = Game(files, OriginalBehaviour.Of(RulePreset.Fixed), BattleOfTheCard,
+            "x:pause", "w:5", "x:before", "c:4400", "w:10", "k:down", "w:10", "k:enter", "w:30", "k:y", "w:30", "x:load screen", "k:esc", "w:20", "x:after");
+        BackInTheBattle(played);
+    }
+
+    /// <summary>A game deleted on the load screen, and one refused there (its file is cut short), do not end the battle: Esc goes back to it.</summary>
+    [Theory]
+    [InlineData("deleted", "k:d", "w:10", "k:y", "w:30")]
+    [InlineData("refused", "k:l", "w:90", "k:space", "w:30")]
+    public void EscGoesBackToTheBattleAfterAnotherChoiceOnTheLoadScreen(string what, params string[] keys)
+    {
+        if (GameFolder.Files is not { } files || !File.Exists(Path.Combine(files.Root, "SAVES", "DKSAVE1.SAV")))
+        {
+            return;
+        }
+        var played = Game(files, OriginalBehaviour.Of(RulePreset.Fixed), BattleOfTheCard,
+            ["x:pause", "w:5", "x:before", "c:2600", "w:30", "k:y", "w:30", .. keys, "x:load screen", "k:esc", "w:20", "x:after"]);
+        var save = Path.Combine(played.Game.SaveDirectory!, "DKSAVE1.SAV");
+        var bytes = File.ReadAllBytes(Path.Combine(files.Root, "SAVES", "DKSAVE1.SAV"));
+        File.WriteAllBytes(save, what == "refused" ? bytes[..1000] : bytes);
+        BackInTheBattle(played);
+        Assert.Equal(what == "refused", File.Exists(save));
+    }
+
+    // plays a script that says "x:pause", "x:before", "x:load screen" and "x:after": the last finds the battle as the second saw it
+    private static void BackInTheBattle(Played played)
+    {
+        var ui = played.Game.Ui;
+        TacticalBattle? battle = null;
+        (string Events, string Party, string Menus, int Clock, byte[] Pixels, uint[] Palette) before = ("", "", "", 0, [], []);
+        var seen = 0;
+        played.At["pause"] = () => Pause(played);
+        played.At["before"] = () =>
+        {
+            battle = played.Battle;
+            before = (EventsOf(played.State.Events.OfTheGame), PartyOf(played.State), MenusOf(battle), battle.Battle.Clock, [.. ui.Canvas.Screen.Pixels], [.. ui.Canvas.Screen.Palette]);
+        };
+        played.At["load screen"] = () =>
+        {
+            Assert.NotEqual(before.Palette, ui.Canvas.Screen.Palette);
+            Assert.True(PointerIsTheGauntlet(ui));
+            seen++;
+        };
+        played.At["after"] = () =>
+        {
+            Assert.True(played.Game.Fighting);
+            Assert.Same(battle, played.Battle);
+            Assert.Equal((before.Events, before.Party, before.Menus, before.Clock),
+                (EventsOf(played.State.Events.OfTheGame), PartyOf(played.State), MenusOf(played.Battle), played.Battle.Battle.Clock));
+            Assert.Equal(before.Palette, ui.Canvas.Screen.Palette);
+            Assert.InRange(before.Pixels.Zip(ui.Canvas.Screen.Pixels).Count(p => p.First != p.Second), 0, 400);
+            seen++;
+        };
+        played.Game.Run();
+        Assert.Equal(2, seen);
+    }
+
+    /// <summary>The loot open over a battle just won is what Esc goes back to when Alt-L was pressed there; then the battle ends as ever.</summary>
+    [Fact]
+    public void EscGoesBackToTheLootOpenOverTheBattle()
+    {
+        if (GameFolder.Files is not { } files)
+        {
+            return;
+        }
+        var played = Game(files, OriginalBehaviour.Of(RulePreset.Fixed), BattleOfTheCard,
+            [.. Enumerable.Repeat(new[] { "x:until the loot", "w:3" }, 200).SelectMany(s => s), "w:30", "x:loot", "c:2600", "w:30", "k:y", "w:30", "x:load screen", "k:esc", "w:10", "x:loot again",
+            .. Enumerable.Repeat(new[] { "x:until it is over", "k:esc", "w:4", "k:space", "w:4" }, 100).SelectMany(s => s)]);
+        var ui = played.Game.Ui;
+        (byte[] Pixels, string Menus, string Events) loot = ([], "", "");
+        var seen = 0;
+        played.At["until the loot"] = () =>
+        {
+            if (played.Battle.Menus.MarchingOrder == 2)
+            {
+                played.Host.SkipTo("w:30");
+                return;
+            }
+            if (played.Battle.Paused)
+            {
+                played.Battle.TogglePause();
+            }
+            ModDungeonPlayTests.Strike(played.Battle);
+        };
+        played.At["loot"] = () =>
+        {
+            Assert.Equal(2, played.Battle.Menus.MarchingOrder);
+            loot = ([.. ui.Canvas.Screen.Pixels], MenusOf(played.Battle), EventsOf(played.State.Events.OfTheGame));
+            seen++;
+        };
+        played.At["load screen"] = () => Assert.NotEqual(loot.Pixels, ui.Canvas.Screen.Pixels);
+        played.At["loot again"] = () =>
+        {
+            Assert.True(played.Game.Fighting);
+            Assert.True(PointerIsTheGauntlet(ui));
+            Assert.Equal(loot.Pixels, ui.Canvas.Screen.Pixels);
+            Assert.Equal(loot.Menus, MenusOf(played.Battle));
+            seen++;
+        };
+        played.At["until it is over"] = () =>
+        {
+            if (!played.Game.Fighting && seen == 2)
+            {
+                Assert.False(played.State.Events.InBattle);
+                Assert.StartsWith(loot.Events, EventsOf(played.State.Events.OfTheGame), StringComparison.Ordinal);
+                seen++;
+            }
         };
         played.Game.Run();
         Assert.Equal(3, seen);

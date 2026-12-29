@@ -255,9 +255,19 @@ public sealed partial class BattleScreen
             // C: the load leaves DS:A532 as this battle has it (a battle taken up from the game loaded starts from it)
             _battle.KeepModifiers();
             var bringBack = ScreenAsItIs();
-            if (_owner.Load?.Invoke() == true)
+            // Not in the original: with FixLoadScreenEscape the battle goes on after the load screen, so what the battle's menus and Alt-O would
+            //   do meanwhile counts: they are refused, as while the character sheet or the loot is up. In the original nothing of it is left.
+            var menus = _state.Behaviour.FixLoadScreenEscape ? GreyMenusForAScreen() : null;
+            try
             {
-                bringBack();
+                if (_owner.Load?.Invoke() == true)
+                {
+                    bringBack();
+                }
+            }
+            finally
+            {
+                menus?.Invoke();
             }
         }
     }
@@ -273,9 +283,12 @@ public sealed partial class BattleScreen
         var (visible, shape, hotSpot) = (_ui.PointerVisible, _ui.PointerShape, _ui.PointerHotSpot);
         var running = _ui.Cycles.Running;
         var turning = Enumerable.Range(1, PaletteCycles.Slots).Where(_ui.Cycles.Turning).ToList();
+        var leftover = _screenLeftover;
         return () =>
         {
             _ui.Canvas.Restore(screen);
+            // what a save made on the load screen left there is not the battle's
+            _screenLeftover = leftover;
             _ui.PicturePage = page;
             (_ui.PointerVisible, _ui.PointerShape, _ui.PointerHotSpot) = (visible, shape, hotSpot);
             _ui.PaletteSet();

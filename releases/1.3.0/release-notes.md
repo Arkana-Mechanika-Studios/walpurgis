@@ -2,7 +2,7 @@ Walpurgis 1.3 opens the game to mods. A mod can now add cards, change the game's
 formulae and saints, add new places, items, enemy types, saints and potions, tell a whole storyline with quests, and
 redraw enemies for the battles; the launcher's new **Mods** tab ticks and orders them. Picture packs can redraw the travel
 map, its tiles and the traveller. 1.3 fixes **27 more of the 1992 game's bugs**, almost all of them in battles: 21 in
-the **Fixed** rules, and 6 that damage a game or stop it in every rule set; ten mistakes of our own program are mended
+the **Fixed** rules, and 6 that damage a game or stop it in every rule set; eleven mistakes of our own program are mended
 too. And the program has a new name: **Walpurgis, a
 native engine for Darklands** (below, "A new name").
 
@@ -153,6 +153,7 @@ Original included; only the testers' exact mode keeps them.
 - **A quest that came again stayed under Done** (rc2): a second dragon in the same lair, or the same patron's new task about the
   same castle, is open in the journal again when the party hears of it.
 - **The date in the Comfort list of saved games** is whole: the last digit of a wide one was cut. Wrong since 1.1.0.
+- **The load screen opened in a battle** shows the pointer, as in the 1992 game. It had none since 0.9.0.
 - **With mods, a game saved in a battle** (the release candidates) lost what had happened at a mod's new places, and wrote a brew of a mod's
   potion with a number the 1992 game does not know. Both are kept now.
 

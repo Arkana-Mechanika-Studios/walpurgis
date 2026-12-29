@@ -1253,6 +1253,17 @@ which has no such line, was never touched.
 *Rules:* every rule set (Original, Fixed, Restored). *Since:* 1.3.0 (wrong since 1.1.0). *Register:* the test
 `TheDetailsHaveTheWholeDate`.
 
+### No pointer on the load screen in a battle
+
+Load Saved Game chosen in a battle opened the list of saved games without a pointer: the buttons and the list worked with the mouse,
+but nothing showed where it was. The 1992 game puts its gauntlet there. This was a mistake of our program, there since its first version.
+
+**Now:** the gauntlet is on the load screen in a battle too.
+
+**To see it:** in a battle press Alt-L, then Y, and move the mouse.
+
+*Rules:* every rule set (Original, Fixed, Restored). *Since:* 1.3.0. *Register:* the tests `LoadInBattleTests`.
+
 ## In every rule set: our own HD fonts and language packs
 
 Under **To see it**, each entry says how you notice it in play.

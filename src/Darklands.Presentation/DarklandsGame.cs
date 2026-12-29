@@ -1016,6 +1016,9 @@ public sealed partial class DarklandsGame
         if (inBattle)
         {
             Core.Rules.TimePassage.Reseed(state);
+            // orig: R037+0x8BBC (DS:907A = 1): pointer-shape-set(0, 0, DS:9C42): the gauntlet on the load screen, not the battle's hand, which the
+            //   battle draws itself with the driver's pointer hidden; tests: LoadInBattleTests
+            (_ui.PointerVisible, _ui.PointerShape, _ui.PointerHotSpot) = (true, null, (0, 0));
         }
         if (!state.Behaviour.FixLoadScreenEscape)
         {

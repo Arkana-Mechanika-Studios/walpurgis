@@ -340,6 +340,25 @@ public sealed class QuestJournalSaveTests
         Assert.Equal([(QuestGroup.Done, 2), (QuestGroup.Rumours, 1)], new[] { old, next }.Select(e => (e.Group, e.Tellings.Count)));
     }
 
+    /// <summary>A quest whose record waits for room in the event log (after a voyage home, <see cref="Core.Lands.LandsAway.EventsWaiting"/>) runs as any other: its Done entry is opened.</summary>
+    [Fact]
+    public void AQuestWhoseRecordWaitsForRoomIsOpenedToo()
+    {
+        var state = Game();
+        var journal = QuestJournals.Of(state);
+        var (subject, begin) = OfKind(QuestKind.Dragon);
+        var entry = journal.Heard(QuestKind.Dragon, subject, Telling("the first dragon"));
+        entry.Group = QuestGroup.Done;
+        begin(state.Events);
+        state.Lands.EventsWaiting.AddRange(state.Events.OfTheGame);
+        state.Events.Clear();
+        journal.HeardIn(state, QuestKind.Dragon, subject, Telling("another dragon"));
+        Assert.Equal(JournalEntry.InitialGroup(QuestKind.Dragon), entry.Group);
+        state.Lands.EventsWaiting.Clear();
+        journal.Follow(state);
+        Assert.Equal(QuestGroup.Done, entry.Group);
+    }
+
     /// <summary>The Wild Hunt in another land has forgotten where it began: what is told there goes to the hunt that runs, not to an older one that is over.</summary>
     [Fact]
     public void TheWildHuntsTellingsGoToTheHuntThatRuns()
