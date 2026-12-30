@@ -56,6 +56,7 @@ internal static class WorkshopIcons
         ["flag"] = "M6 21V4M6 4h12l-3 4 3 4H6",
         ["castle"] = "M4 21V8h3V5h3v3h4V5h3v3h3v13zM10 21v-5a2 2 0 0 1 4 0v5",
         ["pin"] = "M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z" + Circle(12, 10, 3),
+        ["map"] = "M9 4 3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14",
         ["undo"] = "M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11",
         ["redo"] = "M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13",
         ["package"] = "M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8",

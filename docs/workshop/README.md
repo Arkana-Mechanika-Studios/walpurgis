@@ -28,5 +28,6 @@ format reference: [MODS.md](../MODS.md) and the files in [docs/modding](../moddi
 11. [Check, Pack and share](11-check-pack-share.md): the check, the zip, installing someone else's mod, and the order of mods.
 12. [Translating the game](12-translating.md): a short chapter that points you to the translator's guide.
 13. [Questions and troubles](13-questions.md): the things testers tripped over, each with its answer.
+14. [A map of your own](14-maps.md): bring in a second land, look at it far and near, see what the check finds, and start the game on it.
 
 The pictures are in the `images` folder, named by chapter (`images/03-story-map.png` belongs to chapter 3).

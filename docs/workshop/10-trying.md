@@ -30,6 +30,7 @@ potion have theirs at the foot of the page.
 | **Story › Quests and state** | **Play the card** | one of your cards, with a quest at the status you set and the values you typed. |
 | **Story › City states** | **Try this menu**; **Try arriving there** | the menu shown, in the city chosen, with the state on; or the travel map beside that city. |
 | **Places** | **Start a few steps beside it** | the travel map near the place, by day; when its condition asks for simple values or quests, they are set so that it is there. |
+| **Maps** | **Try at its gate**, **At the docks**; **Try beside it**; the right button on a square | the gate or the docks of the town chosen; the map a few steps from the place chosen; the map at that square, by day or at night. Not with the Original or Faithful rules, which have only the game's own lands. |
 | **Items** | **Carry it to the …** | the shop that sells the item, the city's gate, or one of your cards, with a member carrying the item. |
 | **Items** (page foot) | **Load a saved game without the mod** and **…with the mod** | the game's load screen on the Try's saved games, so you see the stand-in without your mod and the item with it. |
 | **Saints** | **Pray to it**, then **Pray at the church** | a city's church, the first member knowing the saint and praying to it. |

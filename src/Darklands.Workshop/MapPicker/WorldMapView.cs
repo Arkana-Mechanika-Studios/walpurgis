@@ -18,10 +18,11 @@ internal sealed record MapMark(int Column, int Row, Color Colour, bool Filled);
 /// The whole travel map, drawn as the game lays it out (squares four times as wide as high, every other row half a square to the right):
 /// drag to move it, the wheel zooms about the pointer, a click picks a square. With the keyboard: the arrows move the square looked
 /// at (Shift: ten at a time), Enter or Space picks it, + and − zoom, 0 shows the whole map, Home goes back to the picked square.
-/// Squares that cannot be picked are shaded. <see cref="WorldMapPicker"/> puts the words, the search and the buttons around it.
+/// Squares that cannot be picked are shaded. <see cref="WorldMapPicker"/> puts the words, the search and the buttons around it; the page of a
+/// mod's own maps shows its maps with a view made from this one (<see cref="Maps.MapView"/>).
 /// </summary>
 // Not in the original: the Workshop's map picker.
-internal sealed class WorldMapView : Control
+internal class WorldMapView : Control
 {
     // the picture of the map: each square a run of four pixels, one row high, odd rows two pixels to the right; one of its pixels is four of the game's
     private const int SquarePixels = 4;
@@ -33,7 +34,8 @@ internal sealed class WorldMapView : Control
     /// <summary>The zooms from which the cities', and every place's, names are written.</summary>
     private const double CityNamesFrom = 0.3, PlaceNamesFrom = 0.95;
 
-    private readonly MapSquares _squares;
+    private readonly int _columns, _rows;
+    private readonly Func<int, int, int> _terrainAt;
     private readonly IReadOnlyList<Location> _places;
     private readonly WriteableBitmap _land;
     private WriteableBitmap? _shade;
@@ -44,11 +46,18 @@ internal sealed class WorldMapView : Control
     private bool _dragged;
 
     /// <summary>The view of <paramref name="squares"/>, with the names of <paramref name="places"/>.</summary>
-    public WorldMapView(MapSquares squares, IReadOnlyList<Location> places)
+    public WorldMapView(MapSquares squares, IReadOnlyList<Location> places) : this(squares.Width, squares.Height, squares.Map.TerrainAt, places)
     {
-        _squares = squares;
-        _places = places;
-        _land = Picture((column, row) => Colour(squares.Map.TerrainAt(column, row)));
+    }
+
+    /// <summary>
+    /// The view of any land of <paramref name="columns"/> by <paramref name="rows"/> squares, <paramref name="terrainAt"/> giving each one's
+    /// terrain.
+    /// </summary>
+    protected WorldMapView(int columns, int rows, Func<int, int, int> terrainAt, IReadOnlyList<Location> places)
+    {
+        (_columns, _rows, _terrainAt, _places) = (columns, rows, terrainAt, places);
+        _land = Picture((column, row) => Colour(terrainAt(column, row)));
         ClipToBounds = true;
         Focusable = true;
         Cursor = new Cursor(StandardCursorType.Cross);
@@ -72,7 +81,7 @@ internal sealed class WorldMapView : Control
 
     /// <summary>What the view shows: the square in its middle and the zoom, or null before it was ever drawn.</summary>
     public (int Column, int Row, double Zoom)? Looking =>
-        Bounds.Width <= 0 ? null : SquareAt(new Point(Bounds.Width / 2, Bounds.Height / 2)) is var (column, row) ? (column, row, _zoom) : null;
+        Bounds.Width <= 0 ? null : SquareAt(new Point(Seen.Width / 2, Seen.Height / 2)) is var (column, row) ? (column, row, _zoom) : null;
 
     /// <summary>What to show first (<see cref="MapPick.Looking"/>); null: the picked square, or the whole map.</summary>
     public (int Column, int Row, double Zoom)? Start { get; init; }
@@ -97,11 +106,51 @@ internal sealed class WorldMapView : Control
         InvalidateVisual();
     }
 
+    /// <summary>Draws one square of the land anew: its terrain has changed.</summary>
+    public virtual void LandChanged(int column, int row)
+    {
+        using (var frame = _land.Lock())
+        {
+            var run = new int[SquarePixels];
+            Array.Fill(run, unchecked((int)Colour(_terrainAt(column, row))));
+            Marshal.Copy(run, 0, frame.Address + row * frame.RowBytes + (column * SquarePixels + row % 2 * (SquarePixels / 2)) * sizeof(int), SquarePixels);
+        }
+        InvalidateVisual();
+    }
+
     // ---- moving about ----
 
-    private double MapWidth => (_squares.Width * SquarePixels + SquarePixels / 2) * GamePixels;
+    private double _covered;
 
-    private double MapHeight => _squares.Height * WorldMap.RowHeight;
+    /// <summary>
+    /// How much of the view's right side something lies over: the map can then be moved so far that its last column stands beside it, and what is
+    /// brought into the middle comes into the middle of the rest.
+    /// </summary>
+    public double Covered
+    {
+        get => _covered;
+        set
+        {
+            if (value != _covered)
+            {
+                _covered = value;
+                if (_zoom > 0)
+                {
+                    Moved();
+                }
+            }
+        }
+    }
+
+    // the part of the view that is seen
+    private Size Seen => new(Math.Max(1, Bounds.Width - _covered), Bounds.Height);
+
+    private double MapWidth => (_columns * SquarePixels + SquarePixels / 2) * GamePixels;
+
+    private double MapHeight => _rows * WorldMap.RowHeight;
+
+    /// <summary>Where the map's corner is in the view.</summary>
+    protected Point Offset => _offset;
 
     /// <summary>The smallest zoom: the whole map in the view.</summary>
     private double WholeZoom => Bounds.Width <= 0 ? 0.1 : Math.Min(Bounds.Width / MapWidth, Bounds.Height / MapHeight);
@@ -119,12 +168,12 @@ internal sealed class WorldMapView : Control
     {
         _zoom = Math.Clamp(Math.Max(_zoom, zoom), WholeZoom, MostZoom);
         var at = Middle(column, row);
-        _offset = new Point(Bounds.Width / 2 - at.X * _zoom, Bounds.Height / 2 - at.Y * _zoom);
+        _offset = new Point(Seen.Width / 2 - at.X * _zoom, Seen.Height / 2 - at.Y * _zoom);
         Moved();
     }
 
     /// <summary>Zooms about the middle of the view.</summary>
-    public void ZoomBy(double factor) => ZoomAt(new Point(Bounds.Width / 2, Bounds.Height / 2), factor);
+    public void ZoomBy(double factor) => ZoomAt(new Point(Seen.Width / 2, Seen.Height / 2), factor);
 
     private void ZoomAt(Point at, double factor)
     {
@@ -134,11 +183,18 @@ internal sealed class WorldMapView : Control
         Moved();
     }
 
+    /// <summary>Moves the map by so much of the view.</summary>
+    protected void MoveBy(Vector by)
+    {
+        _offset += by;
+        Moved();
+    }
+
     // the map never leaves the view: its edge stops at the view's, and a map smaller than the view stands in the middle
     private void Moved()
     {
         static double Kept(double offset, double view, double map) => map <= view ? (view - map) / 2 : Math.Clamp(offset, view - map, 0);
-        _offset = new Point(Kept(_offset.X, Bounds.Width, MapWidth * _zoom), Kept(_offset.Y, Bounds.Height, MapHeight * _zoom));
+        _offset = new Point(Kept(_offset.X, Seen.Width, MapWidth * _zoom), Kept(_offset.Y, Seen.Height, MapHeight * _zoom));
         InvalidateVisual();
     }
 
@@ -160,9 +216,11 @@ internal sealed class WorldMapView : Control
     private static Point Middle(int column, int row) =>
         new(column * WorldMap.TileWidth + Shift(row) + WorldMap.TileWidth / 2.0, (row + 0.5) * WorldMap.RowHeight);
 
-    private bool OnMap((int Column, int Row) square) => square is { Column: >= 0, Row: >= 0 } && square.Column < _squares.Width && square.Row < _squares.Height;
+    /// <summary>Whether a square is one of the map's.</summary>
+    protected bool OnMap((int Column, int Row) square) => square is { Column: >= 0, Row: >= 0 } && square.Column < _columns && square.Row < _rows;
 
-    private void Look((int Column, int Row)? square)
+    /// <summary>Another square is looked at, or none.</summary>
+    protected void Look((int Column, int Row)? square)
     {
         if (square is { } s && !OnMap(s))
         {
@@ -242,11 +300,17 @@ internal sealed class WorldMapView : Control
         if (_dragFrom is not null && !_dragged && SquareAt(e.GetPosition(this)) is var square && OnMap(square))
         {
             Look(square);
-            Chosen?.Invoke(square.Column, square.Row);
+            Clicked(e.GetPosition(this), square, e.InitialPressMouseButton);
         }
         _dragFrom = null;
         e.Pointer.Capture(null);
     }
+
+    /// <summary>A click, no drag, at a point of the view, on a square of the map.</summary>
+    protected virtual void Clicked(Point at, (int Column, int Row) square, MouseButton button) => Choose(square);
+
+    /// <summary>Tells the owner that a square was chosen.</summary>
+    protected void Choose((int Column, int Row) square) => Chosen?.Invoke(square.Column, square.Row);
 
     protected override void OnPointerExited(PointerEventArgs e)
     {
@@ -297,9 +361,9 @@ internal sealed class WorldMapView : Control
     private void Step(int columns, int rows)
     {
         var from = Looked ?? Picked ?? SquareAt(new Point(Bounds.Width / 2, Bounds.Height / 2));
-        var to = (Column: Math.Clamp(from.Column + columns, 0, _squares.Width - 1), Row: Math.Clamp(from.Row + rows, 0, _squares.Height - 1));
+        var to = (Column: Math.Clamp(from.Column + columns, 0, _columns - 1), Row: Math.Clamp(from.Row + rows, 0, _rows - 1));
         Look(to);
-        if (!new Rect(Bounds.Size).Deflate(20).Contains(PointOf(to.Column, to.Row)))
+        if (!new Rect(Seen).Deflate(20).Contains(PointOf(to.Column, to.Row)))
         {
             Centre(to.Column, to.Row, zoom: 0);
         }
@@ -334,6 +398,7 @@ internal sealed class WorldMapView : Control
                 context.DrawImage(_shade, whole);
             }
         }
+        DrawLand(context, view);
         DrawPlaces(context, view);
         foreach (var mark in Marks)
         {
@@ -359,8 +424,13 @@ internal sealed class WorldMapView : Control
         }
     }
 
-    // the places as dark dots, the cities' red ground being on the map; the names once there is room for them
-    private void DrawPlaces(DrawingContext context, Rect view)
+    /// <summary>Draws something over the coloured land, below the places and marks: here nothing.</summary>
+    protected virtual void DrawLand(DrawingContext context, Rect view)
+    {
+    }
+
+    /// <summary>The places as dark dots, the cities' red ground being on the map; the names once there is room for them.</summary>
+    protected virtual void DrawPlaces(DrawingContext context, Rect view)
     {
         var dot = Math.Clamp(3 * _zoom, 1.2, 5);
         foreach (var place in _places)
@@ -383,8 +453,8 @@ internal sealed class WorldMapView : Control
         }
     }
 
-    // one square, its four corners where the rows' stagger puts them; never smaller than can be seen
-    private void DrawSquare(DrawingContext context, int column, int row, Color colour, bool filled)
+    /// <summary>One square, its four corners where the rows' stagger puts them; never smaller than can be seen.</summary>
+    protected void DrawSquare(DrawingContext context, int column, int row, Color colour, bool filled)
     {
         var at = PointOf(column, row);
         var (width, height) = (Math.Max(WorldMap.TileWidth * _zoom, 4), Math.Max(WorldMap.RowHeight * _zoom, 3));
@@ -392,8 +462,8 @@ internal sealed class WorldMapView : Control
         context.DrawRectangle(filled ? WorkshopTheme.Brush(colour) : null, new Pen(filled ? Brushes.Black : WorkshopTheme.Brush(colour), filled ? 0.8 : 1.5), square);
     }
 
-    // a pin over the picked square, so it is found on the whole map too
-    private static void DrawPin(DrawingContext context, Point at)
+    /// <summary>A pin over a square, so that it is found on the whole map too.</summary>
+    protected static void DrawPin(DrawingContext context, Point at)
     {
         var pin = new StreamGeometry();
         using (var draw = pin.Open())
@@ -410,14 +480,14 @@ internal sealed class WorldMapView : Control
     // a picture with one colour (premultiplied ARGB) a square
     private WriteableBitmap Picture(Func<int, int, uint> colour)
     {
-        var width = _squares.Width * SquarePixels + SquarePixels / 2;
-        var bitmap = new WriteableBitmap(new PixelSize(width, _squares.Height), new Vector(96, 96), Avalonia.Platform.PixelFormat.Bgra8888, Avalonia.Platform.AlphaFormat.Premul);
+        var width = _columns * SquarePixels + SquarePixels / 2;
+        var bitmap = new WriteableBitmap(new PixelSize(width, _rows), new Vector(96, 96), Avalonia.Platform.PixelFormat.Bgra8888, Avalonia.Platform.AlphaFormat.Premul);
         using var frame = bitmap.Lock();
         var line = new int[width];
-        for (var row = 0; row < _squares.Height; row++)
+        for (var row = 0; row < _rows; row++)
         {
             Array.Clear(line);
-            for (var column = 0; column < _squares.Width; column++)
+            for (var column = 0; column < _columns; column++)
             {
                 Array.Fill(line, unchecked((int)colour(column, row)), column * SquarePixels + row % 2 * (SquarePixels / 2), SquarePixels);
             }
@@ -427,7 +497,7 @@ internal sealed class WorldMapView : Control
     }
 
     // a terrain's colour: water blue, marsh teal, woods green, hills brown, mountains grey, roads tan, a city red, other land pale green
-    private static uint Colour(int terrain) => terrain switch
+    internal static uint Colour(int terrain) => terrain switch
     {
         Terrain.Ocean or Terrain.MajorRiver => 0xFF2A5A9Au,
         Terrain.MinorRiver or Terrain.Ford or Terrain.Bridge => 0xFF5A8ACAu,

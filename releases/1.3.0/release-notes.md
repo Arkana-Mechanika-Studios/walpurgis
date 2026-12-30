@@ -299,6 +299,9 @@ why, and which release to download, instead of starting a game that would quit a
   travel map with a click. A new item
   has its kind, a new weapon or armour its own fighting numbers, and you choose the shops that sell it; a new saint's help
   is built block by block.
+- **Maps**: *New in this mod › Maps* brings a second map into the mod and shows it, the whole land or close up as the player sees it. Its towns and
+  places are found by name or with a click, what the check finds is marked at its place, and the game starts at any town, place or square of it.
+  The land itself is drawn in a text editor.
 - **Check** gives the game's own messages and marks them on the record, the card or the page; **Try in the game** starts
   the game with the mod at a shop, a card, a page, a battle or a saved game; **Pack to share…** makes the mod's zip, and
   asks first when a text is still a placeholder. The … menu copies the cards' text keys for the mod's translators.

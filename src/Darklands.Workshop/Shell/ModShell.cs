@@ -8,6 +8,7 @@ using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Darklands.Content.Records;
 using Darklands.Workshop.CardsPage;
+using Darklands.Workshop.Maps;
 using Darklands.Workshop.MediaPage;
 using Darklands.Workshop.RecordsPage;
 using static Darklands.Workshop.CardsPage.CardsUi;
@@ -53,6 +54,7 @@ internal sealed class ModShell : UserControl
     private MediaView? _sounds;
     private CardsView? _cards;
     private CardEditor.CardEditorView? _editor;
+    private MapsPage? _maps;
 
     /// <summary>The shell over the game in <paramref name="gameFolder"/>; <paramref name="cardsOptions"/> makes the Cards page's options when it is first shown.</summary>
     public ModShell(string gameFolder, WorkshopSettings settings, Func<CardsOptions> cardsOptions)
@@ -107,6 +109,9 @@ internal sealed class ModShell : UserControl
 
     /// <summary>The card editor (Story › Cards), once shown for the mod open.</summary>
     internal CardEditor.CardEditorView? CardEditor => _editor;
+
+    /// <summary>The page of the mod's own maps, once shown for the mod open.</summary>
+    internal MapsPage? Maps => _maps;
 
     /// <summary>The mod open, or null (the game's records, read only).</summary>
     internal RecordsProject? Project => Records.Project;
@@ -358,6 +363,7 @@ internal sealed class ModShell : UserControl
                 ShellPart.StateKey => StatePage(),
                 ShellPart.RoadKey => RoadPage(),
                 ShellPart.CitiesKey => CitiesPage(),
+                ShellPart.MapsKey => ModMaps(),
                 ShellPart.PicturesKey => Media(MediaKind.Pictures),
                 ShellPart.SoundsKey => Media(MediaKind.Sounds),
                 ShellPart.CardsKey when Project is not null => ModCardEditor(),
@@ -398,6 +404,19 @@ internal sealed class ModShell : UserControl
     {
         Records.ShowCityStates();
         return Records;
+    }
+
+    // the page of the mod's own maps (made again for another mod); shown again it looks whether their files have changed
+    private MapsPage ModMaps()
+    {
+        if (_maps is null || _maps.Project != Project)
+        {
+            _maps = new MapsPage(Project!, Records.StartTry, said => _status.Text = said);
+            _maps.Changed += ModChanged;
+            _maps.Checked += Buttons;
+        }
+        _maps.Refresh();
+        return _maps;
     }
 
     private MediaView Media(MediaKind kind)
@@ -513,13 +532,17 @@ internal sealed class ModShell : UserControl
         var mod = Project is not null;
         _save.IsEnabled = _check.IsEnabled = _pack.IsEnabled = mod;
         _undo.IsEnabled = Project?.UndoLabel is not null;
-        var pageHasTry = _page.Content == Records ? Records.TryContent() is not null : _editor is not null && _page.Content == _editor && _editor.HasTry;
+        var pageHasTry = _page.Content == Records ? Records.TryContent() is not null
+            : _maps is not null && _page.Content == _maps ? _maps.TryWhyNot is null
+            : _editor is not null && _page.Content == _editor && _editor.HasTry;
         _try.IsEnabled = mod && pageHasTry;
         // each says what it does, or why it is greyed (the user's review of phase 1)
         Tips.Set(_save, Tips.Save(mod, Project?.Dirty == true));
         Tips.Set(_undo, Tips.Undo(mod, Project?.UndoLabel));
         Tips.Set(_check, Tips.Check(mod));
-        Tips.Set(_try, Tips.Try(mod, pageHasTry, _page.Content == Records ? Records.TryWhyNot : _editor is not null && _page.Content == _editor ? _editor.TryWhyNot : null));
+        Tips.Set(_try, Tips.Try(mod, pageHasTry, _page.Content == Records ? Records.TryWhyNot
+            : _maps is not null && _page.Content == _maps ? _maps.TryWhyNot
+            : _editor is not null && _page.Content == _editor ? _editor.TryWhyNot : null));
         Tips.Set(_pack, Tips.Pack(mod));
         // when Check last ran, and whether the mod changed since (WSUI-13)
         _problems.ShowCheckTime(Project?.CheckedAt, Project?.ChangedSinceCheck == true);
@@ -529,7 +552,11 @@ internal sealed class ModShell : UserControl
         var colour = m > 0 ? WorkshopTheme.Bad : WorkshopTheme.Warn;
         _checkCount.Foreground = B(colour);
         _checkPill.Background = B(Color.FromArgb(0x26, colour.R, colour.G, colour.B));
-        _statusCounts.Text = _problems.CountWords;
+        // the page of maps checks its map by itself: how many marks have a ring, beside "not checked yet"
+        _problems.OnMap = _maps is not null && _page.Content == _maps
+            ? _maps.Findings.Where(f => f.Place is not null).Select(f => f.Place).Distinct().Count() : 0;
+        // (the short words alone here: the panel says the rest)
+        _statusCounts.Text = _problems.CountWords is var said && said.IndexOf(';', StringComparison.Ordinal) is > 0 and var end ? said[..end] : said;
         _statusCounts.Foreground = B(m > 0 ? WorkshopTheme.Bad : w > 0 ? WorkshopTheme.Warn : WorkshopTheme.Helper);
     }
 
@@ -610,6 +637,11 @@ internal sealed class ModShell : UserControl
             return;
         }
         Show(place.Part);
+        if (place.Part == ShellPart.MapsKey)
+        {
+            _maps?.GoTo(place.Map, place.Record, place.Square);
+            return;
+        }
         if (place.Part == ShellPart.CardsKey && place.Record is { } card && _editor is { } editor)
         {
             // the card editor: the card and the page named
@@ -928,6 +960,10 @@ internal sealed class ModShell : UserControl
         {
             editor.Refresh();
         }
+        else if (_page.Content is MapsPage maps)
+        {
+            maps.Refresh();
+        }
         else if (_page.Content == Records)
         {
             Records.Redraw();
@@ -953,6 +989,7 @@ internal sealed class ModShell : UserControl
     // the Try of the page shown: the Records page's, or the card editor's "Try from this page" (WORKSHOP-1 step 4)
     private Control? CurrentTry() =>
         _page.Content == Records ? Records.TryContent()
+        : _maps is not null && _page.Content == _maps ? _maps.TryContent()
         : _editor is not null && _page.Content == _editor ? _editor.TryContent()
         : null;
 

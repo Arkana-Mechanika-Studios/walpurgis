@@ -53,12 +53,10 @@ public sealed partial class ModMapReader
 
     // the mod's folder, and the map's in it ("world/northland")
     private readonly string _modFolder, _folder;
-    private readonly List<string> _problems;
-    private readonly List<string> _warnings;
+    private readonly MapFindings _found;
     private readonly HashSet<string> _ids = new(StringComparer.Ordinal);
 
-    private ModMapReader(string modFolder, string folder, List<string> problems, List<string> warnings) =>
-        (_modFolder, _folder, _problems, _warnings) = (modFolder, folder, problems, warnings);
+    private ModMapReader(string modFolder, string folder, MapFindings found) => (_modFolder, _folder, _found) = (modFolder, folder, found);
 
     /// <summary>Whether a text can be the id of a map, a city or a place: small letters, digits and <c>-</c>.</summary>
     public static bool IsValidId(string id) => IdForm().IsMatch(id);
@@ -71,35 +69,91 @@ public sealed partial class ModMapReader
     {
         ArgumentNullException.ThrowIfNull(problems);
         ArgumentNullException.ThrowIfNull(warnings);
-        var folder = Path.Combine(modFolder, Folder, id);
-        var file = Path.Combine(folder, FileName);
+        var found = new MapFindings();
+        var map = Read(modFolder, modId, id, found);
+        var (wrong, known) = found.Words();
+        problems.AddRange(wrong);
+        warnings.AddRange(known);
+        return map;
+    }
+
+    /// <summary>The same with what each sentence is about (the Workshop's page of maps): added to <paramref name="found"/>.</summary>
+    public static ModMap? Read(string modFolder, string modId, string id, MapFindings found)
+    {
+        ArgumentNullException.ThrowIfNull(modFolder);
+        return Read(modFolder, $"{Folder}/{id}", modId, id, found);
+    }
+
+    /// <summary>
+    /// The map in any <paramref name="folder"/>, read as it will be once it is in the mod <paramref name="modId"/> as <paramref name="id"/>
+    /// (the Workshop, before it brings a map in).
+    /// </summary>
+    public static ModMap? ReadFolder(string folder, string modId, string id, MapFindings found)
+    {
+        var whole = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+        return Read(Path.GetDirectoryName(whole) ?? whole, Path.GetFileName(whole), modId, id, found);
+    }
+
+    private static ModMap? Read(string modFolder, string folder, string modId, string id, MapFindings found)
+    {
+        ArgumentNullException.ThrowIfNull(found);
+        var file = Path.Combine(modFolder, folder, FileName);
         if (!File.Exists(file))
         {
-            problems.Add($"there is no {Folder}/{id}/{FileName}");
+            found.Problem($"there is no {folder}/{FileName}");
             return null;
         }
-        if (NotRead(modFolder, $"{Folder}/{id}/{FileName}") is { } why)
+        if (NotRead(modFolder, $"{folder}/{FileName}") is { } why)
         {
-            problems.Add(why);
+            found.Problem(why);
             return null;
         }
-        var before = problems.Count;
+        var before = found.Problems;
+        var text = "";
         try
         {
-            using var document = JsonDocument.Parse(File.ReadAllText(file), Loose);
-            var map = new ModMapReader(modFolder, $"{Folder}/{id}", problems, warnings).ReadMap(document.RootElement, modId, id);
-            return problems.Count == before ? map : null;
+            text = File.ReadAllText(file);
+            using var document = JsonDocument.Parse(text, Loose);
+            var map = new ModMapReader(modFolder, folder, found).ReadMap(document.RootElement, modId, id);
+            return found.Problems == before ? map : null;
+        }
+        catch (InvalidOperationException)
+        {
+            // (what was being read is the town or place it is about)
+            found.Problem(HalfLetter(text) is var (line, written)
+                ? $"{FileName}, line {line}: \"{written}\" is only half of a letter; write the letter itself, or both of its halves"
+                : $"{FileName} has a text the program cannot read");
+            found.About = null;
         }
         catch (JsonException e)
         {
-            problems.Add($"{FileName}, line {(e.LineNumber ?? 0) + 1}: this is not JSON the program can read ({e.Message.Split(" LineNumber:")[0]})");
+            found.Problem($"{FileName}, line {(e.LineNumber ?? 0) + 1}: this is not JSON the program can read ({e.Message.Split(" LineNumber:")[0]})");
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            problems.Add($"{FileName} cannot be read: {e.Message}");
+            found.Problem($"{FileName} cannot be read: {e.Message}");
         }
         return null;
     }
+
+    // the first "\ud83d" of a file that has not its other half beside it, and its line; null: there is none
+    private static (int Line, string Written)? HalfLetter(string text)
+    {
+        // (what follows a backslash is taken with it: "\\ud83d" is a backslash and a word)
+        foreach (var match in HalfForm().EnumerateMatches(text))
+        {
+            var written = text.Substring(match.Index, match.Length);
+            if (written.Length == 6)
+            {
+                return (text.AsSpan(0, match.Index).Count('\n') + 1, written);
+            }
+        }
+        return null;
+    }
+
+    // a whole letter in two halves, one half alone, or any other word that begins with a backslash
+    [GeneratedRegex(@"\\u[dD][89abAB][0-9a-fA-F]{2}\\u[dD][c-fC-F][0-9a-fA-F]{2}|\\u[dD][89a-fA-F][0-9a-fA-F]{2}|\\.", RegexOptions.CultureInvariant)]
+    private static partial Regex HalfForm();
 
     // why a file of the map must not be read, or null: it is behind a link (the mod's content hash would not have it), or too large
     private static string? NotRead(string modFolder, string path) => ModLimits.LinkOnTheWay(modFolder, path) is { } link
@@ -110,14 +164,14 @@ public sealed partial class ModMapReader
     {
         if (root.ValueKind != JsonValueKind.Object)
         {
-            _problems.Add($"{FileName} must be an object, {{ \"id\": ... }}");
+            _found.Problem($"{FileName} must be an object, {{ \"id\": ... }}");
             return null;
         }
         WarnOfUnknown(root, MapKeys, FileName);
         var written = Text(root, "id", "");
         if (written is not null && written != id)
         {
-            _problems.Add($"the folder is \"{id}\" but {FileName} says \"id\": \"{written}\"; make them the same");
+            _found.Problem($"the folder is \"{id}\" but {FileName} says \"id\": \"{written}\"; make them the same");
         }
         var number = Number(root, "number", "", 1, int.MaxValue, "a whole number from 1") ?? 0;
         var name = Text(root, "name", "");
@@ -129,37 +183,48 @@ public sealed partial class ModMapReader
         var cities = List(root, "cities");
         if (cities.Count is < LeastCities or > MostCities)
         {
-            _problems.Add($"a map has {LeastCities} to {MostCities} cities; this one has {cities.Count}");
+            _found.Problem($"a map has {LeastCities} to {MostCities} cities; this one has {cities.Count}");
             return null;
         }
         var places = root.TryGetProperty("places", out _) ? List(root, "places") : [];
         if (places.Count > MostPlaces)
         {
-            _problems.Add($"a map has at most {MostPlaces} places besides its cities; this one has {places.Count}");
+            _found.Problem($"a map has at most {MostPlaces} places besides its cities; this one has {places.Count}");
             return null;
         }
         // the cities' ids first: docks and crossings name them, in any order
         var numbers = new Dictionary<string, int>(StringComparer.Ordinal);
         for (var i = 0; i < cities.Count; i++)
         {
+            _found.About = i;
             if (cities[i].ValueKind == JsonValueKind.Object && ReadId(cities[i], $"city {i + 1}") is { } cityId)
             {
                 numbers[cityId] = i;
             }
         }
+        _found.About = null;
         var crossings = ReadCrossings(root, numbers);
-        var readCities = cities.Select((c, i) => ReadCity(c, i, numbers, crossings)).ToList();
-        var readPlaces = places.Select(ReadPlace).ToList();
-        if (_problems.Count > 0 || terrain is null)
+        var readCities = cities.Select((c, i) => About(i, () => ReadCity(c, i, numbers, crossings))).ToList();
+        var readPlaces = places.Select((p, i) => About(Location.CityCount + i, () => ReadPlace(p, i))).ToList();
+        if (_found.Problems > 0 || terrain is null)
         {
             return null;
         }
-        foreach (var city in readCities.Where(c => c!.ChangesHands && (c.Names[0] is null || c.Names[1] is null)))
+        foreach (var (city, i) in readCities.Select((c, i) => (c!, i)).Where(c => c.Item1.ChangesHands && (c.Item1.Names[0] is null || c.Item1.Names[1] is null)))
         {
-            _warnings.Add($"city \"{city!.Id}\" has \"changesHands\", but its \"names\" have no {(city.Names[0] is null ? "\"leader\"" : "\"ruler\"")}: the texts then say "
-                + $"\"{CityNames.All[city.Names[0] is null ? 0 : 1].Plain}\"");
+            _found.Warning($"city \"{city.Id}\" has \"changesHands\", but its \"names\" have no {(city.Names[0] is null ? "\"leader\"" : "\"ruler\"")}: the texts then say "
+                + $"\"{CityNames.All[city.Names[0] is null ? 0 : 1].Plain}\"", i);
         }
         return new ModMap($"{modId}:{id}", id, number, name!, terrain, readCities!, readPlaces!, crossings) { SmallMap = ReadSmallMap(root, terrain) };
+    }
+
+    // reads one city or place: what is found meanwhile is about it
+    private T About<T>(int number, Func<T> read)
+    {
+        _found.About = number;
+        var done = read();
+        _found.About = null;
+        return done;
     }
 
     // ---- the land ----
@@ -173,15 +238,18 @@ public sealed partial class ModMapReader
         // the file is one of the map's own folder: no path leads out of a mod
         if (file.Length == 0 || file != Path.GetFileName(file) || file is "." or ".." || !File.Exists(Path.Combine(_modFolder, _folder, file)))
         {
-            _problems.Add($"the terrain file \"{file}\" is not in the map's folder");
+            _found.Problem($"the terrain file \"{file}\" is not in the map's folder");
             return null;
         }
         if (NotRead(_modFolder, $"{_folder}/{file}") is { } why)
         {
-            _problems.Add(why);
+            _found.Problem(why);
             return null;
         }
-        return MapTerrain.Parse(File.ReadAllText(Path.Combine(_modFolder, _folder, file)), _problems);
+        var problems = new List<string>();
+        var terrain = MapTerrain.Parse(File.ReadAllText(Path.Combine(_modFolder, _folder, file)), problems);
+        problems.ForEach(p => _found.Problem(p));
+        return terrain;
     }
 
     /// <summary>
@@ -211,7 +279,7 @@ public sealed partial class ModMapReader
         }
         string? Drawn(string why)
         {
-            _warnings.Add($"{why}; the program draws the small map itself");
+            _found.Warning($"{why}; the program draws the small map itself");
             return null;
         }
         // one of the map's own folder, as the terrain file is
@@ -234,12 +302,12 @@ public sealed partial class ModMapReader
         var proportion = (double)width / height * area.Height / area.Width;
         if (Math.Abs(proportion - 1) > ProportionTolerance)
         {
-            _warnings.Add($"{said}; the land is shown {area.Width} dots wide and {area.Height} high, so it is {(proportion > 1 ? "squeezed" : "stretched")} sideways "
+            _found.Warning($"{said}; the land is shown {area.Width} dots wide and {area.Height} high, so it is {(proportion > 1 ? "squeezed" : "stretched")} sideways "
                 + $"and the towns stand wrong on it unless you drew it so; {best} is a good size");
         }
         else if (width < area.Width || height < area.Height)
         {
-            _warnings.Add($"{said}, smaller than it is shown ({area.Width}x{area.Height}); {best} is a good size");
+            _found.Warning($"{said}, smaller than it is shown ({area.Width}x{area.Height}); {best} is a good size");
         }
         return path;
     }
@@ -267,7 +335,7 @@ public sealed partial class ModMapReader
         var passages = crossings.Count(c => c.City == index);
         if (docks.Count + passages > MostPorts)
         {
-            _problems.Add($"{where} has {docks.Count} docks and {passages} crossings, and a harbour of the game has room for {MostPorts} together");
+            _found.Problem($"{where} has {docks.Count} docks and {passages} crossings, and a harbour of the game has room for {MostPorts} together");
         }
         var description = e.TryGetProperty("description", out _) ? Text(e, "description", where) ?? "" : "";
         CheckName(description, where, "description", ModMapBuilder.MostDescription);
@@ -283,18 +351,18 @@ public sealed partial class ModMapReader
         }
         if (list.ValueKind != JsonValueKind.Array || list.EnumerateArray().Any(d => d.ValueKind != JsonValueKind.String))
         {
-            _problems.Add($"{where}: \"docks\" must be a list of the ids of this map's cities");
+            _found.Problem($"{where}: \"docks\" must be a list of the ids of this map's cities");
             return docks;
         }
         foreach (var port in list.EnumerateArray().Select(d => d.GetString()!).Distinct(StringComparer.Ordinal))
         {
             if (!numbers.TryGetValue(port, out var number))
             {
-                _problems.Add($"{where}: \"docks\" names \"{port}\", no city of this map");
+                _found.Problem($"{where}: \"docks\" names \"{port}\", no city of this map");
             }
             else if (port == own)
             {
-                _problems.Add($"{where}: a city cannot be its own port");
+                _found.Problem($"{where}: a city cannot be its own port");
             }
             else
             {
@@ -313,7 +381,7 @@ public sealed partial class ModMapReader
         }
         if (given.ValueKind != JsonValueKind.Object)
         {
-            _problems.Add($"{where}: \"names\" must be an object, {{ \"market\": \"Old Market\" }}");
+            _found.Problem($"{where}: \"names\" must be an object, {{ \"market\": \"Old Market\" }}");
             return names;
         }
         WarnOfUnknown(given, [.. CityNames.All.Select(n => n.Word).OfType<string>()], $"{where}, \"names\"");
@@ -345,7 +413,7 @@ public sealed partial class ModMapReader
             var homeCity = Number(e, "homeCity", "a crossing", 0, Location.CityCount - 1, "a number from 0 to 91, a city of the game");
             if (city is not null && !numbers.ContainsKey(city))
             {
-                _problems.Add($"a crossing names \"{city}\", no city of this map");
+                _found.Problem($"a crossing names \"{city}\", no city of this map");
             }
             else if (city is not null && homeCity is { } home && !crossings.Contains(new(numbers[city], home)))
             {
@@ -373,7 +441,7 @@ public sealed partial class ModMapReader
         var kind = word is null ? null : MapPlaceKind.Of(word);
         if (word is not null && kind is null)
         {
-            _problems.Add($"{where}: no kind \"{word}\"; it can be {string.Join(", ", MapPlaceKind.All.Select(k => k.Word))}");
+            _found.Problem($"{where}: no kind \"{word}\"; it can be {string.Join(", ", MapPlaceKind.All.Select(k => k.Word))}");
         }
         var (x, y) = Square(e, where);
         var size = e.TryGetProperty("size", out _) ? Number(e, "size", where, SmallestPlace, LargestSize, $"a whole number from {SmallestPlace} to {LargestSize}") : null;
@@ -391,12 +459,12 @@ public sealed partial class ModMapReader
         }
         if (!IsValidId(id))
         {
-            _problems.Add($"{where}: the id \"{id}\" may have small letters, digits and \"-\"");
+            _found.Problem($"{where}: the id \"{id}\" may have small letters, digits and \"-\"");
             return null;
         }
         if (!_ids.Add(id))
         {
-            _problems.Add($"the id \"{id}\" is used twice; cities and places share one list");
+            _found.Problem($"the id \"{id}\" is used twice; cities and places share one list");
             return null;
         }
         return id;
@@ -408,13 +476,13 @@ public sealed partial class ModMapReader
         var at = where.Length > 0 ? $"{where}: " : "";
         if (text.Length > most)
         {
-            _problems.Add($"{at}\"{field}\" has {text.Length} letters, the game has room for {most}");
+            _found.Problem($"{at}\"{field}\" has {text.Length} letters, the game has room for {most}");
         }
         // (the first such letter's place, not the letter: the letter may be the zero, which would end the name in the game's field)
         var strange = text.ToList().FindIndex(c => c == '$' || char.IsControl(c) || GameTextCodec.Decode(GameTextCodec.Encode(c.ToString())) != c.ToString());
         if (strange >= 0)
         {
-            _problems.Add($"{at}\"{field}\": the game cannot show {(char.IsControl(text[strange]) ? "a line break, a tab or another control letter" : $"\"{text[strange]}\"")} in it");
+            _found.Problem($"{at}\"{field}\": the game cannot show {(char.IsControl(text[strange]) ? "a line break, a tab or another control letter" : $"\"{text[strange]}\"")} in it");
         }
     }
 
@@ -428,7 +496,7 @@ public sealed partial class ModMapReader
         {
             return (x, y);
         }
-        _problems.Add($"{where}: \"exit\" must be the square outside its gate, as [column, row]");
+        _found.Problem($"{where}: \"exit\" must be the square outside its gate, as [column, row]");
         return default;
     }
 
@@ -438,7 +506,7 @@ public sealed partial class ModMapReader
         {
             return value.GetString();
         }
-        _problems.Add($"{(where.Length > 0 ? where + ": " : "")}\"{key}\" is missing or is no text");
+        _found.Problem($"{(where.Length > 0 ? where + ": " : "")}\"{key}\" is missing or is no text");
         return null;
     }
 
@@ -448,7 +516,7 @@ public sealed partial class ModMapReader
         {
             return number;
         }
-        _problems.Add($"{(where.Length > 0 ? where + ": " : "")}\"{key}\" must be {what}");
+        _found.Problem($"{(where.Length > 0 ? where + ": " : "")}\"{key}\" must be {what}");
         return null;
     }
 
@@ -460,7 +528,7 @@ public sealed partial class ModMapReader
         }
         if (value.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
         {
-            _problems.Add($"{where}: \"{key}\" must be true or false");
+            _found.Problem($"{where}: \"{key}\" must be true or false");
         }
         return value.ValueKind == JsonValueKind.True;
     }
@@ -477,7 +545,7 @@ public sealed partial class ModMapReader
         {
             return [.. list.EnumerateArray()];
         }
-        _problems.Add($"\"{key}\" is missing or is no list, [ ... ]");
+        _found.Problem($"\"{key}\" is missing or is no list, [ ... ]");
         return [];
     }
 
@@ -487,7 +555,7 @@ public sealed partial class ModMapReader
         {
             return true;
         }
-        _problems.Add($"{where} must be an object, {{ ... }}");
+        _found.Problem($"{where} must be an object, {{ ... }}");
         return false;
     }
 
@@ -495,7 +563,7 @@ public sealed partial class ModMapReader
     {
         foreach (var name in e.EnumerateObject().Select(p => p.Name).Where(n => n != "//" && !known.Contains(n)))
         {
-            _warnings.Add($"{where} has \"{name}\", which this program does not read");
+            _found.Warning($"{where} has \"{name}\", which this program does not read");
         }
     }
 }

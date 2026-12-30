@@ -182,4 +182,8 @@ A card uses what you made through its effects and conditions ([chapter 5](05-sto
 saint**, **Teach a formula**, a **Battle** with your enemy type, **A member carries an item**, **A member knows a saint**. The
 pickers show **This mod** first, so yours is at the top.
 
+## Maps
+
+A **map** is a whole land of your own beside the game's. It has a page and a chapter of its own: [A map of your own](14-maps.md).
+
 Next: [Changes to the game](08-changes.md).

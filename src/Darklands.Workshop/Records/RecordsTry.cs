@@ -16,7 +16,7 @@ namespace Darklands.Workshop.RecordsPage;
 /// (<see cref="GameScenario"/>) the game opens at, as "Play this card" does on the Cards page, plus <c>--mod</c> with the mod's folder.
 /// </summary>
 // Not in the original: the Workshop's Records page.
-internal static class RecordsTry
+internal static partial class RecordsTry
 {
     /// <summary>A city shop the game opens from a card: its number in the city record's shop table, the card of its quarter by day, its name.</summary>
     /// <remarks>Each card's first line visits the shop (the guild cards' "Visit the shop", the soldiers' street's arms outfitter).</remarks>
@@ -590,6 +590,12 @@ internal static class RecordsTry
     public static string FileName(GameScenario scenario)
     {
         static string N(int n) => n.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        // a map of the mod's own: which one, and the town's card or the square on it
+        if (scenario.Map is { } map)
+        {
+            return $"try-map-{map[(map.IndexOf(':', StringComparison.Ordinal) + 1)..]}-"
+                + (scenario.MapSquare is [var x, var y] ? $"{N(x)}-{N(y)}.json" : $"town-{N(scenario.Place ?? 0)}-{scenario.Card:X2}.json");
+        }
         if (scenario.Battle is { } battle)
         {
             return $"try-battle-{battle.NewEnemy?[(battle.NewEnemy.IndexOf(':') + 1)..] ?? N(battle.Type)}.json";

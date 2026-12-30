@@ -129,6 +129,7 @@ internal static class Tips
                 + (part.Count.Length > 0 ? $" Quests · values: {part.Count}." : ""),
             ShellPart.RoadKey => "The encounters the mod adds on the road and the lines it adds at city gates and other places, each with a Try." + counted,
             ShellPart.CitiesKey => "The states a city or village may be in while the mod's story runs, as a siege or a fair: what is different there, with a picture of each menu to change." + counted,
+            ShellPart.MapsKey => "The maps this mod adds, each a land of its own with its towns and places, beside the game's: shown as the player will see them, with a Try." + counted,
             ShellPart.PicturesKey => "The mod's own pictures, shown as the game will draw them, and a way to import new ones." + counted,
             ShellPart.SoundsKey => "The mod's own music and sounds, with where its cards play them, and a way to import new ones." + counted,
             _ => read ? $"The game's {part.Words.ToLowerInvariant()}, read only." : $"Shows {part.Words.ToLowerInvariant()}." + counted,

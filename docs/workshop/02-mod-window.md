@@ -68,7 +68,7 @@ changed and not saved.
 |---|---|---|
 | (top) | **Overview** | What the mod holds, what is left to do, its name and description. |
 | **Story** | **Cards**, **Quests and state**, **On the road, at gates**, **City states** | Your own scenes, where the player meets them, and what changes in a city for a time. Chapters [4](04-story-map.md), [5](05-storyboard.md), [6](06-quests-state-ways-in.md). |
-| **New in this mod** | **Places**, **Items**, **Saints**, **Enemy types**, **Potions** | Things that did not exist in the game. [Chapter 7](07-new-things.md). |
+| **New in this mod** | **Places**, **Maps**, **Items**, **Saints**, **Enemy types**, **Potions** | Things that did not exist in the game. [Chapter 7](07-new-things.md), and [chapter 14](14-maps.md) for maps. |
 | **Changes to the game** | one part for each kind of record the game has | Change what already exists: prices, bands of enemies and more. A count says how many you changed. [Chapter 8](08-changes.md). |
 | **Pictures and sounds** | **Pictures**, **Sounds** | The mod's own files. [Chapter 9](09-pictures-sounds.md). |
 

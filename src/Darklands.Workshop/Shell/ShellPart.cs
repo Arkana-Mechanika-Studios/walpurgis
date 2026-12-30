@@ -8,8 +8,8 @@ namespace Darklands.Workshop.Shell;
 /// <summary>
 /// One part of a mod in the shell's sidebar (WSUI-2; the review's §4.1): its key (how the shell, the problems and the tests name it),
 /// its group heading, its words and icon, and the count beside it. The parts of a mod: Overview; Story (Cards, Quests and state, On
-/// the road and at gates, City states); New in this mod (Items, Saints, Enemy types, Potions); Changes to the game (one per kind of record); Pictures
-/// and sounds. Without a mod (the game's records, read only) only the game's cards and records.
+/// the road and at gates, City states); New in this mod (Places, Maps, Items, Saints, Enemy types, Potions); Changes to the game (one per
+/// kind of record); Pictures and sounds. Without a mod (the game's records, read only) only the game's cards and records.
 /// </summary>
 /// <param name="Key">"overview", "cards", "state", "road", "cities", "new:item", "kind:enemy", "pictures", "sounds".</param>
 /// <param name="Group">The heading the part is listed under ("" for the Overview, which has none).</param>
@@ -28,6 +28,9 @@ internal sealed record ShellPart(string Key, string Group, string Words, string 
 
     /// <summary>The road part's one title, in the sidebar, the problems panel, the page's heading and the guide (the newcomers' trip 4: it was named three ways).</summary>
     public const string RoadTitle = "On the road, at gates";
+
+    /// <summary>The page of the maps the mod adds, each a world of its own (docs/MODS.md "A map of your own").</summary>
+    public const string MapsKey = "maps";
     public const string PicturesKey = "pictures";
     public const string SoundsKey = "sounds";
 
@@ -93,6 +96,8 @@ internal sealed record ShellPart(string Key, string Group, string Words, string 
             NewThing.Places => project.AddedPlaces.Count,
             _ => project.AddedPotions.Count,
         }))));
+        // a map of the mod's own is a world of places: after the places the mod adds to the game's map
+        parts.Insert(parts.FindIndex(p => p.Key == "new:place") + 1, new ShellPart(MapsKey, NewGroup, "Maps", "map", N(project.MapIds.Count)));
         foreach (var kind in kinds.Where(k => k.CanPatch))
         {
             var changed = project.ChangedRecords(kind);
@@ -152,6 +157,6 @@ internal sealed record ModContents(int Cards, int Quests, int Values, int Encoun
     /// itself).
     /// </summary>
     public static bool HoldsNothing(RecordsProject project) =>
-        project.Patches.Count == 0 && project.AddedItems.Count + project.AddedEnemies.Count + project.AddedSaints.Count + project.AddedPotions.Count + project.AddedPlaces.Count == 0
+        project.Patches.Count == 0 && project.AddedItems.Count + project.AddedEnemies.Count + project.AddedSaints.Count + project.AddedPotions.Count + project.AddedPlaces.Count + project.MapIds.Count == 0
         && Of(project).IsEmpty;
 }

@@ -24,6 +24,9 @@ public sealed class MapTerrain
     // the most squares one byte of a packed row stands for
     private const int LongestStretch = 7;
 
+    /// <summary>The widest map: a row of one land all along just fits into <see cref="MostRowBytes"/>.</summary>
+    public const int MostColumns = MostRowBytes * LongestStretch;
+
     /// <summary>The letter of each terrain code, in the codes' order from 0; a space where the game has a code no map file names.</summary>
     private const string Letters = "_~=-m%gl.;,:sStTwWrRcCaA+f H *";
 
@@ -67,9 +70,9 @@ public sealed class MapTerrain
         {
             return Refused($"the map is {columns} by {rows.Length} squares; it needs at least {LeastColumns} by {LeastRows}");
         }
-        if (columns > ClosedPlace.LargestMap || rows.Length > ClosedPlace.LargestMap)
+        if (columns > MostColumns || rows.Length > ClosedPlace.LargestMap)
         {
-            return Refused($"the map is {columns} by {rows.Length} squares; it can have at most {ClosedPlace.LargestMap} by {ClosedPlace.LargestMap}");
+            return Refused($"the map is {columns} by {rows.Length} squares; it can have at most {MostColumns} by {ClosedPlace.LargestMap}");
         }
         var codes = new byte[columns * rows.Length];
         for (var row = 0; row < rows.Length; row++)

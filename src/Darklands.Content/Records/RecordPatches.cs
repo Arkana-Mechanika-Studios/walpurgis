@@ -26,6 +26,12 @@ public sealed record RecordPatch(string Kind, int Index, string Field, long Valu
 /// <summary>A problem the check found in a mod's record files: the file, where in it (a record and field, or empty), and what is wrong, in words.</summary>
 public sealed record RecordFinding(string File, string Where, string Message)
 {
+    /// <summary>For a finding on a map of the mod's own: the map's id; null otherwise.</summary>
+    public string? Map { get; init; }
+
+    /// <summary>The same finding with the town, the place or the square it is about.</summary>
+    public Maps.MapFinding? OnMap { get; init; }
+
     public override string ToString() => Where.Length > 0 ? $"{File}: {Where}: {Message}" : $"{File}: {Message}";
 }
 

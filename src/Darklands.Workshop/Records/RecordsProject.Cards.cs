@@ -57,6 +57,7 @@ internal sealed partial class RecordsProject
     {
         _cards.AddRange(ModCards.Read(Folder));
         _story = StoryWays.Of(DiskManifest());
+        _mapsOnDisk = _story["maps"]?.DeepClone();
         _layout = EditorLayout.Read(Folder);
         _usedIds = UsedIds.From(_layout);
     }
@@ -68,6 +69,7 @@ internal sealed partial class RecordsProject
         if (CardsChanged)
         {
             ModCards.Write(Folder, _cards, _story);
+            _mapsOnDisk = _story["maps"]?.DeepClone();
             GiveUpIds();
         }
         if (LayoutChanged || _usedIdsChanged)

@@ -23,6 +23,9 @@ internal static class WorkshopLinks
     /// <summary>The format's reference for a mod's spots on the travel map.</summary>
     public const string MapEventsReference = Darklands.Platform.ProjectLinks.Repository + "/blob/master/docs/MODS.md#map-events";
 
+    /// <summary>The format's reference for a map of the mod's own, its land drawn in letters.</summary>
+    public const string MapsReference = Darklands.Platform.ProjectLinks.Repository + "/blob/master/docs/MODS.md#a-map-of-your-own";
+
     /// <summary>The format's reference for a mod's cards that start by themselves on a date.</summary>
     public const string EventsReference = Darklands.Platform.ProjectLinks.Repository + "/blob/master/docs/MODS.md#events-on-a-date";
 

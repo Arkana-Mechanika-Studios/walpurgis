@@ -55,6 +55,23 @@ internal sealed class ProblemsPanel : Border
         Show([], false);
     }
 
+    private int _onMap;
+
+    /// <summary>
+    /// How many towns and places the page of maps, while it is shown, has marked by itself: before the first Check the words tell the two apart.
+    /// </summary>
+    public int OnMap
+    {
+        set
+        {
+            if (value != _onMap)
+            {
+                _onMap = value;
+                _counts.Text = CountWords;
+            }
+        }
+    }
+
     /// <summary>The problems listed (the tests).</summary>
     public IReadOnlyList<ShellMessage> Problems => _problems;
 
@@ -73,7 +90,10 @@ internal sealed class ProblemsPanel : Border
             var (m, w, n) = Counts;
             if (m + w + n == 0)
             {
-                return _checked ? "none: the last check found nothing" : "not checked yet";
+                return _checked ? "none: the last check found nothing"
+                    : _onMap > 0
+                        ? $"the mod is not checked yet; the page's own look at the map marks {Counted.Of(_onMap, "town or place", "towns and places")}"
+                        : "not checked yet";
             }
             static string Of(int count, string word) => $"{count} {word}{(count == 1 ? "" : "s")}";
             return string.Join(" · ", new[] { (m, "mistake"), (w, "warning"), (n, "note") }.Where(c => c.Item1 > 0).Select(c => Of(c.Item1, c.Item2)));
@@ -188,12 +208,13 @@ internal sealed class ProblemsPanel : Border
             ShellPart.StateKey => "Quests and state",
             ShellPart.RoadKey => ShellPart.RoadTitle,
             ShellPart.CitiesKey => ShellPart.CitiesTitle,
+            ShellPart.MapsKey => "Maps",
             ShellPart.PicturesKey => "Pictures",
             ShellPart.SoundsKey => "Sounds",
             var key when key.StartsWith("new:", StringComparison.Ordinal) => "New " + (ShellPart.NewThings.FirstOrDefault(n => "new:" + n.Word == key).Words ?? key).ToLowerInvariant(),
             var key => Darklands.Content.Records.RecordCatalogue.Kind(key[(key.IndexOf(':', StringComparison.Ordinal) + 1)..])?.Title ?? key,
         };
-        var thing = place.NewId ?? (place.Record is { } r ? $"no. {r}" : null);
+        var thing = place.Map ?? place.NewId ?? (place.Record is { } r ? $"no. {r}" : null);
         return thing is null ? part : $"{part} › {thing}" + (place.Field is { } f ? $" · {f}" : "");
     }
 

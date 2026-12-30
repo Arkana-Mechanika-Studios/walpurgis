@@ -77,6 +77,32 @@ public sealed class ModMapTests
         Assert.Null(MapTerrain.Parse(Mixed(211), problems));
         Assert.Equal("terrain row 0 changes too often from one kind of land to another for the game's map (211 of 210); make some stretches of the same land longer",
             Assert.Single(problems));
+        // open sea as wide as a row has room for, and a square wider: that is told as it is, not as a land that changes
+        static string Sea(int columns) => string.Join("\n", Enumerable.Repeat(new string('~', columns), 60));
+        problems.Clear();
+        Assert.NotNull(MapTerrain.Parse(Sea(MapTerrain.MostColumns), problems));
+        Assert.Empty(problems);
+        Assert.Null(MapTerrain.Parse(Sea(MapTerrain.MostColumns + 1), problems));
+        Assert.Equal("the map is 1471 by 60 squares; it can have at most 1470 by 2000", Assert.Single(problems));
+    }
+
+    /// <summary>
+    /// Half of a letter in a text of the map's file is a line of the check, with where it stands; whole ones and a written backslash are
+    /// none.
+    /// </summary>
+    [Theory]
+    [InlineData("\"name\": \"Hill Town\"", "\"name\": \"Hill\\ud800\"", "\\ud800")]
+    [InlineData("\"inn\": \"Blue Whale\"", "\"inn\": \"\\\\ud83d \\ud83d\\ude00 \\udc00\"", "\\udc00")]
+    [InlineData("\"number\": 3", "\"number\": 3, \"\\ud83d\": 1", "\\ud83d")]
+    public void HalfALetterIsToldInPlainWords(string good, string bad, string half)
+    {
+        var world = MadeUpMap.World();
+        Assert.Contains(good, world, StringComparison.Ordinal);
+        var line = world[..world.IndexOf(good, StringComparison.Ordinal)].Count(c => c == '\n') + 1;
+        var mod = ModOf(MadeUpMap.Write(world.Replace(good, bad, StringComparison.Ordinal)));
+        Assert.Empty(mod.Maps);
+        Assert.Equal($"test-land: map \"northland\": world.json, line {line}: \"{half}\" is only half of a letter; write the letter itself, or both of its halves",
+            Assert.Single(mod.Problems));
     }
 
     // a change to the good map file, and what the mod check then says

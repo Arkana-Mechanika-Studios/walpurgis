@@ -9,6 +9,11 @@ public sealed partial class ModFolder
     /// <summary>The mod's own maps, in the order mod.json names them: those without a problem.</summary>
     public IReadOnlyList<ModMap> Maps { get; private init; } = [];
 
+    /// <summary>
+    /// What the reading found of each map mod.json names, with what each sentence is about: the Workshop shows it on the map itself.
+    /// </summary>
+    public IReadOnlyList<(string Map, MapFinding Finding)> MapFindings { get; private init; } = [];
+
     private static readonly string[] MapKeys = ["newGame", "gameQuests"];
 
     /// <summary>The game's own quests by the words an author switches them with.</summary>
@@ -24,7 +29,9 @@ public sealed partial class ModFolder
     /// A problem line for each map that cannot be used. Whether the party can come to its towns is asked by <see cref="Simulation.Maps.ModMapCheck"/>.
     /// </summary>
     /// <param name="named">Receives the id of every map mod.json names, those with problems too.</param>
-    private static List<ModMap> ReadMaps(JsonElement root, string id, string folder, HashSet<string> named, List<string> problems, List<string> warnings)
+    /// <param name="findings">Receives the same lines as the last two, each with its map and what it is about.</param>
+    private static List<ModMap> ReadMaps(JsonElement root, string id, string folder, HashSet<string> named, List<(string Map, MapFinding Finding)> findings,
+        List<string> problems, List<string> warnings)
     {
         var maps = new List<ModMap>();
         if (!root.TryGetProperty("maps", out var all))
@@ -57,14 +64,18 @@ public sealed partial class ModFolder
             }
             if (entry.Value.ValueKind != JsonValueKind.Object)
             {
-                problems.Add($"{where}it must be an object in \"maps\", {{ }} at the least");
+                var no = new MapFinding($"it must be an object in \"maps\", {{ }} at the least", IsProblem: true);
+                problems.Add(where + no.Words);
+                findings.Add((entry.Name, no));
                 continue;
             }
-            var (wrong, known) = (new List<string>(), new List<string>());
-            var map = ModMapReader.Read(folder, id, entry.Name, wrong, known);
-            known.AddRange(entry.Value.EnumerateObject().Select(p => p.Name).Where(n => n != "//" && !MapKeys.Contains(n))
-                .Select(n => $"\"maps\" in {ManifestName} has \"{n}\" for it, which this program does not read"));
-            var switchedOff = ReadGameQuests(entry.Value, wrong);
+            var found = new MapFindings();
+            var map = ModMapReader.Read(folder, id, entry.Name, found);
+            foreach (var name in entry.Value.EnumerateObject().Select(p => p.Name).Where(n => n != "//" && !MapKeys.Contains(n)))
+            {
+                found.Warning($"\"maps\" in {ManifestName} has \"{name}\" for it, which this program does not read");
+            }
+            var switchedOff = ReadGameQuests(entry.Value, found);
             if (map?.SmallMap is { } picture && ModFigures.ReadPng is { } read)
             {
                 // read once, as the game reads it: a broken file is told here rather than in play
@@ -74,21 +85,23 @@ public sealed partial class ModFolder
                 }
                 catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
                 {
-                    known.Add($"the picture for the small map, \"{Path.GetFileName(picture)}\", cannot be read ({e.Message}); the program draws the small map itself");
+                    found.Warning($"the picture for the small map, \"{Path.GetFileName(picture)}\", cannot be read ({e.Message}); the program draws the small map itself");
                     map = map with { SmallMap = null };
                 }
             }
             if (map is not null)
             {
-                map = map with { NewGame = ReadNewGame(entry.Value, map, wrong), SwitchedOff = switchedOff };
+                map = map with { NewGame = ReadNewGame(entry.Value, map, found), SwitchedOff = switchedOff };
                 if (maps.FirstOrDefault(m => m.Number == map.Number) is { } same)
                 {
-                    wrong.Add($"the map \"{same.Id}\" has the number {map.Number} too; give each map of the mod its own");
+                    found.Problem($"the map \"{same.Id}\" has the number {map.Number} too; give each map of the mod its own");
                 }
             }
+            var (wrong, known) = found.Words();
             problems.AddRange(wrong.Select(w => where + w));
             warnings.AddRange(known.Select(w => where + w));
-            if (map is not null && wrong.Count == 0)
+            findings.AddRange(found.All.Select(f => (entry.Name, f)));
+            if (map is not null && found.Problems == 0)
             {
                 maps.Add(map);
             }
@@ -97,7 +110,7 @@ public sealed partial class ModFolder
     }
 
     // "newGame": the id of a city, or true for any city of the map; without it (or false) only a tester begins there
-    private static ModMapStart? ReadNewGame(JsonElement e, ModMap map, List<string> problems)
+    private static ModMapStart? ReadNewGame(JsonElement e, ModMap map, MapFindings found)
     {
         if (!e.TryGetProperty("newGame", out var start) || start.ValueKind == JsonValueKind.False)
         {
@@ -109,20 +122,20 @@ public sealed partial class ModFolder
         }
         if (start.ValueKind != JsonValueKind.String)
         {
-            problems.Add("\"newGame\" must be the id of one of the map's cities, or true for any of them");
+            found.Problem("\"newGame\" must be the id of one of the map's cities, or true for any of them");
             return null;
         }
         var city = map.CityNumber(start.GetString()!);
         if (city < 0)
         {
-            problems.Add($"\"newGame\" names \"{start.GetString()}\", no city of this map");
+            found.Problem($"\"newGame\" names \"{start.GetString()}\", no city of this map");
             return null;
         }
         return new(city);
     }
 
     // "gameQuests": { "dragons": false }: those the author switches off; a quest that is not named may begin
-    private static Core.World.GameQuests ReadGameQuests(JsonElement e, List<string> problems)
+    private static Core.World.GameQuests ReadGameQuests(JsonElement e, MapFindings found)
     {
         if (!e.TryGetProperty("gameQuests", out var quests))
         {
@@ -130,12 +143,12 @@ public sealed partial class ModFolder
         }
         if (quests.ValueKind != JsonValueKind.Object || quests.EnumerateObject().Any(q => q.Name != "//" && q.Value.ValueKind is not (JsonValueKind.True or JsonValueKind.False)))
         {
-            problems.Add("\"gameQuests\" must be an object of true or false, e.g. { \"dragons\": false }");
+            found.Problem("\"gameQuests\" must be an object of true or false, e.g. { \"dragons\": false }");
             return Core.World.GameQuests.None;
         }
         if (quests.EnumerateObject().Select(q => q.Name).FirstOrDefault(q => q != "//" && GameQuestWords.All(w => w.Word != q)) is { } unknown)
         {
-            problems.Add($"\"gameQuests\" knows {string.Join(", ", GameQuestWords.Select(w => w.Word))}, not \"{unknown}\"");
+            found.Problem($"\"gameQuests\" knows {string.Join(", ", GameQuestWords.Select(w => w.Word))}, not \"{unknown}\"");
             return Core.World.GameQuests.None;
         }
         return GameQuestWords.Where(w => quests.TryGetProperty(w.Word, out var on) && on.ValueKind == JsonValueKind.False)

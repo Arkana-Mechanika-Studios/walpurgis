@@ -23,8 +23,7 @@ public sealed class ModMapCheck
 
     private readonly ModMap _map;
     private readonly MapSquares _squares;
-    private readonly List<string> _problems = [];
-    private readonly List<string> _warnings = [];
+    private readonly MapFindings _found = new();
 
     // the numbers of the cities and places that some square leads into
     private readonly HashSet<int> _entered = [];
@@ -40,7 +39,16 @@ public sealed class ModMapCheck
     /// What there is to say of <paramref name="map"/>, whose finished world is <paramref name="world"/>; <paramref name="home"/> are the game's
     /// own lands, with the mod's changes, whose harbours its ships sail to; <paramref name="voyages"/> what the mods' cards say with <c>sail</c>.
     /// </summary>
-    public static (IReadOnlyList<string> Problems, IReadOnlyList<string> Warnings) Check(ModMap map, WorldData world, WorldData home, IReadOnlyList<CardAction.Sail>? voyages = null)
+    public static (IReadOnlyList<string> Problems, IReadOnlyList<string> Warnings) Check(ModMap map, WorldData world, WorldData home, IReadOnlyList<CardAction.Sail>? voyages = null) =>
+        Find(map, world, home, voyages).Words();
+
+    /// <summary>The same with what each sentence is about, for the Workshop to show it there.</summary>
+    /// <param name="map">The map as its file has it.</param>
+    /// <param name="world">The map's finished world.</param>
+    /// <param name="home">The game's own lands.</param>
+    /// <param name="voyages">What the mods' cards say with <c>sail</c>.</param>
+    /// <param name="goOn">Goes on after a problem with what can still be told of the others: the author mends them all in one go.</param>
+    public static MapFindings Find(ModMap map, WorldData world, WorldData home, IReadOnlyList<CardAction.Sail>? voyages = null, bool goOn = false)
     {
         ArgumentNullException.ThrowIfNull(map);
         ArgumentNullException.ThrowIfNull(home);
@@ -48,16 +56,17 @@ public sealed class ModMapCheck
         check.CheckCrossings(home);
         check.CheckSquares();
         // the ways between places that stand in the sea or off the map say nothing
-        if (check._problems.Count == 0)
+        if (check._found.Problems == 0 || goOn)
         {
             check.CheckEntrances();
         }
-        if (check._problems.Count == 0)
+        // (one place in the sea leaves the ways between the others as they are; a town with a mistake may be the way itself)
+        if (check._found.Problems == 0 || goOn && check._found.All.All(f => !f.IsProblem || f.Place is >= Location.CityCount))
         {
             check.CheckWays();
         }
         check.CheckKinds();
-        return (check._problems, check._warnings);
+        return check._found;
     }
 
     private static string Of(ModMapCity city) => $"city \"{city.Id}\"";
@@ -70,30 +79,30 @@ public sealed class ModMapCheck
         {
             if (_map.NewGame is null && _voyages.Count == 0)
             {
-                _problems.Add("nobody can come here: give the map a crossing in \"crossings\", a card that leads here with \"sail\", or a \"newGame\" in mod.json");
+                _found.Problem("nobody can come here: give the map a crossing in \"crossings\", a card that leads here with \"sail\", or a \"newGame\" in mod.json");
             }
             else if (_voyages.Count > 0)
             {
                 if (!_sailsHome)
                 {
-                    _warnings.Add("a card's \"sail\" leads here, but nothing leads home again: the map has no \"crossings\", and no card says { \"sail\": \"home\" }");
+                    _found.Warning("a card's \"sail\" leads here, but nothing leads home again: the map has no \"crossings\", and no card says { \"sail\": \"home\" }");
                 }
             }
             else
             {
-                _warnings.Add("no ship leads here or away: only a new game is played on this map, and it never comes to the game's own lands");
+                _found.Warning("no ship leads here or away: only a new game is played on this map, and it never comes to the game's own lands");
             }
             return;
         }
         foreach (var city in _map.Crossings.Select(c => c.HomeCity).Distinct().Where(c => (CityFile.Read(home, c, null)!.Contents & (int)CityContents.Docks) == 0))
         {
-            _problems.Add($"a crossing leads to the game's city {city}, {home.CreateLocations()[city].Name}, which has no docks; choose a city with a harbour");
+            _found.Problem($"a crossing leads to the game's city {city}, {home.CreateLocations()[city].Name}, which has no docks; choose a city with a harbour");
         }
         var harbours = _map.Crossings.Select(c => c.City).Distinct().ToList();
         // a party that is not welcome in the one harbour could not leave
         if (harbours is [var only] && !_map.Cities.Any(c => c.Docks.Contains(only)))
         {
-            _warnings.Add($"the party can leave this map from \"{_map.Cities[only].Id}\" only, and no ship of the map sails there; "
+            _found.Warning($"the party can leave this map from \"{_map.Cities[only].Id}\" only, and no ship of the map sails there; "
                 + "a second crossing, or docks in another city, help a party that is not welcome there");
         }
     }
@@ -102,50 +111,52 @@ public sealed class ModMapCheck
 
     private void CheckSquares()
     {
-        foreach (var city in _map.Cities)
+        for (var i = 0; i < _map.Cities.Count; i++)
         {
-            CheckSquare(Of(city), city.X, city.Y);
+            var city = _map.Cities[i];
+            CheckSquare(i, Of(city), city.X, city.Y);
             // a party that leaves the city stands one row below its exit
             var (column, row) = (city.ExitX, city.ExitY + 1);
             var where = !_map.Terrain.Has(column, row) ? "off the map"
                 : _squares.KindOf(column, row) is var kind && kind is SquareKind.Rim or SquareKind.Sea or SquareKind.GreatRiver ? MapSquares.Words(kind) : null;
             if (where is not null)
             {
-                _problems.Add($"{Of(city)}: the exit [{city.ExitX}, {city.ExitY}] lets the party out one row below it, {where}; that square must be land");
+                _found.Problem($"{Of(city)}: the exit [{city.ExitX}, {city.ExitY}] lets the party out one row below it, {where}; that square must be land", i);
             }
         }
-        foreach (var place in _map.Places)
+        for (var i = 0; i < _map.Places.Count; i++)
         {
-            CheckSquare($"place \"{place.Name}\"", place.X, place.Y);
+            var place = _map.Places[i];
+            CheckSquare(Location.CityCount + i, $"place \"{place.Name}\"", place.X, place.Y);
         }
     }
 
-    private void CheckSquare(string what, int column, int row)
+    private void CheckSquare(int number, string what, int column, int row)
     {
         if (!_map.Terrain.Has(column, row))
         {
-            _problems.Add($"{what}: the square [{column}, {row}] is off the map, which has {_map.Terrain.Columns} by {_map.Terrain.Rows} squares, counted from 0");
+            _found.Problem($"{what}: the square [{column}, {row}] is off the map, which has {_map.Terrain.Columns} by {_map.Terrain.Rows} squares, counted from 0", number);
             return;
         }
         // (the author's land, not the finished map's, where the place's own icon covers it)
         switch (_map.Terrain[column, row])
         {
             case Terrain.Ocean:
-                _problems.Add($"{what}: the square [{column}, {row}] is in the sea");
+                _found.Problem($"{what}: the square [{column}, {row}] is in the sea", number);
                 return;
             case Terrain.MajorRiver:
-                _warnings.Add($"{what} stands in a great river");
+                _found.Warning($"{what} stands in a great river", number);
                 break;
             case Terrain.Ford:
-                _warnings.Add($"{what} stands on a ford");
+                _found.Warning($"{what} stands on a ford", number);
                 break;
             case Terrain.Bridge:
-                _warnings.Add($"{what} stands on a bridge");
+                _found.Warning($"{what} stands on a bridge", number);
                 break;
         }
         if (column < WestEdge)
         {
-            _warnings.Add($"{what} stands in the first {WestEdge} columns: a party that leaves it stands a few squares further east, as in the original game");
+            _found.Warning($"{what} stands in the first {WestEdge} columns: a party that leaves it stands a few squares further east, as in the original game", number);
         }
     }
 
@@ -172,26 +183,30 @@ public sealed class ModMapCheck
         }
         for (var i = 0; i < _map.Cities.Count; i++)
         {
-            if (_entered.Contains(i))
+            if (_entered.Contains(i) || IsWrong(i))
             {
                 continue;
             }
             var city = _map.Cities[i];
-            _problems.Add(GroundLeadsTo(city) is { } other
+            _found.Problem(GroundLeadsTo(city) is { } other
                 ? $"{Of(city)}: a step onto its ground leads into \"{NameOf(other)}\", which stands too near"
-                : $"{Of(city)}: there is no city ground (*) next to [{city.X}, {city.Y}], so the party could not enter");
+                : $"{Of(city)}: there is no city ground (*) next to [{city.X}, {city.Y}], so the party could not enter", i);
         }
         for (var i = 0; i < _map.Places.Count; i++)
         {
             var place = _map.Places[i];
             var number = Location.CityCount + i;
+            if (IsWrong(number))
+            {
+                continue;
+            }
             // a place the game opens later (a dragon's lair) is closed now and takes nobody in: it is asked as it will be, open
             var into = IsClosed(number) ? _squares.PlaceEnteredFor(number, number) : _entered.Contains(number) ? number : _squares.PlaceEntered(place.X, place.Y);
             if (into != number)
             {
-                _warnings.Add(into is { } other
+                _found.Warning(into is { } other
                     ? $"the party can never enter \"{place.Name}\": \"{NameOf(other)}\" stands too near and is entered first"
-                    : $"the party can never enter \"{place.Name}\": no step leads into it");
+                    : $"the party can never enter \"{place.Name}\": no step leads into it", number);
             }
             // and the lair, open, may be the one that is entered first
             if (IsClosed(number) && place.Kind.Icon == Icons.DragonLair)
@@ -199,16 +214,19 @@ public sealed class ModMapCheck
                 foreach (var hidden in Enumerable.Range(number + 1, _map.Places.Count - i - 1)
                     .Where(later => _entered.Contains(later) && _squares.PlaceEnteredFor(later, number) != later))
                 {
-                    _warnings.Add($"once a dragon has come, the party can no longer enter \"{NameOf(hidden)}\": \"{place.Name}\" stands too near and is entered first");
+                    _found.Warning($"once a dragon has come, the party can no longer enter \"{NameOf(hidden)}\": \"{place.Name}\" stands too near and is entered first", hidden);
                 }
             }
         }
         if (idle is var (c, r))
         {
-            _warnings.Add($"terrain row {r}, column {c} is city ground (*) with no city beside it: nothing happens there"
-                + (idleSquares > 1 ? $" ({idleSquares} such squares in all)" : ""));
+            _found.Warning($"terrain row {r}, column {c} is city ground (*) with no city beside it: nothing happens there"
+                + (idleSquares > 1 ? $" ({idleSquares} such squares in all)" : ""), square: (c, r));
         }
     }
+
+    // a problem with where it stands is told already: what else could be said of it only follows from that
+    private bool IsWrong(int number) => _found.All.Any(f => f.IsProblem && f.Place == number);
 
     // a village's icon is drawn as city ground: such a square is the place's own
     private bool IsAPlace(int column, int row) => _map.Places.Any(p => p.X == column && p.Y == row);
@@ -242,7 +260,7 @@ public sealed class ModMapCheck
         {
             foreach (var port in city.Docks.Where(p => !_map.Cities[p].Docks.Contains(number)))
             {
-                _warnings.Add($"ships sail from \"{city.Id}\" to \"{_map.Cities[port].Id}\" but not back");
+                _found.Warning($"ships sail from \"{city.Id}\" to \"{_map.Cities[port].Id}\" but not back", number);
             }
         }
         // a new game must be able to go somewhere
@@ -256,11 +274,11 @@ public sealed class ModMapCheck
                     var name = _map.Cities[city].Id;
                     if (start.City is not null)
                     {
-                        _problems.Add($"\"newGame\" begins in \"{name}\", from which the party comes to no other city, on foot or by ship");
+                        _found.Problem($"\"newGame\" begins in \"{name}\", from which the party comes to no other city, on foot or by ship", city);
                     }
                     else
                     {
-                        _warnings.Add($"\"newGame\" may begin in \"{name}\", from which the party comes to no other city, on foot or by ship");
+                        _found.Warning($"\"newGame\" may begin in \"{name}\", from which the party comes to no other city, on foot or by ship", city);
                     }
                 }
             }
@@ -274,19 +292,23 @@ public sealed class ModMapCheck
         {
             if (!cities.Contains(i))
             {
-                _warnings.Add($"the party can reach \"{_map.Cities[i].Name}\" neither on foot nor by ship");
+                _found.Warning($"the party can reach \"{_map.Cities[i].Name}\" neither on foot nor by ship", i);
             }
         }
         for (var i = 0; i < _map.Places.Count; i++)
         {
             var place = _map.Places[i];
             var number = Location.CityCount + i;
+            if (IsWrong(number))
+            {
+                continue;
+            }
             var reached = IsClosed(number)
                 ? MapSquares.Beside(place.X, place.Y).Any(s => lands.Any(from => _squares.CanWalkTo(s.Column, s.Row, from)))
                 : places.Contains(number) || !_entered.Contains(number);
             if (!reached)
             {
-                _warnings.Add($"the party cannot walk to \"{place.Name}\"");
+                _found.Warning($"the party cannot walk to \"{place.Name}\"", number);
             }
         }
     }
@@ -343,12 +365,12 @@ public sealed class ModMapCheck
         {
             if (!Has(icon) && !_map.SwitchedOff.HasFlag(quest))
             {
-                _warnings.Add(missing);
+                _found.Warning(missing);
             }
         }
         if (Has(Icons.DragonLair))
         {
-            _warnings.Add(_map.SwitchedOff.HasFlag(GameQuests.Dragons) ? "a dragon-lair stays hidden: \"gameQuests\" lets no dragon come here"
+            _found.Warning(_map.SwitchedOff.HasFlag(GameQuests.Dragons) ? "a dragon-lair stays hidden: \"gameQuests\" lets no dragon come here"
                 : "a dragon-lair is not seen on the map until a dragon comes");
         }
         CheckMainStory();
@@ -364,16 +386,16 @@ public sealed class ModMapCheck
         {
             foreach (var kind in there.Append(Stone).Where(k => Count(k) > 0))
             {
-                _warnings.Add($"a {kind} stays hidden: \"gameQuests\" switches the game's main story off here");
+                _found.Warning($"a {kind} stays hidden: \"gameQuests\" switches the game's main story off here");
             }
         }
         else if (!_map.HasMainStory)
         {
             var missing = MapInfo.StoryKinds.Except(there).ToList();
-            _warnings.Add($"the game's main story does not run here: the map has no {string.Join(" and no ", missing)}");
+            _found.Warning($"the game's main story does not run here: the map has no {string.Join(" and no ", missing)}");
             foreach (var kind in there.Append(Stone).Where(k => Count(k) > 0))
             {
-                _warnings.Add($"a {kind} stays hidden: it is of the game's main story, which does not run here");
+                _found.Warning($"a {kind} stays hidden: it is of the game's main story, which does not run here");
             }
         }
         else
@@ -381,9 +403,9 @@ public sealed class ModMapCheck
             // the sabbat moves from site to site by itself; the story has one fortress and one castle at a time
             foreach (var kind in MapInfo.StoryKinds.Skip(1).Where(k => Count(k) > 1))
             {
-                _warnings.Add($"the main story has one {kind} at a time, and the map has {Count(kind)}: the party may play through each of them");
+                _found.Warning($"the main story has one {kind} at a time, and the map has {Count(kind)}: the party may play through each of them");
             }
-            _warnings.Add(Count(Stone) > 0 ? $"a {Stone} is not seen on the map until the main story moves its fortress or its castle there"
+            _found.Warning(Count(Stone) > 0 ? $"a {Stone} is not seen on the map until the main story moves its fortress or its castle there"
                 : $"without a {Stone}, the templar-fortress and the last-castle do not come back once the party has been through them");
         }
     }

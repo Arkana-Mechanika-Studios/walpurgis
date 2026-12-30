@@ -1853,7 +1853,7 @@ the game begins in its own lands.
 | `size` | as the game's | the game's own number, 1 to 8 |
 
 **The land** is a text file: one letter for each square, one line for each row, all lines of the same length. It has at least 24 columns and
-60 rows, and at most 2000 of each. Squares are counted from 0: `[0, 0]` is the first letter of the first line.
+60 rows, and at most 2000 rows. It can be 1470 columns wide at most, and less where the land changes often (the last point below). Squares are counted from 0: `[0, 0]` is the first letter of the first line.
 
 | letter | land | letter | land | letter | land |
 |---|---|---|---|---|---|
@@ -1868,9 +1868,13 @@ the game begins in its own lands.
 * **The sea and great rivers cannot be crossed on foot**, but at a ford or a bridge.
 * **Keep cities and villages five squares or more from other places.** A step into a city or a village looks four squares around and enters the first
   place it finds, in the order of your file, the cities before the places.
-* **The files are the mod's own**, each at most 4 MB (a map of 2000 by 2000 squares fits). A link to a file or a folder elsewhere is refused: the game
+* **The files are the mod's own**, each at most 4 MB, more than the largest map needs. A link to a file or a folder elsewhere is refused: the game
   never follows one.
-* **A row may change from one land to another at most about 210 times.** The game has no room for more. Only a very wide map comes near it.
+* **A row may change from one land to another at most about 210 times.** The game has no room for more. A stretch of the same land counts once for
+  every 7 squares, so even a row of open sea ends at 1470. Only a very wide map comes near it.
+
+**In the Workshop.** The sidebar's **New in this mod › Maps** brings a map you have into the mod, its files unchanged, shows it whole and close up with what the
+check finds at each place, and starts the game on it ([the guide's chapter](workshop/14-maps.md)).
 
 #### Ships between the lands
 

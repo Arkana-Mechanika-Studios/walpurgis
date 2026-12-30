@@ -23,7 +23,7 @@ internal sealed record StoryEdit(JsonObject? Story, string? Refused, string Labe
 internal static partial class StoryWays
 {
     /// <summary>The keys of mod.json the story parts hold.</summary>
-    public static readonly IReadOnlyList<string> Keys = ["places", "attachments", "encounters", "mapEvents", "events", "state", "quests", "cityStates", "companions"];
+    public static readonly IReadOnlyList<string> Keys = ["places", "attachments", "encounters", "mapEvents", "events", "state", "quests", "cityStates", "companions", "maps"];
 
     /// <summary>The terrains an encounter may name by word, in words (docs/MODS.md "Encounters").</summary>
     public static readonly IReadOnlyList<(string Word, string Words)> Terrains =

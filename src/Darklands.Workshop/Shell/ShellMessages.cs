@@ -37,6 +37,14 @@ internal enum MessageLevel
 internal sealed record ProblemPlace(string Part, int? Record = null, string? NewId = null, string? Field = null)
 {
     /// <summary>
+    /// For the page of maps: the map's code. <see cref="Record"/> is then the number of the town (from 0) or place (from 92) on it.
+    /// </summary>
+    public string? Map { get; init; }
+
+    /// <summary>For the page of maps: a square of the map, when the problem is about no town or place.</summary>
+    public (int Column, int Row)? Square { get; init; }
+
+    /// <summary>
     /// Where a finding of the game's check is, from the file it names and its "where" (the check's own words: "item 20, value",
     /// "wayside-shrine:pilgrim-staff, damage", "card 367, page \"fight\""). A record file's finding goes to its kind, or to the mod's
     /// new things of that kind when it names one of them by id; pictures, sounds and cards to their pages; anything else to the
@@ -44,6 +52,10 @@ internal sealed record ProblemPlace(string Part, int? Record = null, string? New
     /// </summary>
     public static ProblemPlace Of(RecordFinding finding, string modId)
     {
+        if (finding is { Map: { } map, OnMap: { } onMap })
+        {
+            return new ProblemPlace(ShellPart.MapsKey, onMap.Place) { Map = map, Square = onMap.Square };
+        }
         var file = finding.File.Replace('\\', '/');
         var name = Path.GetFileName(file);
         var newId = NewIdIn(finding.Where, modId) ?? NewIdIn(finding.Message, modId);

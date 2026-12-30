@@ -506,6 +506,8 @@ internal sealed partial class RecordsProject
         {
             RecordPatchFiles.Write(Folder, kind, Patches, _newItems, _newEnemies, _newSaints, _newPotions);
         }
+        // "maps" may have been changed by hand meanwhile: that stays
+        TakeMapsFromDisk(always: true);
         WriteCards();
         // a spec-1 mod.json names the kinds the mod now holds (records, once it changes one)
         ModManifestKinds.Sync(Folder);
@@ -537,7 +539,9 @@ internal sealed partial class RecordsProject
     {
         var findings = new List<RecordFinding>();
         var mod = ModFolder.From(ModFolders.Read(Folder));
-        findings.AddRange(mod.Problems.Select(p => new RecordFinding(ModFolders.ManifestName, "", p.StartsWith(Id + ": ", StringComparison.Ordinal) ? p[(Id.Length + 2)..] : p)));
+        // (what is wrong on a map of the mod's own is told below, at its place on the map)
+        findings.AddRange(mod.Problems.Where(p => !SaysMapFinding(mod, p)).Select(p =>
+            new RecordFinding(ModFolders.ManifestName, "", p.StartsWith(Id + ": ", StringComparison.Ordinal) ? p[(Id.Length + 2)..] : p)));
         if (RecordCatalogue.Kind(Id) is not null)
         {
             findings.Add(new RecordFinding(ModFolders.ManifestName, "", $"the folder's name \"{Id}\" is a kind of record, which no mod may take as its id; rename the folder"));
@@ -569,6 +573,7 @@ internal sealed partial class RecordsProject
             findings.Add(new RecordFinding(ModFolders.ManifestName, named.Id, "the story names this new place, which the mod does not add: the game plays the mod only with a mod that adds it"));
         }
         findings.AddRange(PlaceFindings(mod));
+        findings.AddRange(SavedMapFindings().Where(f => f.Finding.IsProblem).Select(OnMap));
         if (findings.Count == 0 && mod.Cards.Count == 0 && !mod.HasDatedStates && mod.Places.Count == 0 && mod.Maps.Count == 0 && _values.Count == 0 && _newItems.Count == 0 && _newEnemies.Count == 0 && _newSaints.Count == 0 && _newPotions.Count == 0)
         {
             findings.Add(new RecordFinding(ModFolders.ManifestName, "", HoldsNothing));
@@ -584,7 +589,8 @@ internal sealed partial class RecordsProject
     {
         var mod = ModFolder.From(ModFolders.Read(Folder));
         // the game's check does not know the Workshop's own files (the card editor's layout) and says so; that is not news to a modder
-        var warnings = mod.Warnings.Where(w => !CardEditor.EditorLayout.OwnFiles.Any(name => w.StartsWith($"{Id}: {name} is not a file or folder the game knows", StringComparison.Ordinal))).ToList();
+        var warnings = mod.Warnings.Where(w => !SaysMapFinding(mod, w)
+            && !CardEditor.EditorLayout.OwnFiles.Any(name => w.StartsWith($"{Id}: {name} is not a file or folder the game knows", StringComparison.Ordinal))).ToList();
         return (mod.Info.Spec, mod.Kinds, mod.IsGameplay ? "gameplay" : "cosmetic", ModLimits.ContentHash(Folder), warnings);
     }
 

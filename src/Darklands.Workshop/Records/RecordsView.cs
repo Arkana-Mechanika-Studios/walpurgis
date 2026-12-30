@@ -1106,7 +1106,11 @@ internal sealed partial class RecordsView : UserControl
         try
         {
             project.Save();
-            Say([($"Saved: {Counted.Of(project.Patches.Count, "field")}{NewItemWords(project)} in {Path.Combine(project.Folder, RecordPatchFiles.Folder)}.", WorkshopTheme.Muted)]);
+            // (a mod that changes no record has its cards, story and maps in mod.json, and nothing in records/)
+            Say([(project.Patches.Count == 0 && NewItemWords(project).Length == 0
+                ? $"Saved: {ModFolders.ManifestName} in {project.Folder}."
+                : $"Saved: {Counted.Of(project.Patches.Count, "field")}{NewItemWords(project)} in "
+                    + $"{Path.Combine(project.Folder, RecordPatchFiles.Folder)}.", WorkshopTheme.Muted)]);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
         {
@@ -1193,6 +1197,9 @@ internal sealed partial class RecordsView : UserControl
             var words = PlainNotes.Of(warning.StartsWith(project.Id + ": ", StringComparison.Ordinal) ? warning[(project.Id.Length + 2)..] : warning);
             messages.Add(new ShellMessage("Note: " + words, MessageLevel.Note, new ProblemPlace(ShellPart.OverviewKey), ModFolders.ManifestName));
         }
+        // what the check says of the mod's own maps: of a town or place a warning, of the map as a whole a note
+        messages.AddRange(project.MapWarnings().Select(f => f.OnMap is { Place: null, Square: null }
+            ? Problem(f, MessageLevel.Note, project.Id, "Note: ") : Problem(f, MessageLevel.Warning, project.Id, "Warning: ")));
         // enemy types of one kind given different values for one field: only one can play (rough spot 8 of the 1.3 dry run)
         messages.AddRange(project.SharedKindClashes().Select(f => Problem(f, MessageLevel.Warning, project.Id, "Warning: ")));
         // the cards' items and saints, named from the player's files, and their notes (a take nothing guards, a translation's keys)
