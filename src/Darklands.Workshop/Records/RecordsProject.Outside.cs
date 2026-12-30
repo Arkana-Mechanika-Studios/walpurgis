@@ -335,7 +335,8 @@ internal sealed partial class RecordsProject
                         taken.Add(change.Words);
                         if (change.Nameless is { } nameless)
                         {
-                            _putInByHand.Add((nameless.Element, nameless.List, change.Words));
+                            var replaced = ReplacedBy(nameless.Element, nameless.List(_base), nameless.List(_disk));
+                            _putInByHand.Add(new PutInByHand(nameless.Element, nameless.List, replaced, change.Words));
                         }
                     }
                     else if (change.IsSmall)
@@ -658,16 +659,42 @@ internal sealed partial class RecordsProject
         };
     }
 
-    // the elements without a name that were written into the files by hand, for as long as the mod is open: the element, the list it is in at
-    // a moment, and what it is in words
-    private readonly List<(JsonNode Element, Func<RecordsState, JsonArray?> List, string Words)> _putInByHand = [];
+    /// <summary>An element without a name that was written into the files by hand.</summary>
+    /// <param name="Element">The element.</param>
+    /// <param name="List">The list it is in at a moment.</param>
+    /// <param name="InPlaceOf">What was taken out of the files in the same change that it can be another version of; empty: it is a new
+    /// one.</param>
+    /// <param name="Words">What it is in words.</param>
+    private sealed record PutInByHand(JsonNode Element, Func<RecordsState, JsonArray?> List, IReadOnlyList<JsonNode> InPlaceOf, string Words);
 
-    // what a step brought back beside another version of it that was written into the files by hand, in words
+    // those written in for as long as the mod is open
+    private readonly List<PutInByHand> _putInByHand = [];
+
+    private static bool Has(JsonArray? list, JsonNode? element) => list?.Any(e => JsonNode.DeepEquals(e, element)) == true;
+
+    // the elements the files no longer have, of which an element written in by hand can be the new version
+    private static IReadOnlyList<JsonNode> ReplacedBy(JsonNode element, JsonArray? were, JsonArray? are) =>
+        [.. (were ?? []).OfType<JsonNode>().Where(e => !Has(are, e) && JsonSpot.IsVersionOf(e, element))];
+
+    // what a step brought back beside another version of it that was written into the files by hand, in words. Only what is sure is said, for
+    // who follows it takes one of the two out:
+    // - the step brought one more into the list and took nothing out, or what came back only stands where its newer version stood;
+    // - both are for the same card, ground and time, and differ in one thing;
+    // - the one written by hand took the place of the one that came back, or of none at all: else it is another one's version
     private List<string> StandingTwice(RecordsState before, RecordsState now)
     {
-        static bool Has(JsonArray? list, JsonNode? element) => list?.Any(e => JsonNode.DeepEquals(e, element)) == true;
-        return [.. _putInByHand.Where(p => p.List(now) is { } list && Has(list, p.Element)
-            && list.Any(e => !JsonNode.DeepEquals(e, p.Element) && JsonSpot.Alike(e, p.Element) && !Has(p.List(before), e)))
+        bool StandsTwice(PutInByHand put)
+        {
+            if (put.List(now) is not { } list || !Has(list, put.Element) || (put.List(before) ?? []).Any(e => !Has(list, e)))
+            {
+                return false;
+            }
+            var back = list.OfType<JsonNode>().Where(e => !Has(put.List(before), e)).ToList();
+            return back.Count == 1 && JsonSpot.IsVersionOf(back[0], put.Element)
+                && (put.InPlaceOf.Count == 0 || put.InPlaceOf.Any(e => JsonNode.DeepEquals(e, back[0])))
+                && !list.Any(e => !JsonNode.DeepEquals(e, back[0]) && !JsonNode.DeepEquals(e, put.Element) && JsonSpot.IsVersionOf(e, put.Element));
+        }
+        return [.. _putInByHand.Where(StandsTwice)
             .Select(p => ElementWords(p.Element) is var name && name != "one" ? $"{name} in {p.Words}" : p.Words).Distinct()];
     }
 

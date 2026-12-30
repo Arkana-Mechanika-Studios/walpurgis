@@ -214,6 +214,10 @@ internal static class ModCardCheck
                 notes.Add(new RecordFinding(ModFolders.ManifestName, where, "is set but no card reads it (in an \"if\", a chance or a \"to\")"));
             }
         }
+        if (game is not null)
+        {
+            notes.AddRange(CityStateDates.WrongYears(mod, game.World).Select(w => new RecordFinding(ModFolders.ManifestName, "", w)));
+        }
         notes.AddRange(QuestNotes(mod));
         notes.AddRange(QuestWordNotes(mod));
         notes.AddRange(NoRoomNotes(mod));

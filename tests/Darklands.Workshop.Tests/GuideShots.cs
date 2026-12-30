@@ -236,6 +236,9 @@ internal sealed class GuideShots
         }
         finally
         {
+            // a page may have asked for more work as the run ended (the page of maps checks a map a moment after a change): the session does it
+            //   on its own thread after the run was told to be over. An empty run waits for that, else a file could be open as the folder goes
+            await WorkshopWindowTests.Session.Value.Dispatch(() => { }, CancellationToken.None);
             (WorkshopApp.GameProgramFolder, WorkshopSettings.Folder) = (programBefore, settingsBefore);
             Directory.Delete(root, recursive: true);
         }

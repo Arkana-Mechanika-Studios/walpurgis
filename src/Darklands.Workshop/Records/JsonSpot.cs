@@ -278,9 +278,16 @@ internal sealed record JsonSpot(IReadOnlyList<string> Path, JsonNode? Was, JsonN
         return true;
     }
 
-    /// <summary>Whether one element can be another version of the other: at least half of what they say is the same.</summary>
-    public static bool Alike(JsonNode? a, JsonNode? b) => a is JsonObject one && b is JsonObject other
-        && 2 * one.Count(p => other.TryGetPropertyValue(p.Key, out var said) && JsonNode.DeepEquals(p.Value, said)) >= Math.Max(one.Count, other.Count);
+    /// <summary>
+    /// Whether one element is, as far as can be told without a name, a version of the other: they differ in one thing they say and no more,
+    /// and it is not what makes two of them (<see cref="TellApart"/>).
+    /// </summary>
+    public static bool IsVersionOf(JsonNode? a, JsonNode? b) => a is JsonObject one && b is JsonObject other
+        && one.Select(p => p.Key).Union(other.Select(p => p.Key)).Where(key => !JsonNode.DeepEquals(one[key], other[key])).ToList() is [var differs]
+        && !TellApart.Contains(differs);
+
+    // an author writes two encounters, or two menu lines, for two cards, two places, two times or two conditions
+    private static readonly string[] TellApart = ["card", "terrain", "at", "when", "if"];
 
     // the names of the elements of the list as it was and as it is, or null: they cannot be told apart in all three
     private static (List<string> Had, List<string> Has)? Names(JsonArray was, JsonArray now, JsonArray mine)
@@ -363,11 +370,15 @@ internal sealed record JsonSpot(IReadOnlyList<string> Path, JsonNode? Was, JsonN
         return -1;
     }
 
-    /// <summary>Where a new element goes in a list: after the nearest of those <paramref name="before"/> it that the list has.</summary>
+    /// <summary>
+    /// Where a new element goes in a list: after the nearest of those <paramref name="before"/> it that the list has, and first when it has
+    /// none of them (they were taken out): what the list has stands after it then. At the end where they have no names: they may only have
+    /// been changed.
+    /// </summary>
     public static int PlaceIn(IReadOnlyCollection<JsonNode?> list, IReadOnlyList<string> before)
     {
         var after = before.Select(name => IndexOf(list, name)).FirstOrDefault(i => i >= 0, -1);
-        return after >= 0 ? after + 1 : before.Count == 0 ? 0 : list.Count;
+        return after >= 0 ? after + 1 : before.Any(name => name.Length == 0 || name[0] == ByText) ? list.Count : 0;
     }
 
     private static JsonNode? Of(JsonNode? value, string name) => value switch
@@ -474,7 +485,8 @@ internal sealed record JsonSpot(IReadOnlyList<string> Path, JsonNode? Was, JsonN
     // missing too
     private bool LacksThing(int words) => Enumerable.Range(words, Math.Max(0, Path.Count - words)).Any(n => !IsPart(n));
 
-    // a word of an object, or an element of a list in the place of the one of its name or after the nearest of those before it
+    // a word of an object, or an element of a list in the place of the one of its name or after the nearest of those before it. First when
+    // none of them is there: they were taken out, and what is there stands after it in the file
     private static void Put(JsonNode holder, string name, JsonNode with, IReadOnlyList<string> before)
     {
         if (holder is JsonObject o)
@@ -486,7 +498,7 @@ internal sealed record JsonSpot(IReadOnlyList<string> Path, JsonNode? Was, JsonN
             else
             {
                 var after = before.Select(o.IndexOf).FirstOrDefault(i => i >= 0, -1);
-                o.Insert(after >= 0 ? after + 1 : before.Count == 0 ? 0 : o.Count, name, with);
+                o.Insert(after + 1, name, with);
             }
         }
         else if (holder is JsonArray list)

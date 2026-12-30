@@ -284,13 +284,9 @@ public sealed partial class ModFolder
                 return Fail<CityStateSpan>($"{where} begins and ends on the same day: the \"until\" day is no longer part of it, so one day is \"days\": 1");
             }
             // (a saint's feast is known once the game's table is there; the years alone say most of it)
-            if (lastYear < year || (!span.ByAFeast && lastYear is not null && span.In(year!.Value, null) is var (start, end) && end <= start))
+            if (span.WrongYears(null) is { } wrong)
             {
-                return Fail<CityStateSpan>($"{where} ends before it begins");
-            }
-            if (lastYear > year + 1 || (!span.ByAFeast && lastYear is not null && span.In(year!.Value, null) is var (begin, over) && over - begin > CityStateSpan.MaxDays * GameDate.HoursPerDay))
-            {
-                return Fail<CityStateSpan>($"{where} is longer than a year; write it as two spans, one after the other");
+                return Fail<CityStateSpan>($"{where} {wrong}");
             }
             // Easter moves: what is some days long in one year goes round to the next year's Easter in another
             if (span.YearsItGoesRound() is { Count: > 0 } round)

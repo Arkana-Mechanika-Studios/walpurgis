@@ -1,5 +1,6 @@
 using Darklands.Core;
 using Darklands.Core.Time;
+using Darklands.Core.World;
 
 namespace Darklands.Simulation.Mods;
 
@@ -18,10 +19,10 @@ public sealed record CityStateSpan(EventDay From, int? FromYear, EventDay? Until
     public const int MaxDays = GameDate.DaysPerYear;
 
     /// <summary>Its first hour and the hour it is over (<see cref="ModStates.HourNumber"/>), for the span that begins in <paramref name="year"/>.</summary>
-    /// <param name="state">The game, whose table has the saints' feasts; a span without one needs none.</param>
-    public (int Start, int End) In(int year, GameState? state)
+    /// <param name="data">The game's records, whose table has the saints' feasts; a span without one needs none.</param>
+    public (int Start, int End) In(int year, IGameData? data)
     {
-        int Day(EventDay day, int of) => of * GameDate.DaysPerYear + day.Of(of, state!);
+        int Day(EventDay day, int of) => of * GameDate.DaysPerYear + day.Of(of, data!);
         var start = Day(From, year);
         var end = Days is { } days ? start + days
             : UntilYear is { } last ? Day(Until!, last)
@@ -36,7 +37,7 @@ public sealed record CityStateSpan(EventDay From, int? FromYear, EventDay? Until
         var now = (hour / GameDate.HoursPerDay - 1) / GameDate.DaysPerYear;
         foreach (var year in FromYear is { } once ? [once] : new[] { now, now - 1 })
         {
-            if (In(year, state) is var (start, end) && hour >= start && hour < end && !(start <= ended))
+            if (In(year, state.Data) is var (start, end) && hour >= start && hour < end && !(start <= ended))
             {
                 return true;
             }
@@ -59,6 +60,21 @@ public sealed record CityStateSpan(EventDay From, int? FromYear, EventDay? Until
         var years = Enumerable.Range(1400, 100).ToList();
         var round = years.Where(GoesRound).ToList();
         return round.Count == years.Count ? [] : FromYear is { } once ? [.. round.Where(y => y == once)] : round;
+    }
+
+    /// <summary>
+    /// What is wrong with a span that has both its years: it ends before it begins, or lasts longer than a year. Null: nothing is.
+    /// </summary>
+    /// <param name="data">The game's records; null: one with a saint's feast is judged by its years alone.</param>
+    public string? WrongYears(IGameData? data)
+    {
+        if (FromYear is not { } first || UntilYear is not { } last)
+        {
+            return null;
+        }
+        var days = ByAFeast && data is null ? (int?)null : In(first, data) is var (start, end) ? (end - start) / GameDate.HoursPerDay : null;
+        return last < first || days <= 0 ? "ends before it begins"
+            : last > first + 1 || days > MaxDays ? "is longer than a year; write it as two spans, one after the other" : null;
     }
 
     /// <summary>Whether it needs the game's table of the saints to know its days.</summary>
@@ -116,6 +132,36 @@ public sealed class CityStateDates(string mod, string state)
             dates.Spans.Where(s => !s.ByAFeast).SelectMany(s => s.FromYear is { } once ? [s.In(once, null)] : years.Select(y => s.In(y, null)));
         return Hours(this).Any(a => Hours(other).Any(b => a.Start < b.End && b.Start < a.End));
     }
+
+    /// <summary>
+    /// What is wrong with the years of the spans that hang on a saint's feast, each a warning for the author: the reader cannot know, as it
+    /// has no table of the saints. The mod is played, and the state is never on, or longer than was meant.
+    /// </summary>
+    public static IEnumerable<string> WrongYears(ModFolder mod, IGameData data)
+    {
+        ArgumentNullException.ThrowIfNull(mod);
+        foreach (var one in mod.CityStates.Where(s => s.Dates is not null))
+        {
+            foreach (var (span, n) in one.Dates!.Spans.Select((s, i) => (s, i + 1)).Where(s => s.s.ByAFeast))
+            {
+                // (a saint no played mod adds has no number)
+                if (!new[] { span.From, span.Until }.OfType<EventDay.Feast>().All(f => f.Saint >= 0 && f.Saint < data.SaintCount))
+                {
+                    continue;
+                }
+                if (span.WrongYears(data) is { } wrong)
+                {
+                    yield return $"city state \"{one.Id}\", \"dates\" {n.ToString(System.Globalization.CultureInfo.InvariantCulture)} {wrong}";
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Whether any span of the mod has both its years and a saint's feast: only then <see cref="WrongYears"/> has to be asked.
+    /// </summary>
+    public static bool NeedsTheSaints(ModFolder mod) =>
+        mod?.CityStates.Any(s => s.Dates?.Spans.Any(d => d is { ByAFeast: true, UntilYear: not null }) == true) == true;
 
     /// <summary>Ends the state at a place, if it is on there by the calendar: it comes back with the next span of days that begins.</summary>
     public void End(GameState game, CardPlace place)

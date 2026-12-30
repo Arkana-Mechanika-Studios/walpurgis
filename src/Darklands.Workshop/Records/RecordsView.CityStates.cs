@@ -167,6 +167,7 @@ internal sealed partial class RecordsView
         form.Children.Add(Rule());
         form.Children.Add(CityMenusRow(project, state.Id, json, Edit, why));
         form.Children.Add(Rule());
+        form.Children.Add(CalendarRow(project, state, json, Edit, why));
         form.Children.Add(StateUsesRow(project, state, Edit, why));
         return form;
     }
@@ -225,9 +226,9 @@ internal sealed partial class RecordsView
             }
         };
         return FormRow("Begins",
-            begin.Count > 0 ? Words($"Begun by {Cards(begin)}{(byTheCalendar ? ", and by the calendar (\"dates\" in mod.json)" : "")}.", 12.5)
-                : byTheCalendar ? Words("It begins and ends by the calendar, on the days mod.json gives it (\"dates\").", 12.5)
-                : Words("No card begins this state yet. Open a card (Story › Cards), then “Add an effect” › “A state begins”.", 12.5, WorkshopTheme.Warn),
+            begin.Count > 0 ? Words($"Begun by {Cards(begin)}{(byTheCalendar ? ", and by the calendar" : "")}.", 12.5)
+                : byTheCalendar ? Words("It begins and ends by the calendar. A card can begin it on other days too: “Add an effect” › “A state begins”.", 12.5)
+                : Words("No card begins this state yet. Open a card (Story › Cards), then “Add an effect” › “A state begins”, or let it come by the calendar.", 12.5, WorkshopTheme.Warn),
             FormLine(remove));
     }
 }

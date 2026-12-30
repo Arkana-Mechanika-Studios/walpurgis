@@ -1,6 +1,7 @@
 using Darklands.Cards;
 using Darklands.Core;
 using Darklands.Core.Time;
+using Darklands.Core.World;
 
 namespace Darklands.Simulation.Mods;
 
@@ -8,20 +9,20 @@ namespace Darklands.Simulation.Mods;
 public abstract record EventDay
 {
     /// <summary>Its day of the year in <paramref name="year"/>, counted as the game counts them (1: 1 January, 365: 31 December).</summary>
-    public abstract int Of(int year, GameState state);
+    public abstract int Of(int year, IGameData data);
 
     /// <summary>The same day every year: <c>{ "day": 24, "month": 6 }</c>, the month 1 to 12.</summary>
     public sealed record Fixed(int Day, int Month) : EventDay
     {
         /// <inheritdoc/>
-        public override int Of(int year, GameState state) => new GameDate(0, (short)Day, (short)(Month - 1), 0).DayOfYear;
+        public override int Of(int year, IGameData data) => new GameDate(0, (short)Day, (short)(Month - 1), 0).DayOfYear;
     }
 
     /// <summary>A saint's feast, <c>{ "feast": "saint:22" }</c>, as the game's own table has it (with a mod's changes to it).</summary>
     public sealed record Feast(int Saint) : EventDay
     {
         /// <inheritdoc/>
-        public override int Of(int year, GameState state) => state.Data.Saint(Saint).FeastDay;
+        public override int Of(int year, IGameData data) => data.Saint(Saint).FeastDay;
     }
 
     /// <summary>So many days after Easter Sunday (before it when below 0), <c>{ "easter": -2 }</c>.</summary>
@@ -31,7 +32,7 @@ public abstract record EventDay
         public const int Most = 70;
 
         /// <inheritdoc/>
-        public override int Of(int year, GameState state) => EasterOf(year) + Days;
+        public override int Of(int year, IGameData data) => EasterOf(year) + Days;
 
         /// <summary>
         /// Easter Sunday's day of the year in the calendar of the time (the Julian one). The game's year always has 365 days, so its
@@ -65,7 +66,7 @@ public abstract record EventTrigger
             var last = (by / GameDate.HoursPerDay - 1) / GameDate.DaysPerYear;
             foreach (var year in Year is { } once ? [once] : new[] { last, last - 1 })
             {
-                var due = (year * GameDate.DaysPerYear + Day.Of(year, state)) * GameDate.HoursPerDay + Hour;
+                var due = (year * GameDate.DaysPerYear + Day.Of(year, state.Data)) * GameDate.HoursPerDay + Hour;
                 if (due <= by)
                 {
                     return due;

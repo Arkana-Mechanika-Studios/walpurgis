@@ -107,6 +107,35 @@ public sealed class ModCityDateTests
         Assert.False(On(state, 3, 1411, 3, 1, 0) || On(state, 3, 1411, 12, 5, 0) || On(state, 3, 1410, 1, 5, 0));
     }
 
+    /// <summary>
+    /// Only the table of the saints tells on which day a feast is: when both years are given with one, the check of the whole mod says that
+    /// the state ends before it begins or lasts longer than a year. Without a feast the reader itself refuses it.
+    /// </summary>
+    [Fact]
+    public void BothYearsWithAFeastAreLookedAtWithTheTableOfTheSaints()
+    {
+        if (!CardHarness.Available)
+        {
+            return;
+        }
+        var date = new GameDate(0, 1, 0, 1400).AddHours((CardHarness.World!.Saint(22).FeastDay - 1) * 24);
+        string Day(int daysOn, int year) => date.AddHours(daysOn * 24) is var d ? $$"""{ "day": {{d.Day}}, "month": {{d.Month + 1}}, "year": {{year}} }""" : "";
+        string Feast(int year) => $$"""{ "feast": "saint:22", "year": {{year}} }""";
+        List<string> Said(string from, string until)
+        {
+            var json = Json($$"""{ "dates": [ {{May}}, { "from": {{from}}, "until": {{until}} } ], "in": "city:3" }""");
+            var (results, _) = ModCheck.Run([new ModManifest("x", "m", json, null)], CardHarness.Assets!.Files);
+            Assert.True(Assert.Single(results).Played);
+            return [.. results[0].Mod.Warnings.Where(w => w.Contains("\"dates\" 2", StringComparison.Ordinal))];
+        }
+        Assert.EndsWith("ends before it begins", Assert.Single(Said(Feast(1410), Day(-1, 1410))), StringComparison.Ordinal);
+        Assert.EndsWith("ends before it begins", Assert.Single(Said(Day(1, 1410), Feast(1410))), StringComparison.Ordinal);
+        Assert.Contains("is longer than a year", Assert.Single(Said(Feast(1410), Day(1, 1411))), StringComparison.Ordinal);
+        Assert.Empty(Said(Feast(1410), Day(1, 1410)));
+        Assert.Empty(Said(Feast(1410), Day(0, 1411)));
+        Assert.Contains("ends before it begins", Assert.Single(Dated($$"""{ "from": {{Day(1, 1410)}}, "until": {{Day(0, 1410)}} }""").Problems), StringComparison.Ordinal);
+    }
+
     /// <summary>A card asks for a dated state as for any other; one that ends it ends it for this span, and it comes back with the next; also when the game was saved between.</summary>
     [Fact]
     public void ACardEndsItUntilTheNextSpanAlsoInASavedGame()

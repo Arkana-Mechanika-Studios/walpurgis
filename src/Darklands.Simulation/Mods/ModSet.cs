@@ -455,6 +455,19 @@ public sealed class ModSet
             set._mods[set._mods.IndexOf(read)] = numberedMod;
             candidates[i] = numberedMod;
         }
+        // a city state with a saint's day and both its years: only the saints' table, with the mods' changes and new saints, tells its days
+        if (game is not null && candidates.Any(CityStateDates.NeedsTheSaints))
+        {
+            var withSaints = GameData.With(game.Files, [.. candidates.Select(m => new ModRecords(m.Source.Id, "", "", changes[m].Patches) { NewSaints = changes[m].NewSaints })]);
+            foreach (var mod in candidates)
+            {
+                foreach (var warning in CityStateDates.WrongYears(mod, withSaints.World).Select(w => $"{mod.Source.Id}: {w}"))
+                {
+                    mod.Warn(warning);
+                    Write(warning);
+                }
+            }
+        }
         // two mods may want the same harbour at home, and a ship that finds no line at its docks does not sail from there
         if (game is not null && candidates.Any(m => m.Maps.Count > 0))
         {

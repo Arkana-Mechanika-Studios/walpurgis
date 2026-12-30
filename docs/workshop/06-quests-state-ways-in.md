@@ -203,6 +203,11 @@ as it was before.
    *The state "Under siege" begins at Ulm and also Bremen for 30 days.* **A state ends** ends it sooner. A choice or a page may ask for it
    too, with the condition **A state of a city or village lasts, or does not**.
 
+**Or let it come by itself.** Under **By the calendar**, press **+ Let it come by itself in…** and choose the place, on one of your maps too. The
+state then comes and goes on days of the year, without a card, wherever the party is: click a day to choose it on the calendar, or take a
+saint's day or a day around Easter, say until which day it lasts or for how many, and whether it comes every year or once. The line under
+the days says which is the last one. **+ Another place…** and **+ More days…** add to it. In [MODS.md](../MODS.md#city-states) these are `dates` and `in`.
+
 **Try this menu** starts the game on the menu shown, with the state on, in the city you choose. **Try arriving there** starts it beside
 the city: walk in to see what the party meets.
 

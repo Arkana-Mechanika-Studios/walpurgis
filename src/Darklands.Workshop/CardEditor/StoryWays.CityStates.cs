@@ -235,11 +235,16 @@ internal static partial class StoryWays
             : Changed(story, $"City state “{CardPhrases.Str(state["title"]) ?? id}”", s => ((JsonObject)s["cityStates"]!)[id] = state);
     }
 
-    // what the game says of this state alone (null: nothing); its arrival card and its pictures are chosen from lists of real ones
+    // what the game says of this state alone (null: nothing); its arrival card, its pictures and the places of its days are chosen from
+    // lists of real ones, and the mod's own places and maps are not read here
     private static string? CityStateRefusal(string id, JsonObject state)
     {
         var alone = (JsonObject)state.DeepClone();
         alone.Remove("arrival");
+        if (CityStatePlaces(alone) is { Count: > 0 } places && !places.Contains("here"))
+        {
+            alone["in"] = "city:0";
+        }
         foreach (var menu in (alone["menus"] as JsonArray ?? []).OfType<JsonObject>().Where(m => m.ContainsKey("picture")))
         {
             menu["picture"] = 0;

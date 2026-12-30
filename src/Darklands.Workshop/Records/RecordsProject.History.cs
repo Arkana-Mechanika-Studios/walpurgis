@@ -161,6 +161,7 @@ internal sealed partial class RecordsProject
     // the last step of one list put back into the records, its other side kept in the other list
     private string? Move(List<Step> from, List<Step> to)
     {
+        (TakenByStep, TwiceByStep) = ([], []);
         if (from.Count == 0)
         {
             return null;
@@ -174,7 +175,6 @@ internal sealed partial class RecordsProject
         BringBackMaps();
         _recorded = Current();
         StepsMade++;
-        TakenByStep = [];
         if (_asked.Count > 0)
         {
             var held = new Moment(Current(), new Copies());

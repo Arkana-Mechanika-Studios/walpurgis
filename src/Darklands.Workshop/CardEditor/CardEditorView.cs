@@ -305,7 +305,7 @@ internal sealed partial class CardEditorView : UserControl
         }
         _problems = _project.CheckCards();
         _names = _project.PhraseNames();
-        (_saintDays, _layered) = (null, null);
+        _saintsYear = null;
         RefreshAround();
         _drawer.IsVisible = !_map && (_settings || _picker || _page is not null);
         _form.Content = _map ? null : _picker ? PictureDrawer() : _settings ? SettingsDrawer() : _page is not null ? PageDrawer() : null;

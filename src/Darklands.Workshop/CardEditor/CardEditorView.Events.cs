@@ -21,18 +21,10 @@ internal sealed partial class CardEditorView
     // the month a calendar was left on, by the event's id: the form is drawn anew at every change
     private readonly Dictionary<string, int> _monthShown = new(StringComparer.Ordinal);
 
-    // the names of the saints by the day of the year, from the player's own game with the mod's changes
-    private ILookup<int, string>? _saintDays;
+    // the saints on the calendar, from the player's own game with the mod's changes, read once for each time the form is drawn
+    private SaintsYear? _saintsYear;
 
-    private ILookup<int, string> SaintDays() =>
-        _saintDays ??= _names.Saints.Select(s => (s.Words, Day: FeastDay(s.Value))).Where(s => s.Day is not null).ToLookup(s => s.Day!.Value, s => s.Words);
-
-    // the game's records with the mod's changes, read once for each time the form is drawn
-    private GameData? _layered;
-
-    // the day of the year a saint is remembered on, or null for no saint, or the mod's own (the check names those)
-    private int? FeastDay(string saint) =>
-        Number(saint, "saint") is { } n && (_layered ??= _project.Layered).Saints is var saints && n < saints.Count ? saints[n].FeastDay : null;
+    private SaintsYear Saints => _saintsYear ??= new SaintsYear(_names.Saints, _project.Layered);
 
     // "+ On a date": the card starts by itself on 24 June at once, the day to pick on the calendar
     private Button AddEventButton(int card) => Small("+ On a date", "Makes this card start by itself: on a day of the year, a saint's day, around Easter, some days after a quest is started, or when a quest's deadline passes.", () => AddEvent(card));
@@ -64,7 +56,7 @@ internal sealed partial class CardEditorView
         var whole = new StackPanel { Spacing = 4, Children = { Phrase(pieces, Set, PhraseTools(("▶", tries, () => TryEvent(id)), ("✕", "Takes the date out. Ctrl+Z puts it back.", () => EditStory(s => StoryWays.RemoveEvent(s, index))))) } };
         if (kind == "day" && e["on"] is JsonObject on)
         {
-            whole.Children.Add(new DayCalendar(CardPhrases.Int(on["day"]) ?? 1, CardPhrases.Int(on["month"]) ?? 1, _monthShown.TryGetValue(id, out var month) ? month : null, SaintDays(),
+            whole.Children.Add(new DayCalendar(CardPhrases.Int(on["day"]) ?? 1, CardPhrases.Int(on["month"]) ?? 1, _monthShown.TryGetValue(id, out var month) ? month : null, Saints.Names,
                 (day, m) => Dispatch(() => EditStory(s => StoryWays.SetEvent(s, index, "~day", new JsonArray(day, m)))), m => _monthShown[id] = m)
             {
                 Margin = new Thickness(18, 0, 0, 0),
@@ -170,7 +162,7 @@ internal sealed partial class CardEditorView
         switch (kind)
         {
             case "feast":
-                return FeastDay(CardPhrases.Str((e["on"] as JsonObject)?["feast"]) ?? "") is { } feast ? $"In the game, that is {EventWords.Day(feast)}." + Inn : null;
+                return Saints.DayOf(CardPhrases.Str((e["on"] as JsonObject)?["feast"]) ?? "") is { } feast ? $"In the game, that is {EventWords.Day(feast)}." + Inn : null;
             case "easter":
                 var days = CardPhrases.Int((e["on"] as JsonObject)?["easter"]) ?? 0;
                 string In(int year) => $"{EventWords.Day(EventDay.AroundEaster.EasterOf(year) + days)} {CardPhrases.N(year)}";

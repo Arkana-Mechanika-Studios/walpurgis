@@ -114,6 +114,150 @@ public sealed class HandEditsAndUndoTests
         Assert.Empty(project.TwiceByStep);
     });
 
+    // three encounters for one card, which differ in their weight and their ground
+    private static JsonObject Encounter(string ground, int weight, int card = 370) => new() { ["card"] = card, ["terrain"] = ground, ["weight"] = weight };
+
+    private static void ThreeEncounters(RecordsProject project)
+    {
+        Edit(project, s => s["encounters"] = new JsonArray(Encounter("woods", 1), Encounter("hills", 1), Encounter("road", 1)));
+        project.Save();
+    }
+
+    /// <summary>
+    /// An Undo that only puts an encounter back as it was says nothing of another one for the same card that was changed by hand: whoever
+    /// took one of the two out would lose one he wants.
+    /// </summary>
+    [Fact]
+    public void AnUndoOfAChangeSaysNothingOfAnotherOneChangedByHand() => OnMod(project =>
+    {
+        Fill(project);
+        ThreeEncounters(project);
+        Edit(project, s => s["encounters"]![2]!["weight"] = 5);
+        Rewrite(project, r => r["encounters"]![0]!["weight"] = 9);
+        project.TakeFromDisk();
+        project.Undo();
+        Assert.Equal(3, ((JsonArray)project.Story["encounters"]!).Count);
+        Assert.Empty(project.TwiceByStep);
+        project.Redo();
+        Assert.Empty(project.TwiceByStep);
+        // nor one taken out here, that comes back beside the changed one
+        project.Save();
+        Edit(project, s => ((JsonArray)s["encounters"]!).RemoveAt(2));
+        project.Save();
+        Rewrite(project, r => r["encounters"]![0]!["weight"] = 5);
+        project.TakeFromDisk();
+        project.Undo();
+        Assert.Equal(3, ((JsonArray)project.Story["encounters"]!).Count);
+        Assert.Empty(project.TwiceByStep);
+    });
+
+    [Fact]
+    public void AnUndoSaysOfTwoThatStandForOneCardThatTheyAreTwo() => OnMod(project =>
+    {
+        Fill(project);
+        ThreeEncounters(project);
+        Edit(project, s => ((JsonArray)s["encounters"]!).RemoveAt(0));
+        project.Save();
+        Rewrite(project, r => ((JsonArray)r["encounters"]!).Insert(0, Encounter("woods", 9)));
+        project.TakeFromDisk();
+        project.Undo();
+        Assert.Equal(4, ((JsonArray)project.Story["encounters"]!).Count);
+        Assert.Contains("card 370", Assert.Single(project.TwiceByStep), StringComparison.Ordinal);
+        // the same one for another card is another one
+        project.Redo();
+        Rewrite(project, r => r["encounters"]![0]!["card"] = 371);
+        project.TakeFromDisk();
+        project.Undo();
+        Assert.Empty(project.TwiceByStep);
+    });
+
+    /// <summary>
+    /// Whatever is changed here and by hand, in any order: when an Undo or a Redo says that two stand for one, they do. Each encounter has a
+    /// ground of its own, so two of one ground are two versions of one.
+    /// </summary>
+    [Fact]
+    public void WhatIsSaidToStandTwiceDoes()
+    {
+        var said = 0;
+        for (var run = 161; run <= 220; run++)
+        {
+            var lot = new Random(run);
+            OnMod(project =>
+            {
+                Fill(project);
+                ThreeEncounters(project);
+                void Change(JsonNode story)
+                {
+                    if (story["encounters"] is not JsonArray list)
+                    {
+                        return;
+                    }
+                    var grounds = new[] { "woods", "hills", "road" }.Where(g => list.All(e => (string?)e!["terrain"] != g)).ToList();
+                    if (list.Count > 0 && lot.Next(3) == 0)
+                    {
+                        list.RemoveAt(lot.Next(list.Count));
+                    }
+                    else if (grounds.Count > 0 && lot.Next(2) == 0)
+                    {
+                        list.Insert(lot.Next(list.Count + 1), Encounter(grounds[lot.Next(grounds.Count)], lot.Next(1, 5)));
+                    }
+                    else if (list.Count > 0)
+                    {
+                        list[lot.Next(list.Count)]!["weight"] = lot.Next(1, 5);
+                    }
+                }
+                for (var step = 0; step < 25; step++)
+                {
+                    switch (lot.Next(6))
+                    {
+                        case 0 or 1:
+                            Edit(project, Change);
+                            break;
+                        case 2:
+                            Rewrite(project, r => Change(r));
+                            project.TakeFromDisk();
+                            break;
+                        case 3:
+                            project.Settle(mine: lot.Next(2) == 0);
+                            project.Save();
+                            break;
+                        default:
+                            _ = lot.Next(3) == 0 ? project.Redo() : project.Undo();
+                            if (project.TwiceByStep.Count > 0)
+                            {
+                                said++;
+                                var grounds = ((JsonArray)project.Story["encounters"]!).Select(e => (string?)e!["terrain"]).ToList();
+                                Assert.True(grounds.Count > grounds.Distinct().Count(), $"run {run}, step {step}: {project.Story["encounters"]!.ToJsonString()}");
+                            }
+                            break;
+                    }
+                }
+            });
+        }
+        Assert.True(GameFolder.Files is null || said > 0);
+    }
+
+    /// <summary>
+    /// The page and the file have one order, also when what stood first was taken out here and another was written after it by hand.
+    /// </summary>
+    [Theory]
+    [InlineData("cityStates")]
+    [InlineData("places")]
+    [InlineData("quests")]
+    public void WhatIsWrittenBesideAThingTakenOutStandsWhereTheFileHasIt(string key) => OnMod(project =>
+    {
+        Fill(project);
+        foreach (var at in new[] { 0, 1 })
+        {
+            Edit(project, s => ((JsonObject)s[key]!).RemoveAt(0));
+            Rewrite(project, r => ((JsonObject)r[key]!).Insert(at, $"one-n{at}", new JsonObject { ["note"] = "new" }));
+            project.TakeFromDisk();
+            project.Save();
+            Assert.Equal(Keys(Read(project)[key]), Keys(project.Story[key]));
+            Assert.Equal(1 + 1, ((JsonObject)project.Story[key]!).Count);
+        }
+    });
+
     // for the city states the last one that is on decides, a quest starts at its journal's first entry, and new places are numbered in order
     [Theory]
     [InlineData("cityStates")]
