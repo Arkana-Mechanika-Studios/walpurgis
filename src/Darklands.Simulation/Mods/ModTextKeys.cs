@@ -41,6 +41,37 @@ public static class ModTextKeys
     public static string MapName(Content.Maps.ModMap map) => map.NameKey;
 
     /// <summary>
+    /// Every text of a map a translation may give: its cities' names, descriptions and the names of their buildings, and its places' names, each
+    /// with its key, where it stands and the author's words. A city's full name is not among them: no text of the game shows it.
+    /// </summary>
+    public static IEnumerable<(string Key, string Where, string Words)> OfMap(Content.Maps.ModMap map)
+    {
+        var names = map.PlaceNames();
+        string Key(int number, string what) => Core.World.MapInfo.PlaceKey(map.FullName, names[number].Id, what);
+        for (var i = 0; i < map.Cities.Count; i++)
+        {
+            var city = map.Cities[i];
+            var where = $"map \"{map.Id}\", city \"{city.Id}\", ";
+            yield return (Key(i, Core.World.MapInfo.PlaceNameWord), where + "name", city.Name);
+            if (city.Description.Length > 0)
+            {
+                yield return (Key(i, Core.World.MapInfo.DescriptionWord), where + "description", city.Description);
+            }
+            for (var n = 0; n < Content.Maps.CityNames.All.Count; n++)
+            {
+                if (Content.Maps.CityNames.All[n].Word is { } word && city.Names[n] is { } given)
+                {
+                    yield return (Key(i, word), where + word, given);
+                }
+            }
+        }
+        for (var i = 0; i < map.Places.Count; i++)
+        {
+            yield return (Key(Core.World.Location.CityCount + i, Core.World.MapInfo.PlaceNameWord), $"map \"{map.Id}\", place \"{map.Places[i].Name}\", name", map.Places[i].Name);
+        }
+    }
+
+    /// <summary>
     /// The key of an attached line (release 1.3 V8): <c>mod:wayside-shrine/attach-cityGate-366</c>, the second line of the mod at the
     /// same way in to the same card <c>...-366-2</c>; its hint's is the key with <c>-hint</c>.
     /// </summary>

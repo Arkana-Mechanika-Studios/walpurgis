@@ -1,5 +1,6 @@
 using Darklands.Content;
 using Darklands.Content.Formats.Text.Strings;
+using Darklands.Content.Maps;
 using Darklands.Core;
 using Darklands.Core.Rules;
 using Darklands.Core.Time;
@@ -305,6 +306,11 @@ public static class TextVariables
         {
             return c.ModText?.Invoke(added.NameKey) ?? stored;
         }
+        // Not in the original: and so has a place of a mod's map (docs/MODS.md "A map of your own")
+        if (c.State.Data?.Map is { } map)
+        {
+            return Core.Lands.LandNames.OnMap(map, index, stored, c.ModText);
+        }
         return stored == c.World.FileLocationName(index) ? Shown(c, DataNames.Location(index), stored) : stored;
     }
 
@@ -331,7 +337,18 @@ public static class TextVariables
     //   the other indexes see CityFile.Read.
     // Not in the original: the 1.1.3 translations. The description in the pack's words where it has them (no pack: the original's).
     private static string PlaceDescription(CardContext c) =>
-        Shown(c, c.World.KeyAtHome(DataNames.CityDescription(c.State.City.City)), c.World.CityDescription(c.State.City.City));
+        c.World.Map is { } map ? OfTheMap(c, map, c.State.City.City, Core.World.MapInfo.DescriptionWord) ?? DescriptionOnAMap(c, map)
+            : Shown(c, DataNames.CityDescription(c.State.City.City), c.World.CityDescription(c.State.City.City));
+
+    // Not in the original: the 1.3 mods' second map. The author's words, or plain ones where he gave none: the gate's card sets them between
+    // two commas.
+    private static string DescriptionOnAMap(CardContext c, Core.World.MapInfo map) =>
+        c.World.CityDescription(c.State.City.City) is { Length: > 0 } own ? own
+                : c.OwnWords?.Invoke(Core.GameText.Of("id:rw.map.town", ("land", c.LandNamed(map.FullName) ?? map.Name))) ?? "";
+
+    // Not in the original: the 1.3 mods' second map. Something of a city there in the mod's own translation, or null.
+    private static string? OfTheMap(CardContext c, Core.World.MapInfo map, int city, string what) =>
+        map.PlaceKey(city, what) is { } key ? c.ModText?.Invoke(key) : null;
 
     // orig: case 16: R136+0xA813[place-query(location-now, 1)]
     // DIVERGENCE: in the wilderness (no location) the original indexes locations[-1]; here the standing band of an unknown place, 2, is used ("unknown").
@@ -423,11 +440,17 @@ public static class TextVariables
     }
 
     // orig: case 68: month name, a space and the day of the next witches' sabbat (thunk 09C0:20DF, thunk 09C0:21A7)
-    private static string SabbatTime(CardContext c) =>
+    private static string SabbatTime(CardContext c) => NoSabbatHere(c) ? Own(c, "id:rw.story.no-sabbat.time") :
         c.Word(OriginalWords.MonthNames, GameDate.Mod12(Quests.SabbatMonth(c.State))) + " " + Quests.SabbatDayOfMonth(c.State).ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     // orig: case 69 of R043+0x1316: "<direction> of <nearest city>" for the site of the next sabbat (20fd, Quests.SabbatSite)
-    private static string SabbatLocation(CardContext c) => RelativeToNearestCity(c, Quests.SabbatSite(c.State));
+    private static string SabbatLocation(CardContext c) => NoSabbatHere(c) ? Own(c, "id:rw.story.no-sabbat.place") : RelativeToNearestCity(c, Quests.SabbatSite(c.State));
+
+    // Not in the original: about a dozen cards speak of the next sabbat, and a mod's map without the main story has none. They say no day and
+    // no place that could be looked for.
+    private static bool NoSabbatHere(CardContext c) => c.State.Data?.Map is not null && Quests.SabbatSite(c.State) < 0;
+
+    private static string Own(CardContext c, string id) => c.OwnWords?.Invoke(Core.GameText.Of(id)) ?? "";
 
     // orig: case 71 / 72: the nearest monastery / last castle (closest-place-of-kind from the party's map position), "<direction> of <nearest city>"
     private static string PlaceRelativeToCity(CardContext c, int icon)
@@ -461,8 +484,19 @@ public static class TextVariables
     // C: _fstrcpy copies up to the first zero byte: a 32-byte field without one runs on into the next field. An index outside the 16 names reads other parts of the record.
     // DIVERGENCE: an index past the record's 16 names (the record ends at 0x6E + 16 x 0x20 = 0x26E) gives "" here; the original reads the memory after the record
     //   (city-record is the far block at DS:9785). Not reached in play: the callers pass 0..15 or -1, and $CityLocation's DS:ED52 is always 0 (see CardVariables.CityLocation).
-    private static string Names(CardContext c, Core.World.CityRecord city, int index) =>
-        Shown(c, c.World.KeyAtHome(DataNames.CityName(city.City, index)), Names(city, index));
+    private static string Names(CardContext c, Core.World.CityRecord city, int index)
+    {
+        var stored = Names(city, index);
+        // Not in the original: the 1.3 mods' second map. A name there is the author's, in the mod's own translation where it has one; the
+        // plain word that stands for a name the author left out is the program's, and a language pack translates it.
+        if (c.World.Map is not { } map)
+        {
+            return Shown(c, DataNames.CityName(city.City, index), stored);
+        }
+        var word = index < 0 ? Core.World.MapInfo.PlaceNameWord : index < CityNames.All.Count ? CityNames.All[index].Word : null;
+        return word is null ? stored : OfTheMap(c, map, city.City, word)
+            ?? (index >= 0 && stored == CityNames.All[index].Plain && c.OwnWords is not null ? Own(c, CityNames.WordId(word)) : stored);
+    }
 
     private static string Names(Core.World.CityRecord city, int index)
     {

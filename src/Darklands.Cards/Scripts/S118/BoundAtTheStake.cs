@@ -25,7 +25,7 @@ public sealed class BoundAtTheStake : Card
         c.Variables.Chosen[0] = c.Leader;
         // C: party-map-column is declared `extern long`, so the call pushes party-map-row and party-map-column (and 0x24): closest-place-of-kind gets (x, y, 0x24); nothing is undefined (checked against the asm).
         c.Variables.Location = c.NearestLocationOfType(c.State.MapPosition.X, c.State.MapPosition.Y, 0x24);
-        c.Variables.Location2 = c.SabbatSite();
+        c.Variables.Location2 = c.SabbatLandmark();
         // C: the slots are assigned out of order: items 0, 2, saints 0, 1, then item 1 and saint 2 (0x67 both).
         c.SetCardItems(0x63, 0x67, 0x74);
         c.SetCardSaints(0x14, 0x5A, 0x67, 0x6E);

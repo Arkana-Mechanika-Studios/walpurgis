@@ -92,6 +92,9 @@ public sealed partial class DarklandsGame
     // a mod's own text in the language played, by its key, or null: as the mod wrote it
     private string? ModTextShown(string key) => _ui.Language is { } pack ? _ui.ModTexts.Get(pack, key) : null;
 
+    // a played mod's map by its full name, whether or not the party has been there
+    private Core.World.MapInfo? Chart(string map) => Content.GameData.For(_files) is { ModMaps.Count: > 0 } withMaps ? withMaps.MapWorld(map)?.Map : null;
+
     // the names in the quests' words as the screens show them; the same words the cards' texts get (QuestSpeech.Of)
     private QuestSpeech QuestNames(GameState state)
     {
@@ -102,6 +105,8 @@ public sealed partial class DarklandsGame
             Place = i => PlaceIn(state, state.Data.Map?.FullName, i),
             PlaceElsewhere = (land, i) => PlaceIn(state, land, i),
             Land = state.Data.Map?.FullName,
+            Named = place => LandNames.PlaceNamed(state, place, _ui.PlaceName, _ui.Words, ModTextShown, Chart),
+            LandNamed = map => map is null || Chart(map) is not null ? LandNames.Of(map is null ? null : Chart(map), _ui.Words, ModTextShown) : null,
             Spot = (column, row) => Simulation.Overland.OnFoot.LookAt(state, column, row),
             Item = code => _ui.ItemName(code, state.Item(code).Name),
             Substance = code => QuestWords.IsSubstance(state.Item(code).Type),

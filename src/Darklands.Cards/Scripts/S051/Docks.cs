@@ -24,7 +24,7 @@ public sealed class Docks : Card
     private const int DayPicture = 9, NightPicture = 68, ArrestPicture = 236;
 
     private const int Challenged = 0x01, CityOutskirts = 0x04, MainStreet = 0x06, MainStreetAtNight = 0x08,
-        SideStreet = 0x09, SideStreetAtNight = 0x0A, Arrival = 0x5A;
+        SideStreet = 0x09, SideStreetAtNight = 0x0A;
 
     // the docks by night are a card of their own
     private const int AtNight = 0x20;
@@ -216,7 +216,7 @@ public sealed class Docks : Card
                         c.PassHours(c.Random(0x30) + 0x30);
                         if (c.SailTo(passage))
                         {
-                            c.Next = Arrival;
+                            c.Next = c.ComesByShip();
                             return;
                         }
                         // something went wrong all the same: the party has its money back and stands at the quay again, some days later
@@ -229,7 +229,8 @@ public sealed class Docks : Card
                     // C: the original reads darkland.cty and darkland.dsc by hand for the port (its record and description).
                     c.LoadCity(destination);
                     c.PassHours(c.Random(0x30) + 0x30);
-                    c.Next = Arrival;
+                    // (a mod's own card on coming to a town of its map; without one the original's)
+                    c.Next = c.ComesByShip();
                     return;
                 }
                 c.PassHours(1);

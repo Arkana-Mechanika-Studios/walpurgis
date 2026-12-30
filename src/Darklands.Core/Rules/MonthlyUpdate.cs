@@ -48,6 +48,7 @@ public static class MonthlyUpdate
         {
             Quests.StartSabbat(s);
         }
+        Quests.PlanTheNextSabbatOnAMap(s);
     }
 
     /// <summary>One ruined robber knight's castle, the farthest within reach of <paramref name="searchOrigin"/>, becomes a robber knight's castle again.</summary>

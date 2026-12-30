@@ -52,6 +52,10 @@ the game is included.
   - give the party **a saint's help** without a prayer, a game saint's or one of its own making;
   - have a city's state come **by the calendar**, from one day to another, every year or once;
   - put a city under **its other lord**, as after a rising, or under one the mod names;
+  - bring **a second map**: a land of its own with cities, villages, castles and a coast, to which the party sails from a harbour of the game, or where a
+    new game begins. The game's quests and its main story can run there too, each land with a story of its own; the mod's cards name both lands,
+    open a passage when their story wants it, take the party over the sea, and meet it as it comes ashore. F6 shows the land the party is in. The game's own lands
+    stay as they are, and a saved game loaded without the mod has the party in the harbour it sailed from;
   - remember **up to 256 values** of its own in a game;
   - send the party into **castles and mines of its own**, built by the game's own builders, with the mod's foes, leader, treasure
     and an object to find; what the party did there stays done, and the game can be saved inside whenever no fight is going on

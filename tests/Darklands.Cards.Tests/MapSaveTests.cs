@@ -95,7 +95,7 @@ public sealed class MapSaveTests
         ModStates.Of(s, MadeUpMap.Mod).Write("met", MadeUpMap.Isle, 6, ModStates.HourNumber(s.Date) + 500);
         var quest = new ModQuest { Status = QuestStatus.Active, StartHour = 1, Details = new ModQuestDetails
         {
-            Map = MadeUpMap.FullName, From = MadeUpMap.Harbour, Destination = new ModQuestTarget.Place(NumberOf("village")),
+            Map = MadeUpMap.FullName, From = MadeUpMap.Harbour, Destination = new ModQuestTarget.OnAMap(MadeUpMap.FullName, Northland.Map!.IdOf(NumberOf("village"))!),
         } };
         quest.Reach("asked");
         ModStates.Of(s, MadeUpMap.Mod).Quests["errand"] = quest;
@@ -210,6 +210,35 @@ public sealed class MapSaveTests
         Assert.Equal(before, Told(loaded.State));
         Assert.True(loaded.SavedOnAMap);
         Assert.Equal(new MapLoaded(null, MadeUpMap.FullName, "The Northland", Mark), loaded.Mods.Map);
+    }
+
+    /// <summary>
+    /// What a card set for places of a map nobody has seen yet is saved by their names, waits while the map is not there, and is on the
+    /// places when the party comes. A value the mod no longer has is dropped with a word in the log.
+    /// </summary>
+    [Fact]
+    public void WhatIsSetForAMapNotSeenYetIsSaved()
+    {
+        var s = AtHome();
+        var mod = ModStates.Of(s, MadeUpMap.Mod);
+        var hour = ModStates.HourNumber(s.Date) + 100;
+        mod.Ahead[new(MadeUpMap.FullName, "isle", "met")] = (5, null);
+        mod.Ahead[new(MadeUpMap.FullName, "hill", "met")] = (3, hour);
+        mod.Ahead[new(MadeUpMap.FullName, "hill", "gone")] = (3, null);
+        mod.Ahead[new("other-mod:land", "town", "met")] = (1, null);
+        var saves = Folder(Mods(Northland));
+        saves.Save(s, Comment, true, true);
+        foreach (var mods in new[] { Mods(Northland), Mods(null) })
+        {
+            var loaded = Load(saves, mods);
+            Assert.Contains(loaded.Mods.Notes, n => n.Contains("\"gone\" for test-land:northland:hill is no longer one the mod declares", StringComparison.Ordinal));
+            Assert.Equal([("hill", (3, hour)), ("isle", (5, null)), ("town", (1, null))],
+                ModStates.Of(loaded.State, MadeUpMap.Mod).Ahead.Select(a => (a.Key.Place, a.Value)).OrderBy(a => a.Place).ToArray());
+            LandChange.Sail(loaded.State, MapStart.FilesOf(Northland), MadeUpMap.Isle);
+            var there = ModStates.Of(loaded.State, MadeUpMap.Mod);
+            Assert.Equal((5, 3, 0), (there.Read("met", MadeUpMap.Isle, 0), there.Read("met", MadeUpMap.Hill, hour - 1), there.Read("met", MadeUpMap.Hill, hour)));
+            Assert.Equal(["town"], there.Ahead.Keys.Select(a => a.Place));
+        }
     }
 
     /// <summary>So does one saved at home after a voyage, with those left on the map and the map as it was left.</summary>

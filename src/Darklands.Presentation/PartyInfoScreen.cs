@@ -30,6 +30,10 @@ public sealed class PartyInfoScreen(GameUi ui, PartyPanel panel)
     private const int MapRight = 0x140;
     private const int MapBottom = 0xC3;
 
+    /// <summary>From this size on, a city of a mod's map has a ring for its dot, as the game's picture has for the larger towns.</summary>
+    // Not in the original: the 1.3 mods' second map.
+    private const int LargeTown = 6;
+
     /// <summary>The town box above the map.</summary>
     private const int TownBoxX = 0xC8;
     private const int TownBoxY = 0x12;
@@ -38,6 +42,8 @@ public sealed class PartyInfoScreen(GameUi ui, PartyPanel panel)
     private SavedScreen _back = null!;
     private int _nextTabCity;
     private (int X, int Y)[]? _townDots;
+    // Not in the original: where the land of a mod's map lies in the frame; null in the game's own lands
+    private SmallMapArea? _land;
     // Not in the original: the towns the played mods add (their numbers and dots); empty without such a mod
     private List<(int Place, int X, int Y)> _newTowns = [];
 
@@ -53,8 +59,10 @@ public sealed class PartyInfoScreen(GameUi ui, PartyPanel panel)
         var canvas = ui.Canvas;
         _nextTabCity = state.InCity ? state.CurrentLocation : LocationRules.NearestCity(state, state.MapPosition.X, state.MapPosition.Y);
         _back = ScreenDrawing.DrawBackground(ui, panel, state.Party, "ptystats");
+        // Not in the original: on a mod's map its own land stands in the frame, and its cities have the dots
+        _land = state.Data.Map is { } map ? SmallMapArea.Of(map.Columns, map.Rows) : null;
         // the towns' dots as the picture draws them (before the party marker covers one): the pointer's towns in the player's game
-        _townDots = state.Behaviour.FixPartyInfoTownHover ? TownDots(state) : null;
+        _townDots = _land is { } land ? DrawLand(state, land) : state.Behaviour.FixPartyInfoTownHover ? TownDots(state) : null;
         _newTowns = SmallMapDots.NewTowns(state);
         foreach (var (_, x, y) in _newTowns)
         {
@@ -164,10 +172,65 @@ public sealed class PartyInfoScreen(GameUi ui, PartyPanel panel)
         SmallMapDots.Match(SmallMapDots.Towns(state), SmallMapDots.FindDots(ui.Canvas, MapLeft, MapTop, MapRight, MapBottom),
             116.0 / 327, 0xC8, 106.0 / 931, 0x46);
 
+    /// <summary>
+    /// A mod's map in the frame of the small map: the author's picture, or the land drawn from its squares; then a red dot for every city, the
+    /// larger ones in a ring as the game's picture has them. The dots come back in the cities' order, for the pointer.
+    /// </summary>
+    // Not in the original: the 1.3 mods' second map.
+    private (int X, int Y)[] DrawLand(GameState state, SmallMapArea area)
+    {
+        var canvas = ui.Canvas;
+        var palette = canvas.Screen.Palette;
+        var colours = SmallMapPicture.ColoursOf(ui.Assets.Picture("ptystats").Image);
+        var picture = ui.SmallMaps.Find(state.Data.Map!.FullName, area, palette, colours);
+        var land = picture?.Pixels.ToArray();
+        if (land is null)
+        {
+            var squares = Content.Formats.Maps.WorldMapData.Decode(state.Data.WorldMapFile()!);
+            land = SmallMapPicture.Drawn(area, (column, row) => squares.ReadTile(column, row), palette, colours);
+        }
+        canvas.Draw(SmallMapPicture.Framed(area, land, palette, colours), SmallMapArea.FrameSide, SmallMapArea.FrameSide, SmallMapArea.FrameX, SmallMapArea.FrameY);
+        if (picture is not null)
+        {
+            // once more under its own name: the window may show it as large as it was made
+            canvas.Draw(picture, area.X, area.Y, transparent: true);
+        }
+        var dots = new (int X, int Y)[state.Data.Map.CityCount];
+        for (var i = 0; i < dots.Length; i++)
+        {
+            var city = state.Locations[i];
+            var (x, y) = dots[i] = area.DotOf(city.X, city.Y);
+            if (city.Size < LargeTown)
+            {
+                canvas.Fill(x, y, 1, 1, SmallMapDots.DotColor);
+                continue;
+            }
+            for (var i2 = 0; i2 < 9; i2++)
+            {
+                if (i2 != 4)
+                {
+                    canvas.Fill(x - 1 + i2 % 3, y - 1 + i2 / 3, 1, 1, SmallMapDots.DotColor);
+                }
+            }
+        }
+        return dots;
+    }
+
     // orig: R034+0x19D0 (1550:0AF0) matched: maploctr at (116x/327 + 0xC8, 106y/931 + 0x46), the location's place or the party's map position
     private void DrawPartyMarker(GameState state)
     {
         var (x, y) = state.Here is { } place ? (place.X, place.Y) : (state.MapPosition.X, state.MapPosition.Y);
+        // Not in the original: on a mod's map the marker's middle stands on the square's dot
+        if (_land is { } land)
+        {
+            if (ui.Assets.PictureExists("maploctr"))
+            {
+                var (dotX, dotY) = land.DotOf(x, y);
+                var marker = ui.Assets.Picture("maploctr").Image;
+                ScreenDrawing.Overlay(ui, "maploctr", dotX - marker.Width / 2, dotY - marker.Height / 2);
+            }
+            return;
+        }
         ScreenDrawing.Overlay(ui, "maploctr", (int)(116L * x / 327) + 0xC8, (int)(106L * y / 931) + 0x46);
     }
 

@@ -82,18 +82,22 @@ public sealed class CityStateDates(string mod, string state)
     /// <summary>The spans of days, in the order written.</summary>
     public IReadOnlyList<CityStateSpan> Spans { get; internal set; } = [];
 
-    /// <summary>The places: cities and villages of the game's own map, and new places of the played mods.</summary>
+    /// <summary>The places: cities and villages of the game's own map, new places of the played mods, and places of the mods' maps.</summary>
     public IReadOnlyList<CardPlace> Places { get; internal set; } = [];
 
     /// <summary>
-    /// Whether the state is on by the calendar at the place numbered <paramref name="place"/> now, and no card has ended it there. The places are the game's
-    /// own map's: in another land the same number is another town, and none has the state.
+    /// Whether the state is on by the calendar at the place numbered <paramref name="place"/> of the land the party is in, and no card has
+    /// ended it there.
     /// </summary>
-    public bool AreOn(GameState game, int place) =>
-        game.Data?.Map is null && At(place) is { } named && IsOn(game, named);
+    public bool AreOn(GameState game, int place) => At(game, place) is { } named && IsOn(game, named);
 
-    /// <summary>The one of its places that has a number, or null.</summary>
-    public CardPlace? At(int place) => Places.FirstOrDefault(p => p.Index == place);
+    /// <summary>The same for a place by its name, in whatever land.</summary>
+    public bool AreOn(GameState game, CardPlace place) => Places.Contains(place) && IsOn(game, place);
+
+    /// <summary>
+    /// The one of its places that has a number in the land the party is in, or null: in another land the same number is another town.
+    /// </summary>
+    public CardPlace? At(GameState game, int place) => Places.FirstOrDefault(p => p.InItsLand is var there && there.IsHere(game) && there.NumberIn(game.Data) == place);
 
     /// <summary>
     /// Whether another state is on at one of these places on one of these days: for the author, who may not have meant it. Days that hang on a saint's
@@ -136,6 +140,8 @@ public sealed class CityStateDates(string mod, string state)
         return Spans.Any(s => s.IsOn(now, ended, game));
     }
 
-    // a place as the companion file names it: the game's by its number, a mod's new one by its id
-    private static string KeyOf(CardPlace place) => place.NewPlaceId ?? place.Index.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    // a place as the companion file names it: the game's by its number, a mod's new one by its id, one of a map by the map's full name and
+    // its id there
+    private static string KeyOf(CardPlace place) => place.NewPlaceId ?? (place.Map is not null ? place.ToString() : null)
+        ?? place.Index.ToString(System.Globalization.CultureInfo.InvariantCulture);
 }

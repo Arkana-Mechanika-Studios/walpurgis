@@ -173,7 +173,7 @@ public sealed class PartyInfoTownHoverTests
     }
 
     /// <summary>A host whose pointer and keys follow a script by the screen's polls (each key read is one poll).</summary>
-    private sealed class ScriptHost(Func<int, (int X, int Y, int Key)> script) : IHost, IVideo, IInput, IClock
+    internal sealed class ScriptHost(Func<int, (int X, int Y, int Key)> script) : IHost, IVideo, IInput, IClock
     {
         private int _poll;
         private long _now;
@@ -208,7 +208,7 @@ public sealed class PartyInfoTownHoverTests
         }
     }
 
-    private sealed class NoScreens : IGameScreens
+    internal sealed class NoScreens : IGameScreens
     {
         public void Barter(int shop, string name, long categories) { }
         public void Camp(int mode) { }

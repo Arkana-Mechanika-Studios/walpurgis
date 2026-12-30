@@ -68,25 +68,32 @@ public sealed class ModState
     /// </summary>
     public Dictionary<string, Dictionary<string, int>> EndedStates { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>
+    /// The values cards set for places of a map the party has not been to yet, with the hour each ends at (null: it stays): a map's places
+    /// have no numbers in this game before the party first comes there, and then the values are laid on them
+    /// (<see cref="ModStates.TakeAhead"/>).
+    /// </summary>
+    // Not in the original: the 1.3 mods' second map.
+    public Dictionary<ValueAhead, (int Value, int? Until)> Ahead { get; } = [];
+
     // a span of days is a year long at most, a little more when it hangs on Easter
     private const int EndKeptHours = 2 * GameDate.DaysPerYear * GameDate.HoursPerDay;
 
     /// <summary>
     /// Whether it holds nothing (every value at its default, no quest started, no encounter or map event met, no event on a date known, no dungeon entered,
-    /// nobody taken into the party, no city state ended before its day).
+    /// nobody taken into the party, no city state ended before its day, nothing set for a map not seen yet).
     /// </summary>
     public bool IsEmpty => Game.Count == 0 && Places.Values.All(p => p.Count == 0) && Quests.Count == 0 && EncountersMet.Count == 0 && MapEvents.Count == 0
-        && Events.IsEmpty && Dungeons.Count == 0 && Companions.Count == 0 && EndedStates.Count == 0;
+        && Events.IsEmpty && Dungeons.Count == 0 && Companions.Count == 0 && EndedStates.Count == 0 && Ahead.Count == 0;
 
     /// <summary>The value now: its default (0) when not held, or when its time ran out at <paramref name="hour"/>.</summary>
     public int Read(string name, int? place, int hour)
     {
-        if (Until.TryGetValue(Key(name, place), out var end) && hour >= end)
+        if (place is { } p)
         {
-            return 0;
+            return new ModPlaceValues(Places, Until).Read(name, p, hour);
         }
-        var values = place is { } p ? Places.GetValueOrDefault(p) : Game;
-        return values is not null && values.TryGetValue(name, out var value) ? value : 0;
+        return Until.TryGetValue(Key(name, null), out var end) && hour >= end ? 0 : Game.GetValueOrDefault(name);
     }
 
     /// <summary>
@@ -95,31 +102,19 @@ public sealed class ModState
     /// </summary>
     public void Write(string name, int? place, int value, int? until)
     {
-        var key = Key(name, place);
-        Dictionary<string, int> values;
         if (place is { } p)
         {
-            if (!Places.TryGetValue(p, out values!))
-            {
-                values = new Dictionary<string, int>(StringComparer.Ordinal);
-                Places[p] = values;
-            }
-        }
-        else
-        {
-            values = Game;
-        }
-        if (value == 0)
-        {
-            values.Remove(name);
-            Until.Remove(key);
-            if (place is { } empty && values.Count == 0)
-            {
-                Places.Remove(empty);
-            }
+            new ModPlaceValues(Places, Until).Write(name, p, value, until);
             return;
         }
-        values[name] = value;
+        var key = Key(name, null);
+        if (value == 0)
+        {
+            Game.Remove(name);
+            Until.Remove(key);
+            return;
+        }
+        Game[name] = value;
         if (until is { } end)
         {
             Until[key] = end;
@@ -146,6 +141,10 @@ public sealed class ModState
             Write(parts[^1], parts.Length == 3 ? int.Parse(parts[1], System.Globalization.CultureInfo.InvariantCulture) : null, 0, null);
             Until.Remove(key);
         }
+        foreach (var ahead in Ahead.Where(a => hour >= a.Value.Until).Select(a => a.Key).ToList())
+        {
+            Ahead.Remove(ahead);
+        }
         foreach (var (state, places) in EndedStates)
         {
             foreach (var place in places.Where(p => hour >= p.Value + EndKeptHours).Select(p => p.Key).ToList())
@@ -161,7 +160,47 @@ public sealed class ModState
 }
 
 /// <summary>The values one mod holds per place of one land, and the hours they end at, as <see cref="ModState"/> keeps them.</summary>
-public sealed record ModPlaceValues(Dictionary<int, Dictionary<string, int>> Places, Dictionary<string, int> Until);
+public sealed record ModPlaceValues(Dictionary<int, Dictionary<string, int>> Places, Dictionary<string, int> Until)
+{
+    /// <summary>The value at a place now (<see cref="ModState.Read"/>).</summary>
+    public int Read(string name, int place, int hour) =>
+        Until.TryGetValue(ModState.Key(name, place), out var end) && hour >= end ? 0
+        : Places.TryGetValue(place, out var values) ? values.GetValueOrDefault(name) : 0;
+
+    /// <summary>Sets the value at a place (<see cref="ModState.Write"/>).</summary>
+    public void Write(string name, int place, int value, int? until)
+    {
+        var key = ModState.Key(name, place);
+        if (value == 0)
+        {
+            Until.Remove(key);
+            if (Places.TryGetValue(place, out var held) && held.Remove(name) && held.Count == 0)
+            {
+                Places.Remove(place);
+            }
+            return;
+        }
+        if (!Places.TryGetValue(place, out var values))
+        {
+            Places[place] = values = new Dictionary<string, int>(StringComparer.Ordinal);
+        }
+        values[name] = value;
+        if (until is { } end)
+        {
+            Until[key] = end;
+        }
+        else
+        {
+            Until.Remove(key);
+        }
+    }
+}
+
+/// <summary>Names a value a mod holds for a place of a map the party has not been to (<see cref="ModState.Ahead"/>).</summary>
+/// <param name="Map">The map's name for good, "my-mod:northland".</param>
+/// <param name="Place">What its author calls the place.</param>
+/// <param name="Name">The value's name.</param>
+public readonly record struct ValueAhead(string Map, string Place, string Name);
 
 /// <summary>What a game remembers of one map event of a mod (docs/MODS.md "Map events").</summary>
 /// <param name="MetHour">The absolute hour (<see cref="ModStates.HourNumber"/>) it last came up, or null: not yet.</param>
@@ -275,6 +314,8 @@ public static class ModStates
 
         public InterruptedMenu? Interrupted { get; set; }
 
+        public bool CameByShip { get; set; }
+
         public (int Card, string Page)? StartPage { get; set; }
 
         public Battles.Dungeons.DungeonVisit? Dungeon { get; set; }
@@ -348,6 +389,45 @@ public static class ModStates
             foreach (var (key, hour) in one.Until)
             {
                 mod.Until[key] = hour;
+            }
+        }
+    }
+
+    /// <summary>
+    /// The values set ahead for the map the party now comes to for the first time (<see cref="ModState.Ahead"/>), by the numbers its places have, for
+    /// <see cref="SetPlaceValues"/>. They stay as they are until <see cref="DropAhead"/>, so that a voyage that fails changes nothing.
+    /// </summary>
+    // Not in the original: the 1.3 mods' second map.
+    public static Dictionary<string, ModPlaceValues> TakeAhead(GameState state, World.MapInfo map)
+    {
+        ArgumentNullException.ThrowIfNull(map);
+        var values = new Dictionary<string, ModPlaceValues>(StringComparer.Ordinal);
+        foreach (var (id, mod) in All(state))
+        {
+            var here = new ModPlaceValues([], new(StringComparer.Ordinal));
+            foreach (var (ahead, set) in mod.Ahead.Where(a => a.Key.Map == map.FullName))
+            {
+                if (map.NumberOf(ahead.Place) is { } number)
+                {
+                    here.Write(ahead.Name, number, set.Value, set.Until);
+                }
+            }
+            if (here.Places.Count > 0)
+            {
+                values[id] = here;
+            }
+        }
+        return values;
+    }
+
+    /// <summary>The party has come to that map: nothing is set ahead for it any more.</summary>
+    public static void DropAhead(GameState state, string map)
+    {
+        foreach (var mod in All(state).Values)
+        {
+            foreach (var ahead in mod.Ahead.Keys.Where(a => a.Map == map).ToList())
+            {
+                mod.Ahead.Remove(ahead);
             }
         }
     }
@@ -440,6 +520,21 @@ public static class ModStates
         if (underWay || Stores.TryGetValue(state, out _))
         {
             Stores.GetValue(state, _ => new Store()).EncounterUnderWay = underWay;
+        }
+    }
+
+    /// <summary>
+    /// Whether the mod's cards running now met the party as it came by ship (docs/MODS.md "Arrivals"): what the place itself shows then is
+    /// its wharf, not its gate. Until a card of the game's own runs.
+    /// </summary>
+    public static bool CameByShip(GameState state) => Stores.TryGetValue(state, out var store) && store.CameByShip;
+
+    /// <summary>Remembers (or forgets) that the party came by ship (<see cref="CameByShip"/>).</summary>
+    public static void SetCameByShip(GameState state, bool byShip)
+    {
+        if (byShip || Stores.TryGetValue(state, out _))
+        {
+            Stores.GetValue(state, _ => new Store()).CameByShip = byShip;
         }
     }
 

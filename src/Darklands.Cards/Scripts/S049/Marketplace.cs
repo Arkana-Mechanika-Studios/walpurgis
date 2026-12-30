@@ -237,7 +237,7 @@ public sealed class Marketplace : Card
             c.Next = ErrandOffered;
             return;
         }
-        if (roll < 0x0E)
+        if (roll < 0x0E && c.ErrandsGiven)
         {
             c.PassHours(1);
             c.Variables.Money[0] = Money.From(size, 0, 0);

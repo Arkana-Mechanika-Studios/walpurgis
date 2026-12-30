@@ -32,7 +32,7 @@ public static class ModMapBuilder
         PlaceRecordSize = 0x11, PlaceStore = 0x18, PlaceName = 0x26, PlaceNameSize = 20;
 
     // a city's record (DARKLAND.CTY): a count of one byte, then these
-    private const int CityFullName = 0x20, CitySize = 0x40, CityX = 0x42, CityY = 0x44, CityExitX = 0x46, CityExitY = 0x48, CityPorts = 0x4A,
+    private const int CityFullName = 0x20, CitySize = 0x40, CityX = 0x42, CityY = 0x44, CityExitX = 0x46, CityExitY = 0x48, CityPorts = 0x4A, CityLordType = 0x58, CityOtherLordType = 0x5A,
         CityPortWords = 5, CityNumber = 0x56, CityContentsWord = 0x5E, CityNamesStart = 0x6E, CityNameSize = 0x20;
 
     // a city's line (DARKLAND.DSC): a count of one byte, then these
@@ -90,6 +90,12 @@ public static class ModMapBuilder
         Word(record, CityNumber, number);
         var contents = (CityContents)BinaryPrimitives.ReadUInt16LittleEndian(record[CityContentsWord..]);
         Word(record, CityContentsWord, (int)(city.Docks.Count > 0 || hasCrossing ? contents | CityContents.Docks : contents & ~CityContents.Docks));
+        // the game's texts name the lord by his title, or, with both words 0, by the first name of the record and in an uprising by the second
+        if (city.ChangesHands)
+        {
+            Word(record, CityLordType, 0);
+            Word(record, CityOtherLordType, 0);
+        }
         // every name is written, so that none of the city it is like can show
         for (var i = 0; i < CityNames.All.Count; i++)
         {
@@ -127,7 +133,13 @@ public static class ModMapBuilder
         for (var i = 0; i < map.Places.Count; i++)
         {
             var place = map.Places[i];
-            Write(Open(Location.CityCount + i, place.Kind.Icon), place.Name, place.X, place.Y, place.Size);
+            var record = Open(Location.CityCount + i, place.Kind.Icon);
+            Write(record, place.Name, place.X, place.Y, place.Size);
+            // where the main story is not told, its places have no use: they are closed, so neither drawn nor entered
+            if (!map.HasMainStory && MapInfo.StoryKinds.Contains(place.Kind.Word))
+            {
+                Word(record, PlaceArrival, NewPlace.Closed);
+            }
         }
         return file;
     }

@@ -153,6 +153,7 @@ internal static class CardPhrases
         ["joinParty"] = ["shortName", "for"],
         ["leaveParty"] = ["quietly"],
         ["saintHelps"] = ["to"],
+        ["sail"] = ["to"],
     };
 
     /// <summary>The group of the effects that change a city for a time.</summary>
@@ -180,6 +181,7 @@ internal static class CardPhrases
         ("Saints and formulas", "teachSaint", "Teach a saint"),
         ("The members", "joinParty", "Somebody joins the party for a time"),
         ("The members", "leaveParty", "Somebody a card let join leaves the party"),
+        ("The members", "sail", "The party sails to another land"),
         ("Saints and formulas", "teachFormula", "Teach a formula"),
         ("Saints and formulas", "saintHelps", "A saint helps, without a prayer"),
         ("Standing and fame", "reputation", "Standing at a place rises or falls"),
@@ -340,6 +342,10 @@ internal static class CardPhrases
                 return [Choice("leaveParty", [.. names.Companions, new(Everybody, "everybody the mod's cards let join")], everybody ? Everybody : Str(o["leaveParty"]) ?? ""),
                     W("leaves the party"), Choice("quietly", [new("false", "with the game's farewell"), new("true", "without a word of farewell")],
                         o["quietly"] is JsonValue q && q.TryGetValue<bool>(out var quiet) && quiet ? "true" : "false")];
+            case "sail":
+                return [W("The party sails to"), new PhraseText("sail", Str(o["sail"]) ?? "", "The land: “home”, the game's own, or a map of the mod by its id, as “northland”.", 110),
+                    W("to the town"),
+                    new PhraseText("to", Str(o["to"]) ?? "", "The town it comes to by its id, as “isle”; empty: where the ships sail to.", 110), W("(the card ends)")];
             case "saintHelps":
                 return [.. o["saintHelps"] is JsonArray ? [W("A saint's help written in mod.json")] : new HelpPiece[] { W("The help of"), Pick("saintHelps", names.Saints) },
                     W("comes to"), .. Who(o, "to", OneMember), W("(nothing is prayed)")];
@@ -817,6 +823,7 @@ internal static class CardPhrases
             "joinParty" => names.Companions.Count > 0 ? new JsonObject { ["joinParty"] = names.Companions[0].Value, ["for"] = new JsonObject { ["days"] = 30 } }
                 : new JsonObject { ["joinParty"] = "Dietmar of Ulm", ["shortName"] = "Dietmar", ["for"] = new JsonObject { ["days"] = 30 } },
             "leaveParty" => new JsonObject { ["leaveParty"] = true },
+            "sail" => new JsonObject { ["sail"] = "home" },
             "saintHelps" when names.Saints.Count > 0 => new JsonObject { ["saintHelps"] = names.Saints[0].Value },
             "rejoin" => new JsonObject { ["rejoin"] = true },
             "dropAway" => new JsonObject { ["dropAway"] = true },

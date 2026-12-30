@@ -46,7 +46,7 @@ public sealed class LandAway
     /// <summary>What the mods hold for its places (<see cref="ModStates.PlaceValuesOf"/>).</summary>
     public Dictionary<string, ModPlaceValues> ModValues { get; init; } = new(StringComparer.Ordinal);
 
-    /// <summary>The states the mods declare for its cities. The game's own cities have some; a map's have none yet.</summary>
+    /// <summary>The states the mods declare for its cities; null for a land the party has not been to in this run of the program.</summary>
     public CityStates? CityStates { get; init; }
 
     /// <summary>The place of the last battle there, the levels of it that are cleared, and the battles fought (<see cref="GameState.Battlefield"/>).</summary>
@@ -122,11 +122,14 @@ public sealed class LandAway
         };
     }
 
-    /// <summary>A land the party has never been to. Its files are read here, so whatever is wrong with them is known before the party leaves.</summary>
-    public static LandAway Fresh(LandFiles files, GameDate today)
+    /// <summary>
+    /// A land the party has never been to. Its files are read here, so whatever is wrong with them is known before the party leaves.
+    /// <paramref name="values"/>: what the mods' cards have set for its places already (<see cref="ModStates.TakeAhead"/>).
+    /// </summary>
+    public static LandAway Fresh(LandFiles files, GameDate today, Dictionary<string, ModPlaceValues>? values = null)
     {
         ArgumentNullException.ThrowIfNull(files);
-        return new() { Data = files.Data, Places = files.Places(), LeftOn = today };
+        return new() { Data = files.Data, Places = files.Places(), LeftOn = today, ModValues = values ?? new(StringComparer.Ordinal) };
     }
 
     /// <summary>

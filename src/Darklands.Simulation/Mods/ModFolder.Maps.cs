@@ -11,8 +11,12 @@ public sealed partial class ModFolder
 
     private static readonly string[] MapKeys = ["newGame", "gameQuests"];
 
-    /// <summary>The game's own quests by the words an author will switch them with. Read and checked; nothing is switched yet.</summary>
-    private static readonly string[] GameQuestWords = ["sabbat", "robberKnights", "dragons", "wildHunt", "errands", "mines"];
+    /// <summary>The game's own quests by the words an author switches them with.</summary>
+    private static readonly (string Word, Core.World.GameQuests Quest)[] GameQuestWords =
+    [
+        ("sabbat", Core.World.GameQuests.Sabbat), ("robberKnights", Core.World.GameQuests.RobberKnights), ("dragons", Core.World.GameQuests.Dragons),
+        ("wildHunt", Core.World.GameQuests.WildHunt), ("errands", Core.World.GameQuests.Errands), ("mines", Core.World.GameQuests.Mines),
+    ];
 
     /// <summary>
     /// The mod's <c>maps</c>: <c>{ "northland": { "newGame": "harbour" } }</c>, each by its id, the name of its folder in <c>world/</c>. What
@@ -60,10 +64,23 @@ public sealed partial class ModFolder
             var map = ModMapReader.Read(folder, id, entry.Name, wrong, known);
             known.AddRange(entry.Value.EnumerateObject().Select(p => p.Name).Where(n => n != "//" && !MapKeys.Contains(n))
                 .Select(n => $"\"maps\" in {ManifestName} has \"{n}\" for it, which this program does not read"));
-            ReadGameQuests(entry.Value, wrong, known);
+            var switchedOff = ReadGameQuests(entry.Value, wrong);
+            if (map?.SmallMap is { } picture && ModFigures.ReadPng is { } read)
+            {
+                // read once, as the game reads it: a broken file is told here rather than in play
+                try
+                {
+                    read(picture);
+                }
+                catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
+                {
+                    known.Add($"the picture for the small map, \"{Path.GetFileName(picture)}\", cannot be read ({e.Message}); the program draws the small map itself");
+                    map = map with { SmallMap = null };
+                }
+            }
             if (map is not null)
             {
-                map = map with { NewGame = ReadNewGame(entry.Value, map, wrong) };
+                map = map with { NewGame = ReadNewGame(entry.Value, map, wrong), SwitchedOff = switchedOff };
                 if (maps.FirstOrDefault(m => m.Number == map.Number) is { } same)
                 {
                     wrong.Add($"the map \"{same.Id}\" has the number {map.Number} too; give each map of the mod its own");
@@ -104,22 +121,24 @@ public sealed partial class ModFolder
         return new(city);
     }
 
-    private static void ReadGameQuests(JsonElement e, List<string> problems, List<string> warnings)
+    // "gameQuests": { "dragons": false }: those the author switches off; a quest that is not named may begin
+    private static Core.World.GameQuests ReadGameQuests(JsonElement e, List<string> problems)
     {
         if (!e.TryGetProperty("gameQuests", out var quests))
         {
-            return;
+            return Core.World.GameQuests.None;
         }
         if (quests.ValueKind != JsonValueKind.Object || quests.EnumerateObject().Any(q => q.Name != "//" && q.Value.ValueKind is not (JsonValueKind.True or JsonValueKind.False)))
         {
             problems.Add("\"gameQuests\" must be an object of true or false, e.g. { \"dragons\": false }");
-            return;
+            return Core.World.GameQuests.None;
         }
-        if (quests.EnumerateObject().Select(q => q.Name).FirstOrDefault(q => q != "//" && !GameQuestWords.Contains(q)) is { } unknown)
+        if (quests.EnumerateObject().Select(q => q.Name).FirstOrDefault(q => q != "//" && GameQuestWords.All(w => w.Word != q)) is { } unknown)
         {
-            problems.Add($"\"gameQuests\" knows {string.Join(", ", GameQuestWords)}, not \"{unknown}\"");
-            return;
+            problems.Add($"\"gameQuests\" knows {string.Join(", ", GameQuestWords.Select(w => w.Word))}, not \"{unknown}\"");
+            return Core.World.GameQuests.None;
         }
-        warnings.Add("\"gameQuests\" is read, but not used yet: every quest of the game that finds its places runs here");
+        return GameQuestWords.Where(w => quests.TryGetProperty(w.Word, out var on) && on.ValueKind == JsonValueKind.False)
+            .Aggregate(Core.World.GameQuests.None, (off, w) => off | w.Quest);
     }
 }

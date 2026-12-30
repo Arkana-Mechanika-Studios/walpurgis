@@ -212,9 +212,12 @@ public sealed class ModMapQuestTests
         }
     }
 
-    /// <summary>The main story needs two kinds of place no map can have yet, so it stays at home even where there is a place for the sabbat.</summary>
+    /// <summary>
+    /// A map with a place for the sabbat, but without the story's fortress and castle, has no main story (<see cref="MainStoryOnMapTests"/>
+    /// has one that does).
+    /// </summary>
     [Fact]
-    public void TheMainStoryStartsOnNoMapYet()
+    public void TheMainStoryDoesNotStartWithoutItsPlaces()
     {
         var state = MadeUpMap.Game(Whole);
         Quests.StartSabbat(state);

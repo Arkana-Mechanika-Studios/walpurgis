@@ -44,12 +44,16 @@ public sealed record StateValue(string Mod, string Name, StateKind Kind, bool Pe
     /// <summary>The kind as mod.json writes it.</summary>
     public string KindWord => Kind switch { StateKind.Flag => "flag", StateKind.Counter => "counter", _ => "date" };
 
-    /// <summary>The value now, at <paramref name="at"/> for a value per place (here: where the party is; on the road the nearest city). A place of the game's own map has the default while the party is on a mod's.</summary>
+    /// <summary>
+    /// The value now, at <paramref name="at"/> for a value per place (here: where the party is; on the road the nearest city). A place of
+    /// another land has the value its land was left with.
+    /// </summary>
     public int Read(CardContext c, CardPlace? at)
     {
-        if (PerPlace && at?.IsOnTheOtherMap(c) == true)
+        if (PerPlace && at?.IsElsewhere(c) == true)
         {
-            return 0;
+            var there = at.InItsLand.Value(c.State, Mod, Name);
+            return there == 0 && Dates?.AreOn(c.State, at) == true ? 1 : there;
         }
         int? place = PerPlace ? (at ?? CardPlace.Here).Location(c) : null;
         var value = ModStates.Of(c.State, Mod).Read(Name, place, ModStates.HourNumber(c.State.Date));
@@ -62,10 +66,6 @@ public sealed record StateValue(string Mod, string Name, StateKind Kind, bool Pe
     /// </summary>
     public void Write(CardContext c, CardPlace? at, int value, int? forHours)
     {
-        if (PerPlace && at?.IsOnTheOtherMap(c) == true)
-        {
-            return;
-        }
         var kept = Kind switch
         {
             StateKind.Flag => value != 0 ? 1 : 0,
@@ -73,7 +73,13 @@ public sealed record StateValue(string Mod, string Name, StateKind Kind, bool Pe
             _ => Math.Max(0, value),
         };
         var now = ModStates.HourNumber(c.State.Date);
-        ModStates.Of(c.State, Mod).Write(Name, PerPlace ? (at ?? CardPlace.Here).Location(c) : null, kept, forHours is { } hours ? now + hours : null);
+        int? until = forHours is { } hours ? now + hours : null;
+        if (PerPlace && at?.IsElsewhere(c) == true)
+        {
+            at.InItsLand.SetValue(c.State, Mod, Name, kept, until);
+            return;
+        }
+        ModStates.Of(c.State, Mod).Write(Name, PerPlace ? (at ?? CardPlace.Here).Location(c) : null, kept, until);
     }
 
     /// <summary>How the Workshop's Check names it: <c>visits (a counter)</c>, <c>blessed (a flag per place)</c>.</summary>

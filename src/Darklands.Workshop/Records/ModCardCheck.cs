@@ -34,7 +34,7 @@ internal static class ModCardCheck
         string Formula(int formula) => (game.NewPotionOfFormula(formula) is { } potion
                 ? $"{potion.Potion.Id}, grade {formula - potion.FirstFormula + 1}" : $"formula:{formula}")
             + $" ({(formula >= 0 && formula < game.Formulas.Count ? game.Formulas[formula].Name : "?")})";
-        string Place(CardPlace place) => place.Index < 0
+        string Place(CardPlace place) => place.Map is not null ? place.ToString() : place.Index < 0
             ? "here (the place shown; on the road the nearest city)"
             : place.Index < game.World.Cities.Cities.Count ? $"{place} ({game.World.Cities.Cities[place.Index].ShortName})" : place.ToString();
         string Skill(int skill) => ((Core.Characters.Skill)skill).ToString();
@@ -75,6 +75,9 @@ internal static class ModCardCheck
             CardAction.LeaveParty leave => $"{leave.Id ?? "everybody the mod let join"} leaves the party{(leave.Quietly ? ", without a farewell" : "")}",
             CardAction.SaintHelps help => $"{Saint(help.Saint)} helps {help.To}, without a prayer",
             CardAction.HelpAsASaint help => $"a saint's help of {Counted.Of(help.Help.Count, "block")} for {help.To}, without a prayer",
+            CardAction.Sail sail => $"the party sails {(sail.Map is null ? "home" : $"to {sail.Map}")}"
+                + $"{(sail.Town is { } town ? $", to {(town.Map is null ? Place(new CardPlace(town.Number)) : town.Id)}" : "")}, "
+                + "free, two to four days at sea; the card ends",
             CardAction.Rejoin => "brings back the members who left the battle's field",
             CardAction.DropAway => "lets the members who left the battle's field go for good",
             CardAction.StartQuest start => $"starts the quest \"{start.Quest.Id}\" at its journal entry \"{start.Entry}\""
@@ -158,6 +161,8 @@ internal static class ModCardCheck
             CardTarget.Page p => $"page \"{p.Id}\"",
             CardTarget.Card c => c.ToString(),
             CardTarget.Original => "the game's card",
+            CardTarget.Arrival => "the card the place itself shows",
+            CardTarget.Ashore => "the wharf of the harbour",
             _ => "the card before",
         };
         return $"won: {To(results.Won)}, fled: {(results.Fled is { } f ? To(f) : $"{To(results.Beaten)} (as beaten)")}, "
@@ -634,6 +639,10 @@ internal static class ModCardCheck
         foreach (var map in mod.Maps)
         {
             yield return (ModTextKeys.MapName(map), $"map \"{map.Id}\", name", map.Name);
+            foreach (var text in ModTextKeys.OfMap(map))
+            {
+                yield return text;
+            }
         }
         foreach (var quest in mod.Quests)
         {

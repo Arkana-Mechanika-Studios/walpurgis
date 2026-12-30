@@ -143,11 +143,15 @@ public sealed class GameUi
     // Not in the original: the mods' new places and map events.
     public Graphics.MapPictures MapPictures { get; set; } = Graphics.MapPictures.None;
 
+    /// <summary>The played mods' own pictures for the small map of their maps (F6); none without mods. DarklandsGame sets it with the mods.</summary>
+    // Not in the original: the 1.3 mods' second map.
+    public Graphics.SmallMapPictures SmallMaps { get; set; } = Graphics.SmallMapPictures.None;
+
     /// <summary>
     /// The mods' own pictures as large as they were made, by the names their drawings have on the screen: what a host lays over the small ones
     /// the game draws (display.modPictures "full"). Empty when no played mod has any.
     /// </summary>
-    public IReadOnlyList<(string Asset, string Path)> FullModPictures => [.. ModPictures.All.Values.Select(p => (p.Name, p.Path)), .. MapPictures.Full];
+    public IReadOnlyList<(string Asset, string Path)> FullModPictures => [.. ModPictures.All.Values.Select(p => (p.Name, p.Path)), .. MapPictures.Full, .. SmallMaps.Full];
 
     /// <summary>The played mods' battle figures (release 1.3; only seen: the battles' rules never read them).</summary>
     public Battles.BattleFigures Figures { get; set; } = Battles.BattleFigures.None;
@@ -338,6 +342,10 @@ public sealed class GameUi
     /// <summary>A formula's description (DARKLAND.ALC) as the alchemy screens show it (no pack: the original's).</summary>
     public string FormulaDescription(int index, string original) => Name(Names.FormulaDescription(index), original);
 
+    /// <summary>The mod's map the game is on now, or null: home, or no game. DarklandsGame sets it.</summary>
+    // Not in the original: the 1.3 mods' second map.
+    public Func<Darklands.Core.World.MapInfo?>? MapPlayed { get; set; }
+
     /// <summary>A place's name as the screens show it: translated while the saved name is still DARKLAND.LOC's (a save keeps the original's).</summary>
     public string PlaceName(Darklands.Core.World.Location place)
     {
@@ -346,7 +354,11 @@ public sealed class GameUi
         {
             return place.Name;
         }
-        // a mod's new place has a text key of the mod's own (docs/MODS.md "New places")
+        // a place of a mod's map, and a mod's new place, have text keys of the mod's own (docs/MODS.md "A map of your own", "New places")
+        if (MapPlayed?.Invoke()?.PlaceKey(place.Index) is { } onTheMap)
+        {
+            return Name(onTheMap, place.Name);
+        }
         return place.ModPlace is { } added ? Name(added.NameKey, place.Name)
             : Name(DataNames.Location(place.Index), place.Name, World.FileLocationName(place.Index));
     }

@@ -254,14 +254,13 @@ public sealed class ModMapTests
         Directory.CreateDirectory(Path.Combine(folder, "world", "southland"));
         var mod = ModOf(folder);
         Assert.Empty(mod.Problems);
-        Assert.Equal(new ModMapStart(null), mod.Maps[0].NewGame);
+        Assert.Equal((new ModMapStart(null), GameQuests.Dragons), (mod.Maps[0].NewGame, mod.Maps[0].SwitchedOff));
         Assert.Equal(new ModMapCrossing(0, 12), Assert.Single(mod.Maps[0].Crossings));
         const string Map = "test-land: map \"northland\": ";
         Assert.Equal(
         [
             Map + "world.json has \"weather\", which this program does not read",
             Map + "\"maps\" in mod.json has \"music\" for it, which this program does not read",
-            Map + "\"gameQuests\" is read, but not used yet: every quest of the game that finds its places runs here",
             "test-land: world/southland is not in \"maps\" in mod.json: it is not read",
         ], mod.Warnings);
     }
@@ -302,9 +301,10 @@ public sealed class ModMapTests
         Assert.Equal(
         [
             "no ship leads here or away: only a new game is played on this map, and it never comes to the game's own lands",
-            "a devils-stone stays hidden: only the game's main story opens it, and that does not run on a mod's map yet",
             "a dragon-lair is not seen on the map until a dragon comes",
-            "a sabbat-site stays hidden: only the game's main story opens it, and that does not run on a mod's map yet",
+            "the game's main story does not run here: the map has no templar-fortress and no last-castle",
+            "a sabbat-site stays hidden: it is of the game's main story, which does not run here",
+            "a devils-stone stays hidden: it is of the game's main story, which does not run here",
         ], warnings);
     }
 
@@ -341,7 +341,7 @@ public sealed class ModMapTests
     [Fact]
     public void AMapNeedsAWayInAndItsShipsAHarbour()
     {
-        Assert.Equal("nobody can come here: give the map a crossing in \"crossings\", or a \"newGame\" in mod.json",
+        Assert.Equal("nobody can come here: give the map a crossing in \"crossings\", a card that leads here with \"sail\", or a \"newGame\" in mod.json",
             Assert.Single(Check(manifest: MadeUpMap.Manifest("{ }")).Problems));
         Assert.Empty(Check(Crossing("{ \"city\": \"harbour\", \"homeCity\": 12 }"), manifest: MadeUpMap.Manifest("{ }")).Problems);
         Assert.Equal("a crossing leads to the game's city 13, Home13, which has no docks; choose a city with a harbour",
@@ -440,7 +440,7 @@ public sealed class ModMapTests
     {
         var places = MadeUpMap.FinishedWithout().CreateLocations();
         Assert.Equal(Location.GameCount, places.Count);
-        foreach (var (kind, i) in MapPlaceKind.All.Select((k, i) => (k, i)))
+        foreach (var (kind, i) in MadeUpMap.Places.Select((p, i) => (p.Kind, i)))
         {
             var place = places[Location.CityCount + i];
             Assert.Equal((kind.Icon, $"The {kind.Word}", 3, 1), (place.Icon, place.Name, place.Danger, place.Size));
@@ -455,9 +455,8 @@ public sealed class ModMapTests
     public void ATranslationOfTheGamesPlacesDoesNotTouchTheMapsNames()
     {
         var world = MadeUpMap.FinishedWithout();
-        Assert.Null(world.KeyAtHome("loc:0.name"));
         Assert.Equal("", world.FileLocationName(0));
-        Assert.Equal(("loc:0.name", "Home0"), (MadeUpMap.Home.KeyAtHome("loc:0.name"), MadeUpMap.Home.FileLocationName(0)));
+        Assert.Equal("Home0", MadeUpMap.Home.FileLocationName(0));
         Assert.Equal("Ships lie here.", world.CityDescription(0));
     }
 

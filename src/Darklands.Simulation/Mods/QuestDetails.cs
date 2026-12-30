@@ -47,8 +47,14 @@ public sealed record QuestGiver(string? Name, string? List)
 /// <param name="Distance">How far a random place or spot is, by its word (<see cref="Bands"/>).</param>
 public sealed record QuestDestination(int? Place, IReadOnlyList<string> Kinds, string Distance)
 {
+    /// <summary>The city or place of a mod's map it leads to, or null (docs/MODS.md "Naming a land and a place").</summary>
+    public Core.Lands.LandPlace? OnAMap { get; init; }
+
     /// <summary>The one square of the map it leads to, or null.</summary>
     public (int Column, int Row)? Square { get; init; }
+
+    /// <summary>The mod's map the <see cref="Square"/> is on, by its full name; null: the game's own.</summary>
+    public string? SquareMap { get; init; }
 
     /// <summary>It leads to a random empty spot on the map.</summary>
     public bool RandomSpot { get; init; }
@@ -129,8 +135,7 @@ public static class QuestDetails
         {
             details.Giver = new ModQuestGiver(list, [.. QuestGiver.Lists[list].Select(t => random(QuestGiver.Count(t)))]);
         }
-        // the places and squares a mod names are the game's own map's: a quest that starts on a mod's map leads nowhere yet
-        if (quest.Destination is { } destination && state.Data.Map is null)
+        if (quest.Destination is { } destination)
         {
             details.Destination = chosen ?? Destination(state, random, destination, quest.Mod);
         }
@@ -148,10 +153,16 @@ public static class QuestDetails
         {
             return new ModQuestTarget.Place(place);
         }
+        if (destination.OnAMap is { } there)
+        {
+            return new ModQuestTarget.OnAMap(there.Map!, there.Id);
+        }
         if (destination.Square is var (column, row))
         {
-            return new ModQuestTarget.Square(column, row);
+            return new ModQuestTarget.Square(column, row) { Map = destination.SquareMap };
         }
+        // what is drawn is in the land the party is in
+        var map = state.Data?.Map;
         if (destination.RandomSpot)
         {
             var spots = Spots(state, destination.Distance);
@@ -162,10 +173,15 @@ public static class QuestDetails
             // two draws make one number below 2^30: one draw gives 0 to 32767 only, and there are more fit squares than that
             var number = (long)random(DrawRange) * DrawRange + random(DrawRange);
             var (c, r) = spots[(int)(number % spots.Count)];
-            return new ModQuestTarget.Square(c, r);
+            return new ModQuestTarget.Square(c, r) { Map = map?.FullName };
         }
         var places = Candidates(state, destination, mod);
-        return places.Count == 0 ? null : new ModQuestTarget.Place(places[places.Count == 1 ? 0 : random(places.Count)]);
+        if (places.Count == 0)
+        {
+            return null;
+        }
+        var drawn = places[places.Count == 1 ? 0 : random(places.Count)];
+        return map?.IdOf(drawn) is { } id ? new ModQuestTarget.OnAMap(map.FullName, id) : new ModQuestTarget.Place(drawn);
     }
 
     /// <summary>How many numbers one draw of the game's generator can give.</summary>
@@ -261,10 +277,11 @@ public static class QuestDetails
     /// The party is at the quest's destination: in that very place, not on the road near it; or, for a spot on the map, on the road within
     /// <see cref="QuestDestination.SpotReach"/> squares of it. False for a quest with no destination, or not started.
     /// </summary>
-    public static bool AtDestination(GameState state, ModQuest? quest) => quest?.Details is { } details && InItsLand(state, details) && details.Destination switch
+    public static bool AtDestination(GameState state, ModQuest? quest) => quest?.Details?.Destination switch
     {
-        ModQuestTarget.Place place => InAPlace(state) && state.CurrentLocation == place.Index,
-        ModQuestTarget.Square spot => !InAPlace(state)
+        ModQuestTarget.Place place => state.Data?.Map is null && InAPlace(state) && state.CurrentLocation == place.Index,
+        ModQuestTarget.OnAMap place => place.At.IsHere(state) && InAPlace(state) && state.CurrentLocation == place.At.NumberIn(state.Data),
+        ModQuestTarget.Square spot => spot.Map == state.Data?.Map?.FullName && !InAPlace(state)
             && MapSquares.Within(spot.Column, spot.Row, state.MapPosition.X, state.MapPosition.Y, QuestDestination.SpotReach),
         _ => false,
     };

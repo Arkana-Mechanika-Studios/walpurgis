@@ -35,9 +35,12 @@ A game may be on [a map of a mod's own](MODS.md#a-map-of-your-own) instead of th
    only when it is a place of the kind, else none (-1): a town is never taken for a lair. The question is the search itself, made from where the party is, so it
    also says no when the only place of the kind stands on the party's own square, which the search passes over.
 3. **A number written into the game's code is a town of home.** Saints who help in certain cities (`Core/Rules/SaintBook.cs`), a shop's offer a mod limits to cities
-   (`Core/Rules/ModStock.cs`), a city or place a mod's card names (`CardPlace.IsOnTheOtherMap` in `Simulation/Mods/CardActions.cs`): on a map
-   none of them is met.
-4. **A mod's new places are never there**, nor its map events, encounters, dated events, city states and menu lines (`DarklandsGame.Play`).
+   (`Core/Rules/ModStock.cs`): on a map none of them is met. A place a mod's card names carries its land (`Core/Lands/LandPlace.cs`): `city:12` is home's wherever the
+   party is, `northland:isle` the map's.
+4. **A mod's new places are never there.** Of its encounters, dated events and menu lines only those count whose `if` asks for the land (`CountsHere`); a map event stands
+   on one land's map; a city state is where it was begun.
+5. **The main story may be there** (`MapQuests`): its places are open when the map has all three kinds, else closed as rule 1 has it. What the cards move to "the next
+   number" at home goes to a devil's stone (`NextStorySite`).
 
 At home none of this is asked for more than `GameState.Data.Map` being null, and no random number is drawn for it. `ModMapGameTests` plays every card and fourteen months at
 home with and without such a mod and compares the bytes of the `.SAV`; `ModMapQuestTests` takes each kind of place away in turn.
@@ -74,6 +77,9 @@ place.
 | `Simulation/Overland/MapSquares.cs` | which squares a mod may pick | yes: another place's ground |
 | `Simulation/Overland/OnFoot.cs` | where the party can walk; a square in words | yes, for mods' quests and map events only |
 | `Simulation/Mods/QuestDetails.cs` | a mod quest's random destination | the mod's own, when the quest lists `ownPlace` or its kind |
+| `Core/Lands/LandPlace.cs` | a place with its land, as a mod's card names it: its number, standing and values there | home's by its number, a map's by its id |
+| `Simulation/Maps/ModArrivals.cs` | the mods' cards on coming to a place of a map | no: a map has none |
+| `Simulation/Mods/ModMapEvents.cs` | the squares of the mods' map events, at home and on the map | the place an event stands at |
 | `Simulation/Mods/ModPlaceEntry.cs` | opens and closes the places by their conditions, and names the one the party is near | only those |
 | `Presentation/SmallMapDots.cs` | the dots of the party information's map | the game's towns as they were; the mods' towns in a list of their own (`NewTowns`) |
 | `Presentation/GameUi.cs` | the translated names of the game's places | no: `DARKLAND.LOC`'s own list; a mod's place has its key in the mod |

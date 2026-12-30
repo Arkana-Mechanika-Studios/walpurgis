@@ -35,10 +35,16 @@ public sealed partial class ModMapReader
     /// <summary>The game's sizes: a city's, and any place's.</summary>
     private const int SmallestCity = 3, SmallestPlace = 1, LargestSize = 8;
 
-    private static readonly string[] MapKeys = ["id", "number", "name", "about", "map", "crossings", "cities", "places"];
+    private static readonly string[] MapKeys = ["id", "number", "name", "about", "map", "smallMap", "crossings", "cities", "places"];
     private static readonly string[] CityKeys =
         ["id", "name", "fullName", "like", "x", "y", "exit", "size", "docks", "description", "names", "changesHands"];
     private static readonly string[] PlaceKeys = ["id", "name", "kind", "x", "y", "size"];
+
+    /// <summary>The largest picture for the small map, a side: eight times the frame it is shown in.</summary>
+    public const int MostSmallMapSide = 8 * SmallMapArea.FrameSide;
+
+    // how far a picture's proportions may be from the land's before its author is told, as a part of one
+    private const double ProportionTolerance = 0.05;
 
     private static readonly JsonDocumentOptions Loose = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
 
@@ -148,11 +154,12 @@ public sealed partial class ModMapReader
         {
             return null;
         }
-        if (readCities.Any(c => c!.ChangesHands))
+        foreach (var city in readCities.Where(c => c!.ChangesHands && (c.Names[0] is null || c.Names[1] is null)))
         {
-            _warnings.Add("\"changesHands\" is read, but not used yet");
+            _warnings.Add($"city \"{city!.Id}\" has \"changesHands\", but its \"names\" have no {(city.Names[0] is null ? "\"leader\"" : "\"ruler\"")}: the texts then say "
+                + $"\"{CityNames.All[city.Names[0] is null ? 0 : 1].Plain}\"");
         }
-        return new ModMap($"{modId}:{id}", id, number, name!, terrain, readCities!, readPlaces!, crossings);
+        return new ModMap($"{modId}:{id}", id, number, name!, terrain, readCities!, readPlaces!, crossings) { SmallMap = ReadSmallMap(root, terrain) };
     }
 
     // ---- the land ----
@@ -175,6 +182,66 @@ public sealed partial class ModMapReader
             return null;
         }
         return MapTerrain.Parse(File.ReadAllText(Path.Combine(_modFolder, _folder, file)), _problems);
+    }
+
+    /// <summary>
+    /// The size of a picture for the small map (F6) when it can be shown: a PNG of at most <see cref="MostSmallMapSide"/> a side; null with the
+    /// reason in words otherwise. Reads only the first bytes.
+    /// </summary>
+    public static (int Width, int Height)? SmallMapSize(string path, out string? problem)
+    {
+        if (PngHeader.Size(path, out problem) is not var (width, height))
+        {
+            return null;
+        }
+        if (width < 1 || height < 1 || width > MostSmallMapSide || height > MostSmallMapSide)
+        {
+            problem = $"it is {width}x{height}; the most is {MostSmallMapSide}x{MostSmallMapSide}";
+            return null;
+        }
+        return (width, height);
+    }
+
+    // "smallMap": the author's own picture of the land for F6. Whatever is wrong with it is a warning: the program then draws the land itself.
+    private string? ReadSmallMap(JsonElement root, MapTerrain terrain)
+    {
+        if (!root.TryGetProperty("smallMap", out var named))
+        {
+            return null;
+        }
+        string? Drawn(string why)
+        {
+            _warnings.Add($"{why}; the program draws the small map itself");
+            return null;
+        }
+        // one of the map's own folder, as the terrain file is
+        if (named.ValueKind != JsonValueKind.String || named.GetString() is not { Length: > 0 } file || file != Path.GetFileName(file) || file is "." or "..")
+        {
+            return Drawn("\"smallMap\" must be the name of a PNG picture in the map's folder");
+        }
+        var path = Path.Combine(_modFolder, _folder, file);
+        if (ModLimits.LinkOnTheWay(_modFolder, $"{_folder}/{file}") is { } link)
+        {
+            return Drawn($"{link} is a link, and the game never follows one");
+        }
+        if (SmallMapSize(path, out var problem) is not var (width, height))
+        {
+            return Drawn($"the picture for the small map, \"{file}\", cannot be shown: {problem}");
+        }
+        var area = SmallMapArea.Of(terrain.Columns, terrain.Rows);
+        var said = $"the picture for the small map, \"{file}\", is {width}x{height}";
+        var best = $"{4 * area.Width}x{4 * area.Height}";
+        var proportion = (double)width / height * area.Height / area.Width;
+        if (Math.Abs(proportion - 1) > ProportionTolerance)
+        {
+            _warnings.Add($"{said}; the land is shown {area.Width} dots wide and {area.Height} high, so it is {(proportion > 1 ? "squeezed" : "stretched")} sideways "
+                + $"and the towns stand wrong on it unless you drew it so; {best} is a good size");
+        }
+        else if (width < area.Width || height < area.Height)
+        {
+            _warnings.Add($"{said}, smaller than it is shown ({area.Width}x{area.Height}); {best} is a good size");
+        }
+        return path;
     }
 
     // ---- the cities ----

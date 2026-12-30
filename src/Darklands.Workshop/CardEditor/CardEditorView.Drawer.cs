@@ -710,6 +710,8 @@ internal sealed partial class CardEditorView
         city.Click += (_, _) => LeadIntoTheCity();
         leave.Children.Add(Tips.Set(city, "The party goes on into the city it stands before: the game's gate by day, its shut gate by night. Use it to end a card that is shown when the party arrives. It adds a small page that asks the hour, once for the whole card."));
         Choice(leave, "back where the party came from", PageTarget.Previous, "Makes it leave the card for the card or place the party came from.");
+        Choice(leave, "the card the place itself shows", new PageTarget(TargetKind.Arrival),
+            "Makes it go on to the card the place would have shown the party on arriving. Use it to end a card of \"arrivals\".");
         foreach (var (number, words) in CardWords.KnownGameCards)
         {
             Choice(leave, $"{words} ({Num(number)})", new PageTarget(TargetKind.Card, Card: number), $"Makes it leave the card for the game's card {Num(number)}, {words}.");

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Darklands.Cards;
 using Darklands.Core;
 using Darklands.Core.Characters;
@@ -20,7 +21,7 @@ namespace Darklands.Simulation.Mods;
 /// their finding in <see cref="Party.Last"/>, the scratch every game query overwrites; it is not saved.) Numbers are 32-bit; a
 /// division or remainder by 0 gives 0.
 /// </remarks>
-public sealed class CardExpression
+public sealed partial class CardExpression
 {
     /// <summary>The longest expression text.</summary>
     public const int MaxLength = 200;
@@ -65,6 +66,30 @@ public sealed class CardExpression
     /// <summary>Whether it asks who has joined the party (<c>companion</c>).</summary>
     public bool AsksForCompanions { get; private init; }
 
+    /// <summary>Whether it asks in which land the party is (<c>world</c>).</summary>
+    public bool AsksForTheLand { get; private init; }
+
+    /// <summary>Whether it names a land or a place on a map.</summary>
+    public bool NamesALand { get; private init; }
+
+    /// <summary>
+    /// Whether it asks for the game's own lands and so cannot hold on a map: <c>world(home)</c>, alone or with more that must hold too
+    /// (<c>and</c>). For the mod check: an expression with <c>or</c> or <c>not</c> is taken as one that may.
+    /// </summary>
+    public bool NeedsHome => AsksForTheLand && NeedHome().IsMatch(Text) && !MayHoldAnyway().IsMatch(Text);
+
+    /// <summary>Whether it asks for a map and nothing else, so that it only fails in another land: <c>world(northland)</c>.</summary>
+    public bool OnlyAsksForAMap => AsksForTheLand && !NeedHome().IsMatch(Text) && OnlyALand().IsMatch(Text);
+
+    [GeneratedRegex(@"\bworld\s*\(\s*home\s*\)")]
+    private static partial Regex NeedHome();
+
+    [GeneratedRegex(@"\b(or|not)\b")]
+    private static partial Regex MayHoldAnyway();
+
+    [GeneratedRegex(@"^\s*world\s*\([^()]*\)\s*$")]
+    private static partial Regex OnlyALand();
+
     /// <summary>The number it gives now (a condition gives 1 or 0).</summary>
     public int Number(CardContext c) => _root.Evaluate(c);
 
@@ -81,8 +106,10 @@ public sealed class CardExpression
     /// <param name="quests">The quests the mod declared, by id (<c>quest.id.active</c> reads them); null or empty: none.</param>
     /// <param name="newPlace">The number of a mod's new place by its id (docs/MODS.md "New places"), or null when no played mod adds it.</param>
     /// <param name="companions">The people the mod declares (<c>companion(anna)</c> asks for them, <c>companion</c> for anybody); null: no mod asks.</param>
+    /// <param name="lands">The maps the mod may name (<c>world(northland)</c>, <c>at(northland:isle)</c>); null: none.</param>
     public static CardExpression? Parse(string text, bool condition, out string? problem, IReadOnlyDictionary<string, StateValue>? state = null,
-        IReadOnlyDictionary<string, QuestDeclaration>? quests = null, Func<string, int?>? newPlace = null, CompanionNames? companions = null)
+        IReadOnlyDictionary<string, QuestDeclaration>? quests = null, Func<string, int?>? newPlace = null, CompanionNames? companions = null,
+        LandWords? lands = null)
     {
         problem = null;
         if (text.Length > MaxLength)
@@ -92,7 +119,7 @@ public sealed class CardExpression
         }
         try
         {
-            var parser = new Parser(text, state ?? new Dictionary<string, StateValue>(), quests ?? new Dictionary<string, QuestDeclaration>(), newPlace, companions);
+            var parser = new Parser(text, state ?? new Dictionary<string, StateValue>(), quests ?? new Dictionary<string, QuestDeclaration>(), newPlace, companions, lands);
             var root = parser.Whole();
             var wanted = condition ? ValueType.Bool : ValueType.Int;
             if (root.Type != wanted)
@@ -101,7 +128,10 @@ public sealed class CardExpression
                     ? "this must say yes or no, e.g. \"skill(leader, Religion) >= 30\""
                     : "this must give a number, e.g. \"skill(chosen, Religion) + 15\"");
             }
-            return new CardExpression(text, root, parser.UsesChosen, parser.ReadsTheGame, parser.StateRead, parser.QuestsRead) { AsksForCompanions = parser.AsksForCompanions };
+            return new CardExpression(text, root, parser.UsesChosen, parser.ReadsTheGame, parser.StateRead, parser.QuestsRead)
+            {
+                AsksForCompanions = parser.AsksForCompanions, AsksForTheLand = parser.AsksForTheLand, NamesALand = parser.NamesALand,
+            };
         }
         catch (ExpressionException e)
         {
@@ -191,7 +221,7 @@ public sealed class CardExpression
     /// minus sign, then a number, a name, a call or brackets). Each part is checked for its type as it is read.
     /// </summary>
     private sealed class Parser(string text, IReadOnlyDictionary<string, StateValue> state, IReadOnlyDictionary<string, QuestDeclaration> quests,
-        Func<string, int?>? newPlace, CompanionNames? companions)
+        Func<string, int?>? newPlace, CompanionNames? companions, LandWords? lands)
     {
         private int _at;
         private int _nodes;
@@ -200,6 +230,12 @@ public sealed class CardExpression
 
         /// <summary>Whether <c>companion</c> was met.</summary>
         public bool AsksForCompanions { get; private set; }
+
+        /// <summary>Whether <c>world</c> was met.</summary>
+        public bool AsksForTheLand { get; private set; }
+
+        /// <summary>Whether a land or a place on a map was named.</summary>
+        public bool NamesALand { get; private set; }
 
         /// <summary>Whether a name or a call reading the game was met (else the expression is numbers only).</summary>
         public bool ReadsTheGame { get; private set; }
@@ -485,7 +521,7 @@ public sealed class CardExpression
         [
             "skill", "attr", "attrMax", "able", "female", "has", "count", "knows",
             "maxSkill", "minSkill", "avgSkill", "maxAttr", "minAttr", "avgAttr",
-            "reputation", "standingBand", "at", "hasBuilding", "companion", "min", "max", "clamp", "abs",
+            "reputation", "standingBand", "at", "world", "hasBuilding", "companion", "min", "max", "clamp", "abs",
         ];
 
         /// <summary>The <c>place-query</c> codes an expression reads (<see cref="LocationRules.Query"/>, the original's numbering).</summary>
@@ -611,13 +647,14 @@ public sealed class CardExpression
                 case "reputation":
                 {
                     var place = Place();
-                    result = Int(c => place.IsOnTheOtherMap(c) ? 0 : LocationRules.Reputation(c.State, place.Location(c)));
+                    result = Int(c => place.IsElsewhere(c) ? place.InItsLand.Reputation(c.State) : LocationRules.Reputation(c.State, place.Location(c)));
                     break;
                 }
                 case "standingBand":
                 {
                     var place = Place();
-                    result = Int(c => place.IsOnTheOtherMap(c) ? 0 : LocationRules.Query(c.State, place.Location(c), PlaceQuery.StandingBand));
+                    result = Int(c => place.IsElsewhere(c) ? LocationRules.ReputationBand(place.InItsLand.Reputation(c.State))
+                        : LocationRules.Query(c.State, place.Location(c), PlaceQuery.StandingBand));
                     break;
                 }
                 case "at":
@@ -625,7 +662,22 @@ public sealed class CardExpression
                     // whether "here" (what $PlaceName, reputation and a value per place read) is that place: the city, village or
                     // other place the party is in, and on the road the nearest city
                     var place = Place();
-                    result = Bool(c => !place.IsOnTheOtherMap(c) && place.Location(c) == CardPlace.Here.Location(c));
+                    result = Bool(c => !place.IsElsewhere(c) && place.Location(c) == CardPlace.Here.Location(c));
+                    break;
+                }
+                case "world":
+                {
+                    // the land the party is in: "home", or a mod's map
+                    var at = Column;
+                    var word = NameWithColons();
+                    string? problem = "a land is needed here: home, or a map of the mod";
+                    var land = word.Length > 0 ? (lands ?? LandWords.None("")).MapNamed(word, out problem) : null;
+                    if (problem is not null)
+                    {
+                        throw Error(problem, at);
+                    }
+                    (AsksForTheLand, NamesALand) = (true, true);
+                    result = Bool(c => c.State.Data?.Map?.FullName == land);
                     break;
                 }
                 case "hasBuilding":
@@ -792,39 +844,65 @@ public sealed class CardExpression
         }
 
         /// <summary>
-        /// A place for <c>reputation(...)</c>, <c>standingBand(...)</c> and <c>at(...)</c>: <c>here</c>, <c>city:N</c>, <c>place:N</c>, or a
-        /// mod's new place by its id (<c>old-mill:mill</c>).
+        /// A place for <c>reputation(...)</c>, <c>standingBand(...)</c> and <c>at(...)</c>: <c>here</c>, <c>city:N</c>, <c>place:N</c>, a
+        /// mod's new place by its id (<c>old-mill:mill</c>), or a place of a map (<c>northland:isle</c>).
         /// </summary>
         private CardPlace Place()
         {
             var column = Column;
+            var start = _at;
+            if (NameWithColons() is { Length: > 0 } word && word.Split(':')[0] is not ("city" or "place") && lands is not null)
+            {
+                var onAMap = lands.PlaceNamed(word, out var problem);
+                if (problem is not null)
+                {
+                    throw Error(problem, column);
+                }
+                if (onAMap is not null)
+                {
+                    NamesALand = true;
+                    return onAMap;
+                }
+            }
+            _at = start;
             if (NewPlaceId() is { } id)
             {
                 return newPlace?.Invoke(id) is { } number ? new CardPlace(number) { NewPlaceId = id } : throw Error($"no played mod adds the place \"{id}\"", column);
             }
-            var word = Name();
-            if (word == "here")
+            var kind = Name();
+            if (kind == "here")
             {
                 return CardPlace.Here;
             }
-            if (word is "city" or "place" && Symbol(":") && _at < text.Length && char.IsAsciiDigit(text[_at]) && Atom() is Constant k
-                && k.Evaluate(null!) < (word == "city" ? Core.World.Location.CityCount : CardPlace.PlaceCount))
+            if (kind is "city" or "place" && Symbol(":") && _at < text.Length && char.IsAsciiDigit(text[_at]) && Atom() is Constant k
+                && k.Evaluate(null!) < (kind == "city" ? Core.World.Location.CityCount : CardPlace.PlaceCount))
             {
                 return new CardPlace(k.Evaluate(null!));
             }
-            throw Error($"a place is needed here: here, city:0 to city:{Core.World.Location.CityCount - 1}, place:0 to place:{CardPlace.PlaceCount - 1}, or a mod's new place by its id", column);
+            throw Error($"a place is needed here: here, city:0 to city:{Core.World.Location.CityCount - 1}, place:0 to place:{CardPlace.PlaceCount - 1}, "
+                    + "a mod's new place by its id, or a place of a map (northland:isle)", column);
+        }
+
+        // the small letters, digits, "-" and ":" that are next, taken: the name of a land or of a place, "" when there is none
+        private string NameWithColons()
+        {
+            Skip();
+            var start = _at;
+            while (_at < text.Length && (char.IsAsciiLetterLower(text[_at]) || char.IsAsciiDigit(text[_at]) || text[_at] is '-' or ':'))
+            {
+                _at++;
+            }
+            return text[start.._at];
         }
 
         // a mod's id, a colon and a place's name, taken when they are next; null, and nothing taken, for the game's places
         private string? NewPlaceId()
         {
             Skip();
+            var start = _at;
+            var id = NameWithColons();
             var end = _at;
-            while (end < text.Length && (char.IsAsciiLetterLower(text[end]) || char.IsAsciiDigit(text[end]) || text[end] is '-' or ':'))
-            {
-                end++;
-            }
-            var id = text[_at..end];
+            _at = start;
             var colon = id.IndexOf(':', StringComparison.Ordinal);
             if (colon <= 0 || id[..colon] is "city" or "place" || !Content.Records.NewItems.IsPlainName(id[(colon + 1)..]))
             {

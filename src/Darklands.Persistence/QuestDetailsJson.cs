@@ -10,8 +10,9 @@ namespace Darklands.Persistence;
 /// <c>"from": 3, "onRoad": false, "giver": { "list": "merchant", "names": [17, 4] }, "destination": { "place": 41 },
 /// "reward": { "florins": 7, "reputation": 2 }, "paid": false</c>; a spot on the map is <c>"destination": { "square": [152, 410] }</c>.
 /// Numbers only, so a game shows them in any language; a mod's new place alone is written by its id (<c>"place": "old-mill:mill"</c>),
-/// as its number is another in a game with other mods. A quest given on a mod's map has <c>"map": "my-mod:northland"</c>, and its places are
-/// that map's, by their names (<c>"from": "my-mod:northland:harbour"</c>).
+/// as its number is another in a game with other mods. A quest given on a mod's map has <c>"map": "my-mod:northland"</c>, and is from a place
+/// of that map, by its name (<c>"from": "my-mod:northland:harbour"</c>). One that leads to a map, wherever it was given, names the place so
+/// too, and a square with its land: <c>"destination": { "square": [30, 41], "map": "my-mod:northland" }</c>.
 /// </summary>
 /// <remarks>
 /// New code (no original). A quest without details has none of these keys. The destination is an object so that another kind of
@@ -40,10 +41,18 @@ internal static class QuestDetailsJson
         switch (details.Destination)
         {
             case ModQuestTarget.Place place:
-                quest["destination"] = new JsonObject { ["place"] = PlaceToJson(place.Index) };
+                quest["destination"] = new JsonObject { ["place"] = NewPlaceSaves.PlaceToJson(state, place.Index) };
+                break;
+            case ModQuestTarget.OnAMap at:
+                quest["destination"] = new JsonObject { ["place"] = $"{at.Map}:{at.Id}" };
                 break;
             case ModQuestTarget.Square square:
-                quest["destination"] = new JsonObject { ["square"] = new JsonArray(square.Column, square.Row) };
+                var spot = new JsonObject { ["square"] = new JsonArray(square.Column, square.Row) };
+                if (square.Map is not null)
+                {
+                    spot["map"] = square.Map;
+                }
+                quest["destination"] = spot;
                 break;
         }
         if (details.Reward is { } reward)
@@ -94,13 +103,25 @@ internal static class QuestDetailsJson
         }
         if (quest["destination"] is JsonObject destination)
         {
-            if (PlaceFromJson("destination", destination["place"]) is { } place)
+            // "my-mod:northland:isle", a place of a map: known by its name, whether the map is there now or not
+            if (destination["place"]?.GetValueKind() == JsonValueKind.String && ((string)destination["place"]!).Split(':') is [var mod, var land, var id])
+            {
+                if (names.HasLost($"{mod}:{land}", id))
+                {
+                    said["destination"] = destination.DeepClone();
+                }
+                else
+                {
+                    details.Destination = new ModQuestTarget.OnAMap($"{mod}:{land}", id);
+                }
+            }
+            else if (NewPlaceSaves.PlaceFromJson(state, destination["place"]) is { } place)
             {
                 details.Destination = new ModQuestTarget.Place(place);
             }
             else if (destination["square"] is JsonArray { Count: 2 } square && Number(square[0]) is >= 0 and var column && Number(square[1]) is >= 0 and var row)
             {
-                details.Destination = new ModQuestTarget.Square(column, row);
+                details.Destination = new ModQuestTarget.Square(column, row) { Map = destination["map"]?.GetValueKind() == JsonValueKind.String ? (string?)destination["map"] : null };
             }
         }
         if (quest["reward"] is JsonObject reward)

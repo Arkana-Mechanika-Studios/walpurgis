@@ -283,8 +283,9 @@ public sealed class OriginalMessageTextTests
             Assert.NotEqual(id, words);
             Assert.False(string.IsNullOrWhiteSpace(words), id);
             // a notice is a sentence; the settings and quest screens' labels and values may be one word ("Close", "On", "Quests"), and so is the
-            //   name of the game's own lands
-            if (id != "id:rw.lands.home" && !id.StartsWith("id:rw.settings.", StringComparison.Ordinal) && !id.StartsWith("id:rw.quests.", StringComparison.Ordinal))
+            //   name of the game's own lands and what a building of a mod's map is called ("market")
+            if (id != "id:rw.lands.home" && !id.StartsWith("id:rw.map.building.", StringComparison.Ordinal)
+                && !id.StartsWith("id:rw.settings.", StringComparison.Ordinal) && !id.StartsWith("id:rw.quests.", StringComparison.Ordinal))
             {
                 Assert.Contains(" ", words, StringComparison.Ordinal);
             }

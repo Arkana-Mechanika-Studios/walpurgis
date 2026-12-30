@@ -36,7 +36,7 @@ public sealed record ModInfo
     {
         "spec", "id", "name", "version", "description", "authors", "licence", "homepage", "engine", "kinds", "requires", "loadAfter",
         "conflicts", "languages", "cards", "state", "quests", "encounters", "attachments",
-        "mapEvents", "places", "maps",
+        "mapEvents", "places", "maps", "arrivals", "passages",
         "events",
         "cityStates",
         "companions",

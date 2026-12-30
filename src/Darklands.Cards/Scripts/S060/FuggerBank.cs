@@ -137,7 +137,7 @@ public sealed class FuggerBank : Card
         // C: card-option-flag-2 = 2 (shown, greyed) is written before the roll; the first roll is roll-below(100) <= chance, the
         // second (inside GiveACommission) roll-below(100) < 50.
         menu[2] = OptionState.Shown;
-        if (c.Succeeds(chance))
+        if (c.Succeeds(chance) && BankingHouses.HasACommission(c))
         {
             BankingHouses.GiveACommission(c, House, Number, 50, 225, 1, TextFrame.OnPicture);
             return;

@@ -264,8 +264,9 @@ public sealed class CouncilHall : Card
             c.Next = Errand10Paid;
             return;
         }
-        // Not in the original: on a mod's map without a robber knight's castle the lord has only the errand below.
-        if (roll < 0x32 && c.RobberKnightAbout)
+        // Not in the original: on a mod's map without a robber knight's castle the lord has only the errand below; on one without errands,
+        // only the castle.
+        if ((roll < 0x32 || !c.ErrandsGiven) && c.RobberKnightAbout)
         {
             c.Variables.Money[0] = Money.From(c.HereQuery(2) * 7, 0, 0);
             c.RandomName(c.City.Ordinal + 0x0C, 0, 0);
@@ -292,6 +293,15 @@ public sealed class CouncilHall : Card
     // orig: R054+0x1D08 (19DF:0298) unmatched (checked against asm: the last branch of the commission)
     private static void GiveAnErrand(CardContext c, int text)
     {
+        // Not in the original: on a mod's map whose author wants no errands and which has no robber knight either, the clerk sends the party away.
+        if (!c.ErrandsGiven)
+        {
+            MarkLordBusy(c);
+            ShowPicture(c, DeskPicture);
+            c.Screen.Text(6);
+            c.Next = c.IsDaylight ? CitySquare : CitySquareAtNight;
+            return;
+        }
         c.PassHours(1);
         c.Variables.Money[0] = Money.From(c.HereQuery(2) * 3, 0, 0);
         if (text != 0)

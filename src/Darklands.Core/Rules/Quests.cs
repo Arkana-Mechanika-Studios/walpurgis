@@ -15,6 +15,8 @@ public static class Quests
     public const int Politics = 2;
     public const int RobberKnights = 3;
     public const int Dragon = 4;
+    public const int WildHunt = 7;
+    public const int Errand = 10;
     public const int Mine = 12;
 
     private const int LocationFact = EventKinds.LocationFact;
@@ -184,10 +186,29 @@ public static class Quests
             quest.Data3 = 0;
         }
         var day = FeastDayNearThisMonth(s);
-        var until = GameDate.Create(s.Date.Year, 0, day, 0);
+        // Not in the original: on a mod's map the first sabbat is on a day to come, as every later one is (SabbatBegins). At home it may be
+        // on a day of this year that is past, and then begins within the hour.
+        var until = s.Data.Map is null ? GameDate.Create(s.Date.Year, 0, day, 0) : NextTime(s, day);
         PlanSabbat(s, day, s.Date.DaysUntil(until));
         log.Create(-2, 0, 0x5F, LocationFact, 2, 0, 0, EventLog.UntilEndOf1499, 0, Sabbat);
     }
+
+    /// <summary>
+    /// A month begins on a mod's map: the main story is there, but no sabbat is planned (its site is no longer on the map its author made).
+    /// Another one is.
+    /// </summary>
+    // Not in the original: the 1.3 mods' second map.
+    internal static void PlanTheNextSabbatOnAMap(GameState s)
+    {
+        if (s.Data.Map is not null && s.Events.QuestExists(Sabbat) && SabbatSite(s) < 0 && MapQuests.Has(s, Icons.WitchSabbat))
+        {
+            var day = FeastDayNearThisMonth(s);
+            PlanSabbat(s, day, s.Date.DaysUntil(NextTime(s, day)));
+        }
+    }
+
+    // the next time it is that day of the year, never today
+    private static GameDate NextTime(GameState s, int day) => GameDate.Create(s.Date.DayOfYear < day ? s.Date.Year : s.Date.Year + 1, 0, day, 0);
 
     /// <summary>The fact that ends on the sabbat's day and starts it at a random sabbat site.</summary>
     // orig: R039+0x1B0C (1462:1B0C) matched; R029+0x4534 (0E76:4534) matched
@@ -198,14 +219,24 @@ public static class Quests
     {
         var ev = s.Events.Create(-2, 0, 0x63, LocationFact, 4, day, (int)ExpiryHandler.SabbatBegins, days * 24,
             (int)EventFlags.CallExpiryHandler, Sabbat);
-        // Arguments right to left: the y position is drawn first.
-        var y = s.Random.Below(900);
-        var x = s.Random.Below(300);
-        var site = LocationRules.NearestOfType(s, x, y, Icons.WitchSabbat);
+        var site = SabbatSiteByChance(s);
         if (s.Events[ev] is { } fact)
         {
             fact.Data1 = site;
         }
+    }
+
+    private static int SabbatSiteByChance(GameState s)
+    {
+        // Not in the original: a mod's map has another size than the original's box of squares.
+        if (s.Data.Map is { } map)
+        {
+            return MapQuests.AnywhereOn(s, map, Icons.WitchSabbat);
+        }
+        // Arguments right to left: the y position is drawn first.
+        var y = s.Random.Below(900);
+        var x = s.Random.Below(300);
+        return LocationRules.NearestOfType(s, x, y, Icons.WitchSabbat);
     }
 
     /// <summary>
@@ -224,8 +255,7 @@ public static class Quests
             end.Data1 = site;
         }
         var day = FeastDayNearThisMonth(s);
-        var year = s.Date.DayOfYear < day ? s.Date.Year : s.Date.Year + 1;
-        PlanSabbat(s, day, s.Date.DaysUntil(GameDate.Create(year, 0, day, 0)));
+        PlanSabbat(s, day, s.Date.DaysUntil(NextTime(s, day)));
     }
 
     /// <summary>The sabbat is over (expiry handler 7): the site shows its after-sabbat card.</summary>
@@ -405,7 +435,7 @@ public static class Quests
     // C: the item (roll-below(0x20) + 0x8B) is drawn before the saint (roll-below(0x88)).
     public static void StartQuest7(GameState s)
     {
-        if (s.Events.QuestExists(7))
+        if (s.Events.QuestExists(7) || !MapQuests.CanStart(s, WildHunt))
         {
             return;
         }
@@ -506,7 +536,10 @@ public static class Icons
     public const int Mines = 0x06;
     public const int Village = 0x08;
     public const int RuinedVillage = 0x09;
+    public const int DevilsStone = 0x04;
     public const int DragonLair = 0x0F;
     public const int WitchSabbat = 0x15;
+    public const int TemplarFortress = 0x16;
+    public const int LastCastle = 0x17;
     public const int RuinedRaubritterCastle = 0x1A;
 }

@@ -9,6 +9,7 @@ using Darklands.Core.Events;
 using Darklands.Core.Items;
 using Darklands.Core.Lands;
 using Darklands.Core.Time;
+using Darklands.Core.Rules;
 using Darklands.Core.World;
 
 namespace Darklands.Persistence;
@@ -126,6 +127,10 @@ internal static class MapSaves
         if (ModStates.EncounterUnderWay(state))
         {
             on["encounterUnderWay"] = true;
+        }
+        if (ModStates.CameByShip(state))
+        {
+            on["byShip"] = true;
         }
         if (ModStates.Interrupted(state) is { } menu)
         {
@@ -629,6 +634,8 @@ internal static class MapSaves
             }
         }
 
+        MapQuests.OpenStoryPlaces(map, places, events.Any(e => e.Item2 is { Kind: EventKinds.Quest, Tag: Quests.Sabbat }));
+
         var harbour = Whole(saved["harbour"]) ?? state.CurrentLocation;
         foreach (var node in saved["characters"] as JsonArray ?? [])
         {
@@ -798,6 +805,7 @@ internal static class MapSaves
             return;
         }
         ModStates.SetEncounterUnderWay(state, on["encounterUnderWay"]?.GetValueKind() == JsonValueKind.True);
+        ModStates.SetCameByShip(state, on["byShip"]?.GetValueKind() == JsonValueKind.True);
         if (on["interrupted"] is JsonObject menu)
         {
             ModStates.SetInterrupted(state, new InterruptedMenu(cardNow(menu["card"]) ?? OriginalSaves.MapCard, cardNow(menu["previous"]) ?? OriginalSaves.MapCard));

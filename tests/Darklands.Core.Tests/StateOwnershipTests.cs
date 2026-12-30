@@ -100,11 +100,12 @@ public sealed class StateOwnershipTests
         {
             ["Places"] = "put away with the land (ModStates.PlaceValuesOf)", ["Until"] = "those of places, with them",
             ["Quests"] = "ModQuestDetails.Map",
-            // the mods' encounters, map events and events on a date happen at home alone; a dungeon is known by its card and page, wherever its door is
-            ["EncountersMet"] = "home's", ["MapEvents"] = "home's", ["Events"] = "home's", ["Dungeons"] = "",
+            // an encounter, a map event and an event on a date are known by their mod's ids, whichever land each is for; a dungeon is known
+            // by its card and page, wherever its door is
+            ["EncountersMet"] = "", ["MapEvents"] = "", ["Events"] = "", ["Dungeons"] = "",
             ["Version"] = "", ["Game"] = "",
-            // who joined goes with the party; an ended state names its place
-            ["Companions"] = "", ["EndedStates"] = "",
+            // who joined goes with the party; an ended state and a value set ahead name their place with its land
+            ["Companions"] = "", ["EndedStates"] = "", ["Ahead"] = "taken by its land on the first visit (ModStates.TakeAhead)",
         },
         // words for the next battle, written before each: kinds of battlefield and of enemies, no place
         [typeof(Battles.BattleOrders)] = new()

@@ -13,7 +13,10 @@ public sealed class ModQuestDetails
     /// <summary>Where the quest was given: the place the party was in, or the city nearest to it on the road; −1 when that is not known.</summary>
     public int From { get; set; } = -1;
 
-    /// <summary>The land the quest was given in, and its places are of: a mod's map by its full name, or null, the game's own.</summary>
+    /// <summary>
+    /// The land the quest was given in: a mod's map by its full name, or null, the game's own. (Where it leads may be in another:
+    /// <see cref="Destination"/>.)
+    /// </summary>
     // Not in the original: the 1.3 mods' second map.
     public string? Map { get; set; }
 
@@ -45,11 +48,24 @@ public sealed record ModQuestGiver(string List, IReadOnlyList<int> Names);
 /// </summary>
 public abstract record ModQuestTarget
 {
-    /// <summary>One of the game's places, by its number.</summary>
+    /// <summary>One of the places of the game's own lands, by its number.</summary>
     public sealed record Place(int Index) : ModQuestTarget;
 
+    /// <summary>A city or place of a mod's map, by what its author calls it: the party may never have been there.</summary>
+    // Not in the original: the 1.3 mods' second map.
+    public sealed record OnAMap(string Map, string Id) : ModQuestTarget
+    {
+        /// <summary>The same as a mod's cards name a place.</summary>
+        public Lands.LandPlace At => new(Map, Id, 0);
+    }
+
     /// <summary>An empty spot on the travel map, by its square.</summary>
-    public sealed record Square(int Column, int Row) : ModQuestTarget;
+    public sealed record Square(int Column, int Row) : ModQuestTarget
+    {
+        /// <summary>The mod's map it is on, by its full name, or null: the game's own.</summary>
+        // Not in the original: the 1.3 mods' second map.
+        public string? Map { get; init; }
+    }
 }
 
 /// <summary>

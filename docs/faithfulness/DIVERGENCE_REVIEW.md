@@ -292,19 +292,19 @@ Each is a core-logic divergence where the C# does something the original does no
   original: `R037+0x3B58` (1462:3B58, draft)  
   divergence: the shield picture is the party panel's (loaded on demand).  
   recommendation: **justify** (checked against the original) - party-leave (R037 3b58) frees the slot's shield picture handle; the C# party panel loads shield pictures on demand from Character.ShieldLetter, so no game state differs (presentation resource handling only).
-- **D-18a7b4** `other` - `src/Darklands.Simulation/Mods/DataCard.cs:242` `DataCard.RunPages`  
+- **D-18a7b4** `other` - `src/Darklands.Simulation/Mods/DataCard.cs:265` `DataCard.RunPages`  
   original: `root 03A1:000A` (03A1:000A, matched), `R136+0xD090` (2DAE:0000, data)  
   divergence: no original: a mod's card (docs/MODS.md, CardRegistry); the game's table holds none, Classic never runs one.  
   recommendation: **keep** (checked against the original) - New code for mods (1.0 pillar 3, docs/MODS.md): a data card runs only when a mod registered it in CardRegistry; Classic registers none, so no game of the game's own cards reaches it. Tests: ModCardTests.
-- **D-e27a0f** `other` - `src/Darklands.Simulation/Mods/DataCard.cs:329` `DataCard.RunPages`  
+- **D-e27a0f** `other` - `src/Darklands.Simulation/Mods/DataCard.cs:379` `DataCard.RunPages`  
   original: `root 03A1:000A` (03A1:000A, matched), `R136+0xD090` (2DAE:0000, data)  
   divergence: no original: a mod card whose pages lead round in a circle (chance pages only) is ended here.  
   recommendation: **keep** (checked against the original) - New code for mods (1.0 pillar 3): the guard of a mod's data card whose branch pages lead round in a circle; never reached by the game's own cards. Tests: ModCardTests.
-- **D-ba7d34** `other` - `src/Darklands.Simulation/Mods/DataCard.cs:339` `DataCard.BringBackTheAway`  
+- **D-ba7d34** `other` - `src/Darklands.Simulation/Mods/DataCard.cs:389` `DataCard.BringBackTheAway`  
   original: `root 03A1:000A` (03A1:000A, matched), `R136+0xD090` (2DAE:0000, data)  
   divergence: no original: a mod card's battle (docs/MODS.md "Battles"); the game's cards always call one of the two themselves.  
   recommendation: **keep** (checked against the original) - New code for mods (1.3 V5): a data card's battle ends with nobody left away, as the game's own cards end theirs with a rejoin or a drop; never reached by the game's own cards. Tests: ModBattleTests.
-- **D-3129cf** `other` - `src/Darklands.Simulation/Mods/DataCard.cs:358` `DataCard.NameTheItem`  
+- **D-3129cf** `other` - `src/Darklands.Simulation/Mods/DataCard.cs:408` `DataCard.NameTheItem`  
   original: `root 03A1:000A` (03A1:000A, matched), `R136+0xD090` (2DAE:0000, data)  
   divergence: no original: a mod's card (docs/MODS.md "Items and saints"); the game's own cards set their item names themselves.  
   recommendation: **keep** (checked against the original) - New code for mods (1.3, rough spot S2 of the modding tutorial): before a mod card page's text is drawn, $ItemName names the item the page's own do gives or takes; mod data cards only, the game's own cards set their item names themselves. Tests: ModItemNameTests.
@@ -494,11 +494,11 @@ Each is a core-logic divergence where the C# does something the original does no
 
 #### other (5)
 
-- **D-c7cfbb** `other` - `src/Darklands.Content/WorldData.cs:141` `WorldData.Load`  
+- **D-c7cfbb** `other` - `src/Darklands.Content/WorldData.cs:134` `WorldData.Load`  
   original: `R043+0x0100` (1462:0100, matched)  
   divergence: the original reads one city record and one description (those of location-now) and keeps them as city-record / city-description; here every city is decoded and the working copy comes from GameState.City; the events.tmp file is the saved game's event list (Persistence).  
   recommendation: **justify** - Representation difference: the original reads one city record and keeps the location records in its heap and in locs.tmp; this program decodes all cities up front and restores fields through Persistence. Equivalent as long as GameState.City and the save restore give the same bytes (covered by the persistence tests).
-- **D-22b44f** `other` - `src/Darklands.Content/WorldData.cs:157` `WorldData.CreateLocations`  
+- **D-22b44f** `other` - `src/Darklands.Content/WorldData.cs:150` `WorldData.CreateLocations`  
   original: `R043+0x0100` (1462:0100, matched), `R136+0xE9EE` (2E38:10BE, data)  
   divergence: the original keeps the records in its own heap and writes them to locs.tmp when the card engine shuts down (cards-teardown R043+0x054E); a new game starts from the file here, a saved game restores the fields through Persistence.  
   recommendation: **justify** - Representation difference: the original reads one city record and keeps the location records in its heap and in locs.tmp; this program decodes all cities up front and restores fields through Persistence. Equivalent as long as GameState.City and the save restore give the same bytes (covered by the persistence tests).
@@ -625,31 +625,31 @@ Where the original reads or writes outside its defined data, the outcome can sti
   original: `R039+0x1E90` (1462:1E90, matched)  
   divergence: a size above 4 multiplies an uninitialised register in the original; here 0.  
   deterministic: **n/a** (checked against the original); action: **document** - R039+0x1E90 (ChargeFame) is never called: no direct call, no vector in the root_09c0 table and no card reference in the whole listing, and CardContext.ChargeFame has no card user. For size>4 `register int v` would be SI as left by the caller. (The stored fame is cost-fame, the other bug the C# keeps behind FixFameCost.) Nothing to reproduce.
-- **D-632be6** `undefined-memory` - `src/Darklands.Core/Rules/Quests.cs:31` `Quests.Resolve`  
+- **D-632be6** `undefined-memory` - `src/Darklands.Core/Rules/Quests.cs:33` `Quests.Resolve`  
   original: `R029+0x3E06` (0E76:3E06, draft)  
   divergence: when the log is full the original writes f2e/f2c through events[-1]; here nothing is written.  
   deterministic: **no** (checked against the original); action: **keep** - open-quest-resolve keeps the new event's index j from event-create, which returns -1 (without setting latest-event) when the 300-slot table is full; the original then writes f2e/f2c through R136+0xF458[0] = events[-1], the far pointer at 2e38:1B28 = bytes 26..29 of text-slot-named[4] ($NamedFiveName), null in practice, i.e. into the interrupt vector table (0000:002E/002C). No game state changes, the result is environment-specific, and it needs 300 live events. Keep nothing written.
-- **D-5ed98e** `undefined-memory` - `src/Darklands.Core/Rules/Quests.cs:65` `Quests.ResolveAt`  
+- **D-5ed98e** `undefined-memory` - `src/Darklands.Core/Rules/Quests.cs:67` `Quests.ResolveAt`  
   original: `R029+0x4378` (0E76:4378, draft)  
   divergence: DOS copies the quest's Data3 word (+0x2E) to a destination selected by an uninitialised event index. Walpurgis skips that write.  
   deterministic: **no** (checked against the original); action: **keep** - Expiry handler 3 resolves quests at the expiring event's location. R029+0x4411 reads the quest's Data3 word. At R029+0x4419 the handler reads a destination index from [BP-2] without first setting it. The write at R029+0x4424 depends on prior stack contents and may fall outside the 300 event slots. The newly created event (kind 0x24) is not a guaranteed destination. Keep the write omitted.
-- **D-54d606** `undefined-memory` - `src/Darklands.Core/Rules/Quests.cs:170` `Quests.StartSabbat`  
+- **D-54d606** `undefined-memory` - `src/Darklands.Core/Rules/Quests.cs:172` `Quests.StartSabbat`  
   original: `R039+0x1B0C` (1462:1B0C, matched)  
   divergence: when the 300-slot log is full the original writes the quest's three data words through events[-1] (R039+0x1B61..0x1B81: the far pointer 2E38:1B28, null in play, so into the interrupt vectors at 0000:002A..002E); here nothing is written.  
   deterministic: **no** (checked against the original); action: **keep** - R039+0x1B41 creates the quest and R039+0x1B61..0x1B81 store data1..data3 through events[slot] without testing the slot: with all 300 slots in use the slot is -1 and the far pointer read is 2E38:1B28 (the tail of text-slot-named[4], 0 in play), so the words land in the interrupt vector table at 0000:002A..002E. Host memory, not game state or saved data; the C# writes nothing. Reached only with a full event log at the start card or a monthly update. local/batch/b24text
-- **D-185ea3** `undefined-memory` - `src/Darklands.Core/Rules/Quests.cs:195` `Quests.PlanSabbat`  
+- **D-185ea3** `undefined-memory` - `src/Darklands.Core/Rules/Quests.cs:216` `Quests.PlanSabbat`  
   original: `R039+0x1B0C` (1462:1B0C, matched), `R029+0x4534` (0E76:4534, draft)  
   divergence: when the log is full the original writes the site through events[-1] (R039+0x1BFD, R029+0x4592: into 0000:002A, the INT 0Ah vector's segment); here nothing is written. No sabbat is planned from then on (the quest still exists, so nothing starts it again): SabbatSite gives -1.  
   deterministic: **no** (checked against the original); action: **keep** - The planned-sabbat fact's site is stored through events[slot] unguarded (R039+0x1BF8/0x1BFD in the start, R029+0x458A/0x4592 at a sabbat's begin): a full log gives slot -1 and a write to 0000:002A (INT 0Ah vector segment, host memory). The C# writes nothing; in both programs no fact exists afterwards, so R039+0x1CFE returns -1 and $SabbatLocation reads locations[-1] (D-09b57b). local/batch/b24text
-- **D-5b0725** `undefined-memory` - `src/Darklands.Core/Rules/Quests.cs:432` `Quests.StartQuest10`  
+- **D-5b0725** `undefined-memory` - `src/Darklands.Core/Rules/Quests.cs:462` `Quests.StartQuest10`  
   original: `R039+0x1712` (1462:1712, matched)  
   divergence: region kinds 1, 2, 9 and others leave k and v uninitialised in the original; here sort 0 and item 0.  
   deterministic: **n/a** (checked against the original); action: **document** - thunk 09C0:21B1 (StartQuest10) callers push literal region kinds 0, 4, 5, 6, 7, 8 and 10 only (R049 seg 1893, R054 seg 19DF, R056 seg 19C4, R060 seg 1A36, R061 seg 18CF, R061 seg 1A5F), all of which have their own switch arm; kinds 1, 2, 9 and >10 are never passed, so k/v are never uninitialised in play.
-- **D-634961** `undefined-memory` - `src/Darklands.Core/Rules/Quests.cs:433` `Quests.StartQuest10`  
+- **D-634961** `undefined-memory` - `src/Darklands.Core/Rules/Quests.cs:463` `Quests.StartQuest10`  
   original: `R039+0x1712` (1462:1712, matched)  
   divergence: in the wilderness the original reads locations[-1]; here position 0, 0.  
   deterministic: **no** (checked against the original); action: **keep** - locations[-1] (location-now==-1) is the far pointer at 2e38:10BA (enemy item area tail, null in practice) so x,y would be the INT 1 vector words at 0000:0004/0006; machine dependent. The StartQuest10 callers (R049, R054, R056, R060, R061 cards) are location/city menu cards, so the wilderness case is not expected to occur. Keep (0,0).
-- **D-fd5dc6** `undefined-memory` - `src/Darklands.Core/Rules/Quests.cs:485` `Quests.FinishQuest10`  
+- **D-fd5dc6** `undefined-memory` - `src/Darklands.Core/Rules/Quests.cs:515` `Quests.FinishQuest10`  
   original: `R039+0x1AB0` (1462:1AB0, matched)  
   divergence: without a quest about the target the original gives events[-1]->f2e (undefined); here no item.  
   deterministic: **n/a** (checked against the original); action: **document** - FinishQuest10 first requires open-quest-at(10,location-now) (a started kind-8 event with f28==10 and f1c==location-now) and then event-search(8,-1,b,-1,10,-1) with b the caller's argument; every caller of thunk 09C0:214D (R106*, R107*, R108*) pushes DS:907E = location-now, so the find matches the same event and never returns -1. events[-1] is not reachable in play.
@@ -840,7 +840,7 @@ Where the original reads or writes outside its defined data, the outcome can sti
   original: `R086+0x0C40` (18FC:0000, matched)  
   divergence: without the quest (slot -1) the original reads through a stray pointer; 0 here.  
   deterministic: **n/a** (checked against the original); action: **document** - Card 0xA9 (Holzfrau) is only returned by the overland encounter selector inside the branch guarded by open-quest-exists(7), so the kind-8 tag-7 quest exists and event-search(8,-1,-1,-1,7,-1) is never -1.
-- **D-a76a27** `undefined-memory` - `src/Darklands.Cards/Scripts/S087/RandomMonsterFromTheSlime.cs:80` `RandomMonsterFromTheSlime.StartTheWildHuntQuest`  
+- **D-a76a27** `undefined-memory` - `src/Darklands.Cards/Scripts/S087/RandomMonsterFromTheSlime.cs:85` `RandomMonsterFromTheSlime.StartTheWildHuntQuest`  
   original: `R087+0x05D2` (1838:05D2, matched), `R087+0x05E4` (1838:05E4, matched)  
   divergence: with all 300 event slots in use the original writes through a stale slot; here nothing is written.  
   deterministic: **n/a** (checked against the original); action: **document** - event-create returns -1 WITHOUT creating anything when event-slot-vacant finds no free slot (and shows an 'EVENT Failure' message box); the caller then does events[-1]->f2a/f2c/f2e = ..., writing three words at 0000:002A..002F (IVT INT 0A/0B vectors) with no game effect. So 'nothing written' is equivalent except for the message box; 300 live events is not a realistic state.
@@ -880,7 +880,7 @@ Where the original reads or writes outside its defined data, the outcome can sti
   original: `R116+0x0000` (1838:0000, matched)  
   divergence: without such an event the original reads and frees events[-1]; here nobody joins.  
   deterministic: **n/a** (checked against the original); action: **document** - CompanionReleased (Dunge04) is entered from the same event-at-place(0x4D, location-now)-guarded routes, so the kind-0x4D event exists; the missing case would read events[-1] (null/IVT), call event-release(-1) (a no-op on a null/garbage events[-1]) and party-join the IVT word.
-- **D-557b2c** `undefined-memory` - `src/Darklands.Cards/Scripts/S122/DemonPrinceAndTheSealedBook.cs:81` `DemonPrinceAndTheSealedBook.BreakTheSeal`  
+- **D-557b2c** `undefined-memory` - `src/Darklands.Cards/Scripts/S122/DemonPrinceAndTheSealedBook.cs:84` `DemonPrinceAndTheSealedBook.BreakTheSeal`  
   original: `R122+0x0000` (1838:0000, matched)  
   divergence: the C writes locations[location-now], [location-now + 1] and [location-now - 4] without any check; the C# skips a place outside the location list (the wilderness, or the first/last records).  
   deterministic: **n/a** (checked against the original); action: **document** - BreakTheSeal runs inside the demon prince's fortress (a fixed non-city location >= 0x5C, reached through its arrival card) after place-flag-any(1,0x1D), so location-now, location-now+1 and location-now-4 are valid record indexes; only the very first/last locations would read outside the 0x19E-entry table (locations[0x19E] = virtue-label-table pointers).
@@ -904,71 +904,71 @@ Where the original reads or writes outside its defined data, the outcome can sti
   original: `R128+0x0BF0` (18F7:0000, matched), `R128+0x138A` (18F7:079A, matched), `R128+0x13C6` (18F7:07D6, matched) +28 more  
   divergence: the original reads locations[text-slot-place] (and the event record) without a check; a missing one is treated here as no place (site kind −1, map position 0,0) and an empty slot as owner 0.  
   deterministic: **no** (checked against the original); action: **keep** - R128 seg 18F7:119-135 does text-slot-place=event-place-of(remembered-card) (=events[remembered-card]->f1c), closest-city(locations[text-slot-place]->x,y) and locations[text-slot-place]->type. remembered-card is the slot just returned by the quest start (thunk 09C0:21B1 = StartQuest10, whose site comes from closest-place-of-kind and is a real place), so it is valid unless the 300-slot event table was full (slot -1: events[-1] is the tail of text-slot-named[4] at 2E38:1B28, normally NULL, so f1c/f2e/type are read from the interrupt table, e.g. 0000:001C = INT 7 vector offset). That is host memory, not a modelled state; the case needs 300 live events, so keep the C# fallback.
-- **D-972026** `undefined-memory` - `src/Darklands.Cards/Scripts/S133/BaphometsPlagues.cs:102` `BaphometsPlagues.AcceptTheGift`  
+- **D-972026** `undefined-memory` - `src/Darklands.Cards/Scripts/S133/BaphometsPlagues.cs:105` `BaphometsPlagues.AcceptTheGift`  
   original: `R133+0x169E` (1971:030E, matched)  
   divergence: the loops over the cities and the location writes are bounded by the location list here; the C indexes the 92 cities and locations[location-now ± k] without a check.  
   deterministic: **n/a** (checked against the original); action: **document** - The C loops local-in-si<0x5c over the 92 cities (always valid) and writes locations[location-now], [location-now+1] and [location-now-4] (+0x10C2/+0x10AE are locations[+1]/[-4]). In the shipped DARKLAND.LOC the last-castle sites are 189 Teufelstein, 190 Tafelfichte, 191 Hochkoenig (icon 0x17, arrival 0x158), 192 SeeWinkel, 193 Vogelsberg (icon 4 elsewhere), and the castle only ever moves to location-now+1 or location-now-4 among them, so every index stays inside the 414-entry table and the C# bounds never fire. Equivalent to the original; document only.
-- **D-8a7471** `undefined-memory` - `src/Darklands.Cards/Scripts/S133/BaphometsPlagues.cs:112` `BaphometsPlagues.AcceptTheGift`  
+- **D-8a7471** `undefined-memory` - `src/Darklands.Cards/Scripts/S133/BaphometsPlagues.cs:115` `BaphometsPlagues.AcceptTheGift`  
   original: `R133+0x169E` (1971:030E, matched)  
   divergence: the C calls place-standing-adjust(local-in-si, 50, 50) even when no city was found (local-in-si = −1), on the record before the location table (and with its random draws); the C# skips it then.  
   deterministic: **n/a** (checked against the original); action: **document** - closest-city(party-map-column) returns -1 only if no city is found with distance < 9999 over the 92 cities (draft R030: best=-1, min=9999), which cannot happen on the shipped map (coordinates are below ~1000); the C even has the location-now=0x22 fallback for it. If it did, place-standing-adjust(-1,..) would index locations[-1] (NULL pointer, interrupt table) with its random draws, which is not a modelled state. Unreachable.
-- **D-c68b70** `undefined-memory` - `src/Darklands.Cards/Scripts/S133/BaphometsPlagues.cs:134` `BaphometsPlagues.Refuse`  
+- **D-c68b70** `undefined-memory` - `src/Darklands.Cards/Scripts/S133/BaphometsPlagues.cs:137` `BaphometsPlagues.Refuse`  
   original: `R133+0x186C` (1971:04DC, matched)  
   divergence: as in AcceptTheGift, the C adjusts "city −1" (outside the table, drawing randoms) when no city was found; the C# skips it.  
   deterministic: **n/a** (checked against the original); action: **document** - closest-city(party-map-column) returns -1 only if no city is found with distance < 9999 over the 92 cities (draft R030: best=-1, min=9999), which cannot happen on the shipped map (coordinates are below ~1000); the C even has the location-now=0x22 fallback for it. If it did, place-standing-adjust(-1,..) would index locations[-1] (NULL pointer, interrupt table) with its random draws, which is not a modelled state. Unreachable. Same in the Refuse branch (R133 seg 1971:216-).
-- **D-1f2e76** `undefined-memory` - `src/Darklands.Cards/Scripts/S133/BaphometsPlagues.cs:192` `BaphometsPlagues.Place`  
+- **D-1f2e76** `undefined-memory` - `src/Darklands.Cards/Scripts/S133/BaphometsPlagues.cs:198` `BaphometsPlagues.Place`  
   original: `R133+0x169E` (1971:030E, matched)  
   divergence: a bounds guard the C does not have (it would read/write outside the location table).  
   deterministic: **n/a** (checked against the original); action: **document** - The C# Place() guard covers locations[location-now], [location-now+1] and [location-now-4] of the Baphomet card, which runs only at one of the five last-castle sites 189..193 (LOC data: indices 185..194 are all valid), so the guard never fires and the C# equals the original. Document only.
-- **D-9654eb** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:168` `TextVariables.Value`  
+- **D-9654eb** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:169` `TextVariables.Value`  
   original: `R043+0x1316` (150B:0886, draft)  
   divergence: elsewhere (the enemy combatants of the last battle, the globals after them, the stale tail of text-bank-file's 6000 bytes past the file, the word DS:A893 before it) the original reads memory that is not game state; "" here.  
   deterministic: **no** (checked against the original); action: **keep** - The deterministic part is reproduced (TextVariables.OutsideName: party[k].name = DS:9C93 + 0x80k lies in text-bank-file DS:A895 for k from 25 to the file's end; card 0x6C with the least agile member's Agility 29, card oracle local/batch/cards1o). The rest is not game state: k 5..12 the enemy combatant records of the last battle, 13..23 other DGROUP globals, 24 the word DS:A893 before text-bank-file, past the file the stale tail of text-bank-file's 6000-byte buffer.
-- **D-2fec6e** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:203` `TextVariables.Value`  
+- **D-2fec6e** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:204` `TextVariables.Value`  
   original: `R043+0x1316` (150B:0886, draft)  
   divergence: no party gives "" (the original reads party[leader])  
   deterministic: **n/a** (checked against the original); action: **document** - Case 10 is strcpy(name, party[leader].name) with leader (DS:907B, a byte, initially 0) always naming a present slot while a game runs; only $WITCD09 and $WITCD30 print $LeaderName, both sabbat-site cards. A card cannot run without a party, so the empty case does not occur (with no party it would print the zeroed or stale slot-0 name).
-- **D-6bb57f** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:223` `TextVariables.Value`  
+- **D-6bb57f** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:224` `TextVariables.Value`  
   original: `R043+0x1316` (150B:0886, draft)  
   divergence: an item code the list lacks gives "item N" (the original indexes item-definition-table unchecked)  
   deterministic: **n/a** (checked against the original); action: **document** - Case 55 is _fstrcpy(name, item-definition-table[text-slot-item]); item-definition-table (2E38:0890) is filled by world-read for the 200 entries of DARKLAND.LST (count byte 200, 0x2E bytes each), slot 200 and up are NULL pointers (interrupt-table bytes), index -1 is the last 4 bytes of saints-learned[4] (2E38:088C). Only $CATHE00, $MCGUF12, $MEDIC00 and $MERCH02 use $ItemName and their scripts set text-slot-item from real item codes (quest items 0x78..0x8A etc.), so an unknown code cannot occur; keep 'item N'.
-- **D-afa579** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:236` `TextVariables.Value`  
+- **D-afa579** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:237` `TextVariables.Value`  
   original: `R043+0x1316` (150B:0886, draft)  
   divergence: a month outside 0..11 wraps (the original reads past its table)  
   deterministic: **n/a** (checked against the original); action: **document** - Case 67 is R136+0xA3D3[month-now]; the table is not 12 entries but a longer fixed pointer table (the months, then alchemy terms 'Calcination', 'Solution', 'Sublimation', ... 'Water', 'Silver', 'Sulphur', 'Mercury'), so a month 12.. would give fixed shipped strings. month-now is always 0..11 (date arithmetic normalises it) and none of the 419 MSGFILES texts contains $MonthName, so it cannot occur.
-- **D-be4932** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:291` `TextVariables.LocationName`  
+- **D-be4932** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:292` `TextVariables.LocationName`  
   original: `R043+0x1316` (150B:0886, draft)  
   divergence: an index outside the 414 locations gives "" (the original reads whatever the far table holds).  
   deterministic: **n/a** (checked against the original); action: **document** - Cases 54/70 are _fstrcpy(name, locations[text-slot-place]->name) (record +0x26). text-slot-place/text-slot-place-two come from quest events (valid sites), closest-place-of-kind (returns a real site or location-now) and closest-city (never -1 on the shipped map); index -1 would read the NULL-pointer record at 2E38:10BA and >=414 the virtue-label-table pointers at 2E38:1736. Not reachable, so '' is a harmless guard.
-- **D-6c5593** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:320` `TextVariables.PlaceName`  
+- **D-6c5593** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:326` `TextVariables.PlaceName`  
   original: `R043+0x1316` (150B:0886, draft)  
   divergence: a place past the location table (here >= 414) gives "" here; the original reads the far table's memory after its last record. (R043+0x133E: the far pointer es:[10BE + 4 x location-now], es = DS:7EE6, then the name at +0x26 of what it points to.) Not reached in play: every writer of location-now (DS:907E) stores -1, a constant below 414, a city index, a city record's +0x4A..+0x52 word (-1..91 in DARKLAND.CTY) or the result of a search over the 414 places (-1..413).  
   deterministic: **n/a** (checked against the original); action: **keep** - Re-derived from the EXE (capstone): case 0 (R043+0x132C) takes the city record for location-now (DS:907E) < 0x5C, else the far pointer es:[10BE + 4 x location-now] (es = DS:7EE6) and the name at +0x26, unchecked; past 413 it reads a pointer after the 414-entry table. Every writer of DS:907E: constants -1, 0x22, 0xB9; roll-below(0x5A) at start (root 03A1:01B2); nearest-city searches over the 92 cities (R030+0x132D, R082+0x1560, R109+0x0AB0/0x2102, R133+0x181A); the travel searches over i < 414 (R030+0x158E, +0x1684) and the nearest place of a type (R060+0x10CA, -1..413 or location-now); the city record's +0x4A..+0x52 words (R051, R066; -1..91 in all 92 records of DARKLAND.CTY); the saved game's header (written from the same variable). Not reached in play (only an edited save could hold more); keep.
-- **D-869de6** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:337` `TextVariables.Standing`  
+- **D-869de6** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:354` `TextVariables.Standing`  
   original: `R136+0xA813` (290E:2183, data)  
   divergence: in the wilderness (no location) the original indexes locations[-1]; here the standing band of an unknown place, 2, is used ("unknown").  
   deterministic: **n/a** (checked against the original); action: **document** - Case 16 is kg=place-query(location-now,1) (band from locations[location-now]->rep at +0x12) and R136+0xA813[kg] (a fixed table: local hero, respected, unknown, suspected, wanted, hunted, Day Laborer, Beggar). With location-now=-1 the pointer is NULL (tail of enemy-loot) and rep is the word at 0000:0012 = INT 4 vector segment, host dependent. $PlaceAttitude appears only in $CITYE00/01/03 and $VILLA02, whose scripts also call place-query(location-now,..)/event-at-place(..,location-now), so they run only at a place: cannot occur.
-- **D-09000b** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:352` `TextVariables.LordTitle`  
+- **D-09000b** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:369` `TextVariables.LordTitle`  
   original: `R136+0xA813` (290E:2183, data)  
   divergence: no location counts as not risen (the original reads locations[-1])  
   deterministic: **n/a** (checked against the original); action: **document** - Case 51 reads locations[location-now]->flags & 0x80 (+0x14) to pick city-record->f58/f5a and the name; with -1 that would be the byte at 0000:0014 (INT 5 vector, host dependent). The 24 texts that use $CityLordTitle ($CITYE*, $REVOL*, $NOBLE00, $COUNC00 ...) are city cards run at a place, so location-now>=0 and the guard never fires.
-- **D-f7cab9** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:375` `TextVariables.Support`  
+- **D-f7cab9** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:392` `TextVariables.Support`  
   original: `R136+0xB1EB` (290E:2B5B, data)  
   divergence: a value outside -1..1 gives "" (the original indexes its table unchecked and copies whatever string the neighbouring pointer gives).  
   deterministic: **n/a** (checked against the original); action: **document** - R136+0xB1EB is addressed with -1..1: its pointers sit at 290E:2B57 'oppose', 2B5B 'are undecided about', 2B5F 'support' (the C# SupportWords[value+1] is exactly this), followed by unrelated data (index 2 = 0059:004B, physical 0x5DB; indices below -1 hit other tables). All setters yield place-side-read() (-1/0/1) or roll-below(3)-1, so out-of-range values cannot occur; '' is fine.
-- **D-d7c7c6** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:407` `TextVariables.DirectionFromHere`  
+- **D-d7c7c6** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:424` `TextVariables.DirectionFromHere`  
   original: `R136+0xA773` (290E:20E3, data), `R030+0x29BC` (1462:29BC, draft)  
   divergence: the original indexes locations[location-now] and locations[text-slot-place] unchecked  
   deterministic: **n/a** (checked against the original); action: **document** - Case 57 is R136+0xA773[R030+0x29BC(text-slot-place)] = direction (0..7, fixed 8-name table) from locations[location-now] to locations[text-slot-place] using x/y at +4/+6. The nine cards using $Direction ($AFFAI00, $CITYN00, $COUNT05, $MINES00, $RAUBI00, $RESCU00, $SITUA01, $SNUCK00, $SPECI00) are place/quest cards with a valid text-slot-place; with location-now=-1 the x,y would be the words at 0000:0004/0006 (INT 1 vector), host dependent. Not reachable as far as the card scripts show (not all nine were traced).
-- **D-8cf4db** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:420` `TextVariables.DirectionBetweenLocations`  
+- **D-8cf4db** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:437` `TextVariables.DirectionBetweenLocations`  
   original: `R136+0xA773` (290E:20E3, data)  
   divergence: unchecked indexes in the original  
   deterministic: **n/a** (checked against the original); action: **document** - Case 58 is R136+0xA773[R030+0x29FA(locations[text-slot-place-two].x,y, locations[text-slot-place].x,y)]; text-slot-place-two is normally closest-city(locations[text-slot-place]) (never -1 here) and text-slot-place a quest site, in the seven texts that use $Direction2 ($MCGUF12 etc.). An invalid index would read the NULL-pointer record (interrupt table, host dependent); not reachable.
-- **D-09b57b** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:445` `TextVariables.RelativeToNearestCity`  
+- **D-09b57b** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:468` `TextVariables.RelativeToNearestCity`  
   original: `R043+0x1316` (150B:0886, draft)  
   divergence: the original indexes locations[-1] when there is no such place  
   deterministic: **no** (checked against the original); action: **keep** - Case 69 uses kg=thunk 09C0:20FD() = R039+0x1CFE, which returns events[i]->f2a of the sabbat fact (event-search(0x1c,4,..)) and, when none is planned, falls off its end with AX still -1 (asm 1632b-1634b), then reads locations[-1]->x,y (= words 0000:0004/0006, the INT 1 vector) into closest-city and the direction call, so the printed text is host dependent. Cases 71/72 (closest-place-of-kind icons 0x16/0x17) always find a site. No sabbat is planned in play only after a full event log at a planning (D-185ea3) or after 31.12.1499 (forever events end, the quest clears its facts); the start card and each sabbat's begin always plan the next one. The card oracle's start states carry no sabbat quest, so cards 08A 0F7 123 127 132 139 144 14D (and 06C, 091 through other -1 reads) print the oracle's own vectors (F800:0030 in every slot: 'North of Flensburg'; older oracle builds other bytes): tester memory, stray-flagged, not the game's. Keep the C# ''. local/batch/b24text
-- **D-1cbe8f** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:462` `TextVariables.Names`  
+- **D-1cbe8f** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:485` `TextVariables.Names`  
   original: `R043+0x1316` (150B:0886, draft)  
   divergence: an index past the record's 16 names (the record ends at 0x6E + 16 x 0x20 = 0x26E) gives "" here; the original reads the memory after the record (city-record is the far block at DS:9785). Not reached in play: the callers pass 0..15 or -1, and $CityLocation's DS:ED52 is always 0 (see CardVariables.CityLocation).  
   deterministic: **n/a** (checked against the original); action: **keep** - Re-derived from the EXE (capstone, every indexed function): text-slot-expand case 52 (R043+0x13CE) is `mov ax, [DS:ED52]; shl ax, 5; add ax, [DS:9785]` then the names offset, unchecked. That read is the only instruction in the EXE that names DS:ED52; the word 0xED52 occurs nowhere else in the file (no near or far pointer to it); the tables and buffers below it end before it (the handler table at DS:ECF6, 5 x 4 far pointers, ends at DS:ED45; $Money5 is DS:ED46..ED4B, $Number1 DS:ED4C, $Number2 DS:ED50, word stores only). DS:ED52 is in the BSS the start-up clears (DS:83B6..F400), so it is always 0 and $CityLocation is names[0]. The other callers of the names pass 0..15 or -1. Not reached in play; keep.

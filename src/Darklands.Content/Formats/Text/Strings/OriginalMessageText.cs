@@ -34,6 +34,9 @@ public sealed class OriginalMessageText(DarklandsExecutable exe)
     // the end of every notice about a map a saved game cannot go on in, and what a translator should know of those notices
     private static string InTheHarbour(GameText t) => $"Your party is in {t.Word("city")}, where it took ship, with everything it carries.";
 
+    private const string BuildingNote = "a plain word for a building, a square or a lord of a city on a mod's map whose author gave it no name; it stands in the "
+        + "middle of the cards' sentences, as the names of the game's cities do ('you reach the market'), so it is without an article, and small";
+
     private const string InTheHarbourNote = "a game saved on a mod's map that cannot go on there: $city is the city at home the party is in now, "
         + "$land the map, $mod the mod's name and version, $file the name of a file beside the saved game";
 
@@ -196,11 +199,32 @@ public sealed class OriginalMessageText(DarklandsExecutable exe)
         // a mod's own map and the game's own lands: a place of the one named in the other
         ["id:rw.lands.home"] = _ => "Germany",
         ["id:rw.lands.place"] = t => $"{t.Word("place")} ({t.Word("land")})",
+        // the plain words for what the author of a map gave no name (Maps.CityNames): the game's texts put "the" before most of them
+        ["id:rw.map.town"] = t => $"a town of {t.Word("land")}",
+        ["id:rw.map.building.leader"] = _ => "council",
+        ["id:rw.map.building.ruler"] = _ => "lord",
+        ["id:rw.map.building.square"] = _ => "main square",
+        ["id:rw.map.building.townHall"] = _ => "town hall",
+        ["id:rw.map.building.fortress"] = _ => "fortress",
+        ["id:rw.map.building.cathedral"] = _ => "cathedral",
+        ["id:rw.map.building.church"] = _ => "church",
+        ["id:rw.map.building.market"] = _ => "market",
+        ["id:rw.map.building.mint"] = _ => "mint",
+        ["id:rw.map.building.slum"] = _ => "poor quarter",
+        ["id:rw.map.building.barracks"] = _ => "barracks",
+        ["id:rw.map.building.pawnshop"] = _ => "pawnshop",
+        ["id:rw.map.building.monastery"] = _ => "monastery",
+        ["id:rw.map.building.inn"] = _ => "inn",
+        ["id:rw.map.building.university"] = _ => "university",
+        // the next witches' sabbat, for a land that has none: "The next is on a night to come, far beyond the sea."
+        ["id:rw.story.no-sabbat.time"] = _ => "a night to come",
+        ["id:rw.story.no-sabbat.place"] = _ => "far beyond the sea",
         ["id:rw.quests.word.standing"] = t => $"a better name in {t.Word("place")}",
         ["id:rw.quests.word.list"] = t => $"{t.Word("a")}, {t.Word("b")}",
         ["id:rw.quests.word.and"] = t => $"{t.Word("a")} and {t.Word("b")}",
         // a quest's spot on the travel map: "a spot in the forest, two days north of Ulm"
         ["id:rw.quests.word.spot"] = t => $"a spot {t.Word("ground")}, {t.Word("walk")}",
+        ["id:rw.quests.word.spot-elsewhere"] = t => $"a spot in {t.Word("land")}",
         ["id:rw.quests.word.spot-open"] = _ => "in the open country",
         ["id:rw.quests.word.spot-woods"] = _ => "in the forest",
         ["id:rw.quests.word.spot-marsh"] = _ => "in the marshes",
@@ -369,9 +393,29 @@ public sealed class OriginalMessageText(DarklandsExecutable exe)
         ["id:rw.save.map.moved"] = "a game saved on a mod's map whose author has since taken the place away: $land is the map, $city the city of it nearest to the place",
         ["id:rw.lands.home"] = "the lands of the game itself, as a person of another land calls them; it stands in brackets after a city's name: Lübeck (Germany)",
         ["id:rw.lands.place"] = "a place of another land than the one the party is in: $place is its name, $land the land's (a mod's map, or rw.lands.home)",
+        ["id:rw.map.town"] = "said of a town on a mod's map whose author wrote no description; it stands where the gate's card describes a city, "
+            + "'Before you lies the walled city of X, a town of Y. It is ruled by ...'; $land is the map's name",
+        ["id:rw.map.building.leader"] = BuildingNote,
+        ["id:rw.map.building.ruler"] = BuildingNote,
+        ["id:rw.map.building.square"] = BuildingNote,
+        ["id:rw.map.building.townHall"] = BuildingNote,
+        ["id:rw.map.building.fortress"] = BuildingNote,
+        ["id:rw.map.building.cathedral"] = BuildingNote,
+        ["id:rw.map.building.church"] = BuildingNote,
+        ["id:rw.map.building.market"] = BuildingNote,
+        ["id:rw.map.building.mint"] = BuildingNote,
+        ["id:rw.map.building.slum"] = BuildingNote,
+        ["id:rw.map.building.barracks"] = BuildingNote,
+        ["id:rw.map.building.pawnshop"] = BuildingNote,
+        ["id:rw.map.building.monastery"] = BuildingNote,
+        ["id:rw.map.building.inn"] = BuildingNote,
+        ["id:rw.map.building.university"] = BuildingNote,
+        ["id:rw.story.no-sabbat.time"] = "said for $SabbatTime (a month and a day) on a mod's map that has no witches' sabbat: 'the next is on ...'",
+        ["id:rw.story.no-sabbat.place"] = "said for $SabbatLocation (north of a city) on a mod's map that has no witches' sabbat: 'we will have our revenge ...'",
         ["id:rw.quests.word.list"] = "the parts of a promised reward but the last, two at a time: $a may be a list of such parts already",
         ["id:rw.quests.word.and"] = "the last part of a promised reward joined to those before it: $a may be a list of such parts already, $b is the last",
         ["id:rw.quests.word.spot"] = "where a mod's quest leads, a spot on the travel map: $ground is one of the texts spot-open to spot-road (in the forest), $walk one of spot-short to spot-days (two days north of Ulm)",
+        ["id:rw.quests.word.spot-elsewhere"] = "where a mod's quest leads, a spot on the travel map of a land the party is not in: $land is the land's name, a mod's map or the text id:rw.lands.home",
         ["id:rw.quests.word.spot-short"] = "$way is one of the texts way-east to way-north-east, $place a city's name",
         ["id:rw.quests.word.spot-half-day"] = "$way is one of the texts way-east to way-north-east, $place a city's name",
         ["id:rw.quests.word.spot-day"] = "$way is one of the texts way-east to way-north-east, $place a city's name",

@@ -26,7 +26,7 @@ public sealed class TemplarsBurningAFriar : Card
         c.Variables.Chosen[0] = c.LastQueryMember;
         // C: party-map-column is declared `extern long`, so the call pushes party-map-row and party-map-column (and 0x24): closest-place-of-kind gets (x, y, 0x24); nothing is undefined (checked against the asm).
         c.Variables.Location = c.NearestLocationOfType(c.State.MapPosition.X, c.State.MapPosition.Y, 0x24);
-        c.Variables.Location2 = c.SabbatSite();
+        c.Variables.Location2 = c.SabbatLandmark();
         c.SetCardItems(0x5F, 0x60, 0x65, 0x66);
         c.SetCardSaints(0x25, 0x3D, 0x43, 0x5D);
         menu[4] = c.ItemsUsable();

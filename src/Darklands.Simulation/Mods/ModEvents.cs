@@ -182,6 +182,9 @@ public sealed class ModEvents
     /// <summary>The events of all the played mods, in play order.</summary>
     public IReadOnlyList<EventEntry> Entries => _entries;
 
+    // those that count in the land the party is in; the others wait until it is home, as for an "if" that does not hold
+    private IEnumerable<EventEntry> Here => _entries.Where(e => CardCondition.CountsHere(e.If, State));
+
     private GameState State => _context.State;
 
     private int Now => ModStates.HourNumber(State.Date);
@@ -218,7 +221,7 @@ public sealed class ModEvents
     }
 
     /// <summary>Whether an event for the road has fallen due, before its <c>if</c> is asked: the map looks for the place near the party only then.</summary>
-    public bool AnyForTheRoad => _entries.Any(e => e.Where.HasFlag(EventGround.Road) && DueBy(e, Now) is not null);
+    public bool AnyForTheRoad => Here.Any(e => e.Where.HasFlag(EventGround.Road) && DueBy(e, Now) is not null);
 
     /// <summary>
     /// While the party lodges or camps: the hours from now to the first event that starts here within <paramref name="hours"/> (0: one is due
@@ -234,7 +237,7 @@ public sealed class ModEvents
         var ground = wild ? EventGround.Road : State.InCity ? EventGround.City : GroundOf(State.Here?.ModPlace) ?? EventGround.Village;
         var (now, date) = (Now, State.Date);
         int? first = null;
-        foreach (var entry in _entries.Where(e => e.Where.HasFlag(ground)))
+        foreach (var entry in Here.Where(e => e.Where.HasFlag(ground)))
         {
             if (DueBy(entry, now + hours) is not { } due || first is { } found && Math.Max(due, now) - now >= found)
             {
@@ -265,6 +268,11 @@ public sealed class ModEvents
     /// </summary>
     public static void AfterCard(GameState state, int next)
     {
+        if (next <= CardRegistry.LastOriginalCard)
+        {
+            // the cards of an arrival by ship are over
+            ModStates.SetCameByShip(state, false);
+        }
         // (the menu itself is a mod's card in a mod's own place)
         if (ModStates.Interrupted(state) is not { } menu || (next > CardRegistry.LastOriginalCard && next != menu.Card) || CardDispatcher.IsBattle(next))
         {
@@ -286,7 +294,7 @@ public sealed class ModEvents
     private (EventEntry Entry, int Due)? Next(EventGround ground, int by)
     {
         (EventEntry Entry, int Due)? first = null;
-        foreach (var entry in _entries)
+        foreach (var entry in Here)
         {
             if (entry.Where.HasFlag(ground) && DueBy(entry, by) is { } due && (first is not { } found || due < found.Due)
                 && (entry.If is null || Holds(entry.If, ground == EventGround.Road)))

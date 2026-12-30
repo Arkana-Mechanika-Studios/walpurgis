@@ -2,6 +2,7 @@ using Darklands.Content;
 using Darklands.Content.Maps;
 using Darklands.Core.Rules;
 using Darklands.Core.World;
+using Darklands.Simulation.Mods;
 using Darklands.Simulation.Overland;
 
 namespace Darklands.Simulation.Maps;
@@ -28,17 +29,22 @@ public sealed class ModMapCheck
     // the numbers of the cities and places that some square leads into
     private readonly HashSet<int> _entered = [];
 
-    private ModMapCheck(ModMap map, MapSquares squares) => (_map, _squares) = (map, squares);
+    // the voyages the mods' cards order to this map ("sail"), and whether one leads home
+    private readonly IReadOnlyList<CardAction.Sail> _voyages;
+    private readonly bool _sailsHome;
+
+    private ModMapCheck(ModMap map, MapSquares squares, IReadOnlyList<CardAction.Sail> voyages) =>
+        (_map, _squares, _voyages, _sailsHome) = (map, squares, [.. voyages.Where(v => v.Map == map.FullName)], voyages.Any(v => v.Map is null));
 
     /// <summary>
     /// What there is to say of <paramref name="map"/>, whose finished world is <paramref name="world"/>; <paramref name="home"/> are the game's
-    /// own lands, with the mod's changes, whose harbours its ships sail to.
+    /// own lands, with the mod's changes, whose harbours its ships sail to; <paramref name="voyages"/> what the mods' cards say with <c>sail</c>.
     /// </summary>
-    public static (IReadOnlyList<string> Problems, IReadOnlyList<string> Warnings) Check(ModMap map, WorldData world, WorldData home)
+    public static (IReadOnlyList<string> Problems, IReadOnlyList<string> Warnings) Check(ModMap map, WorldData world, WorldData home, IReadOnlyList<CardAction.Sail>? voyages = null)
     {
         ArgumentNullException.ThrowIfNull(map);
         ArgumentNullException.ThrowIfNull(home);
-        var check = new ModMapCheck(map, MapSquares.OfMap(world));
+        var check = new ModMapCheck(map, MapSquares.OfMap(world), voyages ?? []);
         check.CheckCrossings(home);
         check.CheckSquares();
         // the ways between places that stand in the sea or off the map say nothing
@@ -62,9 +68,16 @@ public sealed class ModMapCheck
     {
         if (_map.Crossings.Count == 0)
         {
-            if (_map.NewGame is null)
+            if (_map.NewGame is null && _voyages.Count == 0)
             {
-                _problems.Add("nobody can come here: give the map a crossing in \"crossings\", or a \"newGame\" in mod.json");
+                _problems.Add("nobody can come here: give the map a crossing in \"crossings\", a card that leads here with \"sail\", or a \"newGame\" in mod.json");
+            }
+            else if (_voyages.Count > 0)
+            {
+                if (!_sailsHome)
+                {
+                    _warnings.Add("a card's \"sail\" leads here, but nothing leads home again: the map has no \"crossings\", and no card says { \"sail\": \"home\" }");
+                }
             }
             else
             {
@@ -254,7 +267,7 @@ public sealed class ModMapCheck
         }
         // from where the party first comes: the city a new game begins in, else the ports from the game's own lands, else the largest land
         var first = _map.NewGame?.City is { } begin ? [begin]
-            : _map.Crossings.Count > 0 ? _map.Crossings.Select(c => c.City).Distinct().ToList()
+            : _map.Crossings.Count > 0 || Landings.Count > 0 ? _map.Crossings.Select(c => c.City).Concat(Landings).Distinct().ToList()
             : Enumerable.Range(0, _map.Cities.Count).Where(c => _squares.OutsideCity(c) is var (x, y) && _squares.CanWalkTo(x, y, _squares.MainLand)).ToList();
         var (cities, places, lands) = Reached(first);
         for (var i = 0; i < _map.Cities.Count; i++)
@@ -277,6 +290,9 @@ public sealed class ModMapCheck
             }
         }
     }
+
+    // the towns the cards' voyages name
+    private List<int> Landings => [.. _voyages.Select(v => v.Town is { } town ? _map.CityNumber(town.Id) : -1).Where(c => c >= 0)];
 
     // the cities and places the party comes to from the cities given, walking and sailing, and a square of each land it walks on
     private (HashSet<int> Cities, HashSet<int> Places, List<(int Column, int Row)> Lands) Reached(IReadOnlyList<int> from)
@@ -318,23 +334,57 @@ public sealed class ModMapCheck
     private void CheckKinds()
     {
         bool Has(int icon) => _map.Places.Any(p => p.Kind.Icon == icon);
-        foreach (var (icon, missing) in new[]
+        foreach (var (icon, quest, missing) in new[]
         {
-            (Icons.RaubritterCastle, "without a robber-castle, no robber knights give trouble here"),
-            (Icons.DragonLair, "without a dragon-lair, no dragon comes here"),
-            (Icons.Mines, "without a mine, there is never trouble in one here"),
+            (Icons.RaubritterCastle, GameQuests.RobberKnights, "without a robber-castle, no robber knights give trouble here"),
+            (Icons.DragonLair, GameQuests.Dragons, "without a dragon-lair, no dragon comes here"),
+            (Icons.Mines, GameQuests.Mines, "without a mine, there is never trouble in one here"),
         })
         {
-            if (!Has(icon))
+            if (!Has(icon) && !_map.SwitchedOff.HasFlag(quest))
             {
                 _warnings.Add(missing);
             }
         }
-        // the kinds the game keeps closed until a story of its own opens them
-        foreach (var kind in _map.Places.Where((_, i) => IsClosed(Location.CityCount + i)).Select(p => p.Kind).Distinct())
+        if (Has(Icons.DragonLair))
         {
-            _warnings.Add(kind.Icon == Icons.DragonLair ? $"a {kind.Word} is not seen on the map until a dragon comes"
-                : $"a {kind.Word} stays hidden: only the game's main story opens it, and that does not run on a mod's map yet");
+            _warnings.Add(_map.SwitchedOff.HasFlag(GameQuests.Dragons) ? "a dragon-lair stays hidden: \"gameQuests\" lets no dragon come here"
+                : "a dragon-lair is not seen on the map until a dragon comes");
+        }
+        CheckMainStory();
+    }
+
+    // the witches' sabbat, the Templars' fortress and the last castle: all three, or none of them is of any use
+    private void CheckMainStory()
+    {
+        const string Stone = "devils-stone";
+        int Count(string kind) => _map.Places.Count(p => p.Kind.Word == kind);
+        var there = MapInfo.StoryKinds.Where(k => Count(k) > 0).ToList();
+        if (_map.SwitchedOff.HasFlag(GameQuests.Sabbat))
+        {
+            foreach (var kind in there.Append(Stone).Where(k => Count(k) > 0))
+            {
+                _warnings.Add($"a {kind} stays hidden: \"gameQuests\" switches the game's main story off here");
+            }
+        }
+        else if (!_map.HasMainStory)
+        {
+            var missing = MapInfo.StoryKinds.Except(there).ToList();
+            _warnings.Add($"the game's main story does not run here: the map has no {string.Join(" and no ", missing)}");
+            foreach (var kind in there.Append(Stone).Where(k => Count(k) > 0))
+            {
+                _warnings.Add($"a {kind} stays hidden: it is of the game's main story, which does not run here");
+            }
+        }
+        else
+        {
+            // the sabbat moves from site to site by itself; the story has one fortress and one castle at a time
+            foreach (var kind in MapInfo.StoryKinds.Skip(1).Where(k => Count(k) > 1))
+            {
+                _warnings.Add($"the main story has one {kind} at a time, and the map has {Count(kind)}: the party may play through each of them");
+            }
+            _warnings.Add(Count(Stone) > 0 ? $"a {Stone} is not seen on the map until the main story moves its fortress or its castle there"
+                : $"without a {Stone}, the templar-fortress and the last-castle do not come back once the party has been through them");
         }
     }
 }

@@ -209,7 +209,7 @@ Comments (`//`, `/* */`) and trailing commas are allowed. Since 1.3 a mod.json i
 A **range** is `*` (any version) or comparisons joined by spaces, all of which must hold: `>=1.3.0 <2.0.0`, `>2.0.0`,
 `<=1.5.0`, `=1.2.0` (or `1.2.0` alone).
 
-Name the version that knows the words you use. An older program does not know [companions](#companions), [`saintHelps`](#a-saints-help), a city state's `dates`, `otherLord` and `lord`, or more than 64 values of
+Name the version that knows the words you use. An older program does not know [companions](#companions), [`saintHelps`](#a-saints-help), a city state's `dates`, `otherLord` and `lord`, the words for [a map](#naming-a-land-and-a-place) (`world`, `arrivals`, `passages`, `sail`), or more than 64 values of
 [`state`](#mod-state): it would call them mistakes instead of saying that it is too old. With any of them write `"engine": ">=1.3.0 <2.0.0"`; the mod check says so when yours lets an older program in.
 
 Keys a spec-1 mod.json does not know are reported by the mod check and not read. A mod's folder may also hold `README.md`,
@@ -369,6 +369,7 @@ stand close together. You write nothing for it.
 | `startQuest`, `journal`, `endQuest`, `payReward` | a quest of the mod starts, moves its journal on, ends, or pays its reward ([Quests](#quests)); one in a `do` object |
 | `later`, `cancelLater` | a card of the mod comes by itself some days from now, or no longer comes ([Events on a date](#events-on-a-date)); one in a `do` object |
 | `cityState`, `endCityState` | a city or village changes for a time, or is as before again ([City states](#city-states)); one in a `do` object |
+| `sail` | the party goes over the sea to a map of a mod, or home ([A voyage a card orders](#a-voyage-a-card-orders)); the last one in a `do` |
 | `joinParty`, `leaveParty` | somebody joins the party for a time, or leaves it ([Companions](#companions)); one in a `do` object |
 | `saintHelps` | a saint's help, without a prayer ([A saint's help](#a-saints-help)); one in a `do` object |
 
@@ -393,6 +394,7 @@ a sound may be at most 30 minutes long (the Workshop's check says so). The repla
 | `"other-mod:366"`, `"other-mod:$Shrin00"` | the new card of the mod `other-mod` with that number or that `name`; this mod is then played only with that one (name it in `requires`) |
 | `"original"` | the game's own card this card overrides, as if the mod were not there (overrides only) |
 | `"previous"` | the card shown before this one |
+| `"arrival"` | what the place the party is in shows on coming there: the gate of a city, a village's square; the wharf after a voyage. For the cards of [arrivals](#arrivals) and [voyages](#a-voyage-a-card-orders) (a page of the card with the id `arrival` is meant first) |
 
 ### A card by its name
 
@@ -1098,7 +1100,8 @@ and the world through the game's own rules, and changes nothing: it draws no ran
 | `hour`, `day`, `month`, `year`, `night`, `difficulty` | the time (`night`: yes or no), and the difficulty 0 (Basic) to 2 (Expert). **`month` counts from 0**: 0 is January, 5 is June, 11 is December, so midsummer is `month == 5 and day == 24`. Only here: an [event's](#events-on-a-date) `"month"` is 1 to 12, as people count |
 | `reputation`, `reputation(city:3)` | the party's standing here (on the road: the nearest city) or at a place, -99 to 99 |
 | `standingBand`, `standingBand(city:3)` | the game's band of that standing: 0 (51 or more) to 5 (-75 or less) |
-| `at(city:12)`, `at(place:128)` | the party is at that city (`city:0` to `city:91`) or at that village or other place (`place:0` to `place:413`): yes or no. On the road, the nearest city counts, as for `$PlaceName`. On a menu line's `if` it makes the line show in that place only |
+| `at(city:12)`, `at(place:128)` | the party is at that city (`city:0` to `city:91`) or at that village or other place (`place:0` to `place:413`), or at a place of a mod's map (`at(northland:isle)`): yes or no. On the road, the nearest city counts, as for `$PlaceName`. On a menu line's `if` it makes the line show in that place only |
+| `world(northland)`, `world(home)` | the party is on that [map](#naming-a-land-and-a-place), or in the game's own lands: yes or no |
 | `inCity`, `citySize`, `festival`, `hasBuilding(Cathedral)` | the party is in a city (yes or no); its size as the game's city record holds it (the Workshop's Cities, Size), its festival is within 14 days, it has the building (`Fortress`, `Docks`, `Slums`, `Mint`, `TownHall`, `Barracks`, `University`, `Monastery`, `Cathedral`, `Pawnshop`); outside a city 0 or no |
 | `companion`, `companion(anna)` | somebody a card of the mod let join is alive and with the party, or the one of the mod's [companions](#companions) named: yes or no |
 | `today` | the day, as a whole number that grows by 1 each day (for a date: `today - state.lastVisit >= 7`) |
@@ -1173,7 +1176,7 @@ never share a value.
 | `set` | `{ "set": "visits", "to": "state.visits + 1" }`, `{ "set": "seen", "to": true }`, `{ "set": "lastVisit", "to": "today" }` | `to` is `true` or `false` for a flag, a whole number for a counter or a date, or an [expression](#expressions) of the same kind |
 | `set` ... `for` | `{ "set": "blessed", "to": true, "for": { "days": 30 } }` | the value is back at its default after that time (`"days"` 1 to 365, or `"hours"` 1 to 8760), without a card running |
 | `clear` | `{ "clear": "blessed" }` | back to the default now |
-| `at` | `{ "set": "blessed", "to": true, "at": "city:7" }` | for a value per place: where (default here; on the road the nearest city, as for `reputation`) |
+| `at` | `{ "set": "blessed", "to": true, "at": "city:7" }` | for a value per place: where (default here; on the road the nearest city, as for `reputation`); also a place of a [map](#naming-a-land-and-a-place), `"northland:isle"` |
 
 A card reads the values in an [expression](#expressions), `state.visits >= 2`, `state.blessed`, `state.blessed(city:7)`,
 `today - state.lastVisit >= 7`, or in an `if` object, `{ "state": "blessed" }`. A name the mod does not declare, a value
@@ -1294,6 +1297,8 @@ was given is remembered then too; on the road it is the nearest city. A quest fo
 
 **How far.** Counted from where the quest starts, by the quickest way and without a stop, `near` is about 2 to 6 days of
 walking, `medium` 7 to 15 and `far` 15 to 30. Give the player more days than that, and twice as many if the party must come back.
+On a [map of a mod](#a-map-of-your-own) a random place is one of that map; when it has none at the distance, one at the next distance that has.
+A quest may lead to **another land**: `{ "place": "northland:isle" }` from home, `{ "place": "city:12" }` from the map. While the party is not there, the texts and the quest screen name the land too: "Isleham (The Northland)".
 A random place is never the one the party is in, nor one that is destroyed, closed, or cannot be reached on foot. If there
 is no such place, the quest leads nowhere (the Workshop's form counts the places, for the start you choose).
 
@@ -1310,6 +1315,7 @@ forest, two days north of Ulm", in the player's language.
   `{ "square": [x, y] }`; a picked spot takes no throw.
 * **Arriving.** `quest.delivery.atDestination` holds on the travel map within three squares of the spot (four rows are as
   far as one column).
+* **On a [map of a mod](#a-map-of-your-own)**: `{ "world": "northland", "square": [30, 41] }`.
 * **Nothing is there by itself.** Put a card there with a [map event](#map-events) whose `at` is the quest:
 
 ```json
@@ -1422,7 +1428,7 @@ certain unless you give it a chance. A mod lists its map events at the top of `m
 | field | | |
 |---|---|---|
 | `id` | required | the event's own name, which a saved game remembers it by: a letter, then letters, digits, `-` and `_` (at most 32) |
-| `at` | required | the square of the travel map, `[column, row]`; the Workshop picks it on the map. Or `{ "quest": "delivery" }`: the spot that quest of the mod leads to; or `{ "place": "old-mill:mill" }`: a [new place](#new-places) of the mod, while it is there |
+| `at` | required | the square of the travel map, `[column, row]`; the Workshop picks it on the map. Or `{ "quest": "delivery" }`: the spot that quest of the mod leads to; or `{ "place": "old-mill:mill" }`: a [new place](#new-places) of the mod, while it is there. On a [map](#naming-a-land-and-a-place): `"northland:isle"`, or `{ "world": "northland", "square": [30, 41] }` |
 | `card` | required | the mod's new card it starts, by its number (366 and up) or its [name](#a-card-by-its-name) |
 | `within` | 1 | how near the party must come, in squares, 0 (on the very square) to 10; four rows are as far as one column |
 | `when` | `"any"` | `"day"`, `"night"` or `"any"` |
@@ -1626,7 +1632,7 @@ Ten cities have no title for a second lord in the game's files: there the mod ch
 
 The game shows more than the title: the gossip tells of the city what it tells of one that has risen, and the words before the walls speak of the other kind of rule, a free city's instead of a
 bishop's, say. In a real uprising the game's own words stay, also where your state has a `lord`. On
-[a map of your own](#a-map-of-your-own) city states have no effect yet.
+[a map of your own](#a-map-of-your-own) a city needs `"changesHands": true` for this condition; all the others work in any place there.
 
 **Prices.** `prices` counts for the goods of the shops there, not for a room at the inn. Whatever the numbers, a shop never pays more for
 a thing than it asks for the same thing at the same quality.
@@ -1765,8 +1771,6 @@ A mod can bring **a whole second map**: another land, with its own coast, roads,
 harbour of the game's own lands and back again, or begins a new game there. The game's own lands stay as they are, and a game that never
 leaves them does not change.
 
-> **Unfinished.** The mods' stories have no words for a map yet, and the game's main story does not start there ([not yet](#not-yet)).
-
 A mod names its maps at the top of `mod.json`, each by its id, and has `world` among its `kinds`. The map itself is in a folder of that name:
 
 ```text
@@ -1789,7 +1793,7 @@ my-mod/
 |---|---|
 | (the key) | the map's id: small letters, digits and `-`, the name of its folder; not `home`, `city` or `place`, which name the game's own lands and places. With the mod's id it is the map's name for good, `my-mod:northland`: keep it |
 | `newGame` | a city's id: a new game may begin in that city. `true`: in any city of the map, by chance. Without it, no new game begins on the map |
-| `gameQuests` | which of the game's own quests the map has: `sabbat`, `robberKnights`, `dragons`, `wildHunt`, `errands`, `mines`, each `true` or `false`. It is checked, but nothing follows it yet |
+| `gameQuests` | which of the game's own quests the map has: `sabbat`, `robberKnights`, `dragons`, `wildHunt`, `errands`, `mines`, each `true` or `false` ([below](#the-games-quests-on-your-map)). What is left out is on |
 
 **What the player sees.** After *Quickstart* and after *Create characters* the game asks "Where does the adventure begin?". The game's own lands
 are the first line, then comes each map with `newGame`. Without such a map nothing is asked. With the **Original** rules nothing is asked
@@ -1821,6 +1825,7 @@ the game begins in its own lands.
 | `name` | required | what the player reads, in the list where a new game begins |
 | `about` | | a note for yourself |
 | `map` | required | the file with the land |
+| `smallMap` | drawn | a picture of your own for the small map of the party information, F6 ([below](#the-small-map)) |
 | `cities` | required | 2 to 92 cities |
 | `places` | | at most 322 other places |
 | `crossings` | | the ships to the game's own lands and back, a list: `[{ "city": "harbour", "homeCity": 12 }]`, a city of your map and the number of one of the game's cities, which must have docks ([below](#ships-between-the-lands)) |
@@ -1837,12 +1842,12 @@ the game begins in its own lands.
 | `docks` | none | the cities its ships sail to, by their ids. With the `crossings` from here, at most four. Without either, it has no docks |
 | `description` | none | a line of at most 79 letters, read at its gate |
 | `names` | plain words | the names of its buildings and lords, at most 31 letters each: `leader`, `ruler`, `square`, `townHall`, `fortress`, `cathedral`, `church`, `market`, `mint`, `slum`, `barracks`, `pawnshop`, `monastery`, `inn`, `university`. For one left out the game says a plain word, such as "market" |
-| `changesHands` | | read, but not used yet |
+| `changesHands` | `false` | `true`: the city has another lord in waiting, as the game's own that may rise. There a city state may have the condition [`otherLord`](#city-states) |
 
 | field of a place | | |
 |---|---|---|
 | `name` | required | at most 20 letters |
-| `kind` | required | `castle`, `robber-castle`, `monastery`, `devils-stone`, `cave`, `mine`, `village`, `tomb`, `dragon-lair`, `spring`, `lake`, `shrine`, `hermit-cave`, `pagan-altar` or `sabbat-site`. The place then does what the game's places of that kind do |
+| `kind` | required | `castle`, `robber-castle`, `monastery`, `devils-stone`, `cave`, `mine`, `village`, `tomb`, `dragon-lair`, `spring`, `lake`, `shrine`, `hermit-cave`, `pagan-altar`, `sabbat-site`, `templar-fortress` or `last-castle` (the last three for the game's [main story](#the-games-quests-on-your-map)). The place then does what the game's places of that kind do |
 | `x`, `y` | required | its square |
 | `id` | | a name for your stories |
 | `size` | as the game's | the game's own number, 1 to 8 |
@@ -1884,7 +1889,96 @@ pfennigs a head, every third day a ship, two to four days at sea.
   `docks` lead to that harbour, helps; the check says so.
 * **If the map cannot be made** (a file that is gone, say), the docks leave its line out: the player sees no ship to it, and only the log says why. When
   it fails later, as the party asks for the passage, the card says that no ship sails. The party stays and pays nothing, and the log says why.
-* **A map needs a way in:** a crossing or a `newGame`. With `newGame` alone it is a world of its own, and no ship leads home.
+* **A map needs a way in:** a crossing, a `newGame`, or a card that [sails](#a-voyage-a-card-orders) there. With `newGame` alone it is a world of its own, and no ship leads home.
+
+#### Naming a land and a place
+
+Your cards, events and quests can speak of a map and of a place on it, wherever the party is.
+
+| words | |
+|---|---|
+| `world(northland)`, `world(home)` | in an `if`: the party is on that map of the mod, or in the game's own lands |
+| `northland:isle` | the city or place with the `id` `isle` on the map `northland` of the same mod. A place without an `id` cannot be named |
+| `other-mod:northland:isle`, `world(other-mod:northland)` | the same on a map of another mod, which must be in [`requires`](#modjson) |
+| `city:12`, `place:128` | as always, a place of the game's own lands, also while the party is on a map |
+
+A place of a map can stand in `at(...)`, `reputation(...)`, `standingBand(...)` and `state.blessed(...)`; as the `at` of `set`, `clear`, `cityState`, `endCityState`, a
+[map event](#map-events) and an [arrival](#arrivals); as the `in` of a [city state](#city-states); and as the `destination` of a [quest](#quest-details).
+
+About a place of **another land** than the one the party is in:
+
+* `at(...)` is no. The standing is the one the party left there, and 0 where it has never been.
+* A value of the mod's own (`state`, `set`, `clear`) and a city state are read and changed as if the party were there. For a map it has not seen yet they are kept, and are there when it first
+  steps ashore.
+* `reputation` in a `do` changes nothing there: the game rolls it for the place the party is in. The mod check says so of a place of a map, and of a place of the game's own
+  lands in a card that can come up on a map.
+
+**What of your mod counts on a map.** A shrine by the Rhine should not turn up in another land. So:
+
+| of your mod | on a map |
+|---|---|
+| [attachments](#attachments), [encounters](#encounters), [events on a date](#events-on-a-date) | only those whose `if` asks for the land with `world(...)`. Every other one counts in the game's own lands only |
+| [map events](#map-events) | those whose `at` is on the map: `"at": "northland:isle"`, or `"at": { "world": "northland", "square": [30, 41] }`. One at a quest's spot is where the quest leads |
+| [city states](#city-states) | where a card or a date begins them; `"here"` too |
+| cards, items, enemies, saints, potions, companions, quests | everywhere |
+| [new places](#new-places), and [changes](modding/RECORDS.md) to the game's cities and places | never: a map has its own |
+
+`"if": "world(northland) or world(home)"` counts in both. The mod check names the entries that count at home only when a mod has a map.
+
+#### Arrivals
+
+A card of yours can meet the party as it comes to a place of a map, from the road or by ship:
+
+```json
+"arrivals": [ { "at": "northland:isle", "card": 366, "if": "not state.crowned" } ]
+```
+
+The first entry whose `if` holds shows its card instead of the place's own. In that card `"next": "arrival"` leads on to what the place itself would have shown: its gate, or the wharf when the party came by ship. A
+village that is burnt and a place the game's own story holds keep their own card; a city state's `arrival` comes after yours. For a place at home use a [city state](#city-states) with an `arrival`. A mod has at most 64 arrivals.
+
+#### Passages that open
+
+Without more words the ships of your `crossings` sail from the first day. With a passage they wait for your story:
+
+```json
+"passages": [ { "to": "northland", "if": "quest.letter.active" } ]
+```
+
+Until the `if` holds, the docks have no line for that map, and the player sees no ship he cannot take. With several entries for one map, one that holds is enough. **A map the party has been to stays open**, whatever the `if` says later,
+and the way home is never closed. Another mod may have passages too: `"to": "other-mod:northland"`.
+
+#### A voyage a card orders
+
+```json
+{ "text": "Go aboard.", "do": { "sail": "northland" }, "otherwise": 12 }
+{ "text": "Sail home.", "do": { "sail": "home" }, "next": "arrival", "otherwise": 12 }
+```
+
+`sail` takes the party over the sea at once: no fare, no waiting, two to four days at sea.
+
+* **Where it lands.** Where `"to"` says: `{ "sail": "northland", "to": "isle" }`, or `{ "sail": "home", "to": "city:9" }`. Without a `to`:
+  * on a map, in the town the crossing from here leads to; if there is none from here, in the town of the map's first crossing. A map without a crossing needs a `to`;
+  * at home, in the harbour the crossing from here leads to; if there is none from here, in the harbour the party left from. A game that began on a map has left none: then
+    it is the harbour of that map's first crossing (or, if that map has none, the city the game would have begun in at home).
+* **It is the last thing the card does**: nothing after it in a `do` list. `next` may name a card, which is shown in the land the party comes to; without it, or with `"arrival"`, the town's wharf opens (its gate, where it has no docks), or your [arrival](#arrivals) there.
+  A page of the same card cannot be named: the card belongs to the land that was left.
+* **`otherwise` is for when no ship sails**: with the Original rules, or when the map cannot be made. The mod check asks for it. If the card has none, it ends at the place's own card.
+
+Give a map that a card sails to a way back too: a crossing, or a card that sails home. The mod check warns when there is none.
+
+#### The small map
+
+F6 shows your land as the game shows its own: drawn from your terrain, in the game's frame, a dot for each city (with a ring round those of size 6 and more) and the party's marker. Point at a dot, or press Tab, to read the town's name.
+You have nothing to do for it. If you like, put a picture of your own in the map's folder and name it in world.json:
+
+```json
+"smallMap": "land.png"
+```
+
+* A PNG, at most 960 by 960 pixels. **Its edges are the edges of your land**, so it needs the same proportions: on the travel map a square is about as wide as three rows are high. The mod check gives a good size for your map.
+* The dots, the rings, the marker and the names are still the program's, at the places your file gives. Draw no towns.
+* Whatever is wrong with the picture, the mod is played: the check says what it is, and the program draws the land itself.
+* Draw it yourself; do not copy the game's map.
 
 **What travels and what stays.** The party takes along everything it carries, its money, its fame, its potions at work. What
 belongs to a land waits there: its towns' opinion of the party, its quests and errands, things and friends left behind. **Time passes in both.** A deadline at
@@ -1902,19 +1996,27 @@ map, a map nobody can come to, a crossing to a city without docks, and a `newGam
 that sails one way only, a kind of place that is missing. A place that is still hidden, such as a dragon's lair, is asked as it will be once it is open; the check
 also names the places a lair will stand in the way of.
 
-**The game's quests** run on your map wherever they find their kind of place. A quest whose kind is missing does not start: without a
-`dragon-lair` no dragon comes, without a `mine` there is no trouble in one, without a `robber-castle` the robber knights stay away. The game's main story,
-the witches' sabbat and what follows it, does not start on a mod's map yet, so a `sabbat-site` and a `devils-stone` stay hidden.
+#### The game's quests on your map
 
-**What of your mods works there.** Cards, items, enemies, saints and potions do. [Map events](#map-events), [encounters](#encounters), [events on a
-date](#events-on-a-date), [city states](#city-states), [attachments](#attachments) and [new places](#new-places) are written for the game's own
-lands: on a mod's map they rest. A number of a city or a place in a card (`city:12`) always means the game's own, so on a mod's map it matches nothing and
-changes nothing.
+They run on your map wherever they find their kind of place. A quest whose kind is missing does not start: without a
+`dragon-lair` no dragon comes, without a `mine` there is no trouble in one, without a `robber-castle` the robber knights stay away.
+
+`gameQuests` in `mod.json` switches one off although its places are there: `"gameQuests": { "dragons": false }`. Then it does not begin on your map. What the party brings along goes on, a Wild Hunt at its heels, say, and so
+does a quest that had begun before a new version of the mod switched it off. `errands` are the tasks of merchants, bankers, lords and others; without them these people have nothing to give.
+
+**The game's main story** runs on your map when it has a `sabbat-site`, a `templar-fortress` and a `last-castle`, one of each at least. With one of them missing, or with `"sabbat": false`, all three stay hidden, and no card names a
+night or a place. When the story runs, the fortress and the castle afterwards move to a `devils-stone`, one of them by chance; without any they do not come back. One or two are enough, and hidden until then.
+
+Each land has a main story of its own. To win it in one changes nothing in the other. What the party carries goes with it, though: things found in one land, the
+six keys among them, count in both. The first sabbat on your map is always on a day still to come.
+
+**Some of the game's own texts speak of the Empire**, whatever the land:
+the cards 0, 21, 27, 43, 67, 102, 109, 110, 134, 144, 174, 177, 179, 195, 229, 240, 243, 254, 259, 260, 268 to 272, 281, 337, 346, 355 and 359 name Germany, the Emperor, Bohemia, the Hussites, the Alps or the Danube. No text names one of the game's cities by itself. An [override](#how-cards-are-found) can replace such a card, but it does so at home too.
 
 **To try it** without the ships: the headless host's step `map:my-mod:northland:isle` begins there, in any city and on a map
 without `newGame` too; a scenario file has a field `"map": "my-mod:northland"`. Both need the Fixed or the Restored rules.
 
-The map's name can be [translated](#translating-a-mod): its key is `mod-<id>-map-<map>-name`. Everything on the map must be your own: do not copy
+All names on the map can be [translated](#translating-a-mod): the map's own, and those of its cities, places and buildings. Everything on the map must be your own: do not copy
 the game's map, its places or its texts.
 
 ### A picture of your own on the map
@@ -2043,7 +2145,9 @@ Every text of a mod's card has a key, made from the mod's id, the card's number 
 moving pages about keeps them; give a page with text an id of letters, digits, `-` and `_` (an id with a space cannot be
 translated). The text written in `mod.json` stays the mod's own words. A [quest](#quests)'s title is
 `mod-<id>-quest-<quest>-title`, each journal entry `mod-<id>-quest-<quest>-journal-<entry>` and a giver's name of your own
-`mod-<id>-quest-<quest>-giver`; [a map](#a-map-of-your-own)'s name is `mod-<id>-map-<map>-name`. The names the game draws, places and items follow the language played by themselves.
+`mod-<id>-quest-<quest>-giver`; [a map](#a-map-of-your-own)'s name is `mod-<id>-map-<map>-name`, a city's or place's on it
+`mod-<id>-map-<map>-<place>-name`, with `-description` and the words of its `names` (`-market`, `-inn`, `-townhall`) for a city. `<place>` is its `id`; a place without one goes by its kind and square, `cave-120-44`. The mod check
+lists the keys. A building without a name of its own has a plain word, which follows the language by itself. The names the game draws, places and items follow the language played by themselves.
 
 A translation is a [Fluent](LOCALISATION.md) file with those keys, in the written form of a card text
 (`<br>` a line break), in either of two places:
@@ -2456,8 +2560,7 @@ whole `CardContext`: the party, the events, the battles, the screens. Such a car
 
 ## Not yet
 
-[A map of your own](#a-map-of-your-own) is not finished. The small map of the party information (F6) still shows the game's own lands, and a rumour may still name one of their towns. A mod's stories
-have no words for a map yet, [city states](#city-states) change nothing there, and the game's main story does not start there.
+On [a map of your own](#a-map-of-your-own) a card cannot change the party's standing in a land the party is not in, an arrival cannot be set at a place of the game's own lands, and a text of the game cannot be changed for one land only.
 
 The game's own war, which would besiege cities by itself, is not something a mod switches on: bringing it back belongs to the
 [Restored](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/RESTORED.md) rules. A mod sets its own sieges, city by city, with [city states](#city-states).

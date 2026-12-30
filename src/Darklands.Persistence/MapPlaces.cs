@@ -26,6 +26,9 @@ internal sealed class MapPlaces(Func<string, MapInfo?> find)
         return new(name => maps.GetValueOrDefault(name));
     }
 
+    /// <summary>Whether the map is there, but has no place of that name (any more).</summary>
+    public bool HasLost(string map, string id) => find(map) is { } known && known.NumberOf(id) is null;
+
     /// <summary>The name of a place of a map within that map, or null.</summary>
     public string? IdOf(string map, int place) => find(map)?.IdOf(place);
 

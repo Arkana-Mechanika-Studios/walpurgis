@@ -42,9 +42,41 @@ public static class LandNames
         {
             return "";
         }
-        // the translations of names go by the numbers of the game's own places: a map's place is named as its author wrote it
-        var name = land is null ? shown(places[index]) : places[index].Name;
+        // the translations of names go by the numbers of the game's own places: a map's place is named as its author wrote it, or by the
+        // mod's own translation
+        var map = here ? s.Data.Map : away!.Data.Map;
+        var name = map is null ? shown(places[index]) : OnMap(map, index, places[index].Name, modText);
         return here ? name : There(name, away!.Data.Map, words, modText);
+    }
+
+    /// <summary>
+    /// The name of a place as a mod's cards write it, with its land's name when the party is not there. The party need never have been there:
+    /// <paramref name="charts"/> then gives the map. Null when there is no such place (any more), or its map is not played.
+    /// </summary>
+    /// <param name="shown">A place's name as the screens show it, translated or not.</param>
+    /// <param name="words">The program's own texts.</param>
+    /// <param name="modText">A mod's own text in its translation, by its key, or null.</param>
+    /// <param name="charts">The played mods' maps by their full names.</param>
+    public static string? PlaceNamed(GameState s, LandPlace place, Func<Location, string> shown, Func<GameText, string> words,
+        Func<string, string?>? modText, Func<string, MapInfo?>? charts)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        if (place.Map is not { } land)
+        {
+            return PlaceIn(s, null, place.Number, shown, words, modText) is { Length: > 0 } home ? home : null;
+        }
+        var map = place.IsHere(s) ? s.Data.Map : s.Lands.Of(land)?.Data.Map ?? charts?.Invoke(land);
+        return map?.NumberOf(place.Id) is not { } number || map.Places[number].Name is not { } written ? null
+            : OnMap(map, number, written, modText) is var name && place.IsHere(s) ? name : There(name, map, words, modText);
+    }
+
+    /// <summary>
+    /// A place of a mod's map as the player reads it: in the mod's own translation, or as its author wrote it (<paramref name="written"/>).
+    /// </summary>
+    public static string OnMap(MapInfo map, int number, string written, Func<string, string?>? modText)
+    {
+        ArgumentNullException.ThrowIfNull(map);
+        return map.PlaceKey(number) is { } key ? modText?.Invoke(key) ?? written : written;
     }
 
     /// <summary>A place of another land by its name and that land's: "Harbour (Northland)".</summary>

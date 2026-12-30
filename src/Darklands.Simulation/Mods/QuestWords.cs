@@ -24,9 +24,23 @@ public sealed class QuestSpeech
     /// <summary>The land the party is in: a mod's map by its full name, or null, the game's own.</summary>
     public string? Land { get; init; }
 
-    /// <summary>The name of a place of the quest with these details.</summary>
+    /// <summary>
+    /// The name of a place as a mod's cards write it (<see cref="Core.Lands.LandNames.PlaceNamed"/>), null: there is none; without this
+    /// function no place of a map has a name.
+    /// </summary>
+    // Not in the original: the 1.3 mods' second map.
+    public Func<Core.Lands.LandPlace, string?>? Named { get; init; }
+
+    /// <summary>The name of a land, a map by its full name or null for home; null: not known.</summary>
+    // Not in the original: the 1.3 mods' second map.
+    public Func<string?, string?>? LandNamed { get; init; }
+
+    /// <summary>The name of a place of the land the quest was given in.</summary>
     internal string PlaceOf(ModQuestDetails details, int place) =>
-        details.Map != Land && PlaceElsewhere is { } elsewhere ? elsewhere(details.Map, place) : Place(place);
+        PlaceOf(details.Map, place);
+
+    /// <summary>The name of a place of that land.</summary>
+    internal string PlaceOf(string? land, int place) => land != Land && PlaceElsewhere is { } elsewhere ? elsewhere(land, place) : Place(place);
 
     /// <summary>Where a square of the travel map is (<see cref="OnFoot.LookAt"/>), or null: not known.</summary>
     public required Func<int, int, SpotLook?> Spot { get; init; }
@@ -56,6 +70,8 @@ public sealed class QuestSpeech
             Place = c.PlaceNameShown,
             PlaceElsewhere = c.PlaceNameElsewhere,
             Land = c.State.Data?.Map?.FullName,
+            Named = c.PlaceNamed,
+            LandNamed = c.LandNamed,
             Spot = (column, row) => OnFoot.LookAt(c.State, column, row),
             // a mod's new item has a mod key: its name in the mod's own translation
             Item = code => c.ModText?.Invoke(c.World.Names.Item(code)) ?? c.ItemNameShown(code),
@@ -87,6 +103,7 @@ public static class QuestWordTexts
     // a spot on the map: "a spot in the forest, two days north of Ulm" is Spot of a ground ("in the forest") and a walk ("two days north
     //   of Ulm"), the walk of a way ("north") and a city
     public const string Spot = "id:rw.quests.word.spot";
+    public const string SpotElsewhere = "id:rw.quests.word.spot-elsewhere";
     public const string SpotShort = "id:rw.quests.word.spot-short";
     public const string SpotHalfDay = "id:rw.quests.word.spot-half-day";
     public const string SpotDay = "id:rw.quests.word.spot-day";
@@ -245,16 +262,19 @@ public static class QuestWords
     }
 
     /// <summary>
-    /// The destination's name, or null for none: a place's, or where a spot on the map is. While the party is in another land a spot has no
-    /// name: the ways to it are told from the map the party is on.
+    /// The destination's name, or null for none: a place's, or where a spot on the map is. While the party is in another land only that land
+    /// is told of a spot: the ways to it are told from the map the party is on.
     /// </summary>
     public static string? DestinationName(ModQuestDetails? details, QuestSpeech speech)
     {
         ArgumentNullException.ThrowIfNull(speech);
         return details?.Destination switch
         {
-            ModQuestTarget.Place place => speech.PlaceOf(details, place.Index),
-            ModQuestTarget.Square square when details.Map == speech.Land => speech.Spot(square.Column, square.Row) is { City: >= 0 } look ? SpotName(look, speech) : null,
+            ModQuestTarget.Place place => speech.PlaceOf((string?)null, place.Index),
+            ModQuestTarget.OnAMap place => speech.Named?.Invoke(place.At),
+            ModQuestTarget.Square square when square.Map != speech.Land =>
+                speech.LandNamed?.Invoke(square.Map) is { } land ? speech.Words(GameText.Of(QuestWordTexts.SpotElsewhere, ("land", land))) : null,
+            ModQuestTarget.Square square => speech.Spot(square.Column, square.Row) is { City: >= 0 } look ? SpotName(look, speech) : null,
             _ => null,
         };
     }

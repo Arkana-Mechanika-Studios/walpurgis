@@ -84,10 +84,19 @@ public static class ModCityStates
     /// after, so that only the gossip and the news of the city tell of the change.
     /// </summary>
     /// <param name="cities">The game's 92 cities.</param>
-    public static (IReadOnlyList<string> Refused, IReadOnlyList<string> Known) CheckLords(ModFolder mod, IReadOnlyList<Content.Formats.World.DarklandCity> cities)
+    /// <param name="maps">The mod's own maps, finished; null: none.</param>
+    public static (IReadOnlyList<string> Refused, IReadOnlyList<string> Known) CheckLords(ModFolder mod, IReadOnlyList<Content.Formats.World.DarklandCity> cities,
+        IReadOnlyList<Content.WorldData>? maps = null)
     {
         ArgumentNullException.ThrowIfNull(mod);
         ArgumentNullException.ThrowIfNull(cities);
+        // the city's record: one of the game's, or one of a map of the mod's
+        Content.Formats.World.DarklandCity? CityOf(CardPlace place)
+        {
+            var of = place.Map is null ? cities : maps?.FirstOrDefault(m => m.Map!.FullName == place.Map)?.Cities.Cities;
+            var number = place.Map is null ? place.Index : place.InItsLand.NumberIn(maps?.FirstOrDefault(m => m.Map!.FullName == place.Map)) ?? -1;
+            return of is not null && number >= 0 && number < of.Count ? of[number] : null;
+        }
         var (refused, known) = (new List<string>(), new List<string>());
         var begun = mod.Cards.SelectMany(c => c.Pages).SelectMany(p => p.Options.Select(o => o.Effects).Prepend(p.Effects)).SelectMany(e => e.Actions)
             .OfType<CardAction.StartCityState>().ToList();
@@ -95,7 +104,7 @@ public static class ModCityStates
         {
             var where = $"{mod.Source.Id}: city state \"{state.Id}\"";
             var places = begun.Where(b => b.State == state.Id).SelectMany(b => b.At).Concat(state.Dates?.Places ?? []).Distinct().ToList();
-            var named = places.Where(p => p.Index >= 0 && p.Index < cities.Count).Select(p => (Place: p, City: cities[p.Index], Change: LordChange(cities[p.Index]))).ToList();
+            var named = places.Select(p => (Place: p, City: CityOf(p)!)).Where(p => p.City is not null).Select(p => (p.Place, p.City, Change: LordChange(p.City))).ToList();
             if (named.Where(n => n.Change == LordShown.Nothing).ToList() is { Count: > 0 } untitled)
             {
                 refused.Add($"{where}: the game has no title for another lord of {string.Join(", ", untitled.Select(n => $"{n.Place} ({n.City.ShortName})"))}: "
@@ -104,7 +113,8 @@ public static class ModCityStates
             if (named.Where(n => n.Change == LordShown.TheSame).ToList() is { Count: > 0 } same)
             {
                 known.Add($"{where}: the lord of {string.Join(", ", same.Select(n => $"{n.Place} ({n.City.ShortName})"))} has the same title before and after, "
-                    + "so only the gossip and the news of the city tell of the change; a \"lord\" gives the new one a name");
+                    + "so only the gossip and the news of the city tell of the change; a \"lord\" gives the new one a name"
+                    + (same.Any(n => n.Place.Map is not null) ? ", and in a city of your map so does \"changesHands\" with a \"leader\" and a \"ruler\" in its \"names\"" : ""));
             }
             if (places.Contains(CardPlace.Here))
             {
@@ -156,9 +166,17 @@ public abstract partial record CardAction
         public override bool Apply(CardContext c)
         {
             var now = ModStates.HourNumber(c.State.Date);
-            foreach (var place in At.Where(p => !p.IsOnTheOtherMap(c)))
+            int? until = ForHours is { } hours ? now + hours : null;
+            foreach (var place in At)
             {
-                ModStates.Of(c.State, Mod).Write(State, place.Location(c), 1, ForHours is { } hours ? now + hours : null);
+                if (place.IsElsewhere(c))
+                {
+                    place.InItsLand.SetValue(c.State, Mod, State, 1, until);
+                }
+                else
+                {
+                    ModStates.Of(c.State, Mod).Write(State, place.Location(c), 1, until);
+                }
             }
             return true;
         }
@@ -179,20 +197,53 @@ public abstract partial record CardAction
             {
                 foreach (var place in At ?? dates.Places)
                 {
-                    // ("here" is the place the party is in; on another land's map it is none of the state's)
-                    var named = place != CardPlace.Here ? place : c.State.Data?.Map is null ? dates.At(place.Location(c)) : null;
-                    if (named is not null)
+                    if ((place != CardPlace.Here ? place : dates.At(c.State, place.Location(c))) is { } named)
                     {
                         dates.End(c.State, named);
                     }
                 }
             }
-            var mod = ModStates.Of(c.State, Mod);
-            foreach (var place in At?.Where(p => !p.IsOnTheOtherMap(c)).Select(p => p.Location(c)).ToList() ?? [.. mod.Places.Keys])
+            if (At is null)
+            {
+                Everywhere(c.State);
+                return true;
+            }
+            foreach (var place in At)
+            {
+                if (place.IsElsewhere(c))
+                {
+                    place.InItsLand.SetValue(c.State, Mod, State, 0, null);
+                }
+                else
+                {
+                    ModStates.Of(c.State, Mod).Write(State, place.Location(c), 0, null);
+                }
+            }
+            return true;
+        }
+
+        // in every land: the one the party is in, those it has been to, and those it has not
+        private void Everywhere(GameState s)
+        {
+            var mod = ModStates.Of(s, Mod);
+            foreach (var place in mod.Places.Keys.ToList())
             {
                 mod.Write(State, place, 0, null);
             }
-            return true;
+            foreach (var land in s.Lands.All)
+            {
+                if (land.ModValues.TryGetValue(Mod, out var values))
+                {
+                    foreach (var place in values.Places.Keys.ToList())
+                    {
+                        values.Write(State, place, 0, null);
+                    }
+                }
+            }
+            foreach (var ahead in mod.Ahead.Keys.Where(a => a.Name == State).ToList())
+            {
+                mod.Ahead.Remove(ahead);
+            }
         }
     }
 }

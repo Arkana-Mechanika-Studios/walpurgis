@@ -116,6 +116,13 @@ public sealed partial class CardContext
     // Not in the original: the 1.3 mods' second map.
     public bool RobberKnightAbout => MapQuests.CanStart(State, Quests.RobberKnights);
 
+    /// <summary>
+    /// Whether somebody may send the party on an errand (quest 10): always at home; on a mod's map unless its author has switched the errands
+    /// off.
+    /// </summary>
+    // Not in the original: the 1.3 mods' second map.
+    public bool ErrandsGiven => MapQuests.CanStart(State, Quests.Errand);
+
     /// <summary>thunk 09C0:2175: a quest of tag 3 (uses the card's $LocName location).</summary>
     // orig: R039+0x10B6 (1462:10B6) matched
     public int StartQuest3(int owner, int target, int type, int value, int level, int detail) =>
@@ -171,6 +178,14 @@ public sealed partial class CardContext
     /// <summary>thunk 09C0:20FD / thunk 09C0:21A7 / thunk 09C0:20DF: the next sabbat's site, day and month.</summary>
     // orig: R039+0x1CFE (1462:1CFE) matched
     public int SabbatSite() => Quests.SabbatSite(State);
+
+    /// <summary>
+    /// The place by which a card tells the way to the next sabbat: its site. On a mod's map without the main story there is none; the card
+    /// then names the city nearest to the party.
+    /// </summary>
+    // Not in the original: the 1.3 mods' second map.
+    public int SabbatLandmark() => SabbatSite() is var site && site < 0 && State.Data?.Map is not null
+        ? NearestCity(State.MapPosition.X, State.MapPosition.Y) : site;
 
     // orig: R039+0x1CD2 (1462:1CD2) matched
     public int SabbatDayOfMonth() => Quests.SabbatDayOfMonth(State);

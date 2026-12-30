@@ -78,6 +78,9 @@ public sealed class DemonPrinceAndTheSealedBook : Card
     {
         c.Events.Create(-2, c.Here, 0, 0x1C, 1, 0, 0, EventLog.UntilEndOf1499, 0, FactTag);
         c.GiveReward(4);
+        // Not in the original: on a mod's map the record beside this one may be any place, so the fortress goes to one of the devil's stones.
+        var onAMap = c.State.Data?.Map is not null;
+        var stone = onAMap ? Core.Rules.MapQuests.NextStorySite(c.State) : null;
         // DIVERGENCE: the C writes locations[location-now], [location-now + 1] and [location-now - 4] without any check; the C#
         //   skips a place outside the location list (the wilderness, or the first/last records).
         if (c.HerePlace is { } here)
@@ -85,7 +88,14 @@ public sealed class DemonPrinceAndTheSealedBook : Card
             here.Icon = 4;
             here.ArrivalCard = CardContext.EndOfCards;
         }
-        if (LocationAt(c, c.Here + 1) is { Icon: 4 } next)
+        if (onAMap)
+        {
+            if (stone is not null)
+            {
+                OpenAsWayOut(stone);
+            }
+        }
+        else if (LocationAt(c, c.Here + 1) is { Icon: 4 } next)
         {
             OpenAsWayOut(next);
         }

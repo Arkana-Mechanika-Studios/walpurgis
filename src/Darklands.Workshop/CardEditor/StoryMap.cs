@@ -90,7 +90,7 @@ internal static class StoryMap
         var rows = new List<BoardRow>();
         // one row for each place the card leads to out of itself (its pages are said in the row: "from “shrine”")
         var exits = card.Pages.SelectMany(p => p.AllExits.Select(e => (Page: p, Exit: e)))
-            .Where(x => x.Exit.Target.Kind is TargetKind.Card or TargetKind.OtherModsCard or TargetKind.Previous or TargetKind.Original)
+            .Where(x => x.Exit.Target.Kind is TargetKind.Card or TargetKind.OtherModsCard or TargetKind.Previous or TargetKind.Original or TargetKind.Arrival)
             .Where(x => x.Exit.Target.Kind != TargetKind.Card || x.Exit.Target.Card != card.Number)
             .GroupBy(x => x.Exit.Target);
         foreach (var way in exits)

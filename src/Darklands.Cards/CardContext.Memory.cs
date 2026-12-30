@@ -325,6 +325,11 @@ public sealed partial class CardContext
             return "";
         }
         var stored = State.Locations[loc].Name;
+        // Not in the original: a place of a mod's map has its translation from the mod
+        if (State.Data?.Map is { } map)
+        {
+            return Core.Lands.LandNames.OnMap(map, loc, stored, ModText);
+        }
         return Translation is not null && stored == World.FileLocationName(loc) ? ShownName(Darklands.Content.DataNames.Location(loc), stored) : stored;
     }
 

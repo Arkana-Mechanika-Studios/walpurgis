@@ -73,6 +73,11 @@ public sealed class RandomMonsterFromTheSlime : Card
     /// <summary>Starts the Wild Hunt quest (quest 7) here, forever, with a random saint and a random item.</summary>
     private static void StartTheWildHuntQuest(CardContext c)
     {
+        // Not in the original: a mod's map whose author wants no Wild Hunt.
+        if (!Core.Rules.MapQuests.CanStart(c.State, Core.Rules.Quests.WildHunt))
+        {
+            return;
+        }
         // C: two separate statements: the item is drawn first, then the saint.
         var item = c.Random(0x20) + 0x8B;
         var saint = c.Random(0x88);

@@ -52,6 +52,9 @@ public sealed class BaphometsPlagues : Card
     /// <summary>The cities and towns whose standing the ending improves.</summary>
     private const int Cities = 0x5C;
 
+    // Not in the original: a mod's map has fewer cities; its closed numbers have no standing.
+    private static int CitiesOf(CardContext c) => Math.Min(c.State.Data?.Map?.CityCount ?? Cities, c.State.Locations.Count);
+
     public override int Run(CardContext c)
     {
         Show(c, Picture);
@@ -101,7 +104,7 @@ public sealed class BaphometsPlagues : Card
         // C: the original also calls closest-city here and ignores the answer (no side effect).
         // DIVERGENCE: the loops over the cities and the location writes are bounded by the location list here; the C
         //   indexes the 92 cities and locations[location-now ± k] without a check.
-        for (var city = 0; city < Math.Min(Cities, c.State.Locations.Count); city++)
+        for (var city = 0; city < CitiesOf(c); city++)
         {
             c.AdjustReputation(city, 20, 20);
         }
@@ -138,7 +141,7 @@ public sealed class BaphometsPlagues : Card
             c.AdjustReputation(nearest, 50, 50);
         }
         // C: 40/40 and 20/20 are positive, so place-standing-adjust draws its "will it change" roll and the amount.
-        for (var city = 0; city < Math.Min(Cities, c.State.Locations.Count); city++)
+        for (var city = 0; city < CitiesOf(c); city++)
         {
             c.AdjustReputation(city, 40, 40);
         }
@@ -164,12 +167,15 @@ public sealed class BaphometsPlagues : Card
     // orig: the location writes repeated inline in R133+0x169E / _04dc matched
     private static void TheCastleMoves(CardContext c)
     {
+        // Not in the original: on a mod's map the record beside this one may be any place, so the castle goes to one of the devil's stones.
+        var onAMap = c.State.Data?.Map is not null;
+        var stone = onAMap ? Core.Rules.MapQuests.NextStorySite(c.State) : null;
         if (Place(c, c.Here) is { } here)
         {
             here.ArrivalCard = CardContext.EndOfCards;
             here.Icon = EmptySiteIcon;
         }
-        var site = Place(c, c.Here + 1) is { Icon: EmptySiteIcon } next ? next
+        var site = onAMap ? stone : Place(c, c.Here + 1) is { Icon: EmptySiteIcon } next ? next
             : Place(c, c.Here - 4) is { Icon: EmptySiteIcon } before ? before
             : null;
         if (site is not null)

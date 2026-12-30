@@ -53,7 +53,7 @@ public sealed class WorldData : IGameData
         _words,
         ItemDefinitions.Where(i => i.NewItem is not null).ToDictionary(i => i.Code, i => i.NewItem!))
     {
-        Map = new MapInfo(map.FullName, map.Name, map.Cities.Count, map.Terrain.Columns, map.Terrain.Rows) { Places = map.PlaceNames() },
+        Map = new MapInfo(map.FullName, map.Name, map.Cities.Count, map.Terrain.Columns, map.Terrain.Rows) { Places = map.PlaceNames(), SwitchedOff = map.SwitchedOff },
         MapFile = () => land,
         SaintBases = SaintBases,
         SaintHelps = SaintHelps,
@@ -82,13 +82,6 @@ public sealed class WorldData : IGameData
     public IReadOnlyList<Darklands.Core.Characters.QuickstartName> QuickstartNames => _quickstart ??= Words.Quickstart();
 
     private IReadOnlyList<Darklands.Core.Characters.QuickstartName>? _quickstart;
-
-    /// <summary>
-    /// The text key a name or line of a city record is translated by, or null (none) on a mod's map: there <paramref name="key"/>, made of
-    /// the city's number, belongs to another city.
-    /// </summary>
-    // Not in the original: the 1.3 mods' second map.
-    public string? KeyAtHome(string? key) => Map is null ? key : null;
 
     /// <summary>The description of a city ($PlaceDesc), or "" when the file has none.</summary>
     // orig: city-description, the 0x50-byte DARKLAND.DSC record read with the city record when the party arrives in a city: fseek(city * 0x50 + 1), repeated inline in R030+0x02C0 (1462:02C0) draft (bytes match; 16 of the file's 22 functions do); tests: TextAndOpeningTests

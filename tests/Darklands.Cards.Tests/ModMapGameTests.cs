@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Darklands.Cards.Scripts;
 using Darklands.Content;
 using Darklands.Content.Formats.Text.Strings;
 using Darklands.Content.Maps;
@@ -26,12 +27,30 @@ public sealed class ModMapGameTests
         Darklands.Platform.LocalPaths.Get("game", "DARKLANDS_DIR") is { } folder && GameFiles.IsGameFolder(folder) ? new GameFiles(folder) : null;
 
     // the mod as the program loads it, with every check
-    private static ModSet Played()
+    private static ModSet Played(string? world = null, string? manifest = null)
     {
-        var set = ModSet.Load([ModFolders.Read(MadeUpMap.Write())], game: GameData.For(Files!));
-        Assert.Single(set.Played);
+        var set = ModSet.Load([ModFolders.Read(MadeUpMap.Write(world, manifest: manifest))], game: GameData.For(Files!));
+        Assert.True(set.Played.Count == 1, string.Join("\n", set.Log));
         return set;
     }
+
+    // everything docs/MODS.md lets a mod declare for its map, each part for the map alone
+    private static readonly string EveryPart = MadeUpMap.Manifest("""{ "newGame": "harbour", "gameQuests": { "sabbat": true } }""", """
+        "state": { "open": { "kind": "flag" }, "met": { "kind": "counter", "scope": "place" } },
+        "companions": { "anna": { "name": "Anna of the Mill", "shortName": "Anna", "woman": true, "figure": "F60" } },
+        "quests": { "letter": { "title": "A letter", "destination": { "place": "northland:hill" }, "journal": { "asked": "A letter for $letterDestination." } } },
+        "passages": [ { "to": "northland", "if": "state.open" } ],
+        "arrivals": [ { "at": "northland:harbour", "card": 366 } ],
+        "attachments": [ { "at": "mainStreet", "card": 366, "text": "...look around.", "if": "world(northland)" } ],
+        "encounters": [ { "card": 366, "terrain": ["road", "plains"], "weight": 30, "if": "world(northland)" } ],
+        "events": [ { "id": "midsummer", "on": { "day": 2, "month": 6 }, "card": 366, "if": "world(northland)" } ],
+        "mapEvents": [ { "id": "stone", "at": { "world": "northland", "square": [14, 30] }, "within": 3, "card": 366, "mark": true } ],
+        "cityStates": { "fair": { "title": "at the fair", "conditions": ["fair"], "in": ["northland:harbour"], "dates": [ { "from": { "day": 1, "month": 1 }, "days": 300 } ] } },
+        "cards": [ { "number": 366, "savesAs": 12, "pages": [ { "id": "a", "text": "A.", "options": [
+          { "text": "Carry the letter.", "do": [ { "startQuest": "letter" }, { "set": "open", "to": true }, { "set": "met", "to": 1, "at": "northland:isle" } ], "next": 12 },
+          { "text": "Let her come along.", "do": { "joinParty": "anna", "for": { "days": 90 } }, "ifNoRoom": 12, "next": 12 },
+          { "text": "Sail home.", "do": { "sail": "home", "to": "city:9" }, "next": 12, "otherwise": 12 } ] } ] } ],
+        """).Replace("\"kinds\": [\"world\"]", "\"kinds\": [\"cards\", \"world\"]", StringComparison.Ordinal);
 
     private static CardContext Context(GameState state, WorldData world, ScriptedScreen screen) => new(state, world, screen)
     {
@@ -85,6 +104,55 @@ public sealed class ModMapGameTests
         static string Text(byte[] record, int at) => Encoding.Latin1.GetString(record, at, 0x20).Split('\0')[0];
     }
 
+    /// <summary>
+    /// The words of a translation on the map: the mod's own for whatever its author named, the language pack's for the plain words that stand for
+    /// what he did not name. The records and what a save holds keep the author's words.
+    /// </summary>
+    [Fact]
+    public void ATranslationNamesTheTownsAndTheirBuildings()
+    {
+        if (Files is null)
+        {
+            return;
+        }
+        var set = Played();
+        var (state, world) = OnTheMap(set, 1, MadeUpMap.Harbour);
+        var c = Context(state, world, new ScriptedScreen(-1));
+        // the cards' words that name a building, each with the author's word for it
+        (string Variable, string Word)[] buildings = [("marketplace", "market"), ("Inn", "inn"), ("cathedral", "cathedral"), ("slum", "slum")];
+        string Shown(string variable) => TextVariables.Value(variable, c)!;
+        var english = buildings.Select(b => Shown(b.Variable)).ToList();
+        Assert.Equal("Fish Market", english[0]);
+        Assert.Equal("Blue Whale", english[1]);
+        Assert.Equal("cathedral", english[2]);
+        var before = state.Locations[0].Name;
+        // (a key the game asked for by a number of its own places would name one of its towns)
+        c.Translation = key => key.StartsWith("loc:", StringComparison.Ordinal) || key.StartsWith("cty:", StringComparison.Ordinal) || key.StartsWith("dsc:", StringComparison.Ordinal)
+            ? "ONE OF THE GAME'S" : null;
+        c.ModText = key => $"<{key}>";
+        c.OwnWords = text => $"[{text.Id}]";
+        const string Harbour = "mod:test-land/map-northland-harbour-";
+        Assert.Equal($"<{Harbour}market>", Shown("marketplace"));
+        Assert.Equal($"<{Harbour}name>", Shown("PlaceName"));
+        Assert.Equal($"<{Harbour}description>", Shown("PlaceDesc"));
+        Assert.Equal($"<{Harbour}name>", c.PlaceNameShown(MadeUpMap.Harbour));
+        // a mod's file that says nothing of a building leaves it as its author wrote it; one he did not name is the program's plain word
+        c.ModText = _ => null;
+        Assert.Equal(["Fish Market", "Blue Whale", "[id:rw.map.building.cathedral]", "[id:rw.map.building.slum]"], buildings.Select(b => Shown(b.Variable)));
+        Assert.Equal(before, state.Locations[0].Name);
+        // every text of the map has a key a translation file can hold, no two alike
+        var keys = ModTextKeys.OfMap(set.Played[0].Maps[0]).Select(t => t.Key).ToList();
+        Assert.Contains(Harbour + "market", keys);
+        Assert.Contains(Harbour + "description", keys);
+        Assert.All(keys, key => Assert.Matches("^mod:[a-z0-9-]+/[A-Za-z0-9-]+$", key));
+        Assert.Equal(keys.Count, keys.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        // each plain word is the same in the record and in the program's texts
+        foreach (var (word, plain) in CityNames.All.Where(n => n.Word is not null))
+        {
+            Assert.Equal(plain, OriginalMessageText.OwnWords(GameText.Of(CityNames.WordId(word!))));
+        }
+    }
+
     /// <summary>A step onto each place's square leads into it, to the card the game has for its kind; the closed kinds take nobody in.</summary>
     [Fact]
     public void EachPlaceOfTheMapIsEntered()
@@ -121,15 +189,20 @@ public sealed class ModMapGameTests
         Assert.InRange(entered, 15, 18);
     }
 
-    /// <summary>Every card of the game, with its first options, in a city of the map, in its village and on its roads: each goes on to a card.</summary>
-    [Fact]
-    public void EveryCardOfTheGameRunsOnTheMap()
+    /// <summary>
+    /// Every card of the game, with its first options, in a city of the map, in its village and on its roads: each goes on to a card. So it
+    /// is on a map with the game's main story and on one without.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void EveryCardOfTheGameRunsOnTheMap(bool mainStory)
     {
         if (Files is null)
         {
             return;
         }
-        var set = Played();
+        var set = Played(mainStory ? MadeUpMap.StoryWorld() : null);
         var village = Location.CityCount + MadeUpMap.Places.ToList().FindIndex(p => p.Kind.Word == "village");
         var runs = 0;
         foreach (var card in new CardRegistry().Original.Values.OrderBy(c => c.Number))
@@ -140,11 +213,20 @@ public sealed class ModMapGameTests
                 {
                     // what the card does here, and what it does at home at the same kind of place
                     var onTheMap = OnTheMap(set, (uint)(option + 7), MadeUpMap.Harbour);
+                    if (mainStory)
+                    {
+                        Quests.StartSabbat(onTheMap.State);
+                    }
+                    Assert.Equal(mainStory, onTheMap.State.Events.QuestExists(Quests.Sabbat));
                     var here = Outcome(card, onTheMap, place, option);
                     if (here.Failed is { } failed)
                     {
                         // outside the cities a card goes by the record of the city read last (its government chooses a menu): the same one for both
                         var atHome = AtHome(set, (uint)(option + 7));
+                        if (mainStory)
+                        {
+                            Quests.StartSabbat(atHome.State);
+                        }
                         //   and on the road by the square the party stands on (the names of those it meets)
                         atHome.State.City = onTheMap.State.City;
                         atHome.State.MapPosition = onTheMap.State.MapPosition;
@@ -155,12 +237,53 @@ public sealed class ModMapGameTests
                     {
                         Assert.True(here.Next is >= -6 and <= -2 or -0x63 or (>= 1 and <= 365), $"card 0x{card.Number:X} at {place}, option {option} led to {here.Next}");
                     }
-                    Assert.True(here.At is -1 or (>= 0 and < 3) or (>= Location.CityCount and < Location.CityCount + 15), $"card 0x{card.Number:X} at {place}, option {option} left the party at {here.At}");
+                    Assert.True(here.At is -1 or (>= 0 and < 3) or (>= Location.CityCount and < Location.CityCount + 19), $"card 0x{card.Number:X} at {place}, option {option} left the party at {here.At}");
                     runs++;
                 }
             }
         }
         Assert.True(runs > 6000, $"{runs} runs");
+    }
+
+    /// <summary>
+    /// An author who switches the game's quests off has none of them: whatever card the party plays in a town, whatever it answers, none
+    /// begins; with the switches on the same cards give every one of them.
+    /// </summary>
+    [Fact]
+    public void NoCardGivesAQuestThatIsSwitchedOff()
+    {
+        if (Files is null)
+        {
+            return;
+        }
+        HashSet<int> Given(string quests)
+        {
+            var set = ModSet.Load([ModFolders.Read(MadeUpMap.Write(MadeUpMap.StoryWorld(), manifest: MadeUpMap.Manifest("{ \"newGame\": \"harbour\"" + quests + " }")))],
+                game: GameData.For(Files!));
+            Assert.Single(set.Played);
+            var given = new HashSet<int>();
+            // the cards that give one: the merchants, the lord, the canon, the houses of the banks, the dragon's news, the witch, the
+            // summoning, the slime
+            foreach (var card in new CardRegistry().Original.Values.Where(c => c is Marketplace or CouncilHall or CathedralByDay or FuggerBank or MediciBank or HanseaticLeague
+                or DragonTidings or WitchAtYourMercy or SabbatSummoning or RandomMonsterFromTheSlime))
+            {
+                for (var seed = 1u; seed <= 30; seed++)
+                {
+                    var game = OnTheMap(set, seed, MadeUpMap.Harbour);
+                    foreach (var member in game.State.Party.Slots)
+                    {
+                        Array.Fill(member.Skills, 99);
+                    }
+                    game.State.Here!.Reputation = 99;
+                    var played = Outcome(card, game, MadeUpMap.Harbour, (int)(seed % 6));
+                    Assert.True(played.Failed is null || played.Failed.Contains("ArgumentOutOfRange", StringComparison.Ordinal), played.Failed);
+                    given.UnionWith(game.State.Events.All().Where(e => e.Event.Kind == EventKinds.Quest).Select(e => e.Event.Tag));
+                }
+            }
+            return given;
+        }
+        Assert.Superset(new HashSet<int> { Quests.RobberKnights, Quests.Dragon, Quests.WildHunt, Quests.Errand }, Given(""));
+        Assert.Empty(Given(", \"gameQuests\": { " + string.Join(", ", new[] { "sabbat", "robberKnights", "dragons", "wildHunt", "errands", "mines" }.Select(q => $"\"{q}\": false")) + " }"));
     }
 
     /// <summary>
@@ -232,7 +355,7 @@ public sealed class ModMapGameTests
 
     /// <summary>
     /// The mod is played and the player stays at home: every card, every quest and fourteen months go as without it, to the last random number
-    /// and the last byte of the saved game.
+    /// and the last byte of the saved game. So with a mod of a map alone, and with one that has every other part for its map too.
     /// </summary>
     [Fact]
     public void AtHomeNothingKnowsOfTheMap()
@@ -271,9 +394,10 @@ public sealed class ModMapGameTests
             }
             return [.. told];
         }
-        var (without, with) = (Told(ModSet.None()), Told(Played()));
+        var without = Told(ModSet.None());
         Assert.True(without.Length > 3000, $"{without.Length} runs");
-        Assert.Equal(without, with);
+        Assert.Equal(without, Told(Played()));
+        Assert.Equal(without, Told(Played(MadeUpMap.StoryWorld(), EveryPart)));
     }
 
     private static string Everything(GameState state)

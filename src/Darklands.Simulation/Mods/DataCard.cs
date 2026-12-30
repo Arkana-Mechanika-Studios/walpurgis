@@ -35,6 +35,17 @@ public abstract record CardTarget
 
     /// <summary>The card shown before this one.</summary>
     public sealed record Previous : CardTarget;
+
+    /// <summary>
+    /// The card the place the party is in shows on arriving, without the mods' <c>arrivals</c> (<c>"arrival"</c>); on the road the travel
+    /// map.
+    /// </summary>
+    public sealed record Arrival : CardTarget;
+
+    /// <summary>
+    /// After a <c>sail</c> without a <c>next</c>: where a paid passage ends too, at the wharf of the harbour, or at a mod's arrival there.
+    /// </summary>
+    public sealed record Ashore : CardTarget;
 }
 
 /// <summary>
@@ -54,6 +65,9 @@ public sealed record CardEffects(int Pfennigs = 0, int Hours = 0)
 
     /// <summary>What is done after the money and the hours, in order (items, saints; and a do list's money and hours).</summary>
     public IReadOnlyList<CardAction> Actions { get; init; } = [];
+
+    /// <summary>The voyage it ends with (<c>sail</c>), done by the card itself after everything else; null: none.</summary>
+    public CardAction.Sail? Sail => Actions.Count > 0 ? Actions[^1] as CardAction.Sail : null;
 
     /// <summary>Whether it needs room: for an item it gives, or for somebody who joins the party (an <c>ifNoRoom</c> needs one of them).</summary>
     public bool NeedsRoom => Actions.Any(a => a is CardAction.GiveItem or CardAction.PayReward { Quest.Reward.Item: not null } or CardAction.JoinParty);
@@ -77,6 +91,15 @@ public sealed record CardCondition(int Pfennigs, IReadOnlyList<CardTest> Tests)
 
     /// <summary>The money and every test.</summary>
     public bool Holds(CardContext c) => TestsHold(c) && HasMoney(c);
+
+    /// <summary>
+    /// Whether an entry of a mod with this <c>if</c> (a line on a menu, an encounter, an event) counts in the land the party is in: at home
+    /// every one does, on a mod's map only one that asks in which land the party is, <c>world(...)</c>. So nothing written for the game's own
+    /// lands turns up on somebody's map.
+    /// </summary>
+    // Not in the original: the 1.3 mods' second map.
+    public static bool CountsHere(CardCondition? condition, Core.GameState state) =>
+        state.Data?.Map is null || condition?.Tests.Any(t => t.AsksForTheLand) == true;
 }
 
 /// <summary>
@@ -94,7 +117,7 @@ public sealed record DataOption(string Text, int RequiresPfennigs, CardEffects E
     /// <summary>A skill or attribute test made when it is chosen (after its <c>do</c>): <see cref="Next"/> if it passes, else <see cref="Otherwise"/>.</summary>
     public SkillTest? Test { get; init; }
 
-    /// <summary>Where a failed <see cref="Test"/> leads.</summary>
+    /// <summary>Where a failed <see cref="Test"/> leads, or a <c>sail</c> when no ship sails.</summary>
     public CardTarget? Otherwise { get; init; }
 }
 
@@ -243,6 +266,9 @@ public sealed class DataCard(int number, string name, string picture, IReadOnlyL
         for (var step = 0; step < MaxSteps; step++)
         {
             CardTarget next;
+            // the voyage the card ends with, and where it goes on when no ship sails
+            CardAction.Sail? sail = null;
+            CardTarget? ashoreNot = null;
             if (back is not null)
             {
                 (next, back) = (back, null);
@@ -295,8 +321,15 @@ public sealed class DataCard(int number, string name, string picture, IReadOnlyL
                     PlaySound(c, chosen.Effects);
                     var given = Apply(c, page.Effects);
                     given &= Apply(c, chosen.Effects);
-                    next = !given && (chosen.IfNoRoom ?? page.IfNoRoom) is { } noRoom ? noRoom
-                        : chosen.Test is { } optionTest && !optionTest.Run(c) ? chosen.Otherwise! : chosen.Next;
+                    if (!given && (chosen.IfNoRoom ?? page.IfNoRoom) is { } noRoom)
+                    {
+                        next = noRoom;
+                    }
+                    else
+                    {
+                        next = chosen.Test is { } optionTest && !optionTest.Run(c) ? chosen.Otherwise! : chosen.Next;
+                        (sail, ashoreNot) = (chosen.Effects.Sail, chosen.Otherwise);
+                    }
                 }
                 else
                 {
@@ -304,12 +337,25 @@ public sealed class DataCard(int number, string name, string picture, IReadOnlyL
                     {
                         c.Screen.Text(page.Block);
                     }
-                    next = !Apply(c, page.Effects) && page.IfNoRoom is { } noRoom ? noRoom : page.Next!;
+                    if (!Apply(c, page.Effects) && page.IfNoRoom is { } noRoom)
+                    {
+                        next = noRoom;
+                    }
+                    else
+                    {
+                        next = page.Next!;
+                        (sail, ashoreNot) = (page.Effects.Sail, page.Otherwise);
+                    }
                 }
             }
-            if (next is not CardTarget.Page && fought)
+            if (fought && (next is not CardTarget.Page || sail is not null))
             {
                 BringBackTheAway(c);
+            }
+            if (sail is not null)
+            {
+                next = !c.SailByStory(sail.Map, sail.Town) ? ashoreNot ?? new CardTarget.Arrival()
+                    : next is CardTarget.Arrival ? new CardTarget.Ashore() : next;
             }
             switch (next)
             {
@@ -322,6 +368,10 @@ public sealed class DataCard(int number, string name, string picture, IReadOnlyL
                     // the card under this one speaks for itself: a game card knows no mod's words
                     c.ModWord = null;
                     return original is null ? c.State.PreviousCard : original.Run(c);
+                case CardTarget.Arrival:
+                    return c.PlacesOwnCard();
+                case CardTarget.Ashore:
+                    return c.ComesByShip(byStory: true);
                 default:
                     return c.State.PreviousCard;
             }

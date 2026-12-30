@@ -19,15 +19,18 @@ public static class MapQuests
     public static bool CanStart(GameState s, int quest)
     {
         ArgumentNullException.ThrowIfNull(s);
-        if (s.Data.Map is null)
+        if (s.Data.Map is not { } map)
         {
             return true;
         }
+        if (map.SwitchedOff.HasFlag(SwitchOf(quest)))
+        {
+            return false;
+        }
         return quest switch
         {
-            // The main story also needs the Templars' fortress and the last castle, which no map can have yet. When maps get those kinds,
-            // this line asks for all three.
-            Quests.Sabbat => false,
+            // (its fortress and its castle may be gone for good: the sabbats go on, as at home)
+            Quests.Sabbat => map.HasMainStory && Has(s, Icons.WitchSabbat),
             // a robber knight's castle is looked for from the giver's place, or on the road from the party's square
             Quests.RobberKnights => s.Here is { } here ? IsFound(s, here.X, here.Y, Icons.RaubritterCastle)
                 : IsFound(s, s.MapPosition.X, s.MapPosition.Y, Icons.RaubritterCastle),
@@ -36,6 +39,18 @@ public static class MapQuests
             _ => true,
         };
     }
+
+    // the author's switch for the quest with that tag; a quest without one is never switched off
+    private static GameQuests SwitchOf(int quest) => quest switch
+    {
+        Quests.Sabbat => GameQuests.Sabbat,
+        Quests.RobberKnights => GameQuests.RobberKnights,
+        Quests.Dragon => GameQuests.Dragons,
+        Quests.WildHunt => GameQuests.WildHunt,
+        Quests.Errand => GameQuests.Errands,
+        Quests.Mine => GameQuests.Mines,
+        _ => (GameQuests)(1 << 30),
+    };
 
     // whether PlaceFor will find a place: on the road it looks from any square of the map, and takes the only one wherever it stands
     private static bool PlaceForTheMonth(GameState s, int icon) => s.Here is { } here ? IsFound(s, here.X, here.Y, icon) : Has(s, icon);
@@ -75,15 +90,61 @@ public static class MapQuests
     /// </summary>
     internal static int PlaceFor(GameState s, MapInfo map, int icon)
     {
-        if (s.Here is { } here)
-        {
-            return LocationRules.NearestOfType(s, here.X, here.Y, icon);
-        }
+        return s.Here is { } here ? LocationRules.NearestOfType(s, here.X, here.Y, icon) : AnywhereOn(s, map, icon);
+    }
+
+    /// <summary>The place of the kind nearest to a random square of the whole map, wherever the party is; -1: the map has none.</summary>
+    internal static int AnywhereOn(GameState s, MapInfo map, int icon)
+    {
         var y = s.Random.Below(map.Rows);
         var x = s.Random.Below(map.Columns);
         var found = LocationRules.NearestOfType(s, x, y, icon);
         // the search passes over a place on the very square it starts from: when the only one of its kind stands there, it is the one
         return found != -1 ? found : s.Locations.FindIndex(p => IsOne(p, icon));
+    }
+
+    // ---- the places of the main story ----
+
+    /// <summary>
+    /// Where the Templars' fortress or the last castle stands next, once the party has been through it: at home the game takes the record beside
+    /// it, on a map one of its devil's stones by chance. Asked before the place left becomes such a stone itself. Null: the map's author has put
+    /// none there, and the place does not come back; one that was the fortress or the castle does not count then
+    /// (<see cref="MapInfo.HasStones"/>).
+    /// </summary>
+    public static Location? NextStorySite(GameState s)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        if (s.Data.Map?.HasStones != true)
+        {
+            return null;
+        }
+        var stones = s.Locations.Take(s.GamePlaceCount).Where(p => p.Index != s.CurrentLocation && IsOne(p, Icons.DevilsStone)).ToList();
+        // (the game's draw below 1 is one below 2)
+        return stones.Count < 2 ? stones.FirstOrDefault() : stones[s.Random.Below(stones.Count)];
+    }
+
+    /// <summary>
+    /// Opens the places of the main story that nobody could come to yet, on a map as a saved game has it: its author has added the kinds that
+    /// were missing since, or has switched the story off after it had begun (<paramref name="underWay"/>), and what has begun goes on.
+    /// </summary>
+    public static void OpenStoryPlaces(MapInfo map, IEnumerable<Location> places, bool underWay)
+    {
+        ArgumentNullException.ThrowIfNull(map);
+        ArgumentNullException.ThrowIfNull(places);
+        if (!map.HasMainStory && !underWay)
+        {
+            return;
+        }
+        foreach (var place in places.Where(p => p.ArrivalCard == NewPlace.Closed))
+        {
+            place.ArrivalCard = place.Icon switch
+            {
+                Icons.WitchSabbat => 0x13D,
+                Icons.TemplarFortress => 0x12A,
+                Icons.LastCastle => 0x158,
+                _ => NewPlace.Closed,
+            };
+        }
     }
 
     /// <summary>

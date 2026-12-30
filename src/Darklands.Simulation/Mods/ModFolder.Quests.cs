@@ -75,8 +75,9 @@ public sealed partial class ModFolder
                 : Fail<QuestGiver>($"\"giver\": \"name\" must be a name of at most {QuestGiver.MaxNameLength} letters the game can show, without $");
         }
 
-        // { "place": "city:12" } (or a mod's new place by its id), { "random": ["city", "village"], "distance": "near" }, { "square": [152, 410] } or
-        //   { "random": "spot", "distance": "near" }. Whether a square can be walked to is asked later, with the game's map (ModMapEvents.Check)
+        // { "place": "city:12" } (or a mod's new place by its id, or "northland:isle", a place of a map), { "random": ["city", "village"],
+        // "distance": "near" }, { "square": [152, 410] }, with "world": "northland" a square of a map, or { "random": "spot", "distance":
+        // "near" }. Whether a square can be walked to is asked later, with the game's map (ModMapEvents.Check)
         private QuestDestination? ReadDestination(JsonElement value)
         {
             var kinds = string.Join(", ", QuestDestination.KindWords);
@@ -87,13 +88,21 @@ public sealed partial class ModFolder
                 return ReadPlace(place, "\"destination\": \"place\"") switch
                 {
                     null => null,
+                    { Map: not null } there => new QuestDestination(null, [], "any") { OnAMap = there.InItsLand },
                     { Index: CardPlace.Unnumbered or >= 0 } named => new QuestDestination(named.Index, [], "any"),
-                    _ => Fail<QuestDestination>("\"destination\": \"place\" must be \"city:N\", \"place:N\" or a mod's new place, not \"here\": the party is there already"),
+                    _ => Fail<QuestDestination>("\"destination\": \"place\" must be \"city:N\", \"place:N\", a mod's new place or a place of a map, not \"here\": the party is there already"),
                 };
             }
-            if (OnlyKey(value) == "square")
+            var withLand = value.ValueKind == JsonValueKind.Object && value.EnumerateObject().Count() == 2 && value.TryGetProperty("square", out _) && value.TryGetProperty("world", out _);
+            if (OnlyKey(value) == "square" || withLand)
             {
-                return ReadSquare(value.GetProperty("square")) is { } square ? new QuestDestination(null, [], "any") { Square = square }
+                string? wrong = null;
+                var map = withLand ? (Shared.Lands ?? LandWords.None(mod)).MapNamed(Text(value, "world") ?? "", out wrong) : null;
+                if (wrong is not null)
+                {
+                    return Fail<QuestDestination>($"\"destination\": \"world\": {wrong}");
+                }
+                return ReadSquare(value.GetProperty("square")) is { } square ? new QuestDestination(null, [], "any") { Square = square, SquareMap = map }
                     : Fail<QuestDestination>("\"destination\": \"square\" must be a square of the travel map as [column, row], e.g. [152, 410]");
             }
             var spot = value.ValueKind == JsonValueKind.Object && value.TryGetProperty("random", out var word) && word.ValueKind == JsonValueKind.String

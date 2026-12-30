@@ -310,7 +310,7 @@ public sealed class CathedralByDay : Card
             c.Next = ErrandOffered;
             return;
         }
-        if (roll <= chance)
+        if (roll <= chance && c.ErrandsGiven)
         {
             ShowPicture(c, CanonPicture);
             c.Screen.Text(0x0F);

@@ -70,7 +70,7 @@ public sealed class ModEncounters(IReadOnlyList<EncounterEntry> entries, CardCon
         var applying = new List<EncounterEntry>();
         foreach (var entry in entries)
         {
-            if (!entry.Terrains.Contains(terrain)
+            if (!entry.Terrains.Contains(terrain) || !CardCondition.CountsHere(entry.If, state)
                 || entry.When == EncounterTime.Day && !day || entry.When == EncounterTime.Night && day
                 || entry.NotAgainDays is { } days && ModStates.Of(state, entry.Mod).EncountersMet.TryGetValue(entry.LocalCard, out var met)
                     && hour < met + days * Core.Time.GameDate.HoursPerDay

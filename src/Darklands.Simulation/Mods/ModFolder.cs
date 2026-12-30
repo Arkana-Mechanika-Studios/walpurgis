@@ -222,7 +222,9 @@ public sealed partial class ModFolder
         var description = info.Description;
         var state = ReadState(root, id, problems);
         var cityStateNames = DeclareCityStates(root, id, state, problems);
-        var shared = new SharedReading { Companions = ReadCompanions(root, id, problems) };
+        var mapsNamed = new HashSet<string>(StringComparer.Ordinal);
+        var maps = ReadMaps(root, id, folder, mapsNamed, problems, warnings);
+        var shared = new SharedReading { Companions = ReadCompanions(root, id, problems), Lands = new LandWords(id, maps, mapsNamed, newRecordsNamed) };
         var quests = ReadQuests(root, id, new CardReader(id, -1, folder, state, new Dictionary<string, QuestDeclaration>(), newRecordNumber, newRecordsNamed) { Shared = shared }, problems);
         var (askedEvents, eventsAskedFor) = (ReadAskedEvents(root), new HashSet<string>(StringComparer.Ordinal));
         var (cityStatesStarted, inTheGamesPlaces) = (new HashSet<string>(StringComparer.Ordinal), new HashSet<string>(StringComparer.Ordinal));
@@ -277,8 +279,14 @@ public sealed partial class ModFolder
         warnings.AddRange(events.Where(e => e.Trigger is EventTrigger.WhenAsked && !eventsAskedFor.Contains(e.Id))
             .Select(e => $"{id}: event \"{e.Id}\" never comes: it has no \"on\", \"after\" or \"deadline\", and no card asks for it with \"later\""));
         var cityStates = ReadCityStates(root, id, cityStateNames, cards, Reader(), problems, warnings);
-        var mapsNamed = new HashSet<string>(StringComparer.Ordinal);
-        var maps = ReadMaps(root, id, folder, mapsNamed, problems, warnings);
+        var arrivals = ReadArrivals(root, id, cards, Reader(), problems);
+        var passages = ReadPassages(root, id, Reader(), problems);
+        problems.AddRange(shared.Lands.NamesOfTwoPlaces(places).Select(p => $"{id}: {p}"));
+        CheckLands(id, info, shared, newRecordsNamed, attachments, encounters, events, mapEvents, warnings);
+        warnings.AddRange(StandingsAtHome(id, cards, [.. attachments.Where(a => CountsOnAMap(a.If)).Select(a => a.Card),
+            .. encounters.Where(e => CountsOnAMap(e.If)).Select(e => e.Card), .. events.Where(e => CountsOnAMap(e.If)).Select(e => e.Card),
+            .. mapEvents.Where(e => IsOnAMap(e.At, quests) && !NeedsHome(e.If)).Select(e => e.Card),
+            .. arrivals.Where(a => !NeedsHome(a.If)).Select(a => a.Card)], mapEvents, cityStates, maps.Count > 0));
         CheckCompanions(id, shared, cards, problems, warnings);
         if (state.Count > StateValuesOfOlderPrograms)
         {
@@ -292,7 +300,7 @@ public sealed partial class ModFolder
         var pack = cards.Count == 0 && (held.Contains("text") || held.Contains("fonts")) ? ModPacks.Read(folder, evenWithManifest: true) : null;
         return new ModFolder(folder, new CardSource(id, name, version), description, cards, problems, [.. state.Values], [.. quests.Values], newRecordsNamed,
             info, warnings, held, encounters, attachments) { Pack = pack is { Language: not null } or { Fonts: true } ? pack : null, MapEvents = mapEvents, Places = places, Maps = maps, Events = events, CityStates = cityStates,
-            Companions = [.. shared.Companions.Values] };
+            Companions = [.. shared.Companions.Values], Arrivals = arrivals, Passages = passages };
     }
 
     /// <summary>
@@ -882,7 +890,12 @@ public sealed partial class ModFolder
                 pages.Add(read);
             }
             // "$Shrin00" is the mod's card of that name, "other-mod:366" another mod's card, unless a page of this card is called so
-            pages = [.. pages.Select(page => page.WithTargets(t => t is CardTarget.Page to && pages.All(x => x.Id != to.Id) && NamedCard(to.Id) is { } named ? named : t))];
+            pages = [.. pages.Select(page => page.WithTargets(t => t is CardTarget.Page to && pages.All(x => x.Id != to.Id) && NamedCard(to.Id) is { } named
+                ? named : Arrival(t, pages)))];
+            if (AfterSail(pages) is { } wrongAfterSail)
+            {
+                return Fail(wrongAfterSail);
+            }
             if (_chosenAt is not null && !_picks)
             {
                 return Fail($"{_chosenAt}: \"chosen\" is the member a test, best or worst picked, and this card picks nobody");
@@ -891,7 +904,7 @@ public sealed partial class ModFolder
             {
                 if (target is CardTarget.Page to && pages.All(x => x.Id != to.Id))
                 {
-                    return Fail($"a page leads to \"{to.Id}\", which is not a page of this card (nor original or previous), nor the name of a card of the mod");
+                    return Fail($"a page leads to \"{to.Id}\", which is not a page of this card (nor original, previous or arrival), nor the name of a card of the mod");
                 }
             }
             // each text block's keys for a translation (spec §7.2): the page's text, then its option lines
@@ -968,6 +981,10 @@ public sealed partial class ModFolder
             if (effects is null)
             {
                 return null;
+            }
+            if (effects.Sail is not null && (page.TryGetProperty("options", out _) || page.TryGetProperty("ifPreviousCard", out _) || page.TryGetProperty("chance", out _)))
+            {
+                return Fail<DataPage>($"{where}: a \"sail\" goes in the \"do\" of a choice, or of a page that only leads on: it is the last thing the card does");
             }
             if (page.TryGetProperty("ifPreviousCard", out var beforeValue))
             {
@@ -1119,8 +1136,16 @@ public sealed partial class ModFolder
                 block = blocks.Count;
                 blocks.Add(new MessageBlock(x.Value, y.Value, width.Value, all.ToArray()));
             }
-            CardTarget? next = null;
-            if (options.Count == 0)
+            CardTarget? next = null, ashoreNot = null;
+            if (effects.Sail is not null)
+            {
+                if (ReadSailTargets(page, where, overrides) is not { } ways)
+                {
+                    return null;
+                }
+                (next, ashoreNot) = ways;
+            }
+            else if (options.Count == 0)
             {
                 next = ReadTarget(page, "next", where, overrides);
                 if (next is null)
@@ -1132,7 +1157,7 @@ public sealed partial class ModFolder
             {
                 return null;
             }
-            return new DataPage(id, block, null, options, effects, next, null) { IfNoRoom = noRoom };
+            return new DataPage(id, block, null, options, effects, next, ashoreNot) { IfNoRoom = noRoom };
         }
 
         /// <summary>
@@ -1171,6 +1196,20 @@ public sealed partial class ModFolder
                 condition = read;
             }
             var effects = ReadEffects(option, where);
+            if (effects?.Sail is not null)
+            {
+                if (option.TryGetProperty("test", out _))
+                {
+                    return Fail<DataOption>($"{where}: a choice that sails makes no test; put the \"sail\" on a page the test leads to");
+                }
+                return ReadSailTargets(option, where, overrides) is var (ashore, not) && ReadIfNoRoom(option, where, overrides, effects.NeedsRoom || pageEffects.NeedsRoom, out var full)
+                    ? new DataOption(text, condition.Pfennigs, effects, ashore) { Condition = condition, IfNoRoom = full, Otherwise = not } : null;
+            }
+            if (effects is null && !option.TryGetProperty("next", out _))
+            {
+                // (its "do" may have meant to sail: the problem there is said, and no "next" may be wrong)
+                return null;
+            }
             var next = ReadTarget(option, "next", where, overrides);
             if (effects is null || next is null || !ReadIfNoRoom(option, where, overrides, effects.NeedsRoom || pageEffects.NeedsRoom, out var noRoom))
             {
@@ -1188,7 +1227,7 @@ public sealed partial class ModFolder
             }
             else if (option.TryGetProperty("otherwise", out _))
             {
-                return Fail<DataOption>($"{where}: \"otherwise\" goes with a \"test\" (where a failed test leads)");
+                return Fail<DataOption>($"{where}: \"otherwise\" goes with a \"test\" (where a failed test leads) or a \"sail\" (when no ship sails)");
             }
             return new DataOption(text, condition.Pfennigs, effects, next) { Condition = condition, IfNoRoom = noRoom, Test = test, Otherwise = otherwise };
         }
@@ -1351,7 +1390,7 @@ public sealed partial class ModFolder
                 return null;
             }
             var text = at is null ? $"state.{value.Name}" : $"state.{value.Name}({at})";
-            var expression = CardExpression.Parse(text, condition: true, out _, state, quests, NewPlaceNumber, Companions)!;
+            var expression = CardExpression.Parse(text, condition: true, out _, state, quests, NewPlaceNumber, Companions, Shared.Lands)!;
             return new CardTest.Expression(expression);
         }
 
@@ -1714,7 +1753,7 @@ public sealed partial class ModFolder
         /// <summary>An expression's text (see <see cref="ReadExpression"/>), with the mod's declared state.</summary>
         private CardExpression? ReadExpressionText(string text, string where, bool asCondition)
         {
-            if (CardExpression.Parse(text, asCondition, out var problem, state, quests, NewPlaceNumber, Companions) is not { } expression)
+            if (CardExpression.Parse(text, asCondition, out var problem, state, quests, NewPlaceNumber, Companions, Shared.Lands) is not { } expression)
             {
                 return Fail<CardExpression>($"{where}: \"{text}\" {problem}");
             }
@@ -1726,6 +1765,10 @@ public sealed partial class ModFolder
             {
                 Shared.AsksForCompanions = true;
                 Shared.NewWords.Add("companion");
+            }
+            if (expression.NamesALand)
+            {
+                Shared.NewWords.Add("the places of a map");
             }
             // best(...) and worst(...) in an expression read a member without choosing one
             return expression;
@@ -1775,6 +1818,7 @@ public sealed partial class ModFolder
             ["joinParty"] = ["shortName", "for"],
             ["leaveParty"] = ["quietly"],
             ["saintHelps"] = ["to"],
+            ["sail"] = ["to"],
         };
 
         /// <summary>The longest a card may pass in days.</summary>
@@ -1823,7 +1867,9 @@ public sealed partial class ModFolder
                     }
                     actions.AddRange(one.Actions);
                 }
-                return new CardEffects { Sound = listSound, Actions = actions };
+                return actions.SkipLast(1).Any(a => a is CardAction.Sail)
+                    ? Fail<CardEffects>($"{where}: a \"sail\" is the last thing a card does: write it last in the \"do\" list")
+                    : new CardEffects { Sound = listSound, Actions = actions };
             }
             return ReadEffectObject(effects, $"{where}, \"do\"");
         }
@@ -1903,6 +1949,8 @@ public sealed partial class ModFolder
                     var from = WhoOf("from", CardWho.Leader, WhoKind.Leader, WhoKind.Anyone, WhoKind.Member, WhoKind.Best, WhoKind.Worst, WhoKind.Chosen);
                     return code is null || count is null || from is null ? null : new CardAction.TakeItem(code.Value, count.Value, from);
                 }
+                case "sail":
+                    return ReadSail(effects, value, where, at);
                 case "loseItems":
                     return ReadWho(value, at, OneOrParty) is { } loser ? new CardAction.LoseItems(loser) : null;
                 case "keepItems":
@@ -2012,6 +2060,11 @@ public sealed partial class ModFolder
                             return null;
                         }
                         place = named;
+                        if (named.Map is not null)
+                        {
+                            Shared.Notes.Add($"{_where}: {at}: the standing at \"{placeValue.GetString()}\" changes only while the party is on that map: "
+                                + "the game rolls it for the place around the party");
+                        }
                     }
                     return new CardAction.Reputation(low, high, place);
                 }
@@ -2181,7 +2234,7 @@ public sealed partial class ModFolder
 
         /// <summary>
         /// A place: <c>"here"</c>, <c>"city:N"</c> (0 to 91), <c>"place:N"</c> (0 to 413), or a mod's new place by its id,
-        /// <c>"old-mill:mill"</c> (docs/MODS.md "New places").
+        /// <c>"old-mill:mill"</c> (docs/MODS.md "New places"), or a place of a map, <c>"northland:isle"</c> (<see cref="LandWords"/>).
         /// </summary>
         private CardPlace? ReadPlace(JsonElement value, string where)
         {
@@ -2196,12 +2249,22 @@ public sealed partial class ModFolder
             {
                 return ReadId(value, kind, count, where) is { } index ? new CardPlace(index) : null;
             }
+            var onAMap = (Shared.Lands ?? LandWords.None(mod)).PlaceNamed(word, out var problem);
+            if (problem is not null)
+            {
+                return Fail<CardPlace>($"{where}: {problem}");
+            }
+            if (onAMap is not null)
+            {
+                Shared.NewWords.Add("the places of a map");
+                return onAMap;
+            }
             if (Content.Records.NewItems.IsNewId(word))
             {
                 return NewPlace(word, where);
             }
             return Fail<CardPlace>($"{where} must be \"here\", \"city:0\" to \"city:{Core.World.Location.CityCount - 1}\", \"place:0\" to \"place:{CardPlace.PlaceCount - 1}\", "
-                + "or a mod's new place by its id, as \"old-mill:mill\"");
+                + "a mod's new place by its id, as \"old-mill:mill\", or a place of a map, as \"northland:isle\"");
         }
 
         /// <summary>A mod's new place by its id, or null with the problem. Read without the played mods it has no number yet.</summary>
@@ -2271,7 +2334,7 @@ public sealed partial class ModFolder
         {
             if (!holder.TryGetProperty(key, out var v))
             {
-                return Fail<CardTarget>($"{where} needs \"{key}\": a page id, a card number, \"original\" or \"previous\"");
+                return Fail<CardTarget>($"{where} needs \"{key}\": a page id, a card number, \"original\", \"previous\" or \"arrival\"");
             }
             if (v.ValueKind == JsonValueKind.Number)
             {
@@ -2281,7 +2344,7 @@ public sealed partial class ModFolder
             }
             if (v.ValueKind != JsonValueKind.String || v.GetString() is not { Length: > 0 } word)
             {
-                return Fail<CardTarget>($"{where}: \"{key}\" must be a page id, a card number, \"original\" or \"previous\"");
+                return Fail<CardTarget>($"{where}: \"{key}\" must be a page id, a card number, \"original\", \"previous\" or \"arrival\"");
             }
             return word switch
             {

@@ -132,7 +132,9 @@ public sealed class ModAttachments(IReadOnlyList<AttachmentEntry> entries, CardC
     /// <summary>The lines on game card <paramref name="card"/>'s menu now (the hour right, their <c>if</c> holding), or null for none.</summary>
     public IReadOnlyList<AttachedLine>? At(int card)
     {
-        var shown = _byCard[card].Where(IsTheHour).Where(e => e.If is null || e.If.Holds(context)).Select(e => e.Line() with { ModWord = QuestWords.For(e.Quests, context) }).ToList();
+        var shown = _byCard[card].Where(e => IsTheHour(e) && CardCondition.CountsHere(e.If, context.State))
+            .Where(e => e.If is null || e.If.Holds(context))
+            .Select(e => e.Line() with { ModWord = QuestWords.For(e.Quests, context) }).ToList();
         return shown.Count > 0 ? shown : null;
     }
 

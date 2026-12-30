@@ -83,6 +83,12 @@ public sealed class OverlandScreen(GameUi ui, PartyPanel panel, WorldMap map)
     // Not in the original: the mods' map events.
     public Simulation.Mods.ModMapEvents? ModMapEvents { get; init; }
 
+    /// <summary>
+    /// The card a mod shows on coming to a place, in place of the place's own (docs/MODS.md "Arrivals"), or null: no played mod has any.
+    /// </summary>
+    // Not in the original: the 1.3 mods' arrivals.
+    public Func<int, int?>? ArrivalInstead { get; init; }
+
     /// <summary>The played mods' events on a date (docs/MODS.md "Events on a date"), or null: without them the map is the original's.</summary>
     // Not in the original: the mods' events on a date.
     public Simulation.Mods.ModEvents? ModEvents { get; init; }
@@ -231,6 +237,7 @@ public sealed class OverlandScreen(GameUi ui, PartyPanel panel, WorldMap map)
         travel.ModEncounters = ModEncounters;
         travel.ModMapEvents = ModMapEvents;
         travel.ModEvents = ModEvents;
+        travel.ArrivalInstead = ArrivalInstead;
         travel.MapMessage = message =>
         {
             StopWalking("a map message");

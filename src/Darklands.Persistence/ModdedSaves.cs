@@ -558,6 +558,11 @@ public static class ModdedSaves
                 one["endedStates"] = new JsonObject(values.EndedStates.OrderBy(s => s.Key, StringComparer.Ordinal)
                     .Select(s => KeyValuePair.Create(s.Key, (JsonNode?)Values(s.Value))));
             }
+            // what its cards set for places of a map the party has not been to, as the map's own entry will have it (MapSaves)
+            if (values.Ahead.Count > 0)
+            {
+                one["ahead"] = AheadToJson(values.Ahead);
+            }
             all[mod] = one;
         }
         foreach (var (mod, json) in ModStates.Dormant(state))
@@ -568,6 +573,26 @@ public static class ModdedSaves
             }
         }
         return all;
+    }
+
+    // { "my-mod:northland": { "places": { "isle": { "met": 1 } }, "until": { "isle/met": 12336294 } } }
+    private static JsonObject AheadToJson(IReadOnlyDictionary<ValueAhead, (int Value, int? Until)> ahead)
+    {
+        var maps = new JsonObject();
+        foreach (var map in ahead.GroupBy(a => a.Key.Map).OrderBy(m => m.Key, StringComparer.Ordinal))
+        {
+            var one = new JsonObject
+            {
+                ["places"] = new JsonObject(map.GroupBy(a => a.Key.Place).OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => KeyValuePair.Create(p.Key,
+                    (JsonNode?)new JsonObject(p.OrderBy(a => a.Key.Name, StringComparer.Ordinal).Select(a => KeyValuePair.Create(a.Key.Name, (JsonNode?)a.Value.Value)))))),
+            };
+            if (map.Where(a => a.Value.Until is not null).OrderBy(a => a.Key.Place, StringComparer.Ordinal).ThenBy(a => a.Key.Name, StringComparer.Ordinal).ToList() is { Count: > 0 } ends)
+            {
+                one["until"] = new JsonObject(ends.Select(a => KeyValuePair.Create($"{a.Key.Place}/{a.Key.Name}", (JsonNode?)a.Value.Until)));
+            }
+            maps[map.Key] = one;
+        }
+        return maps;
     }
 
     // the key of a value's end in the file: the game's, with a mod's new place by its id ("places/old-mill:mill/blessed")
@@ -741,6 +766,25 @@ public static class ModdedSaves
                         values.EndedStates[name] = ended = [];
                     }
                     ended[place] = when;
+                }
+            }
+        }
+        // what was set for a map not visited yet: a value the mod no longer has, or has for something else, is dropped with a note as one of
+        // a place is
+        foreach (var (map, held) in saved["ahead"] as JsonObject ?? [])
+        {
+            foreach (var (place, set) in held?["places"] as JsonObject ?? [])
+            {
+                foreach (var (name, node) in set as JsonObject ?? [])
+                {
+                    if (node is not JsonValue value || !value.TryGetValue<int>(out var number)
+                        || now.FirstOrDefault(d => d.Name == name) is not { PerPlace: true } declared
+                        || (string?)then[name] is { } was && was != declared.Word)
+                    {
+                        notes.Add($"{mod} {version}: the saved value of \"{name}\" for {map}:{place} is no longer one the mod declares; it is dropped");
+                        continue;
+                    }
+                    values.Ahead[new(map, place, name)] = (number, held?["until"]?[$"{place}/{name}"] is JsonValue end && end.TryGetValue<int>(out var last) ? last : null);
                 }
             }
         }

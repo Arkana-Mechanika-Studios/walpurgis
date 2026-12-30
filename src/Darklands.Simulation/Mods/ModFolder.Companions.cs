@@ -219,6 +219,9 @@ public sealed partial class ModFolder
         /// <summary>The mod's <c>companions</c>, by id.</summary>
         public IReadOnlyDictionary<string, ModCompanion> Companions { get; init; } = new Dictionary<string, ModCompanion>();
 
+        /// <summary>The lands and the places on maps the cards may name.</summary>
+        public LandWords? Lands { get; init; }
+
         /// <summary>Whom the cards let join, by id or full name, and for how long.</summary>
         public List<(string Id, int? ForHours)> Joined { get; } = [];
 

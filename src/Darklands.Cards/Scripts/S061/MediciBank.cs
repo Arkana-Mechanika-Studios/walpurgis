@@ -125,7 +125,7 @@ public sealed class MediciBank : Card
         // second (inside GiveACommission) roll-below(100) < 50. A refusal shows text 10 (card-text-block(10, 0)) and leaves the
         // picture and following-card alone.
         menu[2] = OptionState.Shown;
-        if (c.Succeeds(chance))
+        if (c.Succeeds(chance) && BankingHouses.HasACommission(c))
         {
             BankingHouses.GiveACommission(c, House, Number, 50, 195, 1, TextFrame.OnPicture);
             return;

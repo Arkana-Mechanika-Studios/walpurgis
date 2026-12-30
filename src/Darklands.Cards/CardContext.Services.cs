@@ -98,6 +98,23 @@ public sealed partial class CardContext
     public string PlaceNameElsewhere(string? map, int index) => Core.Lands.LandNames.PlaceIn(State, map, index, place => HomePlaceShown?.Invoke(place) ?? place.Name,
         text => OwnWords?.Invoke(text) ?? text.Id, ModText);
 
+    /// <summary>The same for a place as a mod's cards write it, where the party need never have been; null: there is no such place.</summary>
+    // Not in the original: the 1.3 mods' second map.
+    public string? PlaceNamed(Core.Lands.LandPlace place) => Core.Lands.LandNames.PlaceNamed(State, place, p => HomePlaceShown?.Invoke(p) ?? p.Name,
+        text => OwnWords?.Invoke(text) ?? text.Id, ModText, Charts);
+
+    /// <summary>The name of a land: a map by its full name, null home; null when no played mod has the map.</summary>
+    // Not in the original: the 1.3 mods' second map.
+    public string? LandNamed(string? map) => map is null ? Core.Lands.LandNames.Of(null, text => OwnWords?.Invoke(text) ?? text.Id, ModText)
+        : (State.Data?.Map is { } here && here.FullName == map ? here : State.Lands.Of(map)?.Data.Map ?? Charts?.Invoke(map)) is { } known
+            ? Core.Lands.LandNames.Of(known, text => OwnWords?.Invoke(text) ?? text.Id, ModText) : null;
+
+    /// <summary>
+    /// The maps of the played mods by their full names, for what is said of a land the party has never been to; null: no mod has one.
+    /// </summary>
+    // Not in the original: the 1.3 mods' second map.
+    public Func<string, Core.World.MapInfo?>? Charts { get; set; }
+
     /// <summary>The passages to another land from the docks of the city the party is in; null: no mod with a map is played.</summary>
     // Not in the original: the 1.3 mods' second map.
     public Func<IReadOnlyList<Core.Lands.Crossing>>? Crossings { get; set; }
@@ -107,8 +124,10 @@ public sealed partial class CardContext
     public string PortName(Core.Lands.Crossing passage)
     {
         ArgumentNullException.ThrowIfNull(passage);
-        // (home's places are named in the language played, a map's as its author wrote them)
-        return passage.To.Data.Map is { } map ? Core.Lands.LandNames.There(passage.CityName, map, text => OwnWords?.Invoke(text) ?? text.Id, ModText)
+        // (home's places are named in the language played, a map's in the mod's own translation or as its author wrote them)
+        return passage.To.Data.Map is { } map
+            ? Core.Lands.LandNames.There(Core.Lands.LandNames.OnMap(map, passage.City, passage.CityName, ModText), map,
+                text => OwnWords?.Invoke(text) ?? text.Id, ModText)
             : PlaceNameElsewhere(null, passage.City);
     }
 
@@ -124,7 +143,7 @@ public sealed partial class CardContext
         IReadOnlyList<Core.GameMessage> unseen;
         try
         {
-            unseen = Core.Lands.LandChange.Sail(State, passage.To, passage.City);
+            unseen = Core.Lands.LandChange.Sail(State, passage.To, passage.City, passage.HomeHarbour);
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
@@ -132,9 +151,26 @@ public sealed partial class CardContext
             return false;
         }
         LoadCity(passage.City);
+        // (before anything asks which card the party sees there)
+        if (CityStatesHere is { } states)
+        {
+            State.CityStates = states();
+        }
+        // the main story of a mod's map, if it has one, begins as the party first comes ashore: from then on its people speak of a sabbat to come
+        if (State.Data?.Map is not null)
+        {
+            Core.Rules.Quests.StartSabbat(State);
+        }
         Sailed?.Invoke(unseen);
         return true;
     }
+
+    /// <summary>
+    /// Makes the layer of the played mods' city states for the land the party is in (<see cref="Core.GameState.CityStates"/>). A land it has just
+    /// come to has none yet: on a first visit, or when the game was loaded in another land. Null: it is left as it is.
+    /// </summary>
+    // Not in the original: the 1.3 mods' city states and second map.
+    public Func<Core.World.CityStates?>? CityStatesHere { get; set; }
 
     /// <summary>
     /// Whether a ship can sail there: a land the party has not been to is made from its files once, for a trial, before the party pays.
@@ -158,6 +194,87 @@ public sealed partial class CardContext
             NotSailed?.Invoke(e);
             return false;
         }
+    }
+
+    /// <summary>
+    /// Finds the voyage a mod's card orders to a land (a map's full name, or null: home) and maybe to a town of it. The answer is null when
+    /// there is none to make: the game's rules know one world, or the party is in that land. Null: no mod with a map is played.
+    /// </summary>
+    // Not in the original: the 1.3 mods' second map.
+    public Func<string?, Core.Lands.LandPlace?, Core.Lands.StoryVoyage?>? Voyage { get; set; }
+
+    /// <summary>
+    /// A mod's card sends the party over the sea (docs/MODS.md "sail"): free and at once, but with a passage's two to four days at sea. The
+    /// card must end then (<see cref="SailTo"/>). False: no ship sails, and the party is where it was; if the land cannot be made the player
+    /// is told.
+    /// </summary>
+    // Not in the original: the 1.3 mods' second map.
+    public bool SailByStory(string? map, Core.Lands.LandPlace? town)
+    {
+        if (Voyage?.Invoke(map, town) is not { } voyage)
+        {
+            return false;
+        }
+        if (voyage.Passage is not { } passage)
+        {
+            NotSailed?.Invoke(voyage.Fault!);
+            Screen.Tell(Core.GameText.Of("id:rw.docks.no-ship", ("place", voyage.City)));
+            return false;
+        }
+        if (ReadyToSail(passage))
+        {
+            PassHours(Random(0x30) + 0x30);
+            if (SailTo(passage))
+            {
+                // a menu an event on a date came before, and an encounter on the road, belong to the land the party has left
+                Core.ModStates.SetInterrupted(State, null);
+                Core.ModStates.SetEncounterUnderWay(State, false);
+                return true;
+            }
+        }
+        Screen.Tell(Core.GameText.Of("id:rw.docks.no-ship", ("place", PortName(passage))));
+        return false;
+    }
+
+    /// <summary>The card a mod shows on coming to a place, by its number, in place of the place's own; null: no played mod has any.</summary>
+    // Not in the original: the 1.3 mods' arrivals.
+    public Func<int, int?>? ArrivalInstead { get; set; }
+
+    /// <summary>The game's card for a party that comes to a town by ship (<see cref="Scripts.ArrivalByBoat"/>).</summary>
+    public const int Wharf = 0x5A;
+
+    /// <summary>
+    /// The card the party sees as its ship comes in where it is now: a mod's arrival, or the wharf, which the game shows and to which the
+    /// arrival's cards lead on. A voyage a mod's card orders (<paramref name="byStory"/>) may end in a town without docks: it shows its gate.
+    /// </summary>
+    // Not in the original: the 1.3 mods' arrivals.
+    public int ComesByShip(bool byStory = false)
+    {
+        const int HasDocks = 18;
+        var instead = ArrivalInstead?.Invoke(State.CurrentLocation);
+        var wharf = !byStory || HereQuery(HasDocks) != 0;
+        Core.ModStates.SetCameByShip(State, instead is not null && wharf);
+        return instead ?? (wharf ? Wharf : PlacesOwnCard());
+    }
+
+    /// <summary>
+    /// The card the place the party is in shows on arriving, without the mods' arrivals (the wharf, where it came by ship; a city state's, or
+    /// its own); the travel map where the party is in none, or where the place is closed.
+    /// </summary>
+    // Not in the original: a mod card's "arrival" (docs/MODS.md "Where a page leads").
+    public int PlacesOwnCard()
+    {
+        const int TravelMap = 0x0C;
+        if (Core.ModStates.EncounterUnderWay(State) || State.Here is not { } here)
+        {
+            return TravelMap;
+        }
+        if (Core.ModStates.CameByShip(State))
+        {
+            return Wharf;
+        }
+        var card = State.CityStates?.ArrivalCard(State.CurrentLocation) ?? here.ArrivalCard;
+        return card == Core.World.NewPlace.Closed ? TravelMap : card;
     }
 
     /// <summary>Hears why a passage to another land failed, for the log.</summary>

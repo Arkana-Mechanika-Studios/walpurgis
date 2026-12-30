@@ -266,9 +266,12 @@ that one (its checksum differs), so it is refused as damaged or loads without it
 
 | In `maps` | |
 |---|---|
-| `on` | where the party is: `map` (the full name), `name` and `place` for the load screen, `card`, `homeLeftOn`; in a battle also `battle` |
+| `on` | where the party is: `map` (the full name), `name` and `place` for the load screen, `card`, `homeLeftOn`; `byShip` while the cards of a mod's arrival by ship run; in a battle also `battle` |
 | `lands` | each map the party has been to, by its full name: `party` (where it stands or stood), `harbour` and `leftOn` (for the map the party is on: the harbour where the .SAV has it, and today), `places`, `events`, `characters`, `values` (the mods' own), `journal`, the last dungeon and castle, `field` (the last battle's level) |
 | `moreEvents`, `moreBrews` | events of the party that found no room among the 300 of the log |
+
+Two more things of the mods' own part speak of a map. A mod's `ahead` holds what its cards set for places of a map the party **has not been to yet**, by map, place and name, with `until` where it ends; the first step ashore takes it over.
+A quest's destination on a map is written with its `map` and the place's `id` or the `square`, so a new version of the map does not move it. The place gone, the quest stays without a destination, and the log says so.
 
 * **Only what differs from the mod's own files is written**, and every place goes by its `id` (one without by its kind and square, `mine@61,80`), so that a new
   version of the mod may add, move and reorder places. What belonged to a place that is gone is kept as it is for a version that has it again; if

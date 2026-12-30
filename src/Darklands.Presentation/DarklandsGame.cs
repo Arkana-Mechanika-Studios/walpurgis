@@ -27,7 +27,7 @@ public sealed partial class DarklandsGame
         _host = host;
         // a view of its own: this game's mods are not those of another game over the same folder
         _files = files.ForOneGame();
-        _ui = new GameUi(host, new GameAssets(_files));
+        _ui = new GameUi(host, new GameAssets(_files)) { MapPlayed = () => Playing?.Data?.Map };
         SaveDirectory = DefaultSaveDirectory(files.Root);
     }
 
@@ -134,6 +134,7 @@ public sealed partial class DarklandsGame
             _ui.ModPictures = new Graphics.ModPictures(value.Pictures, line => Log?.Invoke(line),
                 () => _ui.Assets.PictureExists(Graphics.ModPictures.SharedColorsPicture) ? _ui.Assets.Picture(Graphics.ModPictures.SharedColorsPicture).Palette : null);
             _ui.MapPictures = new Graphics.MapPictures(value.MapPictures, line => Log?.Invoke(line));
+            _ui.SmallMaps = new Graphics.SmallMapPictures(value.SmallMaps, line => Log?.Invoke(line));
             var data = GameData.Use(_files, value.Records, line => Log?.Invoke(line));
             // the mods' battle figures, by the sheet they redraw (only seen: drawn over the game's animations, the fight the game's)
             _ui.Figures = new Battles.BattleFigures(ModFigures.Sheets(value.Played, data, (mod, line) => Log?.Invoke($"{mod}: {line}")),
@@ -1083,10 +1084,11 @@ public sealed partial class DarklandsGame
         {
             CharacterSheet = sheet, Camp = camp, Memory = _mapMemory, PlaceNamed = place => _cardVariables.Location = place,
             // Not in the original: the played mods' encounters on the road (release 1.3 V7); none without such a mod
-            ModEncounters = atHome && _mods.Encounters is { Count: > 0 } encounters ? new Simulation.Mods.ModEncounters(encounters, context) : null,
+            ModEncounters = _mods.Encounters is { Count: > 0 } encounters ? new Simulation.Mods.ModEncounters(encounters, context) : null,
             // Not in the original: the played mods' events at spots on the map; none without such a mod
-            ModMapEvents = atHome && _mods.MapEvents is { Count: > 0 } mapEvents ? new Simulation.Mods.ModMapEvents(mapEvents, context) : null,
+            ModMapEvents = _mods.MapEvents is { Count: > 0 } mapEvents ? new Simulation.Mods.ModMapEvents(mapEvents, context) : null,
             ModEvents = events,
+            ArrivalInstead = context.ArrivalInstead,
             // Not in the original: the played mods' new places, opened and closed by the story; none without such a mod
             RefreshNewPlaces = atHome && _mods.NewPlaces.Count > 0 ? () => Simulation.Mods.ModNewPlaces.Refresh(context) : null,
         }.Travel(state);
@@ -1297,37 +1299,42 @@ public sealed partial class DarklandsGame
         context.ModText = ModTextShown;
         context.TakeEngineGlobals(_lastCards);
         _lastCards = context;
-        // Not in the original: what the mods add at spots, in towns and on dates is written for the game's own map, by its squares and place
-        //   numbers. On a mod's map all of it rests; the mods' cards, items, enemies, saints and potions work on both.
         var land = state.Data.Map?.FullName;
-        var atHome = land is null;
         // a place of home is named on a map as at home, in the language played
         context.HomePlaceShown = _ui.PlaceName;
         // the passages between the lands; without a mod's map the docks ask nothing
         if (GameData.For(_files) is { ModMaps.Count: > 0 } withMaps)
         {
             context.Crossings = () => Crossings.At(state, withMaps,
-                (map, e) => Log?.Invoke($"no ship sails to {map}: the map cannot be made: {e.GetType().Name}: {e.Message}"));
+                (map, e) => Log?.Invoke($"no ship sails to {map}: the map cannot be made: {e.GetType().Name}: {e.Message}"),
+                map => ModArrivals.IsOpen(_mods.Passages, context, map));
+            context.Charts = map => withMaps.MapWorld(map)?.Map;
+            context.Voyage = (map, town) => Crossings.Voyage(state, withMaps, map, town);
+            context.ArrivalInstead = _mods.Arrivals is { Count: > 0 } arrivals ? new ModArrivals(arrivals, context).At : null;
             context.NotSailed = e => Log?.Invoke($"no ship sails to the other land: {e.GetType().Name}: {e.Message}; the party stays where it is");
             context.Sailed = unseen => Log?.Invoke($"the party comes to {_ui.PlaceName(state.Here!)}, "
                 + $"{Core.Lands.LandNames.Of(state.Data.Map, _ui.Words, ModTextShown)}" + (unseen.Count > 0 ? $"; not shown of what ended there meanwhile: {string.Join(", ", unseen.Select(m => m.ToString()))}" : ""));
         }
         if (state.Data.Map is { } modMap)
         {
-            Log?.Invoke($"the game is on the map {modMap.FullName}: the mods' map events, encounters, events on a date, city states, menu lines and new places rest there");
+            Log?.Invoke($"the game is on the map {modMap.FullName}: of the mods' encounters, events on a date and menu lines those count there whose \"if\" asks for world(...), "
+                + "of their map events and city states those of a place there; their new places rest");
         }
         // the mods' lines on the game's menus (release 1.3 V8); none without such a mod: every menu is the original's
-        if (atHome && _mods.Attachments is { Count: > 0 } attachments)
+        if (_mods.Attachments is { Count: > 0 } attachments)
         {
             context.Attachments = new Simulation.Mods.ModAttachments(attachments, context).At;
         }
         // Not in the original: the played mods' events on a date; none without such a mod: no menu, step or stay asks anything
-        var events = atHome && _mods.Events is { Count: > 0 } dated ? new Simulation.Mods.ModEvents(dated, context) : null;
+        var events = _mods.Events is { Count: > 0 } dated ? new Simulation.Mods.ModEvents(dated, context) : null;
         context.DueEvent = events is null ? null : events.AtMenu;
         // Not in the original: the states the played mods declare for cities; null without such a mod: every rule, menu and price is the original's
-        state.CityStates = atHome && _mods.CityStates is { Count: > 0 } cityStates
-            ? Simulation.Mods.ModCityStates.Of(state, cityStates, World.CreateLocations(), GameData.For(_files).Original.World.CreateLocations())
+        // (asked once more as the party comes to another land, whose first card may be a state's)
+        context.CityStatesHere = () => _mods.CityStates is { Count: > 0 } cityStates
+            ? Simulation.Mods.ModCityStates.Of(state, cityStates, WorldOf(state).CreateLocations(),
+                state.Data.Map is null ? GameData.For(_files).Original.World.CreateLocations() : [])
             : null;
+        state.CityStates = context.CityStatesHere();
         context.PersonalNames = _personalNames ??= new TablePersonalNames(Content.Formats.Characters.PersonalNamesDecoder.Decode(_ui.Assets.Files.Read("DARKLAND.EXE")));
         SaintPrayerScreen.Attach(context, _ui, panel);
         var battles = new BattleScreens(_ui, () => state, (items, money) => context.Screens.Loot(items, money))
@@ -1419,7 +1426,7 @@ public sealed partial class DarklandsGame
         try
         {
             // DIVERGENCE: no original: the mods' new places stand open or closed as the story has them, from the game's first card on
-            if (atHome && _mods.NewPlaces.Count > 0)
+            if (land is null && _mods.NewPlaces.Count > 0)
             {
                 Simulation.Mods.ModNewPlaces.Refresh(context);
             }

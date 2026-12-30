@@ -105,9 +105,11 @@ public sealed class ModSet
         // each mod's checked record changes and new items (none for a mod without a records folder), and the manifest it was read from
         var changes = new Dictionary<ModFolder, RecordFiles>();
         var manifestOf = new Dictionary<ModFolder, ModManifest>();
-        foreach (var manifest in manifests)
+        // each mod as it is written, and the voyages all their cards order: a map may be reached by another mod's story alone
+        var written = manifests.Select(m => (Manifest: m, Mod: ModFolder.From(m))).ToList();
+        var voyages = written.SelectMany(m => m.Mod.Voyages).ToList();
+        foreach (var (manifest, mod) in written)
         {
-            var mod = ModFolder.From(manifest);
             set._mods.Add(mod);
             manifestOf[mod] = manifest;
             var files = game is not null && mod.Problems.Count == 0
@@ -139,14 +141,17 @@ public sealed class ModSet
                 }
             }
             // whether the party can enter, leave and come to the cities and places of the mod's own maps, each made as it will be played
+            List<WorldData> ownMaps = [];
             if (game is not null && mod.Maps.Count > 0 && problems.Count == 0)
             {
                 var withMaps = GameData.With(game.Files, [new ModRecords(mod.Source.Id, "", "", patches) { Maps = mod.Maps }]);
                 foreach (var map in mod.Maps)
                 {
-                    var (refused, known) = Maps.ModMapCheck.Check(map, withMaps.MapWorld(map.FullName)!, withMaps.World);
-                    problems.AddRange(refused.Select(r => $"{mod.Source.Id}: map \"{map.Id}\": {r}"));
-                    foreach (var warning in known.Select(k => $"{mod.Source.Id}: map \"{map.Id}\": {k}"))
+                    var (refused, known) = Maps.ModMapCheck.Check(map, withMaps.MapWorld(map.FullName)!, withMaps.World, voyages);
+                    ownMaps.Add(withMaps.MapWorld(map.FullName)!);
+                    var (refusedEvents, knownEvents) = ModMapEvents.CheckOnMap(mod.MapEvents, ownMaps[^1], mod.Quests);
+                    problems.AddRange(refused.Select(r => $"{mod.Source.Id}: map \"{map.Id}\": {r}").Concat(refusedEvents));
+                    foreach (var warning in known.Select(k => $"{mod.Source.Id}: map \"{map.Id}\": {k}").Concat(knownEvents))
                     {
                         mod.Warn(warning);
                         Write(warning);
@@ -175,7 +180,7 @@ public sealed class ModSet
             // a city held by its other lord needs a name for him where the game has none (only such a mod needs the game's cities read)
             if (game is not null && mod.CityStates.Count > 0)
             {
-                var (refused, known) = ModCityStates.CheckLords(mod, game.Original.World.Cities.Cities);
+                var (refused, known) = ModCityStates.CheckLords(mod, game.Original.World.Cities.Cities, ownMaps);
                 problems.AddRange(refused);
                 foreach (var warning in known)
                 {
@@ -273,18 +278,22 @@ public sealed class ModSet
                 .Concat(changes[m].NewEnemies.Select(n => new NewRecordId("enemy", n.Id)))
                 .Concat(changes[m].NewSaints.Select(n => new NewRecordId("saint", n.Id)))
                 .Concat(changes[m].NewPotions.SelectMany(n => new[] { new NewRecordId("item", n.Id), new NewRecordId("formula", n.Id) }))
-                .Concat(m.Places.Select(p => new NewRecordId("place", p.Id)))).ToHashSet();
+                .Concat(m.Places.Select(p => new NewRecordId("place", p.Id)))
+                .Concat(m.Maps.Select(map => new NewRecordId(LandWords.MapKind, map.FullName)))
+                .Concat(m.Maps.SelectMany(map => LandWords.Ids(map).Select(p => new NewRecordId(LandWords.PlaceKind, $"{map.FullName}:{p}"))))).ToHashSet();
             var numbered = 0;
             var sheets = 0;
             var saints = 0;
             var potions = 0;
             foreach (var mod in candidates)
             {
-                // (the new places are in mod.json itself, read with or without the game's data)
-                foreach (var named in mod.NewRecordsNamed.Where(n => (game is not null || n.Kind == "place") && !added.Contains(n)).OrderBy(n => n.Id, StringComparer.Ordinal))
+                // (the new places are in mod.json itself, and the maps beside it, read with or without the game's data)
+                foreach (var named in mod.NewRecordsNamed.Where(n => (game is not null || n.Kind is "place" or LandWords.MapKind or LandWords.PlaceKind) && !added.Contains(n))
+                .OrderBy(n => n.Id, StringComparer.Ordinal))
                 {
-                    var what = named.Kind switch { "item" => "item", "enemy" => "enemy type", "formula" => "potion", "place" => "place", _ => "saint" };
-                    Bad(mod, $"its {(named.Kind == "place" ? "story names" : "cards name")} the {what} \"{named.Id}\", which no played mod adds");
+                    var what = named.Kind switch { "item" => "item", "enemy" => "enemy type", "formula" => "potion", "place" => "place", LandWords.MapKind => "map",
+                        LandWords.PlaceKind => "place of a map", _ => "saint" };
+                    Bad(mod, $"its {(named.Kind is "place" or LandWords.MapKind or LandWords.PlaceKind ? "story names" : "cards name")} the {what} \"{named.Id}\", which no played mod adds");
                 }
                 // a new place never stands on another mod's, nor where the party comes out of it: the later mod in the order is left out
                 foreach (var (place, other) in from other in candidates.TakeWhile(m => m != mod)
@@ -582,6 +591,11 @@ public sealed class ModSet
             .GroupBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>The played mods' own pictures for the small map (F6) of their maps: the file by the map's full name.</summary>
+    // Not in the original: the 1.3 mods' second map.
+    public IReadOnlyDictionary<string, string> SmallMaps => _played.SelectMany(m => m.Maps).Where(m => m.SmallMap is not null)
+        .ToDictionary(m => m.FullName, m => m.SmallMap!, StringComparer.Ordinal);
+
     /// <summary>
     /// The played mods' own pictures on the travel map, the file of each by name: those of their new places and of their map events' marks
     /// (docs/MODS.md "A picture of your own on the map"). Only seen: no rule reads them.
@@ -643,6 +657,12 @@ public sealed class ModSet
     /// without such a mod: no rule, menu or price asks anything.
     /// </summary>
     public IReadOnlyList<CityStateEntry> CityStates => [.. _played.SelectMany(m => m.CityStates)];
+
+    /// <summary>The played mods' cards on coming to places of a map (docs/MODS.md "Arrivals"), in play order and each mod's own order.</summary>
+    public IReadOnlyList<Maps.ArrivalEntry> Arrivals => [.. _played.SelectMany(m => m.Arrivals)];
+
+    /// <summary>What the played mods say of the passages to maps (docs/MODS.md "Passages").</summary>
+    public IReadOnlyList<Maps.PassageEntry> Passages => [.. _played.SelectMany(m => m.Passages)];
 
     /// <summary>
     /// The played mods' lines on the game's menus (release 1.3 V8, docs/MODS.md "Attachments"), in play order and each mod's own order:

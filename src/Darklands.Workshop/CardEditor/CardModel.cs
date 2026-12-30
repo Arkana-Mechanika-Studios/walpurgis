@@ -47,6 +47,9 @@ internal enum TargetKind
     /// <summary><c>"previous"</c>: the card shown before this one.</summary>
     Previous,
 
+    /// <summary><c>"arrival"</c>: the card the place itself shows on arriving, without the mods' arrivals.</summary>
+    Arrival,
+
     /// <summary><c>"original"</c>: the game's own card this card overrides.</summary>
     Original,
 
@@ -80,6 +83,7 @@ internal readonly record struct PageTarget(TargetKind Kind, string Page = "", in
             {
                 "previous" => Previous,
                 "original" => new PageTarget(TargetKind.Original),
+                "arrival" when titles?.Contains(word) != true => new PageTarget(TargetKind.Arrival),
                 _ when titles?.Contains(word) != true && IsOtherModsCard(word) => new PageTarget(TargetKind.OtherModsCard, Page: word),
                 _ => new PageTarget(TargetKind.Page, Page: word),
             };
@@ -94,6 +98,7 @@ internal readonly record struct PageTarget(TargetKind Kind, string Page = "", in
         TargetKind.Card => JsonValue.Create(Card),
         TargetKind.Previous => JsonValue.Create("previous"),
         TargetKind.Original => JsonValue.Create("original"),
+        TargetKind.Arrival => JsonValue.Create("arrival"),
         _ => null,
     };
 
@@ -112,6 +117,7 @@ internal readonly record struct PageTarget(TargetKind Kind, string Page = "", in
         TargetKind.Card => "card:" + Card.ToString(CultureInfo.InvariantCulture),
         TargetKind.Previous => "previous",
         TargetKind.Original => "original",
+        TargetKind.Arrival => "arrival",
         _ => "missing",
     };
 }

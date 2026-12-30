@@ -160,7 +160,8 @@ public sealed class CardPhrasesTests
         // the page's own "do": an effect added of each kind the menu offers, then one moved up and one taken out
         var effects = ModCard.Of(card).Page("shrine")!.Json["do"];
         // (the example's quest promises no reward to pay: QuestFormTests pays one; no card of it waits to come later: EventEditorTests has them)
-        foreach (var (_, key, _) in CardPhrases.EffectKinds.Where(k => k.Key is not ("payReward" or "later" or "cancelLater" or "cityState" or "endCityState")))
+        // (nor does this page end the card, which a voyage does: below, on a choice)
+        foreach (var (_, key, _) in CardPhrases.EffectKinds.Where(k => k.Key is not ("payReward" or "later" or "cancelLater" or "cityState" or "endCityState" or "sail")))
         {
             var added = CardPhrases.AddEffect(effects, key, Names);
             Assert.Null(added.Refused);
@@ -176,6 +177,12 @@ public sealed class CardPhrasesTests
             Assert.False(withOne.IsRefused, withOne.Refused);
             Assert.DoesNotContain(ModCards.Check(folder, "wayside-shrine", manifest, [.. cards.Where(c => ModCard.Of(c).Number != 366), withOne.Card!]), p => p.Card == 366);
         }
+        var voyage = CardPhrases.AddEffect(null, "sail", Names);
+        Assert.Null(voyage.Refused);
+        // (the card ends as the party sails: this choice led on to a page, which goes)
+        var sails = CardEdits.SetPart(CardEdits.SetEffects(card, shrine.Index, 0, voyage.Value, [], "test").Card!, shrine.Index, 0, "next", null, "test");
+        Assert.False(sails.IsRefused, sails.Refused);
+        Assert.DoesNotContain(ModCards.Check(folder, "wayside-shrine", manifest, [.. cards.Where(c => ModCard.Of(c).Number != 366), sails.Card!]), p => p.Card == 366);
         var two = CardPhrases.AddEffect(effects, "groschen", Names);
         var twoRows = CardPhrases.Rows(two.Value);
         Assert.Equal(2, twoRows.Count);

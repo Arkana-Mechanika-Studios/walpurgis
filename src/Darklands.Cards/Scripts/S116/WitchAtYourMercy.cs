@@ -31,7 +31,7 @@ public sealed class WitchAtYourMercy : Card
             // orig: R116+0x20FE (1A1C:02BE) matched; hint R116+0x21EE
             new MenuLine(_ => HerFormulas(c), Unknown),
             // orig: R116+0x2226 (1A1C:03E6) matched; hint R116+0x2252
-            new MenuLine(_ => { c.Variables.Location = c.SabbatSite(); c.Screen.Text(3); c.PassHours(1); c.LeaveForTheMap(); }, Unknown),
+            new MenuLine(_ => { c.Variables.Location = c.SabbatLandmark(); c.Screen.Text(3); c.PassHours(1); c.LeaveForTheMap(); }, Unknown),
             // orig: R116+0x228A (1A1C:044A) matched; hint R116+0x22AE
             new MenuLine(_ => { c.Screen.Text(4); c.PassHours(1); c.LeaveForTheMap(); }, Unknown),
             // orig: R116+0x22E6 (1A1C:04A6) matched; hint R116+0x2332

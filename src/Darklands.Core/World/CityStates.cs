@@ -116,7 +116,18 @@ public sealed class CityStates(GameState game, IReadOnlyList<CityState> states, 
     /// its own): the game wins there, and no state shows until it is over. A mod's own place has no such card: its arrival card changes
     /// only as the place itself comes and goes with the mod's story.
     /// </summary>
-    public bool GameHolds(int place) => game.Locations[place] is var l && ((l.Flags & StoryFlags) != 0 || (l.ModPlace is null && !asTheGameBegan(l)));
+    public bool GameHolds(int place) => StoryHolds(game.Locations[place], asTheGameBegan);
+
+    /// <summary>
+    /// The same for a place without the states: <paramref name="asTheGameBegan"/> says whether its arrival card is still the one it began the
+    /// game with.
+    /// </summary>
+    public static bool StoryHolds(Location place, Func<Location, bool> asTheGameBegan)
+    {
+        ArgumentNullException.ThrowIfNull(place);
+        ArgumentNullException.ThrowIfNull(asTheGameBegan);
+        return (place.Flags & StoryFlags) != 0 || (place.ModPlace is null && !asTheGameBegan(place));
+    }
 
     /// <summary>The states on at a place now, in the order declared; none in the open country.</summary>
     public IEnumerable<CityState> At(int place) =>

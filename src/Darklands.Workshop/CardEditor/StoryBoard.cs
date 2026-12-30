@@ -316,6 +316,8 @@ internal static class StoryBoard
                 return "⟲ back " + (arrival is null ? "where the party came from" : "to " + arrival.Back);
             case TargetKind.Original:
                 return "→ the game's own card";
+            case TargetKind.Arrival:
+                return "→ the place's own card";
             case TargetKind.OtherModsCard:
                 return "→ " + target.Page;
             case TargetKind.Page:

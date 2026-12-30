@@ -123,7 +123,7 @@ public sealed class HanseaticLeague : Card
         // GiveACommission) roll-below(100) < 30. Only the humble request (039a) loses an hour on a refusal.
         menu[0] = OptionState.Shown;
         menu[1] = OptionState.Shown;
-        if (c.Succeeds(chance))
+        if (c.Succeeds(chance) && BankingHouses.HasACommission(c))
         {
             BankingHouses.GiveACommission(c, House, Number, 30, PursePicture, 6, TextFrame.OnPicture);
             return;

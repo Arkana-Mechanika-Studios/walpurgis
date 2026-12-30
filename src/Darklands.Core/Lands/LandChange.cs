@@ -16,7 +16,9 @@ public static class LandChange
     /// places are read from them on the first visit only. Returns the messages of what ended there while the party was away, for the log.
     /// If anything goes wrong the party is where it was, with everything as it was, and the error goes to the caller.
     /// </summary>
-    public static IReadOnlyList<GameMessage> Sail(GameState s, LandFiles to, int city)
+    /// <param name="homeHarbour">When it leaves home from another spot than a harbour (a card's <c>sail</c>): the city there it counts as
+    /// having left from.</param>
+    public static IReadOnlyList<GameMessage> Sail(GameState s, LandFiles to, int city, int? homeHarbour = null)
     {
         ArgumentNullException.ThrowIfNull(s);
         ArgumentNullException.ThrowIfNull(to);
@@ -31,7 +33,7 @@ public static class LandChange
         }
         // everything that is read from files is read before anything is changed
         var known = s.Lands.Of(map?.FullName);
-        var next = known ?? LandAway.Fresh(to, s.Date);
+        var next = known ?? LandAway.Fresh(to, s.Date, map is null ? [] : ModStates.TakeAhead(s, map));
         var harbour = next.Places[city].Position;
         var left = LandAway.Of(s);
         var (log, date, record) = (s.Events.Contents(), s.Date, s.City);
@@ -59,6 +61,19 @@ public static class LandChange
         if (map is null)
         {
             left.Harbour = city;
+        }
+        else if (left.Map is not null)
+        {
+            // from one mod's map to another: home is as far as before
+            left.Harbour = s.Lands.Home!.Place;
+        }
+        else if (homeHarbour is { } quay)
+        {
+            (left.Place, left.Square) = (quay, left.Places[quay].Position);
+        }
+        if (map is not null)
+        {
+            ModStates.DropAhead(s, map.FullName);
         }
         s.Lands.Remove(map?.FullName);
         s.Lands.Put(left);

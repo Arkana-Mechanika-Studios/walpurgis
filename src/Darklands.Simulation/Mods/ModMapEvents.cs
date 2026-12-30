@@ -19,11 +19,24 @@ public abstract record MapSpot
     /// </summary>
     public virtual int? Since(GameState state) => null;
 
-    /// <summary>A square written in mod.json: <c>"at": [152, 410]</c>.</summary>
+    /// <summary>
+    /// A square written in mod.json: <c>"at": [152, 410]</c>, or on a map of a mod's, <c>{ "world": "northland", "square": [30, 41] }</c>.
+    /// </summary>
     public sealed record Square(int Column, int Row) : MapSpot
     {
+        /// <summary>The map's full name, or null: the game's own lands.</summary>
+        public string? Map { get; init; }
+
         /// <inheritdoc/>
-        public override (int Column, int Row)? In(GameState state) => (Column, Row);
+        public override (int Column, int Row)? In(GameState state) => state.Data?.Map?.FullName == Map ? (Column, Row) : null;
+    }
+
+    /// <summary>A city or place of a mod's map: <c>"at": "northland:isle"</c>.</summary>
+    public sealed record OnAMap(Core.Lands.LandPlace Place) : MapSpot
+    {
+        /// <inheritdoc/>
+        public override (int Column, int Row)? In(GameState state) =>
+            Place.IsHere(state) && Place.NumberIn(state.Data) is { } number ? (state.Locations[number].X, state.Locations[number].Y) : null;
     }
 
     /// <summary>
@@ -34,7 +47,7 @@ public abstract record MapSpot
     {
         /// <inheritdoc/>
         public override (int Column, int Row)? In(GameState state) =>
-            Active(state)?.Details?.Destination is ModQuestTarget.Square square ? (square.Column, square.Row) : null;
+            Active(state)?.Details?.Destination is ModQuestTarget.Square square && square.Map == state.Data?.Map?.FullName ? (square.Column, square.Row) : null;
 
         /// <inheritdoc/>
         public override int? Since(GameState state) => Active(state)?.StartHour;
@@ -199,7 +212,7 @@ public sealed class ModMapEvents(IReadOnlyList<MapEventEntry> entries, CardConte
         var (problems, warnings) = (new List<string>(), new List<string>());
         foreach (var entry in entries)
         {
-            if (entry.At is not MapSpot.Square(var column, var row))
+            if (entry.At is not MapSpot.Square(var column, var row) { Map: null })
             {
                 continue;
             }
@@ -217,9 +230,50 @@ public sealed class ModMapEvents(IReadOnlyList<MapEventEntry> entries, CardConte
         }
         foreach (var quest in quests ?? [])
         {
-            if (quest.Destination?.Square is var (column, row) && MapSquares.For(game).ForSpot(column, row).Problem is { } problem)
+            if (quest.Destination is { SquareMap: null, Square: var (column, row) } && MapSquares.For(game).ForSpot(column, row).Problem is { } problem)
             {
                 problems.Add($"{quest.Mod}: quest \"{quest.Id}\": the square [{column}, {row}] it leads to is {problem}; choose free land the party can walk to");
+            }
+        }
+        return (problems, warnings);
+    }
+
+    /// <summary>
+    /// The same for the events' and the quests' squares on a map of the mod's own, whose finished world is <paramref name="world"/>; and a
+    /// quest that leads to a random place of a kind the map has none of, where it might be begun.
+    /// </summary>
+    public static (IReadOnlyList<string> Problems, IReadOnlyList<string> Warnings) CheckOnMap(IEnumerable<MapEventEntry> entries,
+        Content.WorldData world, IReadOnlyList<QuestDeclaration>? quests = null)
+    {
+        ArgumentNullException.ThrowIfNull(entries);
+        ArgumentNullException.ThrowIfNull(world);
+        var (problems, warnings) = (new List<string>(), new List<string>());
+        var squares = new Lazy<MapSquares>(() => MapSquares.OfMap(world));
+        foreach (var entry in entries)
+        {
+            if (entry.At is MapSpot.Square(var column, var row) { Map: { } map } && map == world.Map!.FullName)
+            {
+                var where = $"{entry.Mod}: map event \"{entry.Id}\": the square [{column}, {row}] of {map} is ";
+                if (squares.Value.ForEvent(column, row, entry.Within) is { Problem: { } problem })
+                {
+                    problems.Add($"{where}{problem}: the event could never come up");
+                }
+                else if (squares.Value.ForEvent(column, row, entry.Within) is { Warning: { } warning })
+                {
+                    warnings.Add(where + warning);
+                }
+            }
+        }
+        foreach (var quest in quests ?? [])
+        {
+            if (quest.Destination is { Square: var (column, row) } to && to.SquareMap == world.Map!.FullName && squares.Value.ForSpot(column, row).Problem is { } problem)
+            {
+                problems.Add($"{quest.Mod}: quest \"{quest.Id}\": the square [{column}, {row}] of {to.SquareMap} it leads to is {problem}; choose free land the party can walk to");
+            }
+            else if (quest.Destination is { Kinds: { Count: > 0 } kinds }
+                    && !world.CreateLocations().Any(p => kinds.Any(k => QuestDestination.KindIcons.TryGetValue(k, out var icon) && icon == p.Icon)))
+            {
+                warnings.Add($"{quest.Mod}: quest \"{quest.Id}\": {world.Map!.FullName} has no {string.Join(" and no ", kinds)}: begun there, the quest leads nowhere");
             }
         }
         return (problems, warnings);

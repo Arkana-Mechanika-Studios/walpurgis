@@ -54,7 +54,7 @@ public sealed partial class ModFolder
                 problems.Add($"{where} is written twice; every map event of a mod needs its own id");
                 continue;
             }
-            if (ReadSpot(e, where, id, quests, places, problems) is not { } spot)
+            if (ReadSpot(e, where, id, quests, places, conditions.Shared.Lands ?? LandWords.None(id), problems) is not { } spot)
             {
                 continue;
             }
@@ -141,7 +141,7 @@ public sealed partial class ModFolder
             events.Add(new MapEventEntry(id, name, spot, within, card.Number, when.Value, chance, againDays, condition, mark) { MarkPicture = markPicture });
         }
         // a spot where nothing comes up: the player would arrive and see nothing
-        foreach (var quest in quests.Values.Where(q => q.Destination is { IsSpot: true } to && !events.Any(e => ComesUpAt(e, q.Id, to.Square))))
+        foreach (var quest in quests.Values.Where(q => q.Destination is { IsSpot: true } to && !events.Any(e => ComesUpAt(e, q.Id, to))))
         {
             warnings.Add($"{id}: quest \"{quest.Id}\" leads to a spot on the map, and no map event is there: nothing would happen when the party arrives. "
                 + $"Add one to \"mapEvents\" with \"at\": {{ \"quest\": \"{quest.Id}\" }}");
@@ -150,19 +150,48 @@ public sealed partial class ModFolder
     }
 
     // the event is where the quest leads: placed at its destination, or by hand with the very square within its circle
-    private static bool ComesUpAt(MapEventEntry e, string quest, (int Column, int Row)? square) => e.At switch
+    private static bool ComesUpAt(MapEventEntry e, string quest, QuestDestination to) => e.At switch
     {
         MapSpot.QuestDestination at => at.Quest == quest,
-        MapSpot.Square at => square is var (column, row) && Overland.MapSquares.Within(at.Column, at.Row, column, row, e.Within),
+        MapSpot.Square at => at.Map == to.SquareMap && to.Square is var (column, row) && Overland.MapSquares.Within(at.Column, at.Row, column, row, e.Within),
         _ => false,
     };
 
     // "at": a square [column, row], or { "quest": "delivery" }: the spot where that quest of the mod leads, or { "place": "old-mill:mill" }:
-    //   the square of one of the mod's new places. The one place that reads where an event is
+    // the square of one of the mod's new places; on a map "northland:isle", a city or place there, or { "world": "northland", "square":
+    // [column, row] }. The one place that reads where an event is
     private static MapSpot? ReadSpot(JsonElement e, string where, string id, IReadOnlyDictionary<string, QuestDeclaration> quests, IReadOnlyList<ModPlaceEntry> places,
-        List<string> problems)
+        LandWords lands, List<string> problems)
     {
         var found = e.TryGetProperty("at", out var at);
+        if (found && (at.ValueKind == JsonValueKind.String ? at.GetString() : at.ValueKind == JsonValueKind.Object && at.EnumerateObject().Count() == 1 ? Text(at, "place") : null)
+            is { } onAMap)
+        {
+            if (lands.PlaceNamed(onAMap, out var wrong) is { } named)
+            {
+                return new MapSpot.OnAMap(named.InItsLand);
+            }
+            if (wrong is not null)
+            {
+                problems.Add($"{where}: \"at\": {wrong}");
+                return null;
+            }
+        }
+        if (found && at.ValueKind == JsonValueKind.Object && at.TryGetProperty("world", out _))
+        {
+            if (Text(at, "world") is { } word && at.EnumerateObject().Count() == 2 && at.TryGetProperty("square", out var there) && ReadSquare(there) is var (x, y))
+            {
+                var map = lands.MapNamed(word, out var wrong);
+                if (wrong is null)
+                {
+                    return new MapSpot.Square(x, y) { Map = map };
+                }
+                problems.Add($"{where}: \"at\": {wrong}");
+                return null;
+            }
+            problems.Add($"{where}: \"at\" on a map is {{ \"world\": \"northland\", \"square\": [column, row] }}, or a city or place there, \"northland:isle\"");
+            return null;
+        }
         if (found && ReadSquare(at) is var (column, row))
         {
             return new MapSpot.Square(column, row);
@@ -192,7 +221,7 @@ public sealed partial class ModFolder
             return new MapSpot.QuestDestination(id, name);
         }
         problems.Add($"{where} needs an \"at\": the square of the travel map as [column, row], e.g. [152, 410], {{ \"quest\": \"delivery\" }}, the spot where a quest leads, "
-            + $"or {{ \"place\": \"{id}:mill\" }}, one of the mod's new places");
+            + $"{{ \"place\": \"{id}:mill\" }}, one of the mod's new places, or on a map \"northland:isle\" or {{ \"world\": \"northland\", \"square\": [30, 41] }}");
         return null;
     }
 

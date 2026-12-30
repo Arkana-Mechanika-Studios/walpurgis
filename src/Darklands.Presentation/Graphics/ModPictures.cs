@@ -1,4 +1,3 @@
-using System.Buffers.Binary;
 using Darklands.Content.Formats.Graphics;
 using Darklands.Simulation.Mods;
 
@@ -126,39 +125,8 @@ public sealed class ModPictures
     /// </summary>
     public static (int Width, int Height)? Check(string path, out string? problem)
     {
-        problem = null;
-        if (!File.Exists(path))
+        if (Content.Maps.PngHeader.Size(path, out problem) is not var (width, height))
         {
-            problem = "the file is not there";
-            return null;
-        }
-        var header = new byte[33];
-        try
-        {
-            using var file = File.OpenRead(path);
-            if (file.ReadAtLeast(header, header.Length, throwOnEndOfStream: false) < header.Length)
-            {
-                problem = "the file is not a PNG picture";
-                return null;
-            }
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            problem = e.Message;
-            return null;
-        }
-        // the signature, then the IHDR chunk: width, height, depth, colour type, compression, filter, interlace
-        ReadOnlySpan<byte> signature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
-        if (!header.AsSpan(0, 8).SequenceEqual(signature) || header[12] != 'I' || header[13] != 'H' || header[14] != 'D' || header[15] != 'R')
-        {
-            problem = "the file is not a PNG picture";
-            return null;
-        }
-        var width = BinaryPrimitives.ReadInt32BigEndian(header.AsSpan(16));
-        var height = BinaryPrimitives.ReadInt32BigEndian(header.AsSpan(20));
-        if (header[28] != 0)
-        {
-            problem = "the PNG is interlaced; save it without interlacing";
             return null;
         }
         if (width <= 0 || height <= 0 || width > MaxWidth || height > MaxHeight)

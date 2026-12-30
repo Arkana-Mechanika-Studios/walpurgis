@@ -19,6 +19,28 @@ public sealed record MapInfo(string FullName, string Name, int CityCount, int Co
     /// </summary>
     public IReadOnlyList<MapPlaceName> Places { get; init; } = [];
 
+    /// <summary>The game's own quests its author does not want there (<c>gameQuests</c> in mod.json): none of them begins on this map.</summary>
+    public GameQuests SwitchedOff { get; init; }
+
+    /// <summary>
+    /// Whether the game's main story, the witches' sabbat and what follows it, can be played there: the map has a place for the sabbat, for the
+    /// Templars' fortress and for the last castle, and its author has not switched the story off.
+    /// </summary>
+    public bool HasMainStory => TellsTheMainStory(SwitchedOff, Places.Select(p => p.Kind));
+
+    /// <summary>
+    /// Whether the map's author has put devil's stones there. The Templars' fortress and the last castle move from one to another, and what they
+    /// leave is a stone too; without a stone of the author's, neither comes back.
+    /// </summary>
+    public bool HasStones => Places.Any(p => p.Kind == "devils-stone");
+
+    /// <summary>The kinds of place the main story cannot do without, by the author's words.</summary>
+    public static IReadOnlyList<string> StoryKinds { get; } = ["sabbat-site", "templar-fortress", "last-castle"];
+
+    /// <summary>The same for a map that is not finished yet, by the kinds of its places.</summary>
+    public static bool TellsTheMainStory(GameQuests switchedOff, IEnumerable<string> kinds) =>
+        !switchedOff.HasFlag(GameQuests.Sabbat) && StoryKinds.All(kinds.ToHashSet(StringComparer.Ordinal).Contains);
+
     /// <summary>The name for good of place <paramref name="number"/>, or null: a closed number or none.</summary>
     public string? IdOf(int number) => number >= 0 && number < Places.Count && Places[number].Id.Length > 0 ? Places[number].Id : null;
 
@@ -39,19 +61,66 @@ public sealed record MapInfo(string FullName, string Name, int CityCount, int Co
     public string NameKey => KeyOf(FullName);
 
     /// <summary>The key of the name of the map with that full name.</summary>
-    public static string KeyOf(string fullName)
+    public static string KeyOf(string fullName) => KeyOf(fullName, "name");
+
+    /// <summary>
+    /// The key a translation names a place of the map by, or something of it (<paramref name="what"/>): <c>mod:my-mod/map-northland-harbour-name</c>,
+    /// <c>...-harbour-description</c>, <c>...-harbour-market</c>. A place without an id goes by its kind and square, <c>...-cave-120-44-name</c>.
+    /// Null for a closed number.
+    /// </summary>
+    public string? PlaceKey(int number, string what = PlaceNameWord) => IdOf(number) is { } id ? PlaceKey(FullName, id, what) : null;
+
+    /// <summary>The same for a place of the map <paramref name="fullName"/> by its name for good.</summary>
+    public static string PlaceKey(string fullName, string id, string what)
+    {
+        ArgumentNullException.ThrowIfNull(id);
+        return KeyOf(fullName, $"{id.Replace('@', '-').Replace(',', '-')}-{what}");
+    }
+
+    /// <summary>The last word of a place's key: its name, and a city's description on its first card.</summary>
+    public const string PlaceNameWord = "name", DescriptionWord = "description";
+
+    private static string KeyOf(string fullName, string what)
     {
         ArgumentNullException.ThrowIfNull(fullName);
         var colon = fullName.IndexOf(':', StringComparison.Ordinal);
-        return $"mod:{fullName[..colon]}/map-{fullName[(colon + 1)..]}-name";
+        return $"mod:{fullName[..colon]}/map-{fullName[(colon + 1)..]}-{what}";
     }
+}
+
+/// <summary>The game's own quests as the author of a map can switch them, one by one.</summary>
+// Not in the original: the 1.3 mods' second map.
+[Flags]
+public enum GameQuests
+{
+    None = 0,
+
+    /// <summary>The main story: the witches' sabbat and what follows it.</summary>
+    Sabbat = 1,
+
+    /// <summary>The robber knights the towns want to be rid of.</summary>
+    RobberKnights = 2,
+    Dragons = 4,
+
+    /// <summary>The Wild Hunt that a witch's curse or a sabbat brings upon the party.</summary>
+    WildHunt = 8,
+
+    /// <summary>What merchants, banks, lords and clergymen send the party to fetch.</summary>
+    Errands = 16,
+
+    /// <summary>The trouble in the mines.</summary>
+    Mines = 32,
 }
 
 /// <summary>What the author of a map calls a city or a place of it.</summary>
 /// <param name="Id">Its <c>id</c>; a place without one goes by its kind and square, <c>mine@61,80</c>. Empty for a closed number.</param>
 /// <param name="Kind">What it is, by the author's word: <c>city</c>, <c>mine</c>. Empty for a closed number.</param>
 // Not in the original: the 1.3 mods' second map.
-public readonly record struct MapPlaceName(string Id, string Kind);
+public readonly record struct MapPlaceName(string Id, string Kind)
+{
+    /// <summary>Its name as its author wrote it, for one who has heard of it and never been there; null for a closed number.</summary>
+    public string? Name { get; init; }
+}
 
 /// <summary>
 /// A number a mod's map has no place for. The game always counts 92 cities and 414 places; a smaller map closes what is left over, so that

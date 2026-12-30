@@ -93,8 +93,8 @@ internal static class BankingHouses
     // The hour is passed after the quest event in the castle branch and before the money in the far branch, as here.
     public static void GiveACommission(CardContext c, int owner, int houseCard, int deliveryPercent, int picture, int text, TextFrame frame)
     {
-        // Not in the original: a mod's map without a robber knight's castle has only the errands.
-        if (c.Random(100) < deliveryPercent && c.RobberKnightAbout)
+        // Not in the original: a mod's map without a robber knight's castle has only the errands; one whose author wants no errands, only the castle.
+        if ((c.Random(100) < deliveryPercent || !c.ErrandsGiven) && c.RobberKnightAbout)
         {
             c.Variables.Money[0] = Money.From(c.LocationQuery(c.Here, 2) << 1, 0, 0);
             c.Screen.ShowPicture(PictureNames.Of(picture));
@@ -116,6 +116,13 @@ internal static class BankingHouses
         c.State.SavedCard2 = houseCard;
         c.Next = FarCommissionCard;
     }
+
+    /// <summary>
+    /// Whether the house has anything to give (<see cref="GiveACommission"/>): always at home. On a mod's map without errands and robber
+    /// knights it answers as when it does not trust the party. Asked last, after the card's own roll.
+    /// </summary>
+    // Not in the original: the 1.3 mods' second map.
+    public static bool HasACommission(CardContext c) => c.ErrandsGiven || c.RobberKnightAbout;
 
     /// <summary>The raubritter castle nearest to the current place (map icon 2).</summary>
     // orig: closest-place-of-kind(locations[location-now]->x/y, 2), repeated inline in R060+0x2750, R061+0x1056, R061+0x2A00/0a7c

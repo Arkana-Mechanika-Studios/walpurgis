@@ -60,7 +60,29 @@ internal static class MadeUpMap
     /// squares around, as one into a city does, and enters the place with the lowest number there.
     /// </summary>
     public static IEnumerable<(MapPlaceKind Kind, int X, int Y)> Places =>
-        MapPlaceKind.All.Select((kind, i) => (kind, 9 + i % 5 * 5, 20 + i / 5 * 6));
+        MapPlaceKind.All.Where(k => !StoryOnly.Contains(k.Word)).Select((kind, i) => (kind, 9 + i % 5 * 5, 20 + i / 5 * 6));
+
+    /// <summary>The kinds the map has only for the main story (<see cref="StoryWorld"/>).</summary>
+    private static readonly string[] StoryOnly = ["templar-fortress", "last-castle"];
+
+    /// <summary>
+    /// The map with all the game's main story needs, further south: the fortress (number 107), the castle (108), a second devil's stone (109)
+    /// and a second place for the sabbat (110); the first of each is at 95 and 106.
+    /// </summary>
+    public static string StoryWorld(params string[] without)
+    {
+        string[] more =
+        [
+            """{ "id": "fortress", "name": "The Fortress", "kind": "templar-fortress", "x": 9, "y": 50 }""",
+            """{ "id": "castle", "name": "The Castle", "kind": "last-castle", "x": 15, "y": 50 }""",
+            """{ "id": "stone", "name": "The Second Stone", "kind": "devils-stone", "x": 21, "y": 50 }""",
+            """{ "id": "field", "name": "The Second Field", "kind": "sabbat-site", "x": 27, "y": 50 }""",
+        ];
+        var kept = more.Where(place => !without.Any(kind => place.Contains($"\"{kind}\"", StringComparison.Ordinal))).ToList();
+        var places = World(without);
+        var end = places.LastIndexOf(']');
+        return kept.Count == 0 ? places : places[..end].TrimEnd() + ",\n    " + string.Join(",\n    ", kept) + "\n  " + places[end..];
+    }
 
     /// <summary>The map file, without the kinds in <paramref name="without"/>.</summary>
     public static string World(params string[] without) => $$"""
@@ -129,7 +151,10 @@ internal static class MadeUpMap
     private const int PlaceSize = 0x3A;
 
     /// <summary>The kinds the game keeps closed until a story opens them.</summary>
-    private static readonly string[] Closed = ["dragon-lair", "devils-stone", "sabbat-site"];
+    private static readonly string[] Closed = ["dragon-lair", "devils-stone"];
+
+    /// <summary>The cards of the main story's places, which its rules know by their numbers.</summary>
+    private static readonly Dictionary<string, int> StoryCards = new() { ["sabbat-site"] = 0x13D, ["templar-fortress"] = 0x12A, ["last-castle"] = 0x158 };
 
     /// <summary>A game of 92 cities without a map of its own: what stands behind the mod's map.</summary>
     public static WorldData Home { get; } = new(new DarklandCitiesDecoder().Decode(GameCities, "DARKLAND.CTY"),
@@ -185,7 +210,8 @@ internal static class MadeUpMap
                 Word(record, 4, i);
                 Word(record, 6, 2 * i);
                 Word(record, 0x0A, first ? 1 : 3);
-                Word(record, 0x0C, first ? 90 : kind is not null && Closed.Contains(kind.Word) ? NewPlace.Closed : 100 + (kind?.Icon ?? 0));
+                Word(record, 0x0C, first ? 90 : kind is not null && Closed.Contains(kind.Word) ? NewPlace.Closed
+                    : kind is not null && StoryCards.TryGetValue(kind.Word, out var card) ? card : 100 + (kind?.Icon ?? 0));
                 Word(record, 0x0E, NewPlace.Closed);
                 record[0x11] = 1;
                 Word(record, 0x18, -1);

@@ -244,7 +244,8 @@ public sealed class OverlandTravel(GameState state, WorldMap map, Func<int, bool
     {
         state.CurrentLocation = place;
         // Not in the original: a city state's own arrival card (null without a mod that declares one)
-        return place >= 0 ? state.CityStates?.ArrivalCard(place) ?? state.Locations[place].ArrivalCard : 0;
+        //   and before it a mod's arrival at a place of its map
+        return place >= 0 ? ArrivalInstead?.Invoke(place) ?? state.CityStates?.ArrivalCard(place) ?? state.Locations[place].ArrivalCard : 0;
     }
 
     /// <summary>The first place (in table order) whose position is within reach of the cell.</summary>
@@ -379,6 +380,12 @@ public sealed class OverlandTravel(GameState state, WorldMap map, Func<int, bool
     /// <summary>The played mods' events at spots on the map (docs/MODS.md "Map events"), or null: without them a step asks and draws nothing more.</summary>
     // Not in the original: the mods' map events.
     public Mods.ModMapEvents? ModMapEvents { get; set; }
+
+    /// <summary>
+    /// The card a mod shows on coming to a place, in place of the place's own (docs/MODS.md "Arrivals"), or null: no played mod has any.
+    /// </summary>
+    // Not in the original: the 1.3 mods' arrivals.
+    public Func<int, int?>? ArrivalInstead { get; set; }
 
     /// <summary>The played mods' events on a date (docs/MODS.md "Events on a date"), or null: without them the map asks nothing more.</summary>
     // Not in the original: the mods' events on a date.

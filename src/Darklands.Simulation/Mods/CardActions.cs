@@ -146,7 +146,7 @@ public sealed record CardMeasure(bool IsSkill, int Index)
 /// <summary>
 /// A place whose standing a card reads or changes: where the party is (<see cref="Here"/>; on the road the nearest city, as the
 /// game's road cards do), or one of the game's locations by number (<c>city:N</c> is location N, cities being the first 92). A played
-/// mod's new place has a number after the game's (docs/MODS.md "New places").
+/// mod's new place has a number after the game's (docs/MODS.md "New places"). A place of a mod's map goes by its name there (<see cref="On"/>).
 /// </summary>
 /// <param name="Index">The location's number; −1 for <see cref="Here"/>.</param>
 public sealed record CardPlace(int Index)
@@ -159,20 +159,40 @@ public sealed record CardPlace(int Index)
     /// <summary>A mod's new place read without the played mods, which alone give it a number: a card so read is checked, never played.</summary>
     public const int Unnumbered = -2;
 
-    /// <summary>The location it means now: never the open country (the game's −1), which the reputation rules read as a null record.</summary>
-    public int Location(CardContext c) => Index >= 0 ? Index : c.NearestCityToParty();
+    /// <summary>The <see cref="Index"/> of a place on a mod's map: its number is its map's affair (<see cref="Location"/>).</summary>
+    public const int OnAMap = -3;
+
+    /// <summary>The city or place <paramref name="id"/> of the map with that full name ("my-mod:northland").</summary>
+    // Not in the original: the 1.3 mods' second map.
+    public static CardPlace On(string map, string id) => new(OnAMap) { Map = map, MapPlaceId = id };
+
+    /// <summary>The full name of the mod's map the place is on, or null: the game's own lands, and <see cref="Here"/>.</summary>
+    public string? Map { get; private init; }
+
+    /// <summary>What the map's author calls it.</summary>
+    public string? MapPlaceId { get; private init; }
+
+    /// <summary>The place with its land, for what can be asked and set from any other land. Not for <see cref="Here"/>.</summary>
+    public Core.Lands.LandPlace InItsLand => new(Map, MapPlaceId ?? "", Index);
 
     /// <summary>
-    /// Whether the place named is on the game's own map while the party is on a mod's: every number a card can name is home's, and the same
-    /// number is another town there. Nothing then matches it and nothing changes it.
+    /// The location it means now: never the open country (the game's −1), which the reputation rules read as a null record. Asked for a place
+    /// of the land the party is in only.
+    /// </summary>
+    public int Location(CardContext c) => Index >= 0 ? Index : Map is null ? c.NearestCityToParty() : InItsLand.NumberIn(c.State.Data)!.Value;
+
+    /// <summary>
+    /// Whether the place named is in another land than the party: the same number is another town here. It is then no place the party can be
+    /// at, and what is known of it is asked of its own land (<see cref="InItsLand"/>).
     /// </summary>
     // Not in the original: the 1.3 mods' second map.
-    public bool IsOnTheOtherMap(CardContext c) => Index >= 0 && c.State.Data?.Map is not null;
+    public bool IsElsewhere(CardContext c) => this != Here && (!InItsLand.IsHere(c.State) || InItsLand.NumberIn(c.State.Data) is null);
 
     /// <summary>The id of a mod's new place ("old-mill:mill"), or null for the game's places and <see cref="Here"/>.</summary>
     public string? NewPlaceId { get; init; }
 
-    public override string ToString() => NewPlaceId ?? (Index < 0 ? "here" : Index < Core.World.Location.CityCount ? $"city:{Index}" : $"place:{Index}");
+    public override string ToString() => NewPlaceId ?? (Map is not null ? $"{Map}:{MapPlaceId}" : Index < 0 ? "here"
+        : Index < Core.World.Location.CityCount ? $"city:{Index}" : $"place:{Index}");
 }
 
 /// <summary>
@@ -454,7 +474,8 @@ public abstract partial record CardAction
     {
         public override bool Apply(CardContext c)
         {
-            if (!At.IsOnTheOtherMap(c))
+            // (elsewhere it does nothing: the game's rule rolls its dice for the place around the party)
+            if (!At.IsElsewhere(c))
             {
                 LocationRules.AdjustReputation(c.State, At.Location(c), Low, High);
             }
@@ -502,6 +523,16 @@ public abstract partial record CardAction
             return true;
         }
     }
+
+    /// <summary>
+    /// <c>sail</c>: the party goes to another land, <paramref name="Map"/> by its full name or null, the game's own; to
+    /// <paramref name="Town"/>, or where the crossings lead (null). It is the last thing a card does, so the card itself does it as it ends
+    /// (<see cref="DataCard"/>), and here is nothing to do.
+    /// </summary>
+    public sealed record Sail(string? Map, Core.Lands.LandPlace? Town) : CardAction
+    {
+        public override bool Apply(CardContext c) => true;
+    }
 }
 
 /// <summary>
@@ -511,6 +542,9 @@ public abstract record CardTest
 {
     /// <summary>Whether it holds now.</summary>
     public abstract bool Holds(CardContext c);
+
+    /// <summary>Whether it asks in which land the party is (<c>world(...)</c>).</summary>
+    public virtual bool AsksForTheLand => false;
 
     /// <summary>
     /// <c>has</c>: a member carries at least <paramref name="Count"/> of item <paramref name="Code"/> (all stacks together), the best of
@@ -545,12 +579,16 @@ public abstract record CardTest
     public sealed record Expression(CardExpression Condition) : CardTest
     {
         public override bool Holds(CardContext c) => Condition.Holds(c);
+
+        public override bool AsksForTheLand => Condition.AsksForTheLand;
     }
 
     /// <summary><c>not</c>: the opposite of one test.</summary>
     public sealed record Not(CardTest Test) : CardTest
     {
         public override bool Holds(CardContext c) => !Test.Holds(c);
+
+        public override bool AsksForTheLand => Test.AsksForTheLand;
     }
 }
 

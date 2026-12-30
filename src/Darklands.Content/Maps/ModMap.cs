@@ -20,6 +20,15 @@ public sealed record ModMap(string FullName, string Id, int Number, string Name,
     /// <summary>Where a new game may begin on this map (<c>newGame</c> in mod.json), or null: only testers can begin here.</summary>
     public ModMapStart? NewGame { get; init; }
 
+    /// <summary>The file of the author's own picture for the small map on F6 (<c>smallMap</c>), or null: the program draws the land.</summary>
+    public string? SmallMap { get; init; }
+
+    /// <summary>The game's own quests that do not begin here (<c>gameQuests</c> in mod.json).</summary>
+    public Core.World.GameQuests SwitchedOff { get; init; }
+
+    /// <summary>Whether the game's main story can be played here (<see cref="Core.World.MapInfo.HasMainStory"/>).</summary>
+    public bool HasMainStory => Core.World.MapInfo.TellsTheMainStory(SwitchedOff, Places.Select(p => p.Kind.Word));
+
     /// <summary>The key a translation names the map by: <c>mod:my-mod/map-northland-name</c>.</summary>
     public string NameKey => Core.World.MapInfo.KeyOf(FullName);
 
@@ -30,13 +39,13 @@ public sealed record ModMap(string FullName, string Id, int Number, string Name,
         Array.Fill(names, new("", ""));
         for (var i = 0; i < Cities.Count; i++)
         {
-            names[i] = new(Cities[i].Id, "city");
+            names[i] = new(Cities[i].Id, "city") { Name = Cities[i].Name };
         }
         for (var i = 0; i < Places.Count; i++)
         {
             var place = Places[i];
             names[Core.World.Location.CityCount + i] = new(place.Id
-                ?? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{place.Kind.Word}@{place.X},{place.Y}"), place.Kind.Word);
+                ?? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{place.Kind.Word}@{place.X},{place.Y}"), place.Kind.Word) { Name = place.Name };
         }
         return names;
     }
@@ -71,7 +80,8 @@ public sealed record ModMapStart(int? City);
 /// <param name="Docks">The numbers of the cities its ships sail to.</param>
 /// <param name="Description">The line the city's gate card tells of it.</param>
 /// <param name="Names">The names of its buildings and lords, in the game's order (<see cref="CityNames"/>); null where the author gave none.</param>
-/// <param name="ChangesHands">Whether a story may give it to its ruler for a time. Read, not used yet.</param>
+/// <param name="ChangesHands">Whether a story may give it to its ruler for a time: the texts then call its lord by the names the author gave
+/// the leader and the ruler.</param>
 public sealed record ModMapCity(string Id, string Name, string FullName, int Like, int X, int Y, int ExitX, int ExitY, int? Size,
     IReadOnlyList<int> Docks, string Description, IReadOnlyList<string?> Names, bool ChangesHands);
 
@@ -95,7 +105,7 @@ public sealed record MapPlaceKind(string Word, int Icon)
     [
         new("castle", 0x01), new("robber-castle", 0x02), new("monastery", 0x03), new("devils-stone", 0x04), new("cave", 0x05), new("mine", 0x06),
         new("village", 0x08), new("tomb", 0x0D), new("dragon-lair", 0x0F), new("spring", 0x10), new("lake", 0x11), new("shrine", 0x12),
-        new("hermit-cave", 0x13), new("pagan-altar", 0x14), new("sabbat-site", 0x15),
+        new("hermit-cave", 0x13), new("pagan-altar", 0x14), new("sabbat-site", 0x15), new("templar-fortress", 0x16), new("last-castle", 0x17),
     ];
 
     /// <summary>The kind the author calls <paramref name="word"/>, or null.</summary>
@@ -115,4 +125,9 @@ public static class CityNames
         ("cathedral", "cathedral"), ("church", "church"), ("market", "market"), ("mint", "mint"), ("slum", "poor quarter"), ("barracks", "barracks"),
         ("pawnshop", "pawnshop"), ("monastery", "monastery"), ("inn", "inn"), ("university", "university"),
     ];
+
+    /// <summary>
+    /// The program's text id of the plain word that stands for the name <paramref name="word"/> (market): a language pack translates it.
+    /// </summary>
+    public static string WordId(string word) => $"id:rw.map.building.{word}";
 }
