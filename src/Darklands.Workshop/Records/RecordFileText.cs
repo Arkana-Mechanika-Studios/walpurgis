@@ -17,8 +17,8 @@ internal static class RecordFileText
     {
         internal KeptJson.TakenOut Text { get; } = new();
 
-        // the author's own value of a record by its name and by what it says
-        internal Dictionary<(string Record, string Says), JsonNode?> Own { get; } = [];
+        // a value as its author wrote it ("0x8"), by the way to it (the record, the field) and by what it says
+        internal Dictionary<(string Way, string Says), JsonNode?> Own { get; } = [];
     }
 
     /// <summary>
@@ -33,19 +33,7 @@ internal static class RecordFileText
             {
                 return null;
             }
-            var merged = (JsonObject)Merged(own, before, after)!;
-            foreach (var (record, says) in before.Where(r => !after.ContainsKey(r.Key) && own.ContainsKey(r.Key)))
-            {
-                taken.Own[(record, Says(says))] = own[record]?.DeepClone();
-            }
-            foreach (var (record, says) in after.Where(r => !before.ContainsKey(r.Key)).ToList())
-            {
-                if (taken.Own.TryGetValue((record, Says(says)), out var asWritten))
-                {
-                    merged[record] = asWritten?.DeepClone();
-                }
-            }
-            return KeptJson.Write(text, merged, taken: taken.Text);
+            return KeptJson.Write(text, Merged(own, before, after, "", taken), taken: taken.Text);
         }
         catch (Exception e) when (e is JsonException or ArgumentException or InvalidOperationException)
         {
@@ -57,27 +45,43 @@ internal static class RecordFileText
     private static string Says(JsonNode? value) => value?.ToJsonString() ?? "null";
 
     // the author's value where its meaning did not change (0x14 may stand for 20, and a word that says only what goes without saying may be
-    // there or not), else the new one, object by object
-    private static JsonNode? Merged(JsonNode? own, JsonNode? before, JsonNode? after)
+    // there or not), else the new one, object by object. A value that says again what one said that was changed or taken out before comes
+    // back as its author wrote that one
+    private static JsonNode? Merged(JsonNode? own, JsonNode? before, JsonNode? after, string way, TakenOut taken)
     {
         if (JsonNode.DeepEquals(before, after))
         {
             return own?.DeepClone();
+        }
+        if (before is not null && own is not null)
+        {
+            taken.Own[(way, Says(before))] = own.DeepClone();
+        }
+        if (taken.Own.TryGetValue((way, Says(after)), out var asWritten))
+        {
+            return asWritten?.DeepClone();
         }
         if (own is not JsonObject mine || before is not JsonObject was || after is not JsonObject now)
         {
             return after?.DeepClone();
         }
         var merged = new JsonObject();
-        foreach (var key in mine.Select(p => p.Key).Union(now.Select(p => p.Key)))
+        foreach (var key in mine.Select(p => p.Key))
         {
             var (had, has) = (was.ContainsKey(key), now.ContainsKey(key));
-            // a word taken out, or one that both leave unsaid here
-            if (had && !has || !mine.ContainsKey(key) && had && JsonNode.DeepEquals(was[key], now[key]))
+            if (had && !has)
             {
+                // a word taken out
+                taken.Own[(way + "/" + key, Says(was[key]))] = mine[key]?.DeepClone();
                 continue;
             }
-            merged[key] = has ? mine.ContainsKey(key) ? Merged(mine[key], was[key], now[key]) : now[key]?.DeepClone() : mine[key]?.DeepClone();
+            merged[key] = has ? Merged(mine[key], was[key], now[key], way + "/" + key, taken) : mine[key]?.DeepClone();
+        }
+        // (one that both leave unsaid here is left so. The others stand behind the one they follow: new things count in their order)
+        foreach (var (key, value) in now.Where(p => !mine.ContainsKey(p.Key) && !(was.ContainsKey(p.Key) && JsonNode.DeepEquals(was[p.Key], p.Value))))
+        {
+            var place = now.Take(now.IndexOf(key)).Reverse().Select(p => merged.IndexOf(p.Key)).FirstOrDefault(i => i >= 0, -1) + 1;
+            merged.Insert(place, key, taken.Own.TryGetValue((way + "/" + key, Says(value)), out var back) ? back?.DeepClone() : value?.DeepClone());
         }
         return merged;
     }

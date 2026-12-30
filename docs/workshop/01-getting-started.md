@@ -100,6 +100,10 @@ which to keep: **Keep mine** or **Take the files'**. Nothing is saved until you 
 only a whole list can be kept or taken (the encounters have no names to tell them by), the bar says what is in yours and what in the files'.
 The same goes for a file that has a mistake in it: it is written over only when you say so.
 **Undo** never takes away what was written by hand. When you undo your own change to such a thing, you get what the file says, and the status bar says
-so; **Redo** brings yours back.
+so; **Redo** brings yours back. Encounters and lines on the game's menus have no names of their own: when an Undo brings one back beside another version of
+it that you wrote by hand meanwhile, both stand there, and the status bar says so. Take out the one you do not want.
+
+What the file has in an order is shown and written in that order: the city states, a quest's journal, the new places. One that you took out and brought
+back with Undo stands where it stood.
 
 Next: [The mod window](02-mod-window.md).

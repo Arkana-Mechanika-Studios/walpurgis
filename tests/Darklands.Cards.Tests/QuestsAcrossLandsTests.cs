@@ -144,6 +144,35 @@ public sealed class QuestsAcrossLandsTests
         Assert.True(QuestDetails.AtDestination(s, quest));
     }
 
+    /// <summary>
+    /// A scenario (the Workshop's Try) says where a quest leads in any land, whatever land it opens in; a number alone counts in that land.
+    /// </summary>
+    [Fact]
+    public void AScenariosQuestLeadsToAnyLand()
+    {
+        var wild = Mod.Quests.Single(q => q.Id == "town");
+        ScenarioQuest quest = new() { Mod = MadeUpMap.Mod, Id = "town" };
+        var isle = new ModQuestTarget.OnAMap(MadeUpMap.FullName, "isle");
+        ModQuestTarget? Leads(GameState s, ScenarioQuest to)
+        {
+            // as the program reads it from the scenario's file
+            var read = GameScenario.FromJson(new GameScenario { Card = 366, ModQuests = [to] }.ToJson(), out var error);
+            Assert.Null(error);
+            return Assert.Single(read!.ModQuests!).Details(s, wild)!.Destination;
+        }
+        var away = AtHome();
+        Sail(away);
+        foreach (var s in new[] { AtHome(), away })
+        {
+            Assert.Equal(isle, Leads(s, quest with { DestinationAt = $"{MadeUpMap.FullName}:isle" }));
+            Assert.Equal(new ModQuestTarget.Place(12), Leads(s, quest with { Destination = 12, DestinationMap = "home" }));
+            Assert.Equal(new ModQuestTarget.Square(30, 41) { Map = MadeUpMap.FullName },
+                Leads(s, quest with { DestinationSquare = [30, 41], DestinationMap = MadeUpMap.FullName }));
+        }
+        Assert.Equal(new ModQuestTarget.Place(12), Leads(AtHome(), quest with { Destination = 12 }));
+        Assert.Equal(isle, Leads(away, quest with { Destination = MadeUpMap.Isle }));
+    }
+
     /// <summary>A random town and a random spot begun on the map are of the map, and never the town the party is in.</summary>
     [Fact]
     public void WhatIsDrawnOnTheMapIsOnTheMap()

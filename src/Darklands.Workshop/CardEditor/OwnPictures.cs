@@ -20,6 +20,10 @@ internal static class OwnPictures
         {
             return (null, $"{Path.GetFileName(file)}: {why}.");
         }
+        if (Darklands.Rendering.PngCodec.WhyNot(file) is { } damaged)
+        {
+            return (null, $"{Path.GetFileName(file)}: {damaged}.");
+        }
         var folder = Path.Combine(modFolder, "pictures");
         Directory.CreateDirectory(folder);
         var target = Path.Combine(folder, Path.GetFileName(file));

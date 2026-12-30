@@ -85,8 +85,21 @@ public sealed partial class TextProject
         {
             var file = NameOf(path);
             texts[file] = File.ReadAllText(path);
-            foreach (var message in FtlSource.Messages(WordsOf(file, texts[file])))
+            var words = WordsOf(file, texts[file]);
+            var messages = FtlSource.MessagesAndTerms(words);
+            if (words != texts[file])
             {
+                // (a file with a mistake says what it said last. But its terms are never changed here: those it has now count, as a choice
+                // for what is here writes the file over)
+                var now = FtlSource.MessagesAndTerms(texts[file]).Where(m => m.IsTerm).ToList();
+                messages = [.. messages.Where(m => !now.Exists(n => n.Id == m.Id)), .. now];
+            }
+            foreach (var message in messages)
+            {
+                if (message.IsTerm)
+                {
+                    _terms[message.Id] = (file, message);
+                }
                 Say(says, file, message);
             }
         }
@@ -117,6 +130,34 @@ public sealed partial class TextProject
     }
 
     private string NameOf(string path) => Path.GetRelativePath(TextFolder, path).Replace('\\', '/');
+
+    // every term the files had since the pack was opened, as it last stood, and its file
+    private readonly Dictionary<string, (string File, FtlSource.Message Term)> _terms = new(StringComparer.Ordinal);
+
+    // A term taken out of the files by hand that a text written here names still is put back, with those it names itself: without it the text
+    //   would show no word there. (One that only texts of the files name is gone: that is their author's doing)
+    private void BringBackTerms()
+    {
+        if (_terms.Count == 0)
+        {
+            return;
+        }
+        var (asked, held) = (Outside.Asked().ToHashSet(StringComparer.Ordinal), Held());
+        bool IsAText(string name) => name.StartsWith(Text, StringComparison.Ordinal) || name.StartsWith(Other, StringComparison.Ordinal);
+        var named = new Queue<string>(Outside.Unwritten().Where(name => IsAText(name) && !asked.Contains(name)).Select(held.GetValueOrDefault).OfType<string>()
+            .SelectMany(FtlSource.TermsIn));
+        while (named.TryDequeue(out var id))
+        {
+            if (!_others.Exists(o => o.Message.Id == id) && _terms.TryGetValue(id, out var known))
+            {
+                _others.Add((known.File, known.Term));
+                foreach (var other in FtlSource.TermsIn(known.Term.Value))
+                {
+                    named.Enqueue(other);
+                }
+            }
+        }
+    }
 
     private static void AddOther(Dictionary<string, string> says, string file, string id, string value)
     {
@@ -224,6 +265,6 @@ public sealed partial class TextProject
             : name.StartsWith(Place, StringComparison.Ordinal) ? $"the place of a text on {parts[0]}"
             : name.StartsWith(Other + VariablesFile, StringComparison.Ordinal) && parts[1].StartsWith(LanguagePack.VariablePrefix, StringComparison.Ordinal)
                 ? $"the variable ${parts[1][LanguagePack.VariablePrefix.Length..]}"
-            : parts.Length > 1 ? $"{parts[1]} in {parts[0]}" : name;
+            : parts.Length > 1 ? $"{(parts[1].StartsWith('-') ? "the term " : "")}{parts[1]} in {parts[0]}" : name;
     }
 }

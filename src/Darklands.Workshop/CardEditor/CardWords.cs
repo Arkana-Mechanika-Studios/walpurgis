@@ -193,7 +193,8 @@ internal static partial class CardWords
     /// <param name="manifest">The mod.json as the editor holds it (its "attachments", "encounters" and "mapEvents").</param>
     /// <param name="cards">The mod's cards as the editor holds them.</param>
     /// <param name="number">The card.</param>
-    public static string FoundSentence(JsonObject? manifest, IReadOnlyList<ModCard> cards, int number)
+    /// <param name="placeName">The name of a place of a map by its word (<c>northland:isle</c>), or null: the word is said.</param>
+    public static string FoundSentence(JsonObject? manifest, IReadOnlyList<ModCard> cards, int number, Func<string, string?>? placeName = null)
     {
         var ways = new List<string>();
         if (cards.FirstOrDefault(c => c.Number == number) is { Overrides: true })
@@ -227,6 +228,7 @@ internal static partial class CardWords
             ways.Add($"the party sees it on arriving at a place while the state “{state.Title}” lasts there");
         }
         ways.AddRange(StoryWays.PlacesOf(manifest, number).Select(place => $"it opens when the party arrives at {place}, a new place on the travel map"));
+        ways.AddRange(StoryWays.Arrivals(manifest ?? [], number).Select(a => Plain(a.Arrival["at"])).Select(at => $"the party sees it on coming to {placeName?.Invoke(at) ?? at}"));
         foreach (var other in cards.Where(c => c.Number != number && c.Pages.Any(p => p.AllExits.Any(x => x.Target.Kind == TargetKind.Card && x.Target.Card == number))))
         {
             ways.Add($"card {N(other.Number)} leads here");
@@ -273,7 +275,7 @@ internal static partial class CardWords
         switch (condition)
         {
             case JsonValue v when v.TryGetValue<string>(out var expression):
-                return "if " + Expression(expression);
+                return "if " + Expression(expression, names);
             case JsonObject o:
                 var parts = new List<string>();
                 foreach (var (key, value) in o)
@@ -306,7 +308,7 @@ internal static partial class CardWords
         switch (condition)
         {
             case JsonValue v when v.TryGetValue<string>(out var expression):
-                return Expression(expression);
+                return Expression(expression, names);
             case JsonObject o:
                 var parts = new List<string>();
                 foreach (var (key, value) in o)
@@ -338,8 +340,11 @@ internal static partial class CardWords
     /// A card expression a little plainer: <c>state.visits &gt;= 1 and not quest.pilgrimage.started</c> becomes "“visits” ≥ 1 and
     /// not quest “pilgrimage” started". The words stay the expression's: nothing is guessed.
     /// </summary>
-    public static string Expression(string expression)
+    public static string Expression(string expression, Names? names = null)
     {
+        // the land and the place first: their codes are no words of the rest
+        expression = LandWord().Replace(expression, m => "the party is in " + (m.Groups[1].Value == PlaceLand.Home ? "the game's lands" : Name(m.Groups[1].Value, names)));
+        expression = PlaceWord().Replace(expression, m => (m.Groups[1].Value == "at" ? "the party is at " : "the standing at ") + Name(m.Groups[2].Value, names));
         var text = QuestWord().Replace(expression, m => $"quest “{m.Groups[1].Value}” {QuestState(m.Groups[2].Value)}");
         text = StateWord().Replace(text, m => $"“{m.Groups[1].Value}”");
         return text.Replace(">=", "≥", StringComparison.Ordinal).Replace("<=", "≤", StringComparison.Ordinal)
@@ -357,6 +362,12 @@ internal static partial class CardWords
 
     [GeneratedRegex(@"quest\.([A-Za-z0-9_-]+)\.([A-Za-z]+)")]
     private static partial Regex QuestWord();
+
+    [GeneratedRegex(@"\bworld\(\s*([a-z0-9][\w:-]*)\s*\)")]
+    private static partial Regex LandWord();
+
+    [GeneratedRegex(@"\b(at|reputation)\(\s*([a-z0-9][\w-]*(?::[\w-]+){1,2})\s*\)")]
+    private static partial Regex PlaceWord();
 
     [GeneratedRegex(@"state\.([A-Za-z0-9_-]+)")]
     private static partial Regex StateWord();
@@ -397,7 +408,8 @@ internal static partial class CardWords
                     "joinParty" => $"{Plain(value)} joins the party{StateTime(one["for"])}",
                     "leaveParty" => (value is JsonValue all && all.TryGetValue<bool>(out _) ? "everybody the mod let join" : Plain(value)) + " leaves the party",
                     "saintHelps" => (value is JsonArray ? "a saint's help" : $"the help of {Name(value, names)}") + (To(one["to"], " to ") is { Length: > 0 } to ? " comes" + to : " comes"),
-                    "sail" => $"the party sails {(Plain(value) == "home" ? "home" : "to " + Plain(value))}" + (one["to"] is { } town ? $", to {Plain(town)}" : ""),
+                    "sail" => $"the party sails {(Plain(value) == "home" ? "home" : "to " + Name(value, names))}" + (one["to"] is { } town
+                        ? $", to {(Plain(value) == "home" || names?.Invoke($"{Plain(value)}:{Plain(town)}") is not { } inIt ? Name(town, names) : inIt)}" : ""),
                     "rejoin" => "the members who left the field come back",
                     "dropAway" => "the members who left the field are lost",
                     "addSkill" or "addAttribute" or "practice" or "injure" or "heal" or "days" or "until" => $"{key} {Plain(value)}",

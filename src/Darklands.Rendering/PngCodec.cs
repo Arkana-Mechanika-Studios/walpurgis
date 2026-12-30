@@ -411,7 +411,44 @@ public static class PngCodec
         output.Write(crc);
     }
 
-    private static uint Crc32(byte[] data)
+    /// <summary>
+    /// Why the program cannot draw a PNG file, or null: it can, and every part of it is as it was written. For a picture somebody chooses,
+    /// where <see cref="Read(string)"/> would draw one with a spoilt part as well as it can.
+    /// </summary>
+    public static string? WhyNot(string path)
+    {
+        const string Damaged = "it is damaged: a part of it is missing or spoilt. Save it anew in your drawing program";
+        try
+        {
+            var file = File.ReadAllBytes(path);
+            _ = Read(file);
+            // each part ends with a sum over it (Read has seen that all of them lie in the file)
+            for (var at = Signature.Length; at + 12 <= file.Length;)
+            {
+                var length = BinaryPrimitives.ReadInt32BigEndian(file.AsSpan(at));
+                if (Crc32(file.AsSpan(at + 4, length + 4)) != BinaryPrimitives.ReadUInt32BigEndian(file.AsSpan(at + 8 + length)))
+                {
+                    return Damaged;
+                }
+                if (file.AsSpan(at + 4, 4).SequenceEqual("IEND"u8))
+                {
+                    break;
+                }
+                at += 12 + length;
+            }
+            return null;
+        }
+        catch (InvalidDataException e) when (e.Message.Contains("interlaced", StringComparison.Ordinal))
+        {
+            return "it is saved interlaced, which the game cannot read. Save it without that in your drawing program";
+        }
+        catch (Exception e) when (e is InvalidDataException or EndOfStreamException or ArgumentException or IndexOutOfRangeException or OverflowException)
+        {
+            return Damaged;
+        }
+    }
+
+    private static uint Crc32(ReadOnlySpan<byte> data)
     {
         var crc = 0xFFFFFFFFu;
         foreach (var b in data)

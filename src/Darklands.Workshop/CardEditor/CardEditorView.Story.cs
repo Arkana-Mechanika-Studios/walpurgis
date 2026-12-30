@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Darklands.Simulation.Mods;
+using Darklands.Workshop.Maps;
 using Darklands.Workshop.RecordsPage;
 using Darklands.Workshop.Shell;
 using static Darklands.Workshop.CardsPage.CardsUi;
@@ -71,9 +72,10 @@ internal sealed partial class CardEditorView
         var encounters = StoryWays.Encounters(story, card.Number);
         var spots = StoryWays.MapEvents(story, card.Number);
         var dates = StoryWays.Events(story, card.Number);
+        var arrivals = StoryWays.Arrivals(story, card.Number);
         var others = ModCards.WhereShown(_project.Manifest(), _project.ModCardList, card.Number)
             .Where(s => s.StartsWith("Card ", StringComparison.Ordinal) || s.StartsWith("It replaces", StringComparison.Ordinal)).ToList();
-        var count = lines.Count + encounters.Count + spots.Count + dates.Count + others.Count;
+        var count = lines.Count + encounters.Count + spots.Count + dates.Count + arrivals.Count + others.Count;
         // a card nothing leads to: open, to offer the ways
         var open = _whereOpen || count == 0;
         var toggle = Small(open ? "Done" : "Change…", open ? "Folds the lines, encounters, spots on the map and dates away." : "Shows the card's lines on the game's menus, its encounters on the road, its spots on the map and its dates, to change them, add more or try them.", () =>
@@ -85,7 +87,7 @@ internal sealed partial class CardEditorView
         toggle.BorderThickness = new Thickness(1);
         toggle.HorizontalAlignment = HorizontalAlignment.Left;
         var body = new StackPanel { Spacing = 4 };
-        var all = new StackPanel { Spacing = 8, Children = { Words(CardWords.FoundSentence(_project.Manifest(), _project.ModCardList, card.Number), 12.5, count == 0 ? WorkshopTheme.Warn : WorkshopTheme.Muted), toggle } };
+        var all = new StackPanel { Spacing = 8, Children = { Words(CardWords.FoundSentence(_project.Manifest(), _project.ModCardList, card.Number, _project.PlaceOnMaps), 12.5, count == 0 ? WorkshopTheme.Warn : WorkshopTheme.Muted), toggle } };
         if (!open)
         {
             return all;
@@ -107,11 +109,15 @@ internal sealed partial class CardEditorView
         {
             body.Children.Add(EventPhrase(index, date));
         }
+        foreach (var (index, arrival) in arrivals)
+        {
+            body.Children.Add(ArrivalPhrase(index, arrival));
+        }
         foreach (var sentence in others)
         {
             body.Children.Add(Words("• " + sentence, 13));
         }
-        if (lines.Count + encounters.Count + spots.Count + dates.Count > 0)
+        if (lines.Count + encounters.Count + spots.Count + dates.Count + arrivals.Count > 0)
         {
             // what the ▶ Trys start with: the choices of "Try from this page" (rough spot S1 of the 1.3 tutorial)
             body.Children.Add(Words(TryChoicesWords(), 12.5, WorkshopTheme.Helper));
@@ -122,7 +128,12 @@ internal sealed partial class CardEditorView
                 null, at => AddLine(card.Number, at));
             var addEncounter = Small("+ Met on the road", "Makes the party meet this card on the travel map (on roads by day, weight 1, to change).",
                 () => EditStory(s => StoryWays.AddEncounter(s, card.Number)));
-            body.Children.Add(new WrapPanel { Orientation = Orientation.Horizontal, Children = { Spaced(addLine), Spaced(addEncounter), Spaced(AddMapEventButton(card.Number)), Spaced(AddEventButton(card.Number)) } });
+            var adds = new WrapPanel { Orientation = Orientation.Horizontal, Children = { Spaced(addLine), Spaced(addEncounter), Spaced(AddMapEventButton(card.Number)), Spaced(AddEventButton(card.Number)) } };
+            if (_names.Maps.Count > 0)
+            {
+                adds.Children.Add(Spaced(AddArrivalButton(card.Number)));
+            }
+            body.Children.Add(adds);
         }
         return all;
     }
@@ -291,6 +302,25 @@ internal sealed partial class CardEditorView
     }
 
     /// <summary>
+    /// A condition of the page of maps as the same phrases: when its ships sail, when a card is shown on coming to a place of it.
+    /// </summary>
+    internal Control ConditionOf(ConditionAsked asked)
+    {
+        _names = _project.PhraseNames();
+        var holder = new ConditionHolder(asked.Now, (value, _) =>
+        {
+            var refused = asked.Write(value);
+            // the card open here may show the same condition
+            Refresh();
+            return refused;
+        }, false, asked.Tip)
+        {
+            Refuse = asked.Say,
+        };
+        return asked.Now is null ? AddConditionButton(holder, asked.Add) : ConditionEditor(holder);
+    }
+
+    /// <summary>
     /// Sets the condition of the mod's new place <paramref name="key"/> (its phrases on the Places page, and the tests). The card open in this
     /// editor has nothing to do with it: where its saved games wake is left as it is.
     /// </summary>
@@ -302,17 +332,60 @@ internal sealed partial class CardEditorView
         return refused;
     }
 
-    // a line's or an encounter's own condition as phrases (CARDS-5), the page's condition editor reused; without one, "Only if…"
+    // a line's or an encounter's own condition as phrases (CARDS-5), the page's condition editor reused; without one, "Only if…". In a mod
+    // with a map the lands it counts in stand above as chips, and are left out of the phrases
     private Control StoryCondition(string key, int index, JsonNode? condition)
     {
-        var holder = new ConditionHolder(condition, (value, _) => EditStory(s => StoryWays.SetCondition(s, key, index, value)), false,
+        if (LandChips(key, index, condition) is not { } chips)
+        {
+            return StoryPhrases(key, index, condition, value => EditStory(s => StoryWays.SetCondition(s, key, index, value)));
+        }
+        var (lands, rest) = StoryWays.LandsOf(condition, _names.Maps);
+        if (lands.Count == 0)
+        {
+            return new StackPanel { Spacing = 2, Children = { chips, StoryPhrases(key, index, condition, value => EditStory(s => StoryWays.SetCondition(s, key, index, value))) } };
+        }
+        string? Write(JsonNode? value) => StoryWays.WithLands(value, lands) is var whole && whole.Refused is { } why ? why : EditStory(s => StoryWays.SetCondition(s, key, index, whole.Value));
+        var whole = new StackPanel { Spacing = 2, Children = { chips, StoryPhrases(key, index, rest, Write, landsApart: true) } };
+        foreach (var (place, land) in StoryWays.LandsMissing(rest, lands, _names.Maps))
+        {
+            whole.Children.Add(LandToAdd(key, index, place, land));
+        }
+        return whole;
+    }
+
+    // "Isleham is in The Northland, where this does not count: it could never come up there." with a button that adds the land
+    private Control LandToAdd(string key, int index, string place, string land)
+    {
+        var name = land == PlaceLand.Home ? PlaceLand.HomeName : _names.Maps.First(m => m.Id == land).Name;
+        var row = new WrapPanel { Margin = new Thickness(18, 0, 0, 4) };
+        row.Children.Add(new TextBlock
+        {
+            Text = $"{ShortPlace(place)} is in {name}, where this does not count yet, so it never comes up there. ", FontSize = 12.5, Foreground = B(WorkshopTheme.Warn),
+            TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center,
+        });
+        row.Children.Add(Small($"+ Count in {name} too", "Adds this land to those it counts in, above. Ctrl+Z takes it back.", () => SwitchLand(key, index, land)));
+        return row;
+    }
+
+    // a place's name without its kind: "Isleham"
+    private string ShortPlace(string place) => _project.SpotNamed(place) is var (_, spot) ? spot.Name
+        : _names.StatePlaces.FirstOrDefault(p => p.Value == place)?.Words ?? place;
+
+    private Control StoryPhrases(string key, int index, JsonNode? condition, Func<JsonNode?, string?> write, bool landsApart = false)
+    {
+        var holder = new ConditionHolder(condition, (value, _) => write(value), false,
             key switch
             {
                 "encounters" => "Adds a condition: the party meets the card on the road only while every one holds.",
                 "mapEvents" => "Adds a condition: the card comes up at the spot, and its mark is shown, only while every one holds.",
+                "arrivals" => "Adds a condition: the card is shown on coming to the place only while every one holds; else the next card of the place, or the place itself.",
                 "events" => "Adds a condition: the card starts on its date only while every one holds; else it waits, as long as it may still come.",
                 _ => "Adds a condition: the line shows on the menu only while every one holds.",
-            });
+            })
+        {
+            LandsApart = landsApart,
+        };
         var indent = new Thickness(18, 0, 0, 4);
         if (condition is null)
         {
@@ -335,8 +408,11 @@ internal sealed partial class CardEditorView
         var card = night && way.NightCard is { } n ? n : way.DayCard;
         // a line only one place shows is tried there
         var line = _card is { } shown ? StoryWays.Lines(_project.Story, shown).Select(l => l.Line).FirstOrDefault(l => CardPhrases.Str(l["at"]) == at) : null;
-        var place = CardPhrases.PlaceAsked(line?["if"]) ?? (MenuPlaces.Of(at) is { } menu ? MenuPlaces.WhereToTry(menu, _tryCity, _project.Game.World) : _tryCity);
-        _refused = Said(start(() => WithTryChoices(RecordsTry.WayIn(card, place, night, _project.Id), place, _card)));
+        _refused = Said(start(() =>
+        {
+            var there = _project.StartFor(line?["if"], TryStarts, _tryCity, MenuPlaces.Of(at));
+            return WithTryChoices(RecordsTry.On(there, _project, RecordsTry.WayIn(card, there.Place, night, _project.Id)), there.Place, _card);
+        }));
         Changed?.Invoke();
         Refresh();
     }
@@ -350,9 +426,9 @@ internal sealed partial class CardEditorView
             Refresh();
             return;
         }
-        // an encounter only one city's country has is tried there
-        var place = StoryWays.Encounters(_project.Story, card).Select(e => CardPhrases.PlaceAsked(e.Encounter["if"])).FirstOrDefault(p => p is not null) ?? _tryCity;
-        _refused = Said(start(() => WithTryChoices(RecordsTry.Encounter(card, place, night, _project.Id), place, card)));
+        // an encounter only one city's country has is tried there, one that counts on a map there
+        var there = _project.StartForOne([.. StoryWays.Encounters(_project.Story, card).Select(e => e.Encounter["if"])], TryStarts, _tryCity);
+        _refused = Said(start(() => WithTryChoices(RecordsTry.On(there, _project, RecordsTry.Encounter(card, there.Place, night, _project.Id)), there.Place, card)));
         Changed?.Invoke();
         Refresh();
     }

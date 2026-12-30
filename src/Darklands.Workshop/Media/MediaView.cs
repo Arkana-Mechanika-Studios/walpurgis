@@ -135,6 +135,11 @@ internal sealed class MediaView : UserControl
             Say([($"{Path.GetFileName(file)}: {why}.", WorkshopTheme.Bad)]);
             return null;
         }
+        if (_kind == MediaKind.Pictures && PngCodec.WhyNot(file) is { } damaged)
+        {
+            Say([($"{Path.GetFileName(file)}: {damaged}.", WorkshopTheme.Bad)]);
+            return null;
+        }
         var folder = Path.Combine(project.Folder, _kind == MediaKind.Pictures ? "pictures" : "sound");
         Directory.CreateDirectory(folder);
         var target = Path.Combine(folder, Path.GetFileName(file));

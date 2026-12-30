@@ -71,7 +71,7 @@ public sealed partial class TextProject
     {
         foreach (var file in _lastWords.Keys.Except(there).ToList())
         {
-            var missing = FtlSource.Messages(_lastWords[file]).Where(m => !says.ContainsKey(Text + m.Id)
+            var missing = FtlSource.MessagesAndTerms(_lastWords[file]).Where(m => !says.ContainsKey(Text + m.Id)
                 && !says.Keys.Any(name => name.StartsWith(Other, StringComparison.Ordinal) && name.Split('\n')[1] == m.Id)).ToList();
             if (missing.Count == 0)
             {

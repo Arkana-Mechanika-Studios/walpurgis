@@ -47,11 +47,9 @@ internal sealed partial class KeptJson
             _byPath.TryGetValue(path, out var there) ? there.Where(t => JsonNode.DeepEquals(t.Value, value)).Select(t => t.Text).FirstOrDefault() : null;
     }
 
-    /// <summary>
-    /// A member taken out: its text, the comments above it and behind it, and the key it followed (null: it was the first, or an element).
-    /// </summary>
+    /// <summary>A member taken out: its text, and the comments above it and behind it.</summary>
     /// <param name="OwnLine">It stood on lines of its own.</param>
-    internal sealed record Taken(string Text, string Lead, string Trail, bool OwnLine, string? After);
+    internal sealed record Taken(string Text, string Lead, string Trail, bool OwnLine);
 
     /// <summary>
     /// A member to be written: which one of the original it is (null: a new one), its key, its text, and the text it had when it was taken
@@ -60,7 +58,15 @@ internal sealed partial class KeptJson
     private sealed record Member(int? Index, string? Name, string Text, Taken? Back = null);
 
     /// <summary>A member of the original that is not written again.</summary>
-    private sealed record Gone(int Index, string Path, JsonNode? Value, string? After);
+    private sealed record Gone(int Index, string Path, JsonNode? Value);
+
+    // whether a member of the original has a comment of its own: above it, in it or behind it
+    private bool IsCommented(Span span, int index)
+    {
+        var members = span.Members;
+        Gap Beside(int i) => GapOf(i == 0 ? span.Start + 1 : members[i - 1].End, i == members.Count ? span.End - 1 : members[i].Start, i == 0, i == members.Count);
+        return HasComment(Beside(index).Lead) || HasComment(Text(members[index].Start, members[index].End)) || HasComment(Beside(index + 1).Trail);
+    }
 
     /// <summary>What stands between two members, or between one and the bracket.</summary>
     /// <param name="Raw">All of it.</param>
@@ -114,7 +120,7 @@ internal sealed partial class KeptJson
         {
             var (before, behind) = (gaps[g.Index], gaps[g.Index + 1]);
             _taken?.Add(g.Path, g.Value, new Taken(Text(old[g.Index].Start, old[g.Index].End), before.OwnLine ? WithoutEmptyLines(before.Lead) : before.Lead,
-                shared.Gone.Contains(g.Index) ? "" : WithoutComma(behind.Trail), before.OwnLine, g.After));
+                shared.Gone.Contains(g.Index) ? "" : WithoutComma(behind.Trail), before.OwnLine));
         }
 
         // the places in the new text: the opening bracket (-1), the members, the closing bracket (as many as there were); null for a new one
@@ -139,6 +145,8 @@ internal sealed partial class KeptJson
                 var trail = places[p - 1] switch
                 {
                     -1 => gaps[0].Trail,
+                    // (on one line a comma before the comment would give the comment to what comes behind it)
+                    int a when a + 1 == old.Count && !gaps[^1].OwnLine && !closing => WithoutComma(gaps[^1].Trail) + "," + shared.Kept.GetValueOrDefault(a, ""),
                     int a => WithComma(gaps[a + 1].Trail, !closing || gaps[^1].Comma) + shared.Kept.GetValueOrDefault(a, ""),
                     null => WithComma(members[p - 2].Back?.Trail ?? "", !closing || gaps[^1].Comma),
                 };

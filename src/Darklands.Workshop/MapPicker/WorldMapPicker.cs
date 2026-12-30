@@ -17,11 +17,11 @@ namespace Darklands.Workshop.MapPicker;
 /// <summary>
 /// What a <see cref="WorldMapPicker"/> is asked to pick. Only <see cref="Check"/> and <see cref="OnPicked"/> are needed:
 /// <code>
-/// var squares = SpotWords.Squares(game);
-/// var picker = new WorldMapPicker(game, new MapPick
+/// var ground = MapGround.Of(game);
+/// var picker = new WorldMapPicker(ground, new MapPick
 /// {
 ///     Picked = (152, 410),
-///     Check = (column, row) => squares.ForSpot(column, row),
+///     Check = (column, row) => ground.Squares.ForSpot(column, row),
 ///     OnPicked = (column, row) => Set(column, row),
 /// });
 /// </code>
@@ -54,6 +54,9 @@ internal sealed class MapPick
     /// <summary>A sentence over the map (null: how to use it).</summary>
     public string? Hint { get; init; }
 
+    /// <summary>What stands under the map while no square is picked on it.</summary>
+    public string NonePicked { get; init; } = "No square is picked yet.";
+
     /// <summary>The middle of the map as it is first shown and its zoom, such as a form kept from the map it draws anew (null: the picked square,
     /// or the whole map).</summary>
     public (int Column, int Row, double Zoom)? Looking { get; init; }
@@ -74,8 +77,7 @@ internal sealed class WorldMapPicker : UserControl
     private const string HowTo = "Drag the map to move it, turn the mouse wheel to zoom, click a square to pick it. Dark squares cannot be picked.";
     private const string HowToLook = "Drag the map to move it, turn the mouse wheel to zoom.";
 
-    private readonly GameData _game;
-    private readonly MapSquares _squares;
+    private readonly MapGround _ground;
     private readonly MapPick _pick;
     private readonly TextBlock _where = Words("", 12.5);
     private readonly TextBlock _said = Words("", 12, WorkshopTheme.Warn);
@@ -84,12 +86,16 @@ internal sealed class WorldMapPicker : UserControl
     private (int Column, int Row)? _refused;
 
     /// <summary>The picker on <paramref name="game"/>'s map (its places where that data has them), for <paramref name="pick"/>.</summary>
-    public WorldMapPicker(GameData game, MapPick pick)
+    public WorldMapPicker(GameData game, MapPick pick) : this(MapGround.Of(game), pick)
     {
-        (_game, _pick, _within) = (game, pick, pick.Within);
-        _squares = SpotWords.Squares(game);
-        var places = game.World.CreateLocations().Where(p => p.Index < Location.CityCount || p.ArrivalCard != Simulation.CardDispatcher.EndOfCards).ToList();
-        View = new WorldMapView(_squares, places) { Marks = pick.Marks, Height = pick.Height, Start = pick.Looking };
+    }
+
+    /// <summary>The picker on a land, the game's own or a map of the mod, for <paramref name="pick"/>.</summary>
+    public WorldMapPicker(MapGround ground, MapPick pick)
+    {
+        (_ground, _pick, _within) = (ground, pick, pick.Within);
+        var places = ground.Shown;
+        View = new WorldMapView(ground.Squares, places) { Marks = pick.Marks, Height = pick.Height, Start = pick.Looking };
         AutomationProperties.SetName(View, "The travel map. The arrow keys move over it, Enter picks the square, plus and minus zoom.");
         View.Show(pick.Picked, _within);
         View.Chosen += (column, row) => Choose(column, row);
@@ -141,6 +147,9 @@ internal sealed class WorldMapPicker : UserControl
         Say();
     }
 
+    /// <summary>The land it shows, by its code, for a form that is drawn anew; or null.</summary>
+    public string? Land { get; init; }
+
     /// <summary>The map itself.</summary>
     public WorldMapView View { get; }
 
@@ -183,8 +192,8 @@ internal sealed class WorldMapPicker : UserControl
     private void Say()
     {
         var picked = View.Picked;
-        string Square((int Column, int Row) s) => $"{SpotWords.Of(_squares, _game, s.Column, s.Row, s == _pick.Picked ? _pick.Standing : null)} (column {s.Column}, row {s.Row})";
-        _where.Text = picked is { } p ? "Picked: " + Square(p) : _pick.OnPicked is null ? "" : "No square is picked yet.";
+        string Square((int Column, int Row) s) => $"{_ground.Words(s.Column, s.Row, s == _pick.Picked ? _pick.Standing : null)} (column {s.Column}, row {s.Row})";
+        _where.Text = picked is { } p ? "Picked: " + Square(p) : _pick.OnPicked is null ? "" : _pick.NonePicked;
         _where.IsVisible = _where.Text.Length > 0;
         _said.Text = picked is { } at && _pick.OnPicked is not null && _pick.Check(at.Column, at.Row) is { } own
             ? own.Problem is { } wrong ? $"This square no longer fits: {wrong}." : own.Warning is { } known ? $"Know: {known}." : "" : "";

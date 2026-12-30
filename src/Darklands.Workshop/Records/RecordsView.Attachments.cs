@@ -46,7 +46,7 @@ internal sealed partial class RecordsView
                 {
                     var night = card == entry.At.NightCard || entry.When == AttachmentTime.Night;
                     var play = WorkshopTheme.Outline(new TextBlock { Text = night ? "Try it, by night" : "Try it, by day" });
-                    play.Click += (_, _) => TryAttachment(card, MenuPlaces.WhereToTry(place, city.City, _data.World), night);
+                    play.Click += (_, _) => TryLine(entry, place, card, city.City, night);
                     row.Children.Add(play);
                 }
                 block.Children.Add(row);
@@ -82,6 +82,19 @@ internal sealed partial class RecordsView
         var condition = entry.If is null ? "" : ", with an if";
         var hint = entry.Hint is { } words ? $", hint \"{words}\"" : "";
         return $"on the {entry.At.Name}{when} (card{(cards.Count > 1 ? "s" : "")} {string.Join(" and ", cards)}), to card {entry.Card}{condition}{hint}";
+    }
+
+    // tries a line where it counts: one that counts on a map of the mod only, on that map
+    private void TryLine(AttachmentEntry entry, MenuPlace menu, int card, int city, bool night)
+    {
+        if (Project is { } project)
+        {
+            _ = Try(() =>
+            {
+                var there = project.StartFor(project.ConditionOfLine(entry), TryStart.AtHome(city), city, menu);
+                return RecordsTry.On(there, project, RecordsTry.WayIn(card, there.Place, night, project.Id));
+            });
+        }
     }
 
     /// <summary>Saves the mod, checks it, and starts the game on way-in card <paramref name="card"/> in city <paramref name="city"/> (the tests and Try).</summary>

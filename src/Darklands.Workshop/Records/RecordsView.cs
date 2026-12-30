@@ -48,6 +48,9 @@ internal sealed partial class RecordsView : UserControl
     private readonly StackPanel _listTools = new() { Spacing = 8, Margin = new Thickness(0, 0, 0, 8) };
     private readonly TextBlock _listNote = new() { FontSize = 13, Foreground = B(WorkshopTheme.Helper), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 10, 4, 0) };
     private readonly Border _listColumn;
+
+    // a page this wide or wider has room for its widest form beside the list's
+    private const double NarrowPage = 900;
     private readonly ContentControl _detail = new();
     private readonly ScrollViewer _page;
     private RecordKind _kind = RecordCatalogue.Kinds[0];
@@ -246,6 +249,16 @@ internal sealed partial class RecordsView : UserControl
         Grid.SetColumn(_page, 1);
         grid.Children.Add(_listColumn);
         grid.Children.Add(_page);
+        // a page without the list keeps its place beside the list's room, but takes that room too where the window is narrow
+        void Share() => grid.ColumnDefinitions[0].Width = new GridLength(_listColumn.IsVisible || grid.Bounds.Width >= NarrowPage ? 300 : 0);
+        grid.SizeChanged += (_, _) => Share();
+        _listColumn.PropertyChanged += (_, change) =>
+        {
+            if (change.Property == IsVisibleProperty)
+            {
+                Share();
+            }
+        };
         return grid;
     }
 
@@ -1126,7 +1139,7 @@ internal sealed partial class RecordsView : UserControl
             project.Save();
             Shell.PutAsideCopy.Saved(project.Folder);
             var maps = project.MapFilesSaved.Count == 0 ? "" : " and " + Maps.MapWords.List(project.MapFilesSaved);
-            var also = taken.Count == 0 ? "" : " " + Shell.ModShell.ReadAgain(taken);
+            var also = (taken.Count == 0 ? "" : " " + Shell.ModShell.ReadAgain(taken)) + string.Concat(project.MapsOutWords.Select(w => " " + w));
             // (a mod that changes no record has its cards and story in mod.json, and nothing in records/)
             Say([(project.Patches.Count == 0 && NewItemWords(project).Length == 0
                 ? $"Saved: {ModFolders.ManifestName}{maps} in {project.Folder}.{also}"
@@ -1162,6 +1175,11 @@ internal sealed partial class RecordsView : UserControl
             ? $" Another program had changed the same, and you see what the files say now: {RecordsProject.InWords(taken)}."
                 + (done == "Undone" ? " Redo (Ctrl+Y) brings back yours, and Save then writes it over the files'." : "")
             : "";
+        if (Project?.TwiceByStep is { Count: > 0 } twice)
+        {
+            there += $" What came back stands beside another version that was written into the files by hand: {RecordsProject.InWords(twice)}. "
+                + "Both count now; take out the one you do not want.";
+        }
         Say([($"{done}: {label}.{there}", WorkshopTheme.Muted)]);
         ModHasChanged();
         Refresh();
@@ -1250,6 +1268,7 @@ internal sealed partial class RecordsView : UserControl
         // what the check says of the mod's own maps: of a town or place a warning, of the map as a whole a note
         messages.AddRange(project.MapWarnings().Select(f => f.OnMap is { Place: null, Square: null }
             ? Problem(f, MessageLevel.Note, project.Id, "Note: ") : Problem(f, MessageLevel.Warning, project.Id, "Warning: ")));
+        messages.AddRange(project.SpotWarnings().Select(f => Problem(f, MessageLevel.Warning, project.Id, "Warning: ")));
         // enemy types of one kind given different values for one field: only one can play (rough spot 8 of the 1.3 dry run)
         messages.AddRange(project.SharedKindClashes().Select(f => Problem(f, MessageLevel.Warning, project.Id, "Warning: ")));
         // the cards' items and saints, named from the player's files, and their notes (a take nothing guards, a translation's keys)

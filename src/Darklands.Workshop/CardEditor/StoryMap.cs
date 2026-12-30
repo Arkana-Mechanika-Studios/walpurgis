@@ -44,6 +44,9 @@ internal static class StoryMap
     /// <summary>The key of the box of the mod's new places that open a card of the mod.</summary>
     public const string PlacesKey = "in:places";
 
+    /// <summary>The key of the box of the cards seen on coming to places of the mod's maps.</summary>
+    public const string ArrivalsKey = "in:arrivals";
+
     /// <summary>The words a card box says of its kind: a new card, or the card of the game it replaces.</summary>
     public static string KindWords(ModCard card) => card.Overrides ? "Replaces" : "New card";
 
@@ -56,14 +59,18 @@ internal static class StoryMap
     /// <param name="picture">The card's small picture, or null when it has none the editor can draw.</param>
     /// <param name="spots">A spot of the travel map (an entry of "mapEvents") in words, by the city nearest to it.</param>
     /// <param name="dates">An event on a date (an entry of "events") in words, the quest and the saint by their names.</param>
+    /// <param name="places">A place of a map by its word (<c>northland:isle</c>) in words.</param>
+    /// <param name="lands">The map of the mod a spot is on, by its code and name; null: it is in the game's lands, or where a quest
+    /// leads.</param>
     public static StoryBoardLayout Of(IReadOnlyList<ModCard> cards, JsonObject story, Func<int, string?> titles,
         IReadOnlyDictionary<string, (double X, double Y)>? placed = null, Func<ModCard, Arrival?>? arrival = null, Func<ModCard, object?>? picture = null,
-        Func<JsonObject, string>? spots = null, Func<JsonObject, string>? dates = null)
+        Func<JsonObject, string>? spots = null, Func<JsonObject, string>? dates = null, Func<string, string?>? places = null,
+        Func<JsonObject, (string Id, string Name)?>? lands = null)
     {
         var own = cards.Select(c => c.Number).ToList();
         var drafts = new List<BoardBox>();
         var index = 1;
-        foreach (var entrance in Entrances(story, own, titles, spots, dates))
+        foreach (var entrance in Entrances(story, own, titles, spots, dates, places, lands))
         {
             drafts.Add(entrance with { Page = index++ });
         }
@@ -116,7 +123,8 @@ internal static class StoryMap
     // ---- the ways in as boxes ----
 
     // a box for each place of the game's menus that has a line of the mod, one for the road if any encounter starts a card, and one for the spots on the map
-    private static IEnumerable<BoardBox> Entrances(JsonObject story, List<int> own, Func<int, string?> titles, Func<JsonObject, string>? spotWords, Func<JsonObject, string>? dateWords)
+    private static IEnumerable<BoardBox> Entrances(JsonObject story, List<int> own, Func<int, string?> titles, Func<JsonObject, string>? spotWords, Func<JsonObject, string>? dateWords,
+        Func<string, string?>? placeWords, Func<JsonObject, (string Id, string Name)?>? landOf)
     {
         var lines = (story["attachments"] as JsonArray ?? []).Select((l, i) => (Index: i, Line: l as JsonObject)).Where(p => p.Line is not null).ToList();
         foreach (var way in WayIn.All)
@@ -155,11 +163,23 @@ internal static class StoryMap
             yield return Entrance(PlacesKey, "Arriving at a new place", "Travel map", rows);
         }
         var spots = (story["mapEvents"] as JsonArray ?? []).Select((e, i) => (Index: i, Spot: e as JsonObject)).Where(p => p.Spot is not null).ToList();
-        if (spots.Count > 0)
+        foreach (var ofLand in spots.GroupBy(p => landOf?.Invoke(p.Spot!)))
         {
-            var rows = spots.Select(p => EntranceRow(p.Index, "mapEvent", spotWords?.Invoke(p.Spot!) ?? "a spot on the map", CardPhrases.Str(p.Spot!["when"]) switch { "night" => "at night", "day" => "by day", _ => null },
+            var rows = ofLand.Select(p => EntranceRow(p.Index, "mapEvent", spotWords?.Invoke(p.Spot!) ?? "a spot on the map", CardPhrases.Str(p.Spot!["when"]) switch { "night" => "at night", "day" => "by day", _ => null },
                 CardPhrases.Int(p.Spot["card"]), own, titles)).ToList();
-            yield return Entrance(SpotsKey, "At spots on the map", "Travel map", rows);
+            yield return ofLand.Key is var (id, name) ? Entrance($"{SpotsKey}:{id}", $"At spots in {name}", "Maps of this mod", rows)
+                : Entrance(SpotsKey, "At spots on the map", "Travel map", rows);
+        }
+        var arrivals = (story["arrivals"] as JsonArray ?? []).Select((e, i) => (Index: i, Arrival: e as JsonObject)).Where(p => p.Arrival is not null).ToList();
+        if (arrivals.Count > 0)
+        {
+            var rows = arrivals.Select(p =>
+            {
+                var at = CardPhrases.Str(p.Arrival!["at"]) ?? "";
+                return EntranceRow(p.Index, "arrival", "coming to " + (placeWords?.Invoke(at) ?? at), p.Arrival["if"] is null ? null : "with a condition",
+                    CardPhrases.Int(p.Arrival["card"]), own, titles);
+            }).ToList();
+            yield return Entrance(ArrivalsKey, "On coming to a place", "Maps of this mod", rows);
         }
         // the cards a date or a quest brings; one a card asks for has its arrow from that card
         var dates = StoryWays.AllEvents(story).Where(e => StoryWays.EventKind(e.Event) != "asked").ToList();
@@ -186,7 +206,8 @@ internal static class StoryMap
 
     private static BoardBox Entrance(string key, string title, string tag, List<BoardRow> rows)
     {
-        var width = StoryBoard.BoxWidth + 40;
+        // (a spot's words are long: "Open country, about 3 days north-east of Isleham")
+        var width = Math.Clamp(rows.Max(r => r.Label.Length + (r.Condition?.Length ?? -2) + 2) * 6.6 + 40, StoryBoard.BoxWidth + 40, StoryBoard.BoxWidth + 180);
         return new BoardBox(key, key, 0, BoardKind.Entrance, tag, title, null, null, rows, 0, 0, width, StoryBoard.HeightOf(width, null, null, rows), false);
     }
 }

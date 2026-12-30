@@ -272,14 +272,25 @@ internal static partial class RecordsTry
     /// </summary>
     public static GameScenario NewPlace(MapSquares squares, int column, int row, System.Text.Json.Nodes.JsonNode? condition, int city, string mod)
     {
-        var clauses = condition is null ? [] : CardPhrases.Clauses(condition);
-        return MapEvent(squares, column, row, 1, night: false, city, mod) with
+        return Holding(MapEvent(squares, column, row, 1, night: false, city, mod) with
         {
             Title = $"the travel map beside a new place of the mod {mod}, at column {column}, row {row}",
+            Notes = ["Started by the Workshop (Try): the party stands a few steps from the new place; walk onto it to arrive."],
+        }, condition, mod);
+    }
+
+    /// <summary>
+    /// <paramref name="scenario"/> with the values and quests <paramref name="condition"/> asks for set, so that it holds as the game starts;
+    /// what a Try cannot set (<see cref="CanHold"/>) stays as in a new game.
+    /// </summary>
+    public static GameScenario Holding(GameScenario scenario, System.Text.Json.Nodes.JsonNode? condition, string mod)
+    {
+        var clauses = condition is null ? [] : CardPhrases.Clauses(condition);
+        return scenario with
+        {
             ModValues = [.. clauses.Where(c => CardPhrases.Str(c["kind"]) == "flag" && !Not(c)).Select(c => new ScenarioValue { Mod = mod, Name = CardPhrases.Str(c["name"])!, Value = 1 })],
             ModQuests = [.. clauses.Where(c => CardPhrases.Str(c["kind"]) == "quest" && StatusToSet(c) is not null)
                 .Select(c => new ScenarioQuest { Mod = mod, Id = CardPhrases.Str(c["quest"])!, Status = StatusToSet(c)! })],
-            Notes = ["Started by the Workshop (Try): the party stands a few steps from the new place; walk onto it to arrive."],
         };
     }
 
@@ -313,7 +324,7 @@ internal static partial class RecordsTry
         var known = (scenario.ModQuests ?? []).FirstOrDefault(q => q.Id == quest) ?? new ScenarioQuest { Mod = mod, Id = quest };
         return scenario with
         {
-            ModQuests = [.. (scenario.ModQuests ?? []).Where(q => q.Id != quest), known with { Status = "active", Destination = null, DestinationSquare = [spot.Column, spot.Row] }],
+            ModQuests = [.. (scenario.ModQuests ?? []).Where(q => q.Id != quest), known with { Status = "active", Destination = null, DestinationAt = null, DestinationSquare = [spot.Column, spot.Row] }],
         };
     }
 
@@ -325,26 +336,44 @@ internal static partial class RecordsTry
     /// </summary>
     public static GameScenario Event(GameData game, EventEntry entry, int city, StoryPlace? own = null)
     {
+        var squares = MapSquares.For(game);
+        return own?.Square is var (column, row) ? EventBeside(game, entry, NewPlace(squares, column, row, own.Json["if"], city, entry.Mod), own.Name)
+            : EventAt(game, game.World, squares, entry, city);
+    }
+
+    // when an event is tried: the year, the day of it and the hour
+    private static (int? Year, int? DayOfYear, int Hour) DayOf(GameData game, EventEntry entry)
+    {
         var on = entry.Trigger as EventTrigger.OnDay;
         var year = on?.Year ?? 1400;
-        var hour = on?.Hour ?? 12;
-        var day = TimeOfDay.IsDaylight(hour);
-        if (own?.Square is var (column, row))
+        return (on is null ? null : year, CardEditor.EventWords.DayOfYear(entry.Trigger, year, game), on?.Hour ?? 12);
+    }
+
+    // the event due, the party on the map beside the place it waits for
+    private static GameScenario EventBeside(GameData game, EventEntry entry, GameScenario beside, string place)
+    {
+        var (year, dayOfYear, hour) = DayOf(game, entry);
+        return beside with
         {
-            return NewPlace(MapSquares.For(game), column, row, own.Json["if"], city, entry.Mod) with
-            {
-                Title = $"the travel map beside {own.Name}, where card {entry.Card} of the mod {entry.Mod} starts by itself (its event \"{entry.Id}\")",
-                Hour = hour,
-                Year = on is null ? null : year,
-                DayOfYear = CardEditor.EventWords.DayOfYear(entry.Trigger, year, game),
-                ModEvents = [new ScenarioModEvent(entry.Mod, entry.Id)],
-                Notes = [$"Started by the Workshop (Try): the event is due and waits for {own.Name}; walk onto it and its card starts."],
-            };
-        }
+            Title = $"the travel map beside {place}, where card {entry.Card} of the mod {entry.Mod} starts by itself (its event \"{entry.Id}\")",
+            Hour = hour,
+            Year = year,
+            DayOfYear = dayOfYear,
+            ModEvents = [new ScenarioModEvent(entry.Mod, entry.Id)],
+            Notes = [$"Started by the Workshop (Try): the event is due and waits for {place}; walk onto it and its card starts."],
+        };
+    }
+
+    // the event due in a land: on the menu it comes at, or on its travel map beside the city
+    private static GameScenario EventAt(GameData game, WorldData world, MapSquares squares, EventEntry entry, int city)
+    {
+        var (year, dayOfYear, hour) = DayOf(game, entry);
+        var day = TimeOfDay.IsDaylight(hour);
         var road = entry.Where == EventGround.Road;
         var way = Darklands.Simulation.Mods.WayIn.Named(entry.Where == EventGround.Village ? "villageSquare" : "citySquare")!;
-        var place = entry.Where == EventGround.Village ? CardEditor.MenuPlaces.WhereToTry(CardEditor.MenuPlaces.Of(way.Name)!, city, game.World) : city;
-        var outside = MapSquares.For(game).OutsideCity(city);
+        // (a city is where it is; a place chosen on a map has its nearest town)
+        var place = CardEditor.MenuPlaces.WhereToTry(CardEditor.MenuPlaces.Of(way.Name)!, city, world);
+        var outside = road ? squares.OutsideCity(place) : default;
         return new()
         {
             Title = $"the day card {entry.Card} of the mod {entry.Mod} starts by itself (its event \"{entry.Id}\")",
@@ -352,8 +381,8 @@ internal static partial class RecordsTry
             Place = place,
             MapSquare = road ? [outside.Column, outside.Row] : null,
             Hour = hour,
-            Year = on is null ? null : year,
-            DayOfYear = CardEditor.EventWords.DayOfYear(entry.Trigger, year, game),
+            Year = year,
+            DayOfYear = dayOfYear,
             ModEvents = [new ScenarioModEvent(entry.Mod, entry.Id)],
             Notes = [road ? "Started by the Workshop (Try): the event is due; the card starts after the party's first step on the map."
                 : "Started by the Workshop (Try): the event is due, so its card starts before the place's menu."],
@@ -590,11 +619,13 @@ internal static partial class RecordsTry
     public static string FileName(GameScenario scenario)
     {
         static string N(int n) => n.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        // a map of the mod's own: which one, and the town's card or the square on it
+        // a map of the mod's own: which one, the square on it or the town, and what is tried there, as at home
         if (scenario.Map is { } map)
         {
+            var home = FileName(scenario with { Map = null, MapSquare = null });
+            var night = scenario.Hour is >= 21 or < 6 ? "night-" : "";
             return $"try-map-{map[(map.IndexOf(':', StringComparison.Ordinal) + 1)..]}-"
-                + (scenario.MapSquare is [var x, var y] ? $"{N(x)}-{N(y)}.json" : $"town-{N(scenario.Place ?? 0)}-{scenario.Card:X2}.json");
+                + (scenario.MapSquare is [var x, var y] ? $"{N(x)}-{N(y)}" : $"town-{N(scenario.Place ?? 0)}") + "-" + night + home["try-".Length..];
         }
         if (scenario.Battle is { } battle)
         {

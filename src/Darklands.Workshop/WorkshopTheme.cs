@@ -221,6 +221,15 @@ internal static class WorkshopTheme
         return Shell.Tips.Give(button);
     }
 
+    /// <summary>
+    /// A small tool that cannot be used now stays without a ground: on the grey one the theme gives it, it looks pressed.
+    /// </summary>
+    public static Button NoGroundWhenOff(Button button)
+    {
+        button.Resources["ButtonBackgroundDisabled"] = Brushes.Transparent;
+        return button;
+    }
+
     /// <summary>The primary action (one per view): the accent filled; its tip found by its words (Shell/Tips.cs).</summary>
     public static Button Primary(Control content) => Shell.Tips.Give(new Button
     {

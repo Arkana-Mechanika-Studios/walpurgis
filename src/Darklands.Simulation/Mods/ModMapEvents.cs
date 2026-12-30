@@ -245,9 +245,19 @@ public sealed class ModMapEvents(IReadOnlyList<MapEventEntry> entries, CardConte
     public static (IReadOnlyList<string> Problems, IReadOnlyList<string> Warnings) CheckOnMap(IEnumerable<MapEventEntry> entries,
         Content.WorldData world, IReadOnlyList<QuestDeclaration>? quests = null)
     {
+        var found = FindOnMap(entries, world, quests);
+        return ([.. found.Where(f => f.IsProblem).Select(f => f.Line)], [.. found.Where(f => !f.IsProblem).Select(f => f.Line)]);
+    }
+
+    /// <summary>
+    /// The same as <see cref="CheckOnMap"/>, each line with the square it is about, for a page that shows the map; null: it is about none.
+    /// </summary>
+    public static IReadOnlyList<(string Line, bool IsProblem, (int Column, int Row)? Square)> FindOnMap(IEnumerable<MapEventEntry> entries,
+        Content.WorldData world, IReadOnlyList<QuestDeclaration>? quests = null)
+    {
         ArgumentNullException.ThrowIfNull(entries);
         ArgumentNullException.ThrowIfNull(world);
-        var (problems, warnings) = (new List<string>(), new List<string>());
+        var found = new List<(string, bool, (int, int)?)>();
         var squares = new Lazy<MapSquares>(() => MapSquares.OfMap(world));
         foreach (var entry in entries)
         {
@@ -256,11 +266,11 @@ public sealed class ModMapEvents(IReadOnlyList<MapEventEntry> entries, CardConte
                 var where = $"{entry.Mod}: map event \"{entry.Id}\": the square [{column}, {row}] of {map} is ";
                 if (squares.Value.ForEvent(column, row, entry.Within) is { Problem: { } problem })
                 {
-                    problems.Add($"{where}{problem}: the event could never come up");
+                    found.Add(($"{where}{problem}: the event could never come up", true, (column, row)));
                 }
                 else if (squares.Value.ForEvent(column, row, entry.Within) is { Warning: { } warning })
                 {
-                    warnings.Add(where + warning);
+                    found.Add((where + warning, false, (column, row)));
                 }
             }
         }
@@ -268,14 +278,15 @@ public sealed class ModMapEvents(IReadOnlyList<MapEventEntry> entries, CardConte
         {
             if (quest.Destination is { Square: var (column, row) } to && to.SquareMap == world.Map!.FullName && squares.Value.ForSpot(column, row).Problem is { } problem)
             {
-                problems.Add($"{quest.Mod}: quest \"{quest.Id}\": the square [{column}, {row}] of {to.SquareMap} it leads to is {problem}; choose free land the party can walk to");
+                found.Add(($"{quest.Mod}: quest \"{quest.Id}\": the square [{column}, {row}] of {to.SquareMap} it leads to is {problem}; choose free land the party can walk to",
+                    true, (column, row)));
             }
             else if (quest.Destination is { Kinds: { Count: > 0 } kinds }
                     && !world.CreateLocations().Any(p => kinds.Any(k => QuestDestination.KindIcons.TryGetValue(k, out var icon) && icon == p.Icon)))
             {
-                warnings.Add($"{quest.Mod}: quest \"{quest.Id}\": {world.Map!.FullName} has no {string.Join(" and no ", kinds)}: begun there, the quest leads nowhere");
+                found.Add(($"{quest.Mod}: quest \"{quest.Id}\": {world.Map!.FullName} has no {string.Join(" and no ", kinds)}: begun there, the quest leads nowhere", false, null));
             }
         }
-        return (problems, warnings);
+        return found;
     }
 }

@@ -34,6 +34,9 @@ internal class WorldMapView : Control
     /// <summary>The zooms from which the cities', and every place's, names are written.</summary>
     private const double CityNamesFrom = 0.3, PlaceNamesFrom = 0.95;
 
+    /// <summary>A land with no more towns than this has their names at every zoom, each where it covers no other.</summary>
+    private const int FewTowns = 30;
+
     private readonly int _columns, _rows;
     private Func<int, int, int> _terrainAt;
     private readonly IReadOnlyList<Location> _places;
@@ -442,6 +445,8 @@ internal class WorldMapView : Control
     protected virtual void DrawPlaces(DrawingContext context, Rect view)
     {
         var dot = Math.Clamp(3 * _zoom, 1.2, 5);
+        var few = _places.Count(p => p.Index < Location.CityCount) <= FewTowns;
+        var written = new List<Rect>();
         foreach (var place in _places)
         {
             var city = place.Index < Location.CityCount;
@@ -451,12 +456,19 @@ internal class WorldMapView : Control
                 continue;
             }
             context.DrawEllipse(WorkshopTheme.Brush(city ? Color.FromRgb(0xC8, 0x3A, 0x30) : Color.FromRgb(0x3A, 0x2A, 0x1A)), new Pen(Brushes.White, city ? 1 : 0.6), at, city ? dot + 1.5 : dot, city ? dot + 1.5 : dot);
-            if (_zoom >= (city ? CityNamesFrom : PlaceNamesFrom))
+            var room = _zoom >= (city ? CityNamesFrom : PlaceNamesFrom);
+            if (room || (city && few))
             {
                 var name = new FormattedText(place.Name, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(WorkshopTheme.UiFont, weight: city ? FontWeight.SemiBold : FontWeight.Normal),
                     city ? 12 : 11, Brushes.White);
                 var corner = new Point(at.X + dot + 5, at.Y - name.Height / 2);
-                context.FillRectangle(new SolidColorBrush(Colors.Black, 0.55), new Rect(corner.X - 2, corner.Y, name.Width + 4, name.Height), 3);
+                var ground = new Rect(corner.X - 2, corner.Y, name.Width + 4, name.Height);
+                if (!room && written.Any(w => w.Intersects(ground)))
+                {
+                    continue;
+                }
+                written.Add(ground);
+                context.FillRectangle(new SolidColorBrush(Colors.Black, 0.55), ground, 3);
                 context.DrawText(name, corner);
             }
         }

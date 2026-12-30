@@ -108,7 +108,7 @@ internal sealed partial class RecordsView
 
         var title = Remembered(QuestBox(quest.Title, "The quest's title, as the player's journal heads it. Press Enter to keep it.", 560, why,
             text => project.EditStory(s => StoryWays.SetQuestTitle(s, quest.Id, text)), quest.Title));
-        var example = QuestExample.In(project.Layered, _exampleCity, _exampleSeed, project.Id);
+        var example = QuestExample.In(project.Layered, _exampleCity, _exampleSeed, project.Id, project.NameOnMaps);
         title.HorizontalAlignment = HorizontalAlignment.Left;
         form.Children.Add(FormRow("Title", title));
         form.Children.Add(GiverRow(json, Edit));
@@ -161,10 +161,14 @@ internal sealed partial class RecordsView
     {
         var destination = json["destination"] as JsonObject;
         var place = CardPhrases.Str(destination?["place"]);
+        var maps = project.Lands();
         var random = (destination?["random"] as JsonArray)?.Select(CardPhrases.Str).OfType<string>().ToList();
         var places = project.QuestPlaces();
         var square = destination?["square"] is JsonArray { Count: 2 } at && CardPhrases.Int(at[0]) is { } column && CardPhrases.Int(at[1]) is { } row ? (column, row) : ((int Column, int Row)?)null;
         var randomSpot = CardPhrases.Str(destination?["random"]) == "spot";
+        // the land the one spot is on, or is to be picked on
+        var written = StoryWays.LandOfSpot(new JsonObject { ["at"] = destination?.DeepClone() }, maps);
+        var land = _questLand is { } asked && asked.Quest == id ? asked.Land : written;
         // one map for the page, under the line whose button opened it
         var map = _questMap is { } open && open.Quest == id ? open.Spot : (bool?)null;
         void Map(bool spot)
@@ -178,16 +182,29 @@ internal sealed partial class RecordsView
             button.Click += (_, _) => Map(spot);
             return Tips.Set(button, map == spot ? "Folds the map away." : tip);
         }
-        var pick = new SearchPick(places, place ?? "", "Choose a place…", value =>
-        {
-            // a map open on the form goes to the place named
-            _questPicker = null;
-            edit("destination", new JsonObject { ["place"] = value });
-        });
-        Panel onePlace = FormLine(Round("this place", place is not null, () => pick.Flyout?.ShowAt(pick)), pick, OnTheMap(spot: false, "Opens the travel map: click the place."));
-        Panel oneSpot = FormLine(Round("this spot on the map", square is not null, () => Map(spot: true)),
-            FormWords(square is var (c, r) ? SpotWords.Of(SpotWords.Squares(project.Layered), project.Layered, c, r) : "(none picked)"),
-            OnTheMap(spot: true, "Opens the travel map: click an empty spot, in a wood or on a hill, where the party has to go."));
+        Button pick = maps.Count > 0
+            // a place of any land, with that land's map in the list itself
+            ? new PlaceChoice(new PhraseSpot("place", places, maps, place ?? "") { Prompt = "Choose a place…", Needed = false }, QuestLands(project), value =>
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => Change(project.WithCode(value, picked =>
+                    project.EditStory(s => QuestEdits.Set(s, id, "destination", new JsonObject { ["place"] = picked }))), why)))
+            : new SearchPick(places, place ?? "", "Choose a place…", value =>
+            {
+                // a map open on the form goes to the place named
+                _questPicker = null;
+                edit("destination", new JsonObject { ["place"] = value });
+            });
+        Panel onePlace = FormLine([Round("this place", place is not null, () => pick.Flyout?.ShowAt(pick)), pick,
+            .. maps.Count > 0 ? Array.Empty<Control>() : [OnTheMap(spot: false, "Opens the travel map: click the place.")]]);
+        var ground = square is null && maps.Count == 0 ? null : GroundOfQuest(project, written);
+        Panel oneSpot = FormLine([Round("this spot on the map", square is not null, () => Map(spot: true)),
+            .. maps.Count == 0 ? Array.Empty<Control>() : [FormWords("of"), FormChoice([(PlaceLand.Home, "the game's lands"), .. maps.Select(m => (m.Id, m.Name))], land, chosen =>
+            {
+                // the spot on the other land is picked next: until then the quest leads where it did
+                (_questLand, _questMap, _questPicker) = ((id, chosen), (id, true), null);
+                ShowModState();
+            }, "The land the spot is on: the game's own, or a map of this mod.")],
+            FormWords(square is not var (c, r) ? "(none picked)" : land != written ? "(none picked there yet)" : ground?.Words(c, r) ?? $"column {c}, row {r}"),
+            OnTheMap(spot: true, "Opens the travel map: click an empty spot, in a wood or on a hill, where the party has to go.")]);
         void SetRandom(IEnumerable<string> kinds, string distance) =>
             edit("destination", new JsonObject { ["random"] = new JsonArray([.. kinds.Select(k => JsonValue.Create(k))]), ["distance"] = distance });
         var distance = CardPhrases.Str(destination?["distance"]) ?? (random is null && !randomSpot ? "near" : "any");
@@ -213,7 +230,11 @@ internal sealed partial class RecordsView
         {
             // the map under the line it belongs to
             var line = ofSpot ? oneSpot : onePlace;
-            Panel under = new StackPanel { Spacing = 4, Children = { line, QuestMap(project, ofSpot, places, place, square, edit) } };
+            Panel under = new StackPanel { Spacing = 4, Children = { line, QuestMap(project, ofSpot, places, place, land == written ? square : null, land, edit) } };
+            if (ofSpot && destination is not null && (square is null || land != written))
+            {
+                under.Children.Insert(1, Words("The quest still leads where the filled button says. It leads to a spot here as soon as you click one.", 12.5, WorkshopTheme.Warn));
+            }
             (onePlace, oneSpot) = ofSpot ? (onePlace, under) : (under, oneSpot);
         }
         var lines = new List<Control>
@@ -224,7 +245,8 @@ internal sealed partial class RecordsView
             oneSpot,
             FormLine(Round("a random empty spot on the map", randomSpot, () => SetRandomSpot("near")), FormWords("that is"),
                 FormChoice(Distances, randomSpot ? distance : "near", SetRandomSpot, DistanceHelp)),
-            Words("Chosen when the quest starts, then it stays the same. " + DistanceHelp, 12.5, WorkshopTheme.Helper),
+            Words("Chosen when the quest starts, then it stays the same. " + (maps.Count == 0 ? "" : "A random place or spot is always in the land where the quest starts. ")
+                + DistanceHelp, 12.5, WorkshopTheme.Helper),
         };
         if (random is not null && example is not null && declared.FirstOrDefault(q => q.Id == id)?.Destination is { } read)
         {
@@ -243,13 +265,31 @@ internal sealed partial class RecordsView
                 : near ? Words("Drawn anew in each game: empty land the party can walk to, never water, a city or a place, nor right beside one.", 12.5, WorkshopTheme.Helper)
                 : Words($"No empty land lies at that distance when the quest starts in {city}: the spot is then taken as close to it as there is.", 12.5, WorkshopTheme.Warn));
         }
-        if ((randomSpot || square is not null) && !EventAt(project, id, square))
+        if ((randomSpot || square is not null) && !EventAt(project, id, written, square))
         {
             lines.Add(Words("Nothing waits there yet: the party would arrive and see nothing. Open the card for that spot (Story › Cards), then Card settings › Where the player finds it › "
                 + "+ At a spot on the map, and choose “the spot of” this quest in its sentence.", 12.5, WorkshopTheme.Warn));
         }
         return FormRow("Where to", [.. lines]);
     }
+
+    // the land chosen for the spot of a quest while none is picked there yet
+    private (string Quest, string Land)? _questLand;
+
+    // the lands the places of the quests' forms are picked on, with the one looked at last
+    private (RecordsProject Project, PlaceMaps Maps)? _questLands;
+
+    private PlaceMaps QuestLands(RecordsProject project)
+    {
+        if (_questLands is not { } kept || kept.Project != project)
+        {
+            _questLands = kept = (project, new PlaceMaps(land => GroundOfQuest(project, land), project.NumberOf));
+        }
+        return kept.Maps;
+    }
+
+    // a land as the quests' forms show it: at home with the mod's changed and new places
+    private static MapGround? GroundOfQuest(RecordsProject project, string land) => land == PlaceLand.Home ? MapGround.Of(project.Layered) : project.GroundOf(land);
 
     // the map open on a quest's form (its quest; for a spot, or for a place), and where it looked last
     private (string Quest, bool Spot)? _questMap;
@@ -265,57 +305,58 @@ internal sealed partial class RecordsView
         ShowModState();
     }
 
-    // the whole travel map: a click on an empty spot, or on a place
-    private WorldMapPicker QuestMap(RecordsProject project, bool spot, IReadOnlyList<HelpOption> places, string? place, (int Column, int Row)? square, Action<string, JsonNode?> edit)
+    // the whole travel map: a click on an empty spot of a land, or on a place of the game's
+    private Control QuestMap(RecordsProject project, bool spot, IReadOnlyList<HelpOption> places, string? place, (int Column, int Row)? square, string land, Action<string, JsonNode?> edit)
     {
-        var game = project.Layered;
-        var squares = SpotWords.Squares(game);
-        var all = game.World.CreateLocations();
+        if (GroundOfQuest(project, spot ? land : PlaceLand.Home) is not { } ground)
+        {
+            return Words($"The map “{land}” cannot be shown: the mod has no such map, or its land cannot be read.", 12.5, WorkshopTheme.Warn);
+        }
+        var all = ground.Places;
         // the places a quest can lead to, by number, with the value mod.json writes
         var values = places.Select(p => (Index: int.TryParse(p.Value[(p.Value.IndexOf(':', StringComparison.Ordinal) + 1)..], NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n
             : Core.World.NewPlaces.Find(all, p.Value) ?? -1, p.Value)).Where(p => p.Index >= 0).ToDictionary(p => p.Index, p => p.Value);
-        int? PlaceAt(int column, int row) => all.Where(p => values.ContainsKey(p.Index) && MapSquares.Within(p.X, p.Y, column, row, PlaceReach))
-            .OrderBy(p => Math.Abs(p.X - column) * 4 + Math.Abs(p.Y - row)).Select(p => (int?)p.Index).FirstOrDefault();
-        SquareCheck PlaceCheck(int column, int row) => PlaceAt(column, row) is not { } near ? new("no city, village, castle, monastery or mine is there: click on one", null)
-            : (all[near].X, all[near].Y) == (column, row) && squares.PlacesFrom(squares.MainLand).Contains(near) ? SquareCheck.Good
-            : squares.PlacesFrom(squares.MainLand).Contains(near) ? new(null, $"this picks {all[near].Name}")
-            : new(null, $"this picks {all[near].Name}, which the party cannot walk to");
+        const string noPlace = "no city, village, castle, monastery or mine is there: click on one";
         // after the click is done with: the form, and the map with it, is drawn anew
         void Keep(JsonObject destination) => Avalonia.Threading.Dispatcher.UIThread.Post(() => edit("destination", destination));
         int? standing = !spot && place is not null && values.FirstOrDefault(v => v.Value == place) is { Value: not null } now ? now.Key : null;
         var picked = standing is { } at ? (all[at].X, all[at].Y) : spot ? square : null;
-        var from = all[_exampleCity];
-        return _questPicker = new WorldMapPicker(game, new MapPick
+        // (a map opens on its first town)
+        var from = land == PlaceLand.Home || !spot ? all[_exampleCity] : ground.Shown.FirstOrDefault() ?? all[0];
+        return _questPicker = new WorldMapPicker(ground, new MapPick
         {
             Picked = picked,
             Standing = standing is { } there ? all[there].Name : null,
-            Check = spot ? (column, row) => squares.ForSpot(column, row) : PlaceCheck,
+            Check = spot ? (column, row) => ground.Squares.ForSpot(column, row) : (column, row) => ground.PlaceCheck(column, row, values.Keys, noPlace),
             Shaded = spot,
             OnPicked = (column, row) =>
             {
                 if (spot)
                 {
-                    Keep(new JsonObject { ["square"] = new JsonArray(column, row) });
+                    _questLand = null;
+                    Keep(StoryWays.SpotAt(land, column, row) as JsonObject ?? new JsonObject { ["square"] = new JsonArray(column, row) });
                 }
-                else if (PlaceAt(column, row) is { } near)
+                else if (ground.PlaceAt(column, row, values.Keys) is { } near)
                 {
-                    Keep(new JsonObject { ["place"] = values[near] });
+                    Keep(new JsonObject { ["place"] = values[near.Index] });
                 }
             },
             Looking = _questPicker?.View.Looking ?? (picked is var (x, y) ? (x, y, 0.9) : (from.X, from.Y, 0.9)),
+            NonePicked = spot ? "No spot is picked here yet." : "No place is picked yet.",
             Hint = spot ? "Click the empty spot the quest leads to. Drag the map to move it, turn the wheel to zoom. Dark squares cannot be picked: water, a place or right beside one, or land the party cannot walk to."
                 : "Click the city, village, castle, monastery or mine the quest leads to. Drag the map to move it, turn the wheel to zoom.",
             Height = 340,
-        });
+        })
+        {
+            Land = land,
+        };
     }
 
-    /// <summary>How near a click must be to a place to pick it, in squares.</summary>
-    private const int PlaceReach = 4;
-
     // a card of the mod waits where the quest leads: at its destination, or at a square of its own with that spot in its circle
-    private static bool EventAt(RecordsProject project, string quest, (int Column, int Row)? square) =>
+    private static bool EventAt(RecordsProject project, string quest, string land, (int Column, int Row)? square) =>
         (project.Story["mapEvents"] as JsonArray ?? []).OfType<JsonObject>().Any(e => CardPhrases.Str((e["at"] as JsonObject)?["quest"]) == quest
-            || square is var (column, row) && e["at"] is JsonArray { Count: 2 } at && CardPhrases.Int(at[0]) is { } c && CardPhrases.Int(at[1]) is { } r
+            || square is var (column, row) && StoryWays.LandOfSpot(e, project.Lands()) == land
+            && (e["at"] as JsonArray ?? (e["at"] as JsonObject)?["square"]) is JsonArray { Count: 2 } at && CardPhrases.Int(at[0]) is { } c && CardPhrases.Int(at[1]) is { } r
             && MapSquares.Within(column, row, c, r, CardPhrases.Int(e["within"]) ?? 1));
 
     // ---- the reward and the deadline ----

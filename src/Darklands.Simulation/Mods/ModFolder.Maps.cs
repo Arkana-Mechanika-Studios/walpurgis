@@ -86,7 +86,9 @@ public sealed partial class ModFolder
                 }
                 catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
                 {
+                    found.Topic = MapTopic.SmallMap;
                     found.Warning($"the picture for the small map, \"{Path.GetFileName(picture)}\", cannot be read ({e.Message}); the program draws the small map itself");
+                    found.Topic = MapTopic.None;
                     map = map with { SmallMap = null };
                 }
             }

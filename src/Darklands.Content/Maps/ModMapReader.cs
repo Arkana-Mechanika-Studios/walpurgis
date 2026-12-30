@@ -287,6 +287,14 @@ public sealed partial class ModMapReader
         {
             return null;
         }
+        _found.Topic = MapTopic.SmallMap;
+        var path = SmallMapFile(named, terrain);
+        _found.Topic = MapTopic.None;
+        return path;
+    }
+
+    private string? SmallMapFile(JsonElement named, MapTerrain terrain)
+    {
         string? Drawn(string why)
         {
             _found.Warning($"{why}; the program draws the small map itself");

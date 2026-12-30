@@ -37,7 +37,7 @@ internal static class CardNames
         {
             Card(card, names);
         }
-        foreach (var way in new[] { "attachments", "encounters", "mapEvents", "events" }.SelectMany(key => (read[key] as JsonArray ?? []).OfType<JsonObject>()))
+        foreach (var way in new[] { "attachments", "encounters", "mapEvents", "events", "arrivals" }.SelectMany(key => (read[key] as JsonArray ?? []).OfType<JsonObject>()))
         {
             Number(way, "card", names);
         }

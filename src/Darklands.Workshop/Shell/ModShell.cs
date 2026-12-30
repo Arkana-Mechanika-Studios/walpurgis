@@ -76,6 +76,7 @@ internal sealed partial class ModShell : UserControl
         // the new places' page: their conditions in the card editor's phrases, their arrival cards opened there
         Records.PlaceCondition = (key, after) => ModCardEditor().PlaceCondition(key, after);
         Records.OpenCard += card => GoTo(new ShellMessage("", MessageLevel.Note, new ProblemPlace(ShellPart.CardsKey, card)));
+        Records.ShowOnMap += (map, place, square) => GoTo(new ShellMessage("", MessageLevel.Note, new ProblemPlace(ShellPart.MapsKey, place) { Map = map, Square = square }));
         _checkPill = new Border
         {
             CornerRadius = new CornerRadius(9),
@@ -385,6 +386,11 @@ internal sealed partial class ModShell : UserControl
                 ShellPart.CardsKey when Project is not null => ModCardEditor(),
                 _ => GameCards(),
             };
+            // (come back to from another page: a list made before may name a thing as it was then, as a place that has got its code since)
+            if (page is CardEditor.CardEditorView editor && _page.Content != page)
+            {
+                editor.Refresh();
+            }
         }
         _page.Content = page;
         Sidebar();
@@ -431,8 +437,10 @@ internal sealed partial class ModShell : UserControl
             {
                 KeepTyped();
                 return Records.StartTry(scenario);
-            }, said => _status.Text = said);
+            }, said => _saidOfMaps = (_status.Text = said, Project!.StepsMade));
             _maps.Changed += ModChanged;
+            _maps.ConditionOf = asked => ModCardEditor().ConditionOf(asked);
+            _maps.OpenCard = card => GoTo(new ShellMessage("", MessageLevel.Note, new ProblemPlace(ShellPart.CardsKey, card)));
             _maps.Checked += Buttons;
         }
         _maps.Refresh();
@@ -647,8 +655,16 @@ internal sealed partial class ModShell : UserControl
         {
             sounds.Use(Project);
         }
+        // what the page of maps said of its last change stands no longer beside the next
+        if (_saidOfMaps is var (words, steps) && Project is { } project && project.StepsMade != steps && _status.Text == words)
+        {
+            _status.Text = "";
+        }
         Refresh();
     }
+
+    // what the page of maps wrote to the status bar last, and how many steps had been made then
+    private (string Words, int Steps)? _saidOfMaps;
 
     /// <summary>Goes to where a problem is, as a click on it in the problems panel does (the tests).</summary>
     internal void GoToProblem(ShellMessage problem) => GoTo(problem);

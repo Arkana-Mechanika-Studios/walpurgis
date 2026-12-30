@@ -203,7 +203,8 @@ internal sealed partial class CardEditorView
         _refused = Said(start(() =>
         {
             var entry = _project.Events().Events.First(e => e.Id == id);
-            return RecordsTry.QuestOf(WithTryChoices(RecordsTry.Event(_project.Layered, entry, _tryCity, _project.PlaceOfEvent(id)), _tryCity, entry.Card), entry);
+            var there = _project.StartForEvent(id, TryStarts, _tryCity);
+            return RecordsTry.QuestOf(WithTryChoices(RecordsTry.EventIn(_project, entry, there), there.Place, entry.Card), entry);
         }));
         Changed?.Invoke();
         Refresh();

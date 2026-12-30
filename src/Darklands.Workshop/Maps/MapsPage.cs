@@ -152,7 +152,8 @@ internal sealed partial class MapsPage : UserControl
         else
         {
             // what stands above the map: the maps not used, and a choice between two versions of this one
-            var offered = string.Join('\n', _project.MapsNotNamed()) + "\n!" + string.Join('\n', _project.MapsChangedElsewhere) + "\n?" + string.Join('\n', _project.MapsNotRead);
+            var offered = string.Join('\n', _project.MapsNotNamed()) + "\n-" + string.Join('\n', _project.MapsTakenOut)
+                + "\n!" + string.Join('\n', _project.MapsChangedElsewhere) + "\n?" + string.Join('\n', _project.MapsNotRead);
             if (_offered != offered || View is null && map.Land is not null || !ReferenceEquals(map, _drawn) && !Follow(map))
             {
                 _offered = offered;
@@ -247,9 +248,8 @@ internal sealed partial class MapsPage : UserControl
             page.Children.Add(choice);
         }
         // a map that lies in the mod's folder and is not used: its bringing in was undone, or it was put there by hand
-        foreach (var other in _project.MapsNotNamed())
+        foreach (var offer in _project.MapsTakenOut.Select(TakenOut).Concat(_project.MapsNotNamed().Select(NotNamed)))
         {
-            var offer = NotNamed(other);
             offer.Margin = new Thickness(12, 8, 12, 0);
             DockPanel.SetDock(offer, Dock.Top);
             page.Children.Add(offer);
@@ -353,15 +353,19 @@ internal sealed partial class MapsPage : UserControl
         words.Children.Add(ShellUi.Link("How the files are written", () => _ = TopLevel.GetTopLevel(this)?.Launcher.LaunchUriAsync(new Uri(WorkshopLinks.MapsReference)),
             "Opens the format of a map's files (docs/MODS.md, \"A map of your own\") in your web browser."));
         page.Children.Add(words);
-        foreach (var id in _project.MapsNotNamed())
-        {
-            var name = id;
-            page.Children.Add(NotNamed(name));
-        }
+        page.Children.AddRange(_project.MapsTakenOut.Select(TakenOut).Concat(_project.MapsNotNamed().Select(NotNamed)));
         OwnMapPicture.TakeDrops(page, BringIn);
         page.Background = Brushes.Transparent;
         return new ScrollViewer { Content = page };
     }
+
+    // a map just taken out: where its files are
+    private static Control TakenOut(string id) => new Border
+    {
+        Background = B(WorkshopTheme.Surface), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 8),
+        Child = Words($"The map \"{id}\" was taken out of the mod. The next Save moves its files from world/{id} to the Workshop's put-aside folder; "
+            + "Undo (Ctrl+Z) brings it back, before the Save and after it.", 13),
+    };
 
     // a map in the world folder that mod.json does not name: put there by hand, or its bringing in was undone
     private Control NotNamed(string id)

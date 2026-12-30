@@ -49,6 +49,7 @@ internal sealed partial class MapPanel(MapsPage page, OwnMap map, IReadOnlyList<
             body.Children.Add(Words(why, 13, WorkshopTheme.Warn));
         }
         body.Children.Add(spot.IsTown ? TownFields(spot) : PlaceFields(spot));
+        body.Children.Add(Arrivals(spot));
         body.Children.Add(CodeLine(spot));
         body.Children.Add(Rule());
         body.Children.Add(Try(spot));
@@ -105,10 +106,12 @@ internal sealed partial class MapPanel(MapsPage page, OwnMap map, IReadOnlyList<
         body.Children.Add(Title("The game's quests here"));
         Quests(body);
 
-        if (findings.Any(f => f is { Place: null, IsProblem: false }))
+        // what is known of the quests and of the small map is said in their own parts
+        var known = findings.Where(f => f is { Place: null, IsProblem: false, Topic: MapTopic.None }).ToList();
+        if (known.Count > 0)
         {
             body.Children.Add(Title("Good to know"));
-            Findings(body, findings.Where(f => f is { Place: null, IsProblem: false }));
+            Findings(body, known);
         }
 
         if (map.Land is not null)
@@ -125,7 +128,48 @@ internal sealed partial class MapPanel(MapsPage page, OwnMap map, IReadOnlyList<
         {
             body.Children.Add(FileLink(file));
         }
+        body.Children.Add(TakingOut());
         return body;
+    }
+
+    // the way to take the whole map out: it asks here first, with what the mod's stories name in it
+    private Control TakingOut()
+    {
+        var place = new StackPanel { Spacing = 8 };
+        if (page.AsksToTakeOut == map.Id)
+        {
+            place.Children.AddRange(TakingOutAsked());
+            return place;
+        }
+        var ask = Small("Take this map out…", "x", () => { }, "Takes the whole map out of the mod. It asks first; Ctrl+Z brings it back, also after a Save.");
+        ask.HorizontalAlignment = HorizontalAlignment.Left;
+        ask.IsEnabled = true;
+        ask.Click += (_, _) =>
+        {
+            page.AsksToTakeOut = map.Id;
+            place.Children.Clear();
+            place.Children.AddRange(TakingOutAsked());
+        };
+        place.Children.Add(ask);
+        return place;
+    }
+
+    // the question, and what is so without the map
+    private IEnumerable<Control> TakingOutAsked()
+    {
+        var named = _project.NamesOfMap(map.Id);
+        yield return Words($"Take {map.Name} out of the mod?", 13.5);
+        yield return named.Count == 0 ? Words("None of the mod's stories names anything on it.", 13, WorkshopTheme.Muted)
+            : Words($"The mod's stories name it, or something on it: {MapWords.List(named)}. They stay as they are, and Check tells of each until you change it.", 13,
+                WorkshopTheme.Warn);
+        yield return Words("Games saved with the mod keep what they know of the map asleep, and a party on it stands in the harbour it sailed from. Both wake when the mod "
+            + $"has a map with the code {map.Id} again.", 13, WorkshopTheme.Muted);
+        yield return Words("The map's files go to the Workshop's put-aside folder with the next Save: nothing is deleted.", 13, WorkshopTheme.Muted);
+        var yes = WorkshopTheme.Outline(new TextBlock { Text = "Take it out", FontSize = 13 });
+        yes.Click += (_, _) => page.TakeOutMap();
+        var no = WorkshopTheme.Outline(new TextBlock { Text = "Leave it", FontSize = 13 });
+        no.Click += (_, _) => page.LeaveMap();
+        yield return new WrapPanel { ItemSpacing = 6, LineSpacing = 6, Children = { yes, no } };
     }
 
     private void WhoComes(StackPanel body)
@@ -139,10 +183,7 @@ internal sealed partial class MapPanel(MapsPage page, OwnMap map, IReadOnlyList<
         }
         var story = _project.MapStory;
         var full = $"{_project.Id}:{map.Id}";
-        if (story.Passages.Any(p => p.To == full))
-        {
-            body.Children.Add(Line("These ships wait for your story: they sail only once a passage in mod.json opens."));
-        }
+        Passages(body);
         if (story.Voyages.Any(v => v.Map == full))
         {
             ways++;
@@ -154,35 +195,6 @@ internal sealed partial class MapPanel(MapsPage page, OwnMap map, IReadOnlyList<
         {
             body.Children.Add(Line("So nobody can come here yet. Choose a town and give it ships to the game's lands, or let a new game begin here."));
         }
-    }
-
-    private void Quests(StackPanel body)
-    {
-        var off = (_project.MapEntry(map.Id)?["gameQuests"] as JsonObject)?.Where(q => q.Value?.ToString() == "false").Select(q => MapWords.Quest(q.Key)).ToList() ?? [];
-        body.Children.Add(Line(off.Count == 0 ? "They run wherever they find their kind of place." : $"Switched off here: {MapWords.List(off)}."));
-        // (which of them find no place here, the check says itself)
-        body.Children.Add(Line(map.Sound is { HasMainStory: true } ? "The game's main story runs here, one of the map's own." : ""));
-    }
-
-    private void SmallMap(StackPanel body)
-    {
-        Bitmap? own = null;
-        if (map.Sound?.SmallMap is { } picture)
-        {
-            try
-            {
-                own = new Bitmap(picture);
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
-            {
-                // the check says what is wrong with it; the program then draws the land itself, as below
-            }
-        }
-        var shown = new Image { Source = own ?? MapThumb.Of(map), MaxHeight = 200, MaxWidth = 300, Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Left };
-        RenderOptions.SetBitmapInterpolationMode(shown, BitmapInterpolationMode.HighQuality);
-        body.Children.Add(shown);
-        body.Children.Add(Words(own is null ? "The game draws it from your land, with a dot for each town."
-            : "Your own picture; the game puts the towns' dots on it.", 12.5, WorkshopTheme.Muted));
     }
 
     // ---- the Try ----

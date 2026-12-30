@@ -24,9 +24,10 @@ internal sealed partial class CardPreview(string gameFolder)
     /// <summary>
     /// The page drawn (null when it cannot be: the reason in <c>Words</c>), and what the picture shows in words. Never throws for a
     /// card the game cannot read yet: that is the reason. <paramref name="quests"/>: the mod's quests, whose own $-words have examples too.
+    /// <paramref name="unsaved"/>: the texts of its maps not saved yet, by their paths, for a card that names a place there.
     /// </summary>
     public (ArgbImage? Image, string Words) Draw(string folder, string id, JsonObject? manifest, IReadOnlyList<JsonObject> cards, int number, string pageId,
-        IReadOnlyList<QuestName>? quests = null)
+        IReadOnlyList<QuestName>? quests = null, IReadOnlyDictionary<string, string>? unsaved = null)
     {
         if (Renderer() is not { } renderer)
         {
@@ -38,7 +39,7 @@ internal sealed partial class CardPreview(string gameFolder)
             var shown = cards.Select(c => ModCard.Of(c).Number == number ? WithExamples(c, pageId, quests) : c.DeepClone()).ToList();
             var root = manifest is null ? new JsonObject { ["spec"] = 1, ["id"] = id, ["name"] = id, ["version"] = "1.0.0", ["engine"] = "*" } : (JsonObject)manifest.DeepClone();
             root["cards"] = new JsonArray([.. shown]);
-            var mod = ModFolder.Parse(folder, id, root.ToJsonString());
+            var mod = ModFolder.Parse(folder, id, root.ToJsonString(), unsaved: unsaved);
             if (mod.Cards.FirstOrDefault(c => c.Number == number) is not { } card)
             {
                 var why = mod.Problems.FirstOrDefault(p => p.Contains($"card {number}", StringComparison.Ordinal)) ?? mod.Problems.FirstOrDefault() ?? "";

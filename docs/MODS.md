@@ -260,7 +260,7 @@ A card may show a picture of the mod's own, a PNG file in the mod's folder:
 ```
 
 * **Size.** Any size up to 2560x1600. The advised size is **1280x800**, four times the game's 320x200 screen; other
-  proportions than 16:10 are stretched to it. A PNG must not be interlaced.
+  proportions than 16:10 are stretched to it. A PNG must not be interlaced. The Workshop also refuses a damaged one.
 * **The left of the picture is covered.** The game draws the party's column over the left 60 of 320 pixels (240 of
   1280) on every card; put nothing there that matters.
 * **The game makes the small picture itself.** The game's screen is 320x200 in 256 colours. From the PNG the game makes

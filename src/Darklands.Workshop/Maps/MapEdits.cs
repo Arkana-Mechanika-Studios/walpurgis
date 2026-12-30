@@ -249,6 +249,16 @@ internal static class MapEdits
         return new MapEdit(map.Draft.WithWorld(KeptJson.Write(map.Draft.World!, root)), null, $"Named the map {name.Trim()}");
     }
 
+    /// <summary>
+    /// The author's own picture for the small map (F6) by its file in the map's folder, or none (null): the game draws the land.
+    /// </summary>
+    public static MapEdit SmallMap(OwnMap map, string? file)
+    {
+        var root = (JsonObject)map.Json!.DeepClone();
+        Put(root, "smallMap", file is null ? null : JsonValue.Create(file));
+        return new MapEdit(map.Draft.WithWorld(KeptJson.Write(map.Draft.World!, root)), null, "The small map (F6)");
+    }
+
     /// <summary>One word of a town or place set, or taken out (null: what the game gives without it).</summary>
     public static MapEdit Set(OwnMap map, int number, string field, JsonNode? value, string label) =>
         map.Spot(number) is not { } spot ? MapEdit.No("It is not on the map any more.")
@@ -519,13 +529,22 @@ internal static class MapEdits
     /// What of the mod names a town or place of a map: its cards, and the parts of <paramref name="manifest"/>, its mod.json with the changes
     /// not saved yet. Its code stands there as <c>northland:isle</c>, with the mod's own before it, or as the <c>to</c> of a <c>sail</c>.
     /// </summary>
-    public static IReadOnlyList<string> Named(JsonObject manifest, string mod, string map, string id)
+    /// <param name="manifest">The mod's mod.json.</param>
+    /// <param name="mod">The mod's id.</param>
+    /// <param name="map">The map's code.</param>
+    /// <param name="id">The town's or place's code; null: whatever names the map or anything on it.</param>
+    public static IReadOnlyList<string> Named(JsonObject manifest, string mod, string map, string? id)
     {
         // as a whole word: in a text of its own, or inside a condition written as a formula
-        var word = new Regex($"(?<![\\w:-])({Regex.Escape(mod)}:)?{Regex.Escape($"{map}:{id}")}(?![\\w-])", RegexOptions.CultureInvariant);
+        var full = $"({Regex.Escape(mod)}:)?{Regex.Escape(map)}";
+        var word = new Regex(id is null ? $"(?<![\\w:-]){full}:[a-z0-9]|\\bworld\\(\\s*{full}\\s*\\)"
+            : $"(?<![\\w:-]){full}:{Regex.Escape(id)}(?![\\w-])", RegexOptions.CultureInvariant);
+        // the map itself: where a passage or a voyage leads, or a square lies
+        bool IsMap(JsonNode? node) => CardPhrases.Str(node) is { } named && (named == map || named == $"{mod}:{map}");
         bool In(JsonNode? node) => node switch
         {
-            JsonObject o => CardPhrases.Str(o["to"]) == id && CardPhrases.Str(o["sail"]) is { } sail && (sail == map || sail == $"{mod}:{map}")
+            JsonObject o when id is null && (IsMap(o["sail"]) || IsMap(o["world"]) || !o.ContainsKey("sail") && IsMap(o["to"])) => true,
+            JsonObject o => id is not null && CardPhrases.Str(o["to"]) == id && CardPhrases.Str(o["sail"]) is { } sail && (sail == map || sail == $"{mod}:{map}")
                 || o.Any(p => word.IsMatch(p.Key) || In(p.Value)),
             JsonArray a => a.Any(In),
             JsonValue v => v.TryGetValue<string>(out var text) && word.IsMatch(text),

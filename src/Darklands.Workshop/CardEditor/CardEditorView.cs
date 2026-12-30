@@ -610,12 +610,12 @@ internal sealed partial class CardEditorView : UserControl
     }
 
     // a choice made in a list: the change after the list has closed (it is drawn again by the change)
-    private static void Dispatch(Action action) => Avalonia.Threading.Dispatcher.UIThread.Post(action);
+    internal static void Dispatch(Action action) => Avalonia.Threading.Dispatcher.UIThread.Post(action);
 
     // a small text button with its tip, greyed with the same tip when it cannot be used
-    private static Button Small(string words, string tip, Action click, bool enabled = true)
+    internal static Button Small(string words, string tip, Action click, bool enabled = true)
     {
-        var button = WorkshopTheme.Ghost(new TextBlock { Text = words, FontSize = 13 });
+        var button = WorkshopTheme.NoGroundWhenOff(WorkshopTheme.Ghost(new TextBlock { Text = words, FontSize = 13 }));
         button.Padding = new Thickness(8, 3);
         button.IsEnabled = enabled;
         button.Click += (_, _) => click();

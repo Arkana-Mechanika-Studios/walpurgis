@@ -221,10 +221,19 @@ internal static class StoryBoard
                 {
                     PageTarget Of(string field) => option.Exits.FirstOrDefault(e => e.Field == field)?.Target ?? new PageTarget(TargetKind.Missing);
                     var condition = option.HasCondition ? CardWords.ConditionShort(option.Json["if"], names) : null;
-                    Add(option.Index, "next", option.Text.Length == 0 ? "(no words yet)" : option.Text, condition, Of("next"));
-                    if (option.HasTest || option.Exits.Any(e => e.Field == "otherwise"))
+                    var words = option.Text.Length == 0 ? "(no words yet)" : option.Text;
+                    var sails = CardPhrases.Sails(option.Json["do"]);
+                    if (sails && Of("next").Kind == TargetKind.Missing)
                     {
-                        Add(option.Index, "otherwise", "if the test fails", null, Of("otherwise"), sub: true);
+                        AddWharf(option.Index, words, condition);
+                    }
+                    else
+                    {
+                        Add(option.Index, "next", words, condition, Of("next"));
+                    }
+                    if (option.HasTest || sails || option.Exits.Any(e => e.Field == "otherwise"))
+                    {
+                        Add(option.Index, "otherwise", sails ? "if no ship sails" : "if the test fails", null, Of("otherwise"), sub: true);
                     }
                     AddNoRoom(option.Index, option.Json["do"], option.Exits, sub: true);
                 }
@@ -248,12 +257,28 @@ internal static class StoryBoard
                 Add(null, "beaten", "Beaten", null, Where("beaten", page));
                 AddBattle(page, "surrendered", "Gave up");
                 break;
+            case PageKind.Text when CardPhrases.Sails(page.Effects):
+                if (Where("next", page).Kind == TargetKind.Missing)
+                {
+                    AddWharf(null, "Then", null);
+                }
+                else
+                {
+                    Add(null, "next", "Then", null, Where("next", page));
+                }
+                Add(null, "otherwise", "If no ship sails", null, Where("otherwise", page));
+                AddNoRoom(null, page.Effects, page.Exits, sub: false);
+                break;
             default:
                 Add(null, "next", "Then", null, Where("next", page));
                 AddNoRoom(null, page.Effects, page.Exits, sub: false);
                 break;
         }
         return rows;
+
+        // the way on of a voyage that names no card: the harbour's own wharf, which need not be written
+        void AddWharf(int? option, string label, string? condition) =>
+            rows.Add(new BoardRow(page.Index, option, "next", label, condition, new PageTarget(TargetKind.Missing), null, "the harbour's wharf", false, true, false));
 
         // the way for a party with no room for what is given: written, or offered where an item is given (the game then goes on as usual)
         void AddNoRoom(int? option, System.Text.Json.Nodes.JsonNode? effects, IReadOnlyList<PageExit> exits, bool sub)

@@ -172,6 +172,11 @@ internal static partial class ModCards
             said.Add($"It is what the party sees on arriving at a place while the state “{state.Title}” lasts there.");
         }
         said.AddRange(StoryWays.PlacesOf(manifest, number).Select(place => $"It opens when the party arrives at {place}, a new place of the mod."));
+        foreach (var (_, arrival) in StoryWays.Arrivals(manifest ?? [], number))
+        {
+            var condition = arrival["if"] is { } c ? $"; only {CardWords.Condition(c)}" : "";
+            said.Add($"The party sees it on coming to {CardWords.Plain(arrival["at"])}, a place of a map{condition}.");
+        }
         foreach (var a in (manifest?["attachments"] as JsonArray ?? []).OfType<JsonObject>().Where(a => Is(a["card"], number)))
         {
             var at = CardWords.WayWords(CardWords.Plain(a["at"]));
@@ -216,6 +221,7 @@ internal static partial class ModCards
         ways.AddRange(StoryWays.Events(manifest ?? [], number).Select(e => EventWords.When(e.Event)));
         ways.AddRange(StoryWays.ArrivingAt(manifest ?? [], number).Select(s => $"arriving at a place while “{s.Title}” lasts"));
         ways.AddRange(StoryWays.PlacesOf(manifest, number).Select(place => $"arriving at {place}"));
+        ways.AddRange(StoryWays.Arrivals(manifest ?? [], number).Select(a => $"on coming to {CardWords.Plain(a.Arrival["at"])}"));
         ways.AddRange(cards.Where(c => c.Number != number && c.Pages.Any(p => p.AllExits.Any(x => x.Target.Kind == TargetKind.Card && x.Target.Card == number)))
             .Select(c => $"from card {Num(c.Number)}"));
         return ways.Count == 0 ? "nothing leads here yet" : string.Join(" · ", ways.Distinct());
@@ -230,11 +236,13 @@ internal static partial class ModCards
     /// read with these cards in place of those on disk. Each problem with the card it is about (null: the mod as a whole) and the
     /// page it names, if any.
     /// </summary>
-    public static IReadOnlyList<CardProblem> Check(string folder, string id, JsonObject? manifest, IReadOnlyList<JsonObject> cards)
+    /// <param name="unsaved">The texts of the mod's maps not saved yet, by their paths (<see cref="Content.ModManifest.Unsaved"/>), or
+    /// null.</param>
+    public static IReadOnlyList<CardProblem> Check(string folder, string id, JsonObject? manifest, IReadOnlyList<JsonObject> cards, IReadOnlyDictionary<string, string>? unsaved = null)
     {
         var root = manifest is null ? new JsonObject { ["spec"] = 1, ["id"] = id, ["name"] = id, ["version"] = "1.0.0", ["engine"] = "*", ["kinds"] = new JsonArray("cards") } : (JsonObject)manifest.DeepClone();
         root["cards"] = new JsonArray([.. cards.Select(c => (JsonNode)c.DeepClone())]);
-        var mod = ModFolder.Parse(folder, id, root.ToJsonString());
+        var mod = ModFolder.Parse(folder, id, root.ToJsonString(), unsaved: unsaved);
         var problems = new List<CardProblem>();
         foreach (var line in mod.Problems)
         {

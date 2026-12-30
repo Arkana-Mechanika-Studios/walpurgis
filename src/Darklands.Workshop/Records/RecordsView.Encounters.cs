@@ -96,5 +96,10 @@ internal sealed partial class RecordsView
 
     /// <summary>Saves the mod, checks it, and starts the game on encounter card <paramref name="card"/> as if just met near city <paramref name="city"/> (the tests and Try).</summary>
     internal string TryEncounter(int card, int city, bool night) =>
-        Project is { } project ? Try(() => RecordsTry.Encounter(card, city, night, project.Id)) : "";
+        Project is { } project ? Try(() =>
+        {
+            // one that counts on a map of the mod only is tried there
+            var there = project.StartForOne([.. CardEditor.StoryWays.Encounters(project.Story, card).Select(e => e.Encounter["if"])], TryStart.AtHome(city), city);
+            return RecordsTry.On(there, project, RecordsTry.Encounter(card, there.Place, night, project.Id));
+        }) : "";
 }

@@ -355,6 +355,7 @@ public sealed class ModMapCheck
 
     private void CheckKinds()
     {
+        _found.Topic = MapTopic.Quests;
         bool Has(int icon) => _map.Places.Any(p => p.Kind.Icon == icon);
         foreach (var (icon, quest, missing) in new[]
         {
@@ -374,6 +375,7 @@ public sealed class ModMapCheck
                 : "a dragon-lair is not seen on the map until a dragon comes");
         }
         CheckMainStory();
+        _found.Topic = MapTopic.None;
     }
 
     // the witches' sabbat, the Templars' fortress and the last castle: all three, or none of them is of any use

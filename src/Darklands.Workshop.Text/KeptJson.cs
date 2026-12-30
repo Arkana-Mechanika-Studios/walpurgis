@@ -215,7 +215,8 @@ internal sealed partial class KeptJson
         return New(now, IndentOf(span.Start));
     }
 
-    // an object: its keys in the order they stand, those gone left out, the new ones after the last (one that comes back: where it stood)
+    // an object: its keys in the order they stand, those gone left out, each new one behind the one it follows in the value, as the order can
+    //   mean something (the last city state that is on decides). A value set again to one that was taken out comes back as that one stood
     private string Object(Span span, JsonObject before, JsonObject now, string path)
     {
         var properties = span.Properties;
@@ -223,13 +224,18 @@ internal sealed partial class KeptJson
         for (var i = 0; i < properties.Count; i++)
         {
             var (name, keyStart, value) = properties[i];
-            if (now.ContainsKey(name))
+            if (now.ContainsKey(name) && !JsonNode.DeepEquals(before[name], now[name]) && _taken?.Find(path + "/" + name, now[name]) is { } back && !IsCommented(span, i))
+            {
+                members.Add(new Member(null, name, back.Text, back));
+                gone.Add(new Gone(i, path + "/" + name, before[name]));
+            }
+            else if (now.ContainsKey(name))
             {
                 members.Add(new Member(i, name, Text(keyStart, value.Start) + Value(value, before[name], now[name], path + "/" + name)));
             }
             else
             {
-                gone.Add(new Gone(i, path + "/" + name, before[name], i == 0 ? null : properties[i - 1].Name));
+                gone.Add(new Gone(i, path + "/" + name, before[name]));
             }
         }
         var added = now.Where(p => !before.ContainsKey(p.Key)).Select(p => (Name: p.Key, p.Value, Back: _taken?.Find(path + "/" + p.Key, p.Value))).ToList();
@@ -242,15 +248,8 @@ internal sealed partial class KeptJson
         var indent = MemberIndent(span);
         foreach (var (name, value, back) in added)
         {
-            if (back is not null)
-            {
-                var at = back.After is null ? 0 : members.FindIndex(m => m.Name == back.After) + 1;
-                members.Insert(at == 0 && back.After is not null ? members.Count : at, new Member(null, name, back.Text, back));
-            }
-            else
-            {
-                members.Add(new Member(null, name, Name(name) + ": " + New(value, indent)));
-            }
+            var place = now.Take(now.IndexOf(name)).Reverse().Select(p => members.FindIndex(m => m.Name == p.Key)).FirstOrDefault(i => i >= 0, -1) + 1;
+            members.Insert(place, back is not null ? new Member(null, name, back.Text, back) : new Member(null, name, Name(name) + ": " + New(value, indent)));
         }
         return Written(span, members, gone, indent);
     }
@@ -261,7 +260,7 @@ internal sealed partial class KeptJson
         string PathOf(JsonNode? element) => path + "/" + (Key(element, "id") ?? Key(element, "number") ?? "*");
         var back = now.Select(n => before.Any(b => JsonNode.DeepEquals(b, n)) ? null : _taken?.Find(PathOf(n), n)).ToList();
         var match = Match(span, before, now, back);
-        var gone = Enumerable.Range(0, before.Count).Where(i => !match.Contains(i)).Select(i => new Gone(i, PathOf(before[i]), before[i], null)).ToList();
+        var gone = Enumerable.Range(0, before.Count).Where(i => !match.Contains(i)).Select(i => new Gone(i, PathOf(before[i]), before[i])).ToList();
         var indent = MemberIndent(span);
         var members = new List<Member>();
         for (var p = 0; p < now.Count; p++)

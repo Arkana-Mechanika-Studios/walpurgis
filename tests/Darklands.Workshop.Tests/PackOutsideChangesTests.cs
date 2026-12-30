@@ -201,6 +201,71 @@ public sealed class PackOutsideChangesTests
         }
     });
 
+    /// <summary>Terms, and a choice whose closing brace begins a line, are Fluent as good as any: such a file can be saved.</summary>
+    [Fact]
+    public void ATermAndAChoiceOverSeveralLinesAreNoMistakes() => OnPack((project, game) =>
+    {
+        const string Terms = "-stadt = Köln\n    .artikel = das\n-land = Reich { -stadt }\n\n";
+        const string Choice = "= { $arg0 ->\n[one] ein \"Mann\n*[other] { $arg0 } Leute\n} von { -land }";
+        var file = FileWith(project, "Gehen");
+        ByHand(project, "= Gehen", "= " + "Gehen nach { -stadt }");
+        ByHand(project, "= { $arg0 } handelt: { $arg1 }.", Choice);
+        File.WriteAllText(file, Terms + File.ReadAllText(file));
+        project.TakeFromDisk();
+        Assert.Empty(project.LeftAlone);
+        Assert.EndsWith("} von { -land }", Text(project, Trade).Translation, StringComparison.Ordinal);
+        // something else of the file is changed here: all that stands
+        project.Set(Text(project, Batches), "Los");
+        project.Save();
+        Assert.False(project.Dirty);
+        var text = File.ReadAllText(file).ReplaceLineEndings("\n");
+        Assert.Contains("-stadt = Köln\n    .artikel = das", text, StringComparison.Ordinal);
+        Assert.Contains("-land = Reich { -stadt }", text, StringComparison.Ordinal);
+        Assert.Contains(Choice, text, StringComparison.Ordinal);
+        // opened anew the same, and the terms are no texts of the game's
+        var again = TextProject.Open(project.Folder, game);
+        Assert.Equal(["-land", "-stadt"], again.Others.Select(o => o.Message.Id).Where(id => id.StartsWith('-')).Order(StringComparer.Ordinal));
+        again.Set(Text(again, Batches), "Weiter");
+        again.Save();
+        Assert.Contains("-stadt = Köln", File.ReadAllText(file), StringComparison.Ordinal);
+    });
+
+    /// <summary>
+    /// A term that a text kept here names is never lost: not with the file written over because of a mistake in it, nor when it was taken out
+    /// by hand.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void KeepMineLosesNoTermThatATextNames(bool broken) => OnPack((project, game) =>
+    {
+        var file = FileWith(project, "Gehen");
+        File.WriteAllText(file, "-stadt = Köln\n-land = Reich { -stadt }\n\n" + File.ReadAllText(file));
+        project.TakeFromDisk();
+        project.Set(Text(project, Leave), "Fort aus { -land }");
+        if (broken)
+        {
+            // a line that is no Fluent, and one more term
+            File.WriteAllText(file, File.ReadAllText(file).Replace("-stadt = Köln", "-stadt = Mainz\n-fluss = Rhein\nund fort", StringComparison.Ordinal));
+        }
+        else
+        {
+            ByHand(project, "-stadt = Köln\n-land = Reich { -stadt }\n", "");
+            ByHand(project, "= Gehen", "= Hinaus");
+        }
+        project.TakeFromDisk();
+        Assert.Single(project.AskedAbout);
+        project.Settle(mine: true);
+        project.Save();
+        Assert.False(project.Dirty);
+        var text = File.ReadAllText(file);
+        Assert.Contains("Fort aus { -land }", text, StringComparison.Ordinal);
+        Assert.Contains("-land = Reich { -stadt }", text, StringComparison.Ordinal);
+        Assert.Contains(broken ? "-stadt = Mainz" : "-stadt = Köln", text, StringComparison.Ordinal);
+        Assert.Equal(broken, text.Contains("-fluss = Rhein", StringComparison.Ordinal));
+        Assert.Null(Darklands.Localization.FtlSource.Unread(text));
+    });
+
     [Fact]
     public void ATextFileMendedByHandGetsWhatWasChangedHereMeanwhile() => OnPack((project, game) =>
     {

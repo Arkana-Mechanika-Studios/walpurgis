@@ -45,14 +45,18 @@ internal sealed partial class RecordsProject
     /// <summary>The voyages the mod's cards order, and the passages its story opens, for the words on who can come to a map.</summary>
     public ModFolder MapStory => ReadMaps(saved: false).Mod;
 
-    /// <summary>The maps lying in the mod's world folder that mod.json does not name: the game does not see them.</summary>
+    /// <summary>
+    /// The maps lying in the mod's world folder that mod.json does not name: the game does not see them. Those just taken out are not among
+    /// them.
+    /// </summary>
     public IReadOnlyList<string> MapsNotNamed()
     {
         var world = Path.Combine(Folder, ModMapReader.Folder);
         return Directory.Exists(world)
             // (".part": a copy that was broken off, MapSource.Bring)
             ? [.. Directory.GetDirectories(world).Select(d => Path.GetFileName(d)!)
-                .Where(d => !MapIds.Contains(d) && !d.EndsWith(".part", StringComparison.Ordinal) && File.Exists(Path.Combine(world, d, ModMapReader.FileName)))
+                .Where(d => !MapIds.Contains(d) && !MapsTakenOut.Contains(d)
+                    && !d.EndsWith(".part", StringComparison.Ordinal) && File.Exists(Path.Combine(world, d, ModMapReader.FileName)))
                 .Order(StringComparer.Ordinal)]
             : [];
     }
@@ -92,7 +96,7 @@ internal sealed partial class RecordsProject
         SyncDrafts();
         var drafts = saved ? _onDisk : _drafts;
         var manifest = saved ? ModFolders.Read(Folder)
-            : new ModManifest(Folder, Id, UnsavedManifest()?.ToJsonString(), null) { Unsaved = MapIds.SelectMany(id => drafts[id].Texts()).ToDictionary() };
+            : new ModManifest(Folder, Id, UnsavedManifest()?.ToJsonString(), null) { Unsaved = MapTexts() };
         var from = string.Join('|', _notRead) + MapStamp() + string.Concat(drafts.OrderBy(d => d.Key, StringComparer.Ordinal).Select(d => $"{d.Key}|{d.Value.Number}\n")) + manifest.Json;
         if (kept?.From == from)
         {
@@ -108,6 +112,16 @@ internal sealed partial class RecordsProject
         var named = saved ? CardEditor.StoryWays.Of(DiskManifest())["maps"] as JsonObject : _story["maps"] as JsonObject;
         return kept = new MapReading(from, mod, [.. (named ?? []).Select(m => m.Key).Where(ModMapReader.IsValidId).Select(id =>
             OwnMap.Of(drafts.TryGetValue(id, out var draft) ? draft : MapDraft.Read(Folder, MapFolder(id), id), mod.Maps.FirstOrDefault(m => m.Id == id), [.. mod.MapFindings.Where(f => f.Map == id).Select(f => f.Finding)]))]);
+    }
+
+    /// <summary>
+    /// The texts of the mod's maps as they stand, saved or not, by their paths in the mod, for the game's reader; none in a mod without a
+    /// map.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> MapTexts()
+    {
+        SyncDrafts();
+        return MapIds.SelectMany(id => _drafts[id].Texts()).ToDictionary();
     }
 
     // mod.json with the changes not saved yet, the cards' too: a card not saved yet may sail to a map
@@ -150,6 +164,7 @@ internal sealed partial class RecordsProject
             return begun;
         }
         var (files, id, patches, maps, voyages) = (Game.Files, Id, Patches, reading.Mod.Maps, reading.Mod.Voyages.ToList());
+        var (events, quests, home) = (reading.Mod.MapEvents, reading.Mod.Quests, Game.World);
         return reading.Walk = Task.Run(() =>
         {
             var worlds = new Dictionary<string, WorldData>(StringComparer.Ordinal);
@@ -161,6 +176,15 @@ internal sealed partial class RecordsProject
                 {
                     var world = worlds[map.Id] = game.MapWorld(map.FullName)!;
                     found.AddRange(ModMapCheck.Find(map, world, game.World, voyages, goOn: true).All.Select(f => (map.Id, f)));
+                    // the squares of the cards' events and of the quests on this map
+                    found.AddRange(ModMapEvents.FindOnMap(events, world, quests).Select(f => (map.Id, new MapFinding(f.Line[(id.Length + 2)..], f.IsProblem, Square: f.Square))));
+                }
+                // (alone, as the Workshop plays the mod: another mod may take a harbour's last line too)
+                foreach (var (map, crossing) in Crossings.WithoutALine(home, maps))
+                {
+                    found.Add((map.Id, new MapFinding($"no ship sails from {home.CreateLocations()[crossing.HomeCity].Name} "
+                        + $"({crossing.HomeCity.ToString(CultureInfo.InvariantCulture)}) "
+                        + $"to \"{map.Cities[crossing.City].Id}\": the docks there have no line left", IsProblem: false, crossing.City)));
                 }
             }
             return new MapWalk(worlds, found);
@@ -171,7 +195,16 @@ internal sealed partial class RecordsProject
     /// Names a map that lies in the world folder in mod.json, with where a new game may begin on it (null: nowhere; <c>true</c>: any town; a
     /// town's code). One step of the undo, which leaves the map's files where they are. Returns why it was refused, or null.
     /// </summary>
-    public string? NameMap(string id, string name, JsonNode? newGame) => EditStory(story =>
+    public string? NameMap(string id, string name, JsonNode? newGame)
+    {
+        var before = _mapsOut;
+        _mapsOut = _mapsOut.Remove(id);
+        var refused = EditStory(story => Naming(story, id, name, newGame));
+        _mapsOut = refused is null ? _mapsOut : before;
+        return refused;
+    }
+
+    private static StoryEdit Naming(JsonObject story, string id, string name, JsonNode? newGame)
     {
         if (!ModMapReader.IsValidId(id))
         {
@@ -188,5 +221,5 @@ internal sealed partial class RecordsProject
         }
         maps[id] = newGame is null ? new JsonObject() : new JsonObject { ["newGame"] = newGame.DeepClone() };
         return new StoryEdit(changed, null, $"Brought in the map {name}");
-    });
+    }
 }

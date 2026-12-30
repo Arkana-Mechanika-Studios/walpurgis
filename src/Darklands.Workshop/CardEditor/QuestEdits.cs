@@ -86,7 +86,13 @@ internal static class QuestEdits
     //   lists offer only real ones
     private static string? Refusal(string id, JsonObject quest)
     {
-        var mod = ModFolder.Parse("", "mod", new JsonObject { ["version"] = "1.0", ["quests"] = new JsonObject { [id] = quest.DeepClone() } }.ToJsonString(), (_, _) => 0);
+        var alone = (JsonObject)quest.DeepClone();
+        if (alone["destination"] is JsonObject leads && leads.ContainsKey("world"))
+        {
+            // (read alone, the mod has no map to look its land up in: another mod's is not looked up)
+            leads["world"] = "other:land";
+        }
+        var mod = ModFolder.Parse("", "mod", new JsonObject { ["version"] = "1.0", ["quests"] = new JsonObject { [id] = alone } }.ToJsonString(), (_, _) => 0);
         var problem = mod.Problems.FirstOrDefault(p => p.Contains($"quest \"{id}\"", StringComparison.Ordinal));
         return problem is null ? null : "The game would not read this: " + problem[(problem.IndexOf($"quest \"{id}\"", StringComparison.Ordinal) + id.Length + 8)..].TrimStart(':', ' ');
     }

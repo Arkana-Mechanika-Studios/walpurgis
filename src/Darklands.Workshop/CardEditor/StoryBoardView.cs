@@ -351,6 +351,8 @@ internal sealed class StoryBoardView : UserControl
             VerticalAlignment = VerticalAlignment.Center,
             Foreground = B(row.Sub ? WorkshopTheme.Helper : WorkshopTheme.Text),
         };
+        // (its whole words, where the box cuts them off)
+        ToolTip.SetTip(label, row.Label);
         label.Inlines!.Add(new Run(row.Label));
         if (row.Condition is { Length: > 0 } condition)
         {

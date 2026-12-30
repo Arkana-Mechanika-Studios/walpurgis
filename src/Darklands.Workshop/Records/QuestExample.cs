@@ -23,9 +23,12 @@ internal sealed class QuestExample
 
     private readonly string _mod;
 
-    private QuestExample(GameData data, int city, uint seed, string mod)
+    // the name of a map, or of a town or place on it, by its full name ("north-mod:northland:isle"); null: there is none
+    private readonly Func<string, string?> _onMaps;
+
+    private QuestExample(GameData data, int city, uint seed, string mod, Func<string, string?>? onMaps)
     {
-        _mod = mod;
+        (_mod, _onMaps) = (mod, onMaps ?? (_ => null));
         _world = data.World;
         _names = new TablePersonalNames(PersonalNamesDecoder.Decode(data.Original.FileBytes("DARKLAND.EXE")));
         _state = NewGame.TranslationTest(_world, seed, 0, null, () => seed);
@@ -43,11 +46,13 @@ internal sealed class QuestExample
     /// <param name="city">The city.</param>
     /// <param name="seed">The seed of the draws.</param>
     /// <param name="mod">The mod's id: a random destination may be one of its own places.</param>
-    public static QuestExample? In(GameData data, int city, uint seed, string mod = "")
+    /// <param name="onMaps">The name of a map of the mod, or of a place on one, by its full name (RecordsProject.NameOnMaps); null: it has no
+    /// maps.</param>
+    public static QuestExample? In(GameData data, int city, uint seed, string mod = "", Func<string, string?>? onMaps = null)
     {
         try
         {
-            return new QuestExample(data, city, seed, mod);
+            return new QuestExample(data, city, seed, mod, onMaps);
         }
         catch (Exception e) when (e is IOException or InvalidDataException or ArgumentException or InvalidOperationException)
         {
@@ -73,10 +78,13 @@ internal sealed class QuestExample
         return (spots.Count, spots.Count > 0 && Core.Rules.LocationRules.Distance(here.X, here.Y, spots[0].Column, spots[0].Row) is var first && first >= from && first <= to);
     }
 
-    /// <summary>The spot a quest would lead to, started in this city (drawn for a random one), or null: to none.</summary>
-    public (int Column, int Row)? SpotOf(QuestDestination destination) =>
+    /// <summary>
+    /// The spot a quest would lead to, started in this city (drawn for a random one), with its map's full name (null: the game's lands); or
+    /// null: to none.
+    /// </summary>
+    public (string? Map, int Column, int Row)? SpotOf(QuestDestination destination) =>
         QuestDetails.Draw(_state, _state.Random.Below, new QuestDeclaration(_mod, "", "", []) { Destination = destination })?.Destination is ModQuestTarget.Square square
-            ? (square.Column, square.Row) : null;
+            ? (square.Map, square.Column, square.Row) : null;
 
     /// <summary>
     /// The quest's page on the quest screen, just started at its first journal entry (null: no entry to show).
@@ -102,6 +110,8 @@ internal sealed class QuestExample
         {
             Words = Words,
             Place = PlaceName,
+            Named = at => _onMaps($"{at.Map}:{at.Id}"),
+            LandNamed = map => map is null ? null : _onMaps(map),
             Spot = (column, row) => Simulation.Overland.OnFoot.LookAt(_state, column, row),
             Item = code => _state.Item(code).Name,
             Substance = code => QuestWords.IsSubstance(_state.Item(code).Type),

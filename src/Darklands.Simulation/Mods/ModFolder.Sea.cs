@@ -83,6 +83,7 @@ public sealed partial class ModFolder
             string? wrong = null;
             if (Text(e, "at") is not { } at || lands.PlaceNamed(at, out wrong) is not { } place)
             {
+                wrong ??= lands.NoSuchMap(Text(e, "at"));
                 problems.Add($"{where}: " + (wrong is not null ? $"\"at\": {wrong}" : "\"at\" is a city or place of a map, e.g. \"northland:isle\"; for one of the game's own "
                     + "places a city state has an \"arrival\", and a new place has its \"card\""));
             }

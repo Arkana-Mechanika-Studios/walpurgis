@@ -326,6 +326,12 @@ public sealed class OutsideChangesRandomTests
                         _told.Add($"by hand a word of {key}");
                         Reword(root, key);
                         break;
+                    case 2 when root[key] is JsonObject { Count: > 1 } named && _lot.Next(3) == 0:
+                        _told.Add($"by hand {key} in another order");
+                        var (name, thing) = named.ElementAt(_lot.Next(named.Count));
+                        named.Remove(name);
+                        named.Insert(_lot.Next(named.Count + 1), name, thing);
+                        break;
                     case 2:
                         _told.Add($"by hand one more or fewer of {key}");
                         MoreOrFewer(root, key);
@@ -491,6 +497,7 @@ public sealed class OutsideChangesRandomTests
             _byHand.RemoveWhere(k => after.GetValueOrDefault(k) != _looked.GetValueOrDefault(k));
             _looked = after;
             NoteSeen();
+            SameOrder();
         }
 
         // the things to compare: two cards or events of one number in one of them cannot be told apart by it, and are left out
@@ -538,6 +545,20 @@ public sealed class OutsideChangesRandomTests
         };
 
         private static string Id(string part, string id) => part.EndsWith("vents", StringComparison.Ordinal) ? id[^1..] : id;
+
+        // the things of a part that are told by their keys stand in the file in the order the Workshop shows
+        private void SameOrder()
+        {
+            if (Read(PathOf("mod.json")) is not { } file)
+            {
+                // (broken by hand just now, and nothing in it was to be saved)
+                return;
+            }
+            foreach (var (key, value) in project.Story.Where(p => p.Value is JsonObject))
+            {
+                Assert.True(((JsonObject)value!).Select(p => p.Key).SequenceEqual((file[key] as JsonObject ?? []).Select(p => p.Key)), $"the order of {key}: {Said()}");
+            }
+        }
 
         private void Same(Dictionary<string, string> a, Dictionary<string, string> b, string what)
         {

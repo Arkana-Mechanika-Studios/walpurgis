@@ -59,5 +59,6 @@ internal sealed partial class RecordsView
 
     /// <summary>Saves the mod, checks it, and starts the game on the day of <paramref name="entry"/>, its card due (the tests and Try).</summary>
     internal string TryEvent(EventEntry entry) =>
-        Project is not { } project ? "" : Try(() => RecordsTry.QuestOf(RecordsTry.Event(project.Layered, entry, _exampleCity, project.PlaceOfEvent(entry.Id)), entry));
+        Project is not { } project ? "" : Try(() => RecordsTry.QuestOf(
+            RecordsTry.EventIn(project, entry, project.StartForEvent(entry.Id, TryStart.AtHome(_exampleCity), _exampleCity)), entry));
 }

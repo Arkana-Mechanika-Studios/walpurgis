@@ -130,7 +130,11 @@ internal static partial class PlaceEdits
             _ => false,
         };
         var named = cards.Where(In).Select(c => "card " + (CardPhrases.Int(c["number"]) is { } n ? N(n) : "?")).ToList();
-        foreach (var (part, words) in new[] { ("quests", "a quest"), ("mapEvents", "a spot on the map"), ("encounters", "a meeting on the road"), ("attachments", "a line on a menu"), ("events", "a card that comes on a date"), ("places", "the condition of a place") })
+        foreach (var (part, words) in new[]
+        {
+            ("quests", "a quest"), ("mapEvents", "a spot on the map"), ("arrivals", "a card on coming to a place"), ("passages", "a passage of the ships"),
+            ("encounters", "a meeting on the road"), ("attachments", "a line on a menu"), ("events", "a card that comes on a date"), ("places", "the condition of a place"),
+        })
         {
             if (In(story[part]))
             {

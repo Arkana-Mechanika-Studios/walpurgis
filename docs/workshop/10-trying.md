@@ -43,7 +43,7 @@ potion have theirs at the foot of the page.
 Open the card and press **Try this card** (or **Try from this page…** in a page's drawer). A panel opens, titled *Try card N from
 page …*:
 
-* the **city** (the place the `$`-words such as `$PlaceName` show) and where the party **came from** (the city gate, the road);
+* the **city** (the place the `$`-words such as `$PlaceName` show; in a mod with [a map of its own](14-maps.md) also a town or place of the map) and where the party **came from** (the city gate, the road);
 * **by day** or **by night**;
 * the mod's **values** and **quests**, set to whatever you choose, as if earlier cards had run; for a quest that
   leads somewhere, also the place it **leads to** (choose the place the game starts in to try the arrival; for a spot on the map, the one where the party stands);

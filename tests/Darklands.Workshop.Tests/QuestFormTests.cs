@@ -268,7 +268,7 @@ public sealed class QuestFormTests
                 // Try: the quest under way, its destination the city the game starts in, then drawn
                 shell.Save();
                 var active = RecordsView.TryStatuses.ToList().FindIndex(s => s.Status == "active");
-                Assert.StartsWith("The game starts", shell.Records.TryQuest(366, 12, "delivery", active, 9, "start", [], 12), StringComparison.Ordinal);
+                Assert.StartsWith("The game starts", shell.Records.TryQuest(366, 12, "delivery", active, 9, "start", [], "city:12"), StringComparison.Ordinal);
                 Assert.StartsWith("The game starts", shell.Records.TryQuest(366, 12, "delivery", active, 9, "start", []), StringComparison.Ordinal);
                 int? Chosen(int at) => Darklands.Simulation.GameScenario.FromJson(File.ReadAllText(started[at].ArgumentList[started[at].ArgumentList.IndexOf("--scenario") + 1]), out _)!.ModQuests!.Single().Destination;
 

@@ -171,6 +171,7 @@ public sealed partial class ModFolder
             {
                 return new MapSpot.OnAMap(named.InItsLand);
             }
+            wrong ??= at.ValueKind == JsonValueKind.String ? lands.NoSuchMap(onAMap) : null;
             if (wrong is not null)
             {
                 problems.Add($"{where}: \"at\": {wrong}");

@@ -229,7 +229,7 @@ internal sealed partial class CardEditorView
         {
             return;
         }
-        var (image, words) = _preview.Draw(_project.Folder, _project.Id, _project.Manifest(), _project.CardJson, number, _page, _names.Quests);
+        var (image, words) = _preview.Draw(_project.Folder, _project.Id, _project.Manifest(), _project.CardJson, number, _page, _names.Quests, _project.MapTexts());
         _previewImage.Source = image is null ? null : Bitmap(image);
         _previewImage.IsVisible = image is not null;
         _previewWords.Text = words;
@@ -457,8 +457,21 @@ internal sealed partial class CardEditorView
     }
 
     // a choice's ways out: those written, and always the one it goes on by (so a choice with none yet can be given one)
-    private static IReadOnlyList<PageExit> WaysOfOption(ModOption option) =>
-        option.Exits.Any(e => e.Field == "next") ? option.Exits : [new PageExit("next", option.Index, new PageTarget(TargetKind.Missing)), .. option.Exits];
+    private static IReadOnlyList<PageExit> WaysOfOption(ModOption option)
+    {
+        List<PageExit> ways = option.Exits.Any(e => e.Field == "next") ? [.. option.Exits] : [new PageExit("next", option.Index, new PageTarget(TargetKind.Missing)), .. option.Exits];
+        AddNoShip(ways, option.Json["do"], option.Index);
+        return ways;
+    }
+
+    // where the card goes on when no ship sails: asked for wherever the party sails, as the mod check does
+    private static void AddNoShip(List<PageExit> ways, System.Text.Json.Nodes.JsonNode? effects, int? option)
+    {
+        if (CardPhrases.Sails(effects) && ways.All(e => e.Field != "otherwise"))
+        {
+            ways.Add(new PageExit("otherwise", option, new PageTarget(TargetKind.Missing)));
+        }
+    }
 
     /// <summary>
     /// The handle a choice is dragged by (drag to reorder): pressed, the choice follows the pointer up or down the list, the place it
@@ -564,6 +577,7 @@ internal sealed partial class CardEditorView
         {
             ways.Insert(0, new PageExit("next", null, new PageTarget(TargetKind.Missing)));
         }
+        AddNoShip(ways, page.Effects, null);
         if (page.Kind is PageKind.Battle or PageKind.Dungeon)
         {
             foreach (var field in new[] { "won", "fled", "beaten", "surrendered" })
@@ -622,11 +636,15 @@ internal sealed partial class CardEditorView
     private Control Way(int page, int? option, PageExit exit, PageKind kind)
     {
         var unset = exit.Target.Kind == TargetKind.Missing;
+        var sails = CardPhrases.Sails(option is int o ? Current?.Pages.ElementAtOrDefault(page)?.Options.ElementAtOrDefault(o)?.Json["do"] : Current?.Pages.ElementAtOrDefault(page)?.Effects);
         // a way that need not be written: what the game does instead
         var instead = !unset ? null
             : kind is PageKind.Battle or PageKind.Dungeon && exit.Field is "fled" or "surrendered" ? "same as beaten (change)"
-            : exit.Field == "ifNoRoom" ? "go on as usual (change)" : null;
-        var words = instead is not null && exit.Field == "ifNoRoom" ? "If the party has no room:" : CardWords.Leads(exit, kind);
+            : exit.Field == "ifNoRoom" ? "go on as usual (change)"
+            : exit.Field == "next" && sails ? "the harbour's wharf (change)" : null;
+        var words = instead is not null && exit.Field == "ifNoRoom" ? "If the party has no room:"
+            : sails && exit.Field == "next" ? "In the land it comes to, shows"
+            : sails && exit.Field == "otherwise" ? "If no ship sails, leads to" : CardWords.Leads(exit, kind);
         var target = WorkshopTheme.Outline(new TextBlock { Text = instead ?? "→ " + TargetWords(exit.Target), FontSize = 13 });
         target.Padding = new Thickness(10, 3);
         if (unset && instead is null)
@@ -711,7 +729,7 @@ internal sealed partial class CardEditorView
         leave.Children.Add(Tips.Set(city, "The party goes on into the city it stands before: the game's gate by day, its shut gate by night. Use it to end a card that is shown when the party arrives. It adds a small page that asks the hour, once for the whole card."));
         Choice(leave, "back where the party came from", PageTarget.Previous, "Makes it leave the card for the card or place the party came from.");
         Choice(leave, "the card the place itself shows", new PageTarget(TargetKind.Arrival),
-            "Makes it go on to the card the place would have shown the party on arriving. Use it to end a card of \"arrivals\".");
+            "Makes it go on to the card the place would have shown the party on arriving. Use it to end a card shown on coming to a place of a map.");
         foreach (var (number, words) in CardWords.KnownGameCards)
         {
             Choice(leave, $"{words} ({Num(number)})", new PageTarget(TargetKind.Card, Card: number), $"Makes it leave the card for the game's card {Num(number)}, {words}.");

@@ -43,6 +43,11 @@ internal sealed record PhraseNames(
     /// <summary>The mod's own new places (docs/MODS.md "New places"), before the cities in the list of places.</summary>
     public IReadOnlyList<HelpOption> OwnPlaces { get; init; } = [];
 
+    /// <summary>
+    /// The mod's own maps with their places (docs/MODS.md "Naming a land and a place"): with one, a place is picked in every land.
+    /// </summary>
+    public IReadOnlyList<PlaceLand> Maps { get; init; } = [];
+
     /// <summary>The places a state may last at: the mod's own, the cities and the villages with a square.</summary>
     public IReadOnlyList<HelpOption> StatePlaces => [.. OwnPlaces, .. Cities, .. Villages];
 
@@ -218,6 +223,13 @@ internal static class CardPhrases
         ("expression", "A formula of your own (an expression)"),
     ];
 
+    /// <summary>The kinds of clause offered in this mod: with a map of its own also the land the party is in.</summary>
+    public static IReadOnlyList<(string Kind, string Words)> KindsFor(PhraseNames names) =>
+        names.Maps.Count == 0 ? ClauseKinds : [.. ClauseKinds.Take(3), (LandClause, "The party is in one of the lands"), .. ClauseKinds.Skip(3)];
+
+    /// <summary>The kind of the clause that asks in which land the party is: <c>world(northland)</c>.</summary>
+    public const string LandClause = "land";
+
     // ======== effects (do) ========
 
     /// <summary>The objects of a <c>do</c>: the list's, or the one object (empty when there is none).</summary>
@@ -305,7 +317,12 @@ internal static class CardPhrases
                 var (low, high) = Pair(o["reputation"]) ?? (1, 3);
                 return [W("Standing"), Choice("~way:reputation", [new("rises", "rises"), new("falls", "falls")], low < 0 ? "falls" : "rises"), W("by"),
                     new HelpRange("~range:reputation", Math.Abs(low), Math.Abs(high), (1, MaxReputationStep)),
-                    Pick("at", [new("here", "here (on the road: at the nearest city)"), .. names.OwnPlaces, .. names.Cities], "here")];
+                    names.Maps.Count == 0 ? Pick("at", [new("here", "here (on the road: at the nearest city)"), .. names.OwnPlaces, .. names.Cities], "here")
+                        // (the game changes the standing only in the land the party is in)
+                        : new PhraseSpot("at", [new("here", "here (on the road: at the nearest city)"), .. names.OwnPlaces, .. names.Cities], [], Str(o["at"]) ?? "here")
+                        {
+                            Note = "The standing changes only in the land the party is in. On a map say “here”; a place of the game's lands counts only while the party is there.",
+                        }];
             case "fame":
                 return [W("Fame:"), Choice("fame", FameSizes, N(Int(o["fame"]) ?? 1))];
             case "set":
@@ -343,9 +360,7 @@ internal static class CardPhrases
                     W("leaves the party"), Choice("quietly", [new("false", "with the game's farewell"), new("true", "without a word of farewell")],
                         o["quietly"] is JsonValue q && q.TryGetValue<bool>(out var quiet) && quiet ? "true" : "false")];
             case "sail":
-                return [W("The party sails to"), new PhraseText("sail", Str(o["sail"]) ?? "", "The land: “home”, the game's own, or a map of the mod by its id, as “northland”.", 110),
-                    W("to the town"),
-                    new PhraseText("to", Str(o["to"]) ?? "", "The town it comes to by its id, as “isle”; empty: where the ships sail to.", 110), W("(the card ends)")];
+                return SailPieces(o, names);
             case "saintHelps":
                 return [.. o["saintHelps"] is JsonArray ? [W("A saint's help written in mod.json")] : new HelpPiece[] { W("The help of"), Pick("saintHelps", names.Saints) },
                     W("comes to"), .. Who(o, "to", OneMember), W("(nothing is prayed)")];
@@ -404,6 +419,31 @@ internal static class CardPhrases
             Choice("~forUnit", [new("days", "days"), new("hours", "hours"), new("", noEnd)], days is not null ? "days" : "hours")];
     }
 
+    // "The party sails to [The Northland] and lands in [the town the ships sail to]": two lists. A mod without a map may sail to another
+    // mod's, whose code is typed
+    private static IReadOnlyList<HelpPiece> SailPieces(JsonObject o, PhraseNames names)
+    {
+        var (sail, to) = (Str(o["sail"]) ?? "", Str(o["to"]) ?? "");
+        HelpWords ends = new("(the card ends)");
+        if (names.Maps.Count == 0)
+        {
+            return [new HelpWords("The party sails to"), new PhraseText("sail", sail, "The land: “home”, the game's own, or a map of the mod by its id, as “northland”.", 110),
+                new HelpWords("to the town"), new PhraseText("to", to, "The town it comes to by its id, as “isle”; empty: where the ships sail to.", 110), ends];
+        }
+        var land = names.Maps.FirstOrDefault(m => sail == m.Id || sail == $"{m.Mod}:{m.Id}");
+        var where = Choice("sail", [new(PlaceLand.Home, "the game's own lands"), .. names.Maps.Select(m => new HelpOption(m.Id, m.Name))], land?.Id ?? sail);
+        // (where no ships of the map's own sail, the check refuses a voyage that names no town)
+        HelpOption byShip = new("", land is { ShipsCome: false } ? "(choose the town)" : "the town the ships sail to");
+        return land is null && sail != PlaceLand.Home
+            // a map of another mod: its towns are not known here
+            ? [new HelpWords("The party sails to"), where, new HelpWords("to the town"), new PhraseText("to", to, "The town it comes to by its id; empty: where the ships sail to.", 110), ends]
+            : [new HelpWords("The party sails to"), where, new HelpWords("and lands in"),
+                Choice("to", land is null ? [byShip, .. names.Cities] : land.ShipsCome || to.Length == 0 ? [byShip, .. land.Towns] : land.Towns, to), ends];
+    }
+
+    /// <summary>Whether a <c>do</c> sails to another land: the last thing its card does.</summary>
+    public static bool Sails(JsonNode? effects) => Objects(effects).Any(o => o.ContainsKey("sail"));
+
     // the choice "everybody" of a leaveParty, which the file writes as true
     private const string Everybody = "true";
 
@@ -424,13 +464,19 @@ internal static class CardPhrases
             }
             // one of several can be taken out again
             HelpOption[] takenOut = places.Count > 1 ? [new(NotThere, "(not this one)")] : [];
-            yield return Choice(PlaceField + N(i), [.. takenOut, here, .. everywhere, .. names.StatePlaces], places[i]);
+            yield return Place(PlaceField + N(i), [.. takenOut, here, .. everywhere, .. names.StatePlaces], places[i], names);
         }
         if (places[0] != "everywhere")
         {
-            yield return Choice(PlaceField + N(places.Count), [new("", "and also …"), .. names.StatePlaces], "");
+            yield return names.Maps.Count == 0 ? Choice(PlaceField + N(places.Count), [new("", "and also …"), .. names.StatePlaces], "")
+                : new PhraseSpot(PlaceField + N(places.Count), names.StatePlaces, names.Maps, "") { Prompt = "and also …", Needed = false };
         }
     }
+
+    // a place in a sentence: the list there is, or, in a mod with a map, the button that opens the places of every land. The words that are
+    // no place ("here") stand first among home's
+    private static HelpPiece Place(string field, IReadOnlyList<HelpOption> home, string selected, PhraseNames names) =>
+        names.Maps.Count == 0 ? Choice(field, home, selected) : new PhraseSpot(field, home, names.Maps, selected);
 
     // the value that takes a place out of the list
     private const string NotThere = "~none";
@@ -498,7 +544,7 @@ internal static class CardPhrases
         if (names.State.FirstOrDefault(s => s.Name == name) is { PerPlace: true } || o.ContainsKey("at"))
         {
             yield return new HelpWords("at");
-            yield return Choice("at", [new("here", "here (on the road: the nearest city)"), .. names.OwnPlaces, .. names.Cities], Str(o["at"]) ?? "here");
+            yield return Place("at", [new("here", "here (on the road: the nearest city)"), .. names.OwnPlaces, .. names.Cities], Str(o["at"]) ?? "here", names);
         }
     }
 
@@ -709,6 +755,17 @@ internal static class CardPhrases
             }
             return;
         }
+        if (field == "sail" && names.Maps.Count > 0 && word is not null)
+        {
+            // another land has other towns; where no ships of its own sail, the party must be told where it lands
+            o["sail"] = word;
+            o.Remove("to");
+            if (names.Maps.FirstOrDefault(m => m.Id == word)?.TownToName is { } town)
+            {
+                o["to"] = town;
+            }
+            return;
+        }
         if (field == "until" && word is not null && int.TryParse(word, NumberStyles.None, CultureInfo.InvariantCulture, out var hour))
         {
             value = hour;
@@ -750,7 +807,7 @@ internal static class CardPhrases
             o.Remove(field);
             return;
         }
-        o[field] = value.DeepClone();
+        o[field] = key != "set" && field is "to" or "from" or "who" or "loseItems" or "keepItems" or "injure" or "heal" ? AsMember(value) : value.DeepClone();
         if (field == "teachFormula" && !IsNewId(word))
         {
             o.Remove("grade");
@@ -823,7 +880,9 @@ internal static class CardPhrases
             "joinParty" => names.Companions.Count > 0 ? new JsonObject { ["joinParty"] = names.Companions[0].Value, ["for"] = new JsonObject { ["days"] = 30 } }
                 : new JsonObject { ["joinParty"] = "Dietmar of Ulm", ["shortName"] = "Dietmar", ["for"] = new JsonObject { ["days"] = 30 } },
             "leaveParty" => new JsonObject { ["leaveParty"] = true },
-            "sail" => new JsonObject { ["sail"] = "home" },
+            "sail" => names.Maps.FirstOrDefault() is { } map
+                ? map.TownToName is { } town ? new JsonObject { ["sail"] = map.Id, ["to"] = town } : new JsonObject { ["sail"] = map.Id }
+                : new JsonObject { ["sail"] = PlaceLand.Home },
             "saintHelps" when names.Saints.Count > 0 => new JsonObject { ["saintHelps"] = names.Saints[0].Value },
             "rejoin" => new JsonObject { ["rejoin"] = true },
             "dropAway" => new JsonObject { ["dropAway"] = true },
@@ -847,7 +906,12 @@ internal static class CardPhrases
         {
             return PhraseChange.No("A page or a choice does at most 20 things.");
         }
-        objects.Add(added);
+        if (key == "sail" && Sails(effects))
+        {
+            return PhraseChange.No("The party sails already: that is the last thing the card does.");
+        }
+        // (what is added comes before a voyage, which is the last thing the card does)
+        objects.Insert(objects.FindIndex(o => o.ContainsKey("sail")) is >= 0 and var voyage ? voyage : objects.Count, added);
         return new PhraseChange(Pack(objects), null);
     }
 
@@ -900,6 +964,10 @@ internal static class CardPhrases
         var moved = split[from];
         split.RemoveAt(from);
         split.Insert(to, moved);
+        if (split.SkipLast(1).Any(o => o.ContainsKey("sail")))
+        {
+            return PhraseChange.No("The voyage is the last thing the card does: nothing can come after it.");
+        }
         return new PhraseChange(Pack(split), null);
     }
 
@@ -1030,8 +1098,8 @@ internal static class CardPhrases
             if (AsExpression(clause) is not { } part)
             {
                 return PhraseChange.No(Str(clause["kind"]) == "knowsFormula"
-                    ? "A formula known can only be asked with money, an item, a saint and a flag (the simple form): take out the comparison, or ask it on a page of its own before."
-                    : "An item's quality can only be asked with money, a saint and a flag (the simple form): take out the comparison, or ask it on a page of its own before.");
+                    ? "A formula known can only be asked with money, an item, a saint and a flag (the simple form): take out what else is asked (a comparison, a land), or ask it on a page of its own before."
+                    : "An item's quality can only be asked with money, a saint and a flag (the simple form): take out what else is asked (a comparison, a land), or ask it on a page of its own before.");
             }
             // a formula alone needs no brackets round its "or"
             parts.Add(real.Count == 1 && Str(clause["kind"]) == "expression" ? Str(clause["text"])! : part);
@@ -1119,7 +1187,7 @@ internal static class CardPhrases
         }
         if (who is not null and not "leader")
         {
-            o["who"] = who;
+            o["who"] = AsMember(who);
         }
     }
 
@@ -1149,6 +1217,9 @@ internal static class CardPhrases
                 return $"{not}quest.{Str(c["quest"])}.{Str(c["where"]) ?? "atDestination"}";
             case "place":
                 return $"{not}at({Str(c["at"])})";
+            case LandClause:
+                var lands = LandsOf(c).Select(l => $"world({l})").ToList();
+                return not + (lands.Count == 1 ? lands[0] : $"({string.Join(" or ", lands)})");
             case "is":
                 var what = Str(c["what"]) ?? "night";
                 return what.StartsWith('!') ? "not " + what[1..] : what;
@@ -1172,7 +1243,8 @@ internal static class CardPhrases
         {
             "skill" => $"skill({Member(c["who"])}, {Str(c["what"]) ?? nameof(Skill.Religion)})",
             "attr" => $"attr({Member(c["who"])}, {Str(c["what"]) ?? nameof(Attribute.Strength)})",
-            _ when subject.StartsWith("state:", StringComparison.Ordinal) => "state." + subject[6..],
+            StandingAt => $"reputation({Str(c["at"])})",
+            _ when subject.StartsWith("state:", StringComparison.Ordinal) => "state." + subject[6..] + (Str(c["at"]) is { } at && at != "here" ? $"({at})" : ""),
             _ when subject.StartsWith("since:", StringComparison.Ordinal) => "today - state." + subject[6..],
             _ when subject.StartsWith("daysLeft:", StringComparison.Ordinal) => $"quest.{subject[9..]}.daysLeft",
             _ => subject,
@@ -1238,8 +1310,14 @@ internal static class CardPhrases
 
     private const string MemberPattern = @"(leader|anyone|chosen|member\(\d\)|best\(\w+\)|worst\(\w+\))";
 
-    // a mod's new place by its id, "old-mill:mill"
-    private const string OwnPlacePattern = @"[a-z][\w-]*:[a-z][a-z0-9-]*";
+    // a mod's new place by its id, "old-mill:mill", or a place of a map, "northland:isle", "other-mod:northland:isle"
+    private const string OwnPlacePattern = @"[a-z0-9][\w-]*(?::[a-z0-9][a-z0-9-]*){1,2}";
+
+    // a place of any land
+    private const string PlacePattern = @"city:\d+|place:\d+|" + OwnPlacePattern;
+
+    // one land, "world(northland)", and several of them, "(world(home) or world(northland))"
+    private const string LandPattern = @"world\(\s*([a-z0-9][\w:-]*)\s*\)";
 
     // one part of an expression as a clause the form knows, else as its own words
     private static JsonObject ExpressionClause(string part)
@@ -1252,7 +1330,12 @@ internal static class CardPhrases
             text = text[4..].Trim();
         }
         System.Text.RegularExpressions.Match M(string pattern) => System.Text.RegularExpressions.Regex.Match(text, "^" + pattern + "$");
-        if (M(@"state\.(\w+)(?:\((city:\d+|place:\d+|here|" + OwnPlacePattern + @")\))?") is { Success: true } flag)
+        // (a "not" before several lands without brackets is the first one's alone)
+        if (LandsIn(text) is { Count: > 0 } lands && (!negate || lands.Count == 1 || text.StartsWith('(')))
+        {
+            return new JsonObject { ["kind"] = LandClause, ["lands"] = string.Join(' ', lands), ["negate"] = negate };
+        }
+        if (M(@"state\.(\w+)(?:\((here|" + PlacePattern + @")\))?") is { Success: true } flag)
         {
             var clause = new JsonObject { ["kind"] = "flag", ["name"] = flag.Groups[1].Value, ["negate"] = negate };
             if (flag.Groups[2].Success)
@@ -1269,7 +1352,7 @@ internal static class CardPhrases
         {
             return new JsonObject { ["kind"] = "questPlace", ["quest"] = questPlace.Groups[1].Value, ["where"] = questPlace.Groups[2].Value, ["negate"] = negate };
         }
-        if (M(@"at\((city:\d+|place:\d+|" + OwnPlacePattern + @")\)") is { Success: true } place)
+        if (M(@"at\((" + PlacePattern + @")\)") is { Success: true } place)
         {
             return new JsonObject { ["kind"] = "place", ["at"] = place.Groups[1].Value, ["negate"] = negate };
         }
@@ -1306,6 +1389,20 @@ internal static class CardPhrases
         return new JsonObject { ["kind"] = "expression", ["text"] = part };
     }
 
+    // the lands a part of an expression asks for, one or several joined by "or", or null: it asks something else
+    private static List<string>? LandsIn(string text)
+    {
+        if (text.StartsWith('(') && text.EndsWith(')'))
+        {
+            text = text[1..^1].Trim();
+        }
+        var parts = text.Split(" or ").Select(p => System.Text.RegularExpressions.Regex.Match(p.Trim(), "^" + LandPattern + "$")).ToList();
+        return parts.All(p => p.Success) ? [.. parts.Select(p => p.Groups[1].Value).Distinct()] : null;
+    }
+
+    /// <summary>The lands a clause of the kind <see cref="LandClause"/> names.</summary>
+    public static IReadOnlyList<string> LandsOf(JsonObject clause) => (Str(clause["lands"]) ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
     // the subject of a comparison the form knows, as the clause's fields, or null
     private static JsonObject? CompareSubject(string text)
     {
@@ -1314,9 +1411,13 @@ internal static class CardPhrases
         {
             return new JsonObject { ["subject"] = text };
         }
-        if (M(@"state\.(\w+)") is { Success: true } state)
+        if (M(@"state\.(\w+)(?:\((" + PlacePattern + @")\))?") is { Success: true } state)
         {
-            return new JsonObject { ["subject"] = "state:" + state.Groups[1].Value };
+            return Placed(new JsonObject { ["subject"] = "state:" + state.Groups[1].Value }, state.Groups[2]);
+        }
+        if (M(@"reputation\((" + PlacePattern + @")\)") is { Success: true } standing)
+        {
+            return Placed(new JsonObject { ["subject"] = StandingAt }, standing.Groups[1]);
         }
         if (M(@"today\s*-\s*state\.(\w+)") is { Success: true } since)
         {
@@ -1332,6 +1433,19 @@ internal static class CardPhrases
         }
         return null;
     }
+
+    // a clause's fields with the place that was named, if one was
+    private static JsonObject Placed(JsonObject clause, System.Text.RegularExpressions.Group place)
+    {
+        if (place.Success)
+        {
+            clause["at"] = place.Value;
+        }
+        return clause;
+    }
+
+    // the subject "the standing at", with the place in "at"
+    private const string StandingAt = "reputationAt";
 
     /// <summary>The subjects of a comparison that need no name of the mod's, in words.</summary>
     public static readonly IReadOnlyList<HelpOption> Subjects =
@@ -1379,11 +1493,11 @@ internal static class CardPhrases
                 if (names.CityStates.Any(s => s.Value == name))
                 {
                     return [lead, new HelpWords("the state"), Choice("name", names.CityStates, name), Yes("lasts", "does not last"), new HelpWords("at"),
-                        Choice("at", [new("here", "here (on the road: the nearest city)"), .. names.StatePlaces], Str(c["at"]) ?? "here")];
+                        Place("at", [new("here", "here (on the road: the nearest city)"), .. names.StatePlaces], Str(c["at"]) ?? "here", names)];
                 }
                 return [lead, Choice("name", [.. names.State.Where(s => s.Kind == "flag" || s.Name == name).Select(s => new HelpOption(s.Name, $"“{s.Name}”"))], name), Yes("is yes", "is no"),
                     .. names.State.FirstOrDefault(s => s.Name == name) is { PerPlace: true } || c.ContainsKey("at")
-                        ? [new HelpWords("at"), Choice("at", [new("here", "here"), .. names.OwnPlaces, .. names.Cities], Str(c["at"]) ?? "here")] : Array.Empty<HelpPiece>()];
+                        ? [new HelpWords("at"), Place("at", [new("here", "here"), .. names.OwnPlaces, .. names.Cities], Str(c["at"]) ?? "here", names)] : Array.Empty<HelpPiece>()];
             case "quest":
                 return [lead, new HelpWords("the quest"), Choice("quest", [.. names.Quests.Select(q => new HelpOption(q.Id, $"“{q.Title}”"))], Str(c["quest"]) ?? ""),
                     Choice("status", QuestStatuses, Str(c["status"]) ?? "active")];
@@ -1393,12 +1507,15 @@ internal static class CardPhrases
                     Choice("where", [new("atDestination", "at the destination"), new("atGiver", "in the place where it was given")], where), new HelpWords("of the quest"),
                     Choice("quest", QuestsWith(names, q => where == "atGiver" ? q.HasDetails : q.HasDestination), Str(c["quest"]) ?? "")];
             case "place":
-                return [lead, new HelpWords("the party"), Yes("is at", "is not at"), Choice("at", [.. names.OwnPlaces, .. names.Cities, .. names.Villages], Str(c["at"]) ?? "")];
+                return [lead, new HelpWords("the party"), Yes("is at", "is not at"), Place("at", names.StatePlaces, Str(c["at"]) ?? "", names)];
+            case LandClause:
+                return [lead, new HelpWords("the party"), Yes("is in", "is not in"), Choice("lands", LandChoices(names, Str(c["lands"]) ?? ""), Str(c["lands"]) ?? "")];
             case "is":
                 return [lead, Choice("what", IsWords, Str(c["what"]) ?? "night")];
             case "compare":
                 var subject = Str(c["subject"]) ?? "fame";
                 IReadOnlyList<HelpOption> subjects = [.. Subjects,
+                    .. names.Maps.Count > 0 || subject == StandingAt ? [new HelpOption(StandingAt, "the standing at")] : Array.Empty<HelpOption>(),
                     .. names.State.Where(s => s.Kind != "flag").Select(s => new HelpOption((s.Kind == "date" ? "since:" : "state:") + s.Name, s.Kind == "date" ? $"the days since “{s.Name}”" : $"“{s.Name}”")),
                     .. names.Quests.Select(q => new HelpOption("daysLeft:" + q.Id, $"the days left in “{q.Title}”"))];
                 var pieces = new List<HelpPiece> { lead, Choice("subject", subjects, subject) };
@@ -1407,6 +1524,15 @@ internal static class CardPhrases
                     pieces.Add(Choice("what", subject == "skill" ? Skills : Attributes, Str(c["what"]) ?? (subject == "skill" ? nameof(Skill.Religion) : nameof(Attribute.Strength))));
                     pieces.Add(new HelpWords("of"));
                     pieces.AddRange(Who(c, "who", ExpressionMembers));
+                }
+                if (subject == StandingAt)
+                {
+                    pieces.Add(Place("at", names.StatePlaces, Str(c["at"]) ?? "", names));
+                }
+                else if (c.ContainsKey("at") || names.Maps.Count > 0 && names.State.Any(s => s.PerPlace && subject == "state:" + s.Name))
+                {
+                    pieces.Add(new HelpWords("at"));
+                    pieces.Add(Place("at", [new("here", "here"), .. names.OwnPlaces, .. names.Cities], Str(c["at"]) ?? "here", names));
                 }
                 pieces.Add(Choice("op", Ops, Str(c["op"]) ?? ">="));
                 pieces.Add(new HelpNumber("value", Int(c["value"]) ?? 0, null));
@@ -1419,6 +1545,18 @@ internal static class CardPhrases
                 return [lead, new HelpWords("the formula"), new PhraseText("text", Str(c["text"]) ?? "",
                     "An expression that says yes or no (docs/MODS.md, Expressions), as fame >= 100 or skill(leader, Religion) > 30. Press Enter.", 300)];
         }
+    }
+
+    // the lands to choose from: the game's own, each map, and the several the clause names now
+    private static List<HelpOption> LandChoices(PhraseNames names, string now)
+    {
+        string Name(string land) => land == PlaceLand.Home ? "the game's lands" : names.Maps.FirstOrDefault(m => land == m.Id || land == $"{m.Mod}:{m.Id}")?.Name ?? land;
+        List<HelpOption> choices = [new(PlaceLand.Home, Name(PlaceLand.Home)), .. names.Maps.Select(m => new HelpOption(m.Id, m.Name))];
+        if (now.Length > 0 && choices.All(c => c.Value != now))
+        {
+            choices.Add(new(now, string.Join(" or ", now.Split(' ').Select(Name))));
+        }
+        return choices;
     }
 
     private static readonly IReadOnlyList<HelpOption> QuestStatuses =
@@ -1454,6 +1592,7 @@ internal static class CardPhrases
                 new JsonObject { ["quest"] = leads.Id, ["where"] = "atDestination", ["negate"] = false },
             "questPlace" when names.Quests.FirstOrDefault(q => q.HasDetails) is { } given => new JsonObject { ["quest"] = given.Id, ["where"] = "atGiver", ["negate"] = false },
             "place" when names.Cities.Count > 0 => new JsonObject { ["at"] = names.Cities[0].Value, ["negate"] = false },
+            LandClause when names.Maps.Count > 0 => new JsonObject { ["lands"] = names.Maps[0].Id, ["negate"] = false },
             "is" => new JsonObject { ["what"] = "night" },
             "compare" => new JsonObject { ["subject"] = "fame", ["op"] = ">=", ["value"] = 10 },
             "expression" => new JsonObject { ["text"] = "fame >= 0" },
@@ -1481,7 +1620,8 @@ internal static class CardPhrases
     /// </summary>
     public static int? PlaceAsked(JsonNode? condition) =>
         condition is null ? null : Clauses(condition).Where(c => Str(c["kind"]) == "place" && !Bool(c["negate"]))
-            .Select(c => Str(c["at"])!).Select(at => int.TryParse(at[(at.IndexOf(':', StringComparison.Ordinal) + 1)..], NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? (int?)n : null)
+            .Select(c => Str(c["at"])!).Where(at => at.StartsWith("city:", StringComparison.Ordinal) || at.StartsWith("place:", StringComparison.Ordinal))
+            .Select(at => int.TryParse(at[(at.IndexOf(':', StringComparison.Ordinal) + 1)..], NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? (int?)n : null)
             .FirstOrDefault(n => n is not null);
 
     /// <summary>The quests whose destination a condition asks the party to be at (<c>quest.letter.atDestination</c>), by their ids.</summary>
@@ -1489,7 +1629,10 @@ internal static class CardPhrases
         condition is null ? [] : [.. Clauses(condition).Where(c => Str(c["kind"]) == "questPlace" && !Bool(c["negate"]) && (Str(c["where"]) ?? "atDestination") == "atDestination")
             .Select(c => Str(c["quest"])).OfType<string>()];
 
-    /// <summary>The mod's new place a condition asks the party to be at (<c>at(old-mill:mill)</c>), by its id, or null: a Try starts beside it.</summary>
+    /// <summary>
+    /// The mod's new place, or the place of a map, that a condition asks the party to be at (<c>at(old-mill:mill)</c>,
+    /// <c>at(northland:isle)</c>), as it is written, or null: a Try starts there.
+    /// </summary>
     public static string? OwnPlaceAsked(JsonNode? condition) =>
         condition is null ? null : Clauses(condition).Where(c => Str(c["kind"]) == "place" && !Bool(c["negate"])).Select(c => Str(c["at"])!)
             .FirstOrDefault(at => !at.StartsWith("city:", StringComparison.Ordinal) && !at.StartsWith("place:", StringComparison.Ordinal));
@@ -1519,6 +1662,11 @@ internal static class CardPhrases
             c.Remove("who");
             c.Remove("what");
             c.Remove("unit");
+            c.Remove("at");
+            if (word == StandingAt)
+            {
+                c["at"] = "city:0";
+            }
             if (word is "skill" or "attr")
             {
                 c["who"] = "leader";
@@ -1666,7 +1814,7 @@ internal static class CardPhrases
                 }
                 else
                 {
-                    o[field] = value?.DeepClone();
+                    o[field] = field == "who" ? AsMember(value) : value?.DeepClone();
                 }
                 return o;
         }
@@ -1803,6 +1951,9 @@ internal static class CardPhrases
 
     // one member, never the whole party: a saint helps the one who prays
     private static readonly IReadOnlyList<HelpOption> OneMember = [.. OneOrParty.Where(w => w.Value != "party")];
+
+    // a member as the file has him: one named by his place in the party is a number (2), which the lists have as a word ("2")
+    private static JsonNode? AsMember(JsonNode? who) => Str(who) is [>= '1' and <= '5' and var place] ? place - '0' : who?.DeepClone();
 
     // a member's pieces: the list, and for "the best at" the skill or attribute
     private static IEnumerable<HelpPiece> Who(JsonObject o, string field, IReadOnlyList<HelpOption> options, string fallback = "leader")

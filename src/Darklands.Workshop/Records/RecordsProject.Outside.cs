@@ -134,6 +134,21 @@ internal sealed partial class RecordsProject
         /// <summary>What goes with the words in a question, to choose by: what each side has of a list that is kept or taken whole.</summary>
         public string Sides { get; init; } = "";
 
+        /// <summary>
+        /// Whether a step undone may get the change: an element without a name that was changed in the step itself is not written in beside
+        /// what it became there (<see cref="JsonSpot.Fits"/>).
+        /// </summary>
+        public Func<Moment, bool> Fits { get; init; } = _ => true;
+
+        /// <summary>
+        /// For a list that is asked about whole: writes into a moment what the file changed of its elements where the moment has them as they
+        /// were, and leaves those changed here (<see cref="JsonSpot.WriteElements"/>).
+        /// </summary>
+        public Action<Moment>? WriteElements { get; init; }
+
+        /// <summary>For an element without a name that the file has now: its text, and the list it is in at a moment.</summary>
+        public (JsonNode Element, Func<RecordsState, JsonArray?> List)? Nameless { get; init; }
+
         /// <summary>Nothing to be asked about (where a box stands in a graph): changed in both places, what is here stays.</summary>
         public bool IsSmall { get; init; }
     }
@@ -226,6 +241,7 @@ internal sealed partial class RecordsProject
                 {
                     _usedIdsChanged |= _usedIds.Add(kind, id);
                 }
+                ForgetTakenOut([.. MapsOf(story).Except(MapsOf(StoryOf(_disk)))]);
                 now = now with { Cards = cards, Story = [story] };
             }
             else
@@ -299,6 +315,8 @@ internal sealed partial class RecordsProject
         {
             EveryMoment((held, saved, all) =>
             {
+                // (asked before the first is written: an element that was changed is taken out before it is put in as it is now)
+                var fits = undone ? all.Where(m => m.IsUndone).SelectMany(m => changes.Where(c => c.Fits(m)).Select(c => (c, m))).ToHashSet() : [];
                 foreach (var change in changes)
                 {
                     if (change.Now(held))
@@ -312,9 +330,13 @@ internal sealed partial class RecordsProject
                     else if (change.Was(held) && (undone || !open.Any(k => k.SequenceEqual(change.Key, StringComparer.Ordinal))))
                     {
                         // (what an Undo took back is still there to be made again, and so is the taking out of a thing)
-                        all.Where(m => !m.IsUndone || (undone ? change.Was(m) : !change.Lacks(m))).ToList().ForEach(m => change.Write(m, false));
+                        all.Where(m => !m.IsUndone || (undone ? change.Was(m) && fits.Contains((change, m)) : !change.Lacks(m))).ToList().ForEach(m => change.Write(m, false));
                         change.Write(saved, false);
                         taken.Add(change.Words);
+                        if (change.Nameless is { } nameless)
+                        {
+                            _putInByHand.Add((nameless.Element, nameless.List, change.Words));
+                        }
                     }
                     else if (change.IsSmall)
                     {
@@ -358,8 +380,19 @@ internal sealed partial class RecordsProject
                 }
                 else if (mine)
                 {
-                    // the moments before it was changed here have what the files say now: an Undo goes back to that
-                    all.Where(m => m.Copies != held.Copies && change.Was(m)).ToList().ForEach(m => change.Write(m, false));
+                    // the moments before it was changed here have what the files say now: an Undo goes back to that. Of a list as a whole,
+                    // those of its elements that were not changed here yet
+                    foreach (var moment in all.Where(m => m.Copies != held.Copies).ToList())
+                    {
+                        if (change.Was(moment))
+                        {
+                            change.Write(moment, false);
+                        }
+                        else
+                        {
+                            change.WriteElements?.Invoke(moment);
+                        }
+                    }
                 }
                 else
                 {
@@ -590,13 +623,53 @@ internal sealed partial class RecordsProject
         };
     }
 
-    // a change to one of the story parts
+    // a change to one of the story parts. (The order of its things was changed there, as only the file can: it is never asked about)
     private static OutsideChange AroundCards(JsonSpot spot, JsonObject held) => new(KeyOf(spot), StoryWords(spot.Path),
         m => spot.IsWas(m.Story), m => spot.IsNow(m.Story), InObject(spot, m => m.Story, (m, story) => m.Story = story, NamesThen(spot, StoryOf)))
         {
             Lacks = m => spot.Lacks(m.Story), InNewOfBoth = spot.InNewOfBoth, IsNewThing = spot is { Path.Count: 2, Was: null, Now: JsonObject },
-            Sides = BothSides(spot, spot.In(held)),
+            Sides = BothSides(spot, spot.In(held)), Fits = m => spot.Fits(m.Story), Nameless = NamelessIn(spot, state => spot.ListIn(StoryOf(state))),
+            WriteElements = ElementsOf(spot, m => m.Story, (m, story) => m.Story = story),
         };
+
+    private static (JsonNode, Func<RecordsState, JsonArray?>)? NamelessIn(JsonSpot spot, Func<RecordsState, JsonArray?> list) =>
+        spot is { IsNamedByText: true, Now: { } element } ? (element, list) : null;
+
+    // the elements of a list without names that a file changed, each copy of the object that holds the list written once
+    private static Action<Moment>? ElementsOf(JsonSpot spot, Func<Moment, JsonObject?> of, Action<Moment, JsonObject> put, int from = 0)
+    {
+        if (spot is not { Was: JsonArray, Now: JsonArray })
+        {
+            return null;
+        }
+        var written = new HashSet<JsonObject>(ReferenceEqualityComparer.Instance);
+        return m =>
+        {
+            if (of(m) is not { } holder)
+            {
+                return;
+            }
+            var copy = m.Copies.Of(holder);
+            if (written.Add(copy))
+            {
+                spot.WriteElements(copy, from);
+            }
+            put(m, copy);
+        };
+    }
+
+    // the elements without a name that were written into the files by hand, for as long as the mod is open: the element, the list it is in at
+    // a moment, and what it is in words
+    private readonly List<(JsonNode Element, Func<RecordsState, JsonArray?> List, string Words)> _putInByHand = [];
+
+    // what a step brought back beside another version of it that was written into the files by hand, in words
+    private List<string> StandingTwice(RecordsState before, RecordsState now)
+    {
+        static bool Has(JsonArray? list, JsonNode? element) => list?.Any(e => JsonNode.DeepEquals(e, element)) == true;
+        return [.. _putInByHand.Where(p => p.List(now) is { } list && Has(list, p.Element)
+            && list.Any(e => !JsonNode.DeepEquals(e, p.Element) && JsonSpot.Alike(e, p.Element) && !Has(p.List(before), e)))
+            .Select(p => ElementWords(p.Element) is var name && name != "one" ? $"{name} in {p.Words}" : p.Words).Distinct()];
+    }
 
     // a change to where the boxes of the cards' graphs stand
     private static OutsideChange InLayout(JsonSpot spot) => new(["layout", .. KeyOf(spot)], "the places of boxes in the graphs of the cards",
@@ -651,7 +724,12 @@ internal sealed partial class RecordsProject
                     m.CardsMoved();
                 }
             })
-            { Lacks = m => In(m) is not { } one ? spot.Now is not null : spot.Lacks(one, from: 1), InNewOfBoth = spot.InNewOfBoth };
+            {
+                Lacks = m => In(m) is not { } one ? spot.Now is not null : spot.Lacks(one, from: 1), InNewOfBoth = spot.InNewOfBoth,
+                Fits = m => spot.Fits(In(m), from: 1),
+                Nameless = NamelessIn(spot, state => spot.ListIn(state.Cards.FirstOrDefault(c => JsonSpot.IdOf(c) == card), from: 1)),
+                WriteElements = ElementsOf(spot, In, (m, copy) => m.Cards[m.CardAt(card)] = copy, from: 1),
+            };
         }
         var (was, now) = ((JsonObject?)spot.Was?.DeepClone(), (JsonObject?)spot.Now?.DeepClone());
         return new OutsideChange(["cards", card], words, m => JsonNode.DeepEquals(In(m), spot.Was), m => JsonNode.DeepEquals(In(m), spot.Now), (m, back) =>
@@ -930,6 +1008,8 @@ internal sealed partial class RecordsProject
             ("attachments", _) => "the lines on the game's menus",
             ("encounters", _) => "the encounters on the road",
             ("mapEvents", _) => "the events on the map",
+            ("arrivals", _) => "the cards on coming to a place",
+            ("passages", _) => "when the ships sail to a map",
             ("events", _) => "the events on a date",
             ("state", _) => "the states",
             ("quests", _) => "the quests",

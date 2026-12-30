@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Darklands.Workshop.MapPicker;
 using Darklands.Workshop.RecordsPage;
 using Darklands.Workshop.Shell;
 using static Darklands.Workshop.CardsPage.CardsUi;
@@ -75,12 +76,8 @@ internal sealed partial class CardEditorView
                 // a long list (the game's items, saints, enemy types): searchable, the mod's own first, nothing chosen for the modder
                 //   (one more place of a city state, "and also …", says that instead: nothing need be picked)
                 var none = longChoice.Field.StartsWith(CardPhrases.PlaceField, StringComparison.Ordinal) ? longChoice.Options.FirstOrDefault(o => o.Value.Length == 0) : null;
-                yield return new SearchPick(longChoice.Options, longChoice.Selected, none?.Words ?? PromptFor(longChoice.Field),
-                    value => Dispatch(() => set(longChoice.Field, JsonValue.Create(value))), optional: none is not null);
-                if (OpenLink(longChoice.Selected) is { } openLong)
-                {
-                    yield return openLong;
-                }
+                yield return WithOpenLink(new SearchPick(longChoice.Options, longChoice.Selected, none?.Words ?? PromptFor(longChoice.Field),
+                    value => Dispatch(() => set(longChoice.Field, JsonValue.Create(value))), optional: none is not null), longChoice.Selected);
                 break;
             case HelpChoice choice:
                 var list = new ComboBox { ItemsSource = choice.Options.Select(o => o.Words).ToList(), MaxDropDownHeight = 420, MinWidth = 70, FontSize = 13, Padding = new Thickness(8, 2) };
@@ -91,14 +88,16 @@ internal sealed partial class CardEditorView
                     if (list.SelectedIndex >= 0 && choice.Options[list.SelectedIndex].Value != choice.Selected)
                     {
                         var value = choice.Options[list.SelectedIndex].Value;
-                        Dispatch(() => set(choice.Field, JsonValue.Create(value)));
+                        // (a voyage's town that has no code gets one, and is named by the code alone)
+                        Dispatch(() => _ = PlaceLand.CodelessOf(value) is null ? set(choice.Field, JsonValue.Create(value))
+                            : _project.WithCode(value, town => set(choice.Field, JsonValue.Create(town.Split(':')[^1]))));
                     }
                 };
-                yield return list;
-                if (OpenLink(choice.Selected) is { } open)
-                {
-                    yield return open;
-                }
+                yield return WithOpenLink(list, choice.Selected);
+                break;
+            case PhraseSpot spot:
+                yield return WithOpenLink(new PlaceChoice(spot, Places,
+                    value => Dispatch(() => _project.WithCode(value, place => set(spot.Field, JsonValue.Create(place))))), spot.Selected);
                 break;
             case HelpNumber number:
                 yield return NumberBox(number.Value, number.Limit, n => set(number.Field, JsonValue.Create(n)));
@@ -149,6 +148,12 @@ internal sealed partial class CardEditorView
                 break;
         }
     }
+
+    // the lands a place of a phrase is picked on
+    private PlaceMaps? _places;
+
+    /// <summary>The lands as the page's places are picked on them: the game's with the mod's own places on it, and the mod's maps.</summary>
+    internal PlaceMaps Places => _places ??= new PlaceMaps(land => land == PlaceLand.Home ? MapGround.Of(SpotGame()) : _project.GroundOf(land), _project.NumberOf);
 
     /// <summary>A list longer than this many names is picked from in a searchable panel (<see cref="SearchPick"/>), not a plain drop-down.</summary>
     internal const int LongList = 30;
@@ -229,7 +234,14 @@ internal sealed partial class CardEditorView
     /// Where a condition is kept and how it is written back: what it is now, a writer of the new <c>if</c> (null takes it out; returns
     /// why it was refused, or null), whether it must keep a clause (an if page's question), and the words of its "Add" button's tip.
     /// </summary>
-    private sealed record ConditionHolder(JsonNode? Condition, Func<JsonNode?, string, string?> Write, bool Required, string AddTip);
+    private sealed record ConditionHolder(JsonNode? Condition, Func<JsonNode?, string, string?> Write, bool Required, string AddTip)
+    {
+        // the lands are chosen beside it, so no condition on the land is offered
+        public bool LandsApart { get; init; }
+
+        // says why a clause cannot be begun, on a page other than this editor's; null: this editor says it over the card
+        public Action<string>? Refuse { get; init; }
+    }
 
     // a page's or an option's "if"
     private ConditionHolder HolderOf(ModPage page, int? option) => new(
@@ -283,10 +295,15 @@ internal sealed partial class CardEditorView
 
     // "Add a condition ▾": the kinds of clause; one picked is added after the others
     private Button AddConditionButton(ConditionHolder holder, string words) => AddMenuButton(words, holder.AddTip,
-        CardPhrases.ClauseKinds.Select(k => (Group: "", k.Kind, k.Words)).ToList(), kind =>
+        CardPhrases.KindsFor(_names).Where(k => !holder.LandsApart || k.Kind != CardPhrases.LandClause).Select(k => (Group: "", k.Kind, k.Words)).ToList(), kind =>
         {
             if (CardPhrases.NewClause(kind, _names, out var refused) is not { } clause)
             {
+                if (holder.Refuse is { } say)
+                {
+                    say(refused ?? "");
+                    return;
+                }
                 _refused = refused;
                 Refresh();
                 return;
@@ -346,7 +363,9 @@ internal sealed partial class CardEditorView
     // "Add an effect ▾": the kinds of effect by group, with "a new value…" and "a new quest…" to declare one first
     private Button AddEffectButton(ModPage page, int? option)
     {
-        var kinds = CardPhrases.EffectKinds.ToList();
+        // (a voyage ends the card: only a choice without a test, or a page that only leads on, can order one)
+        var maySail = option is int o ? page.Options.ElementAtOrDefault(o) is { HasTest: false } : page.Kind == PageKind.Text;
+        var kinds = CardPhrases.EffectKinds.Where(k => maySail || k.Key != "sail").ToList();
         kinds.Add(("The mod's state", "~newValue", "A new value of the mod's state…"));
         kinds.Add(("Quests", "~newQuest", "A new quest of the mod…"));
         kinds.Add((CardPhrases.LaterGroup, "~newLater", "Another card comes some days later…"));

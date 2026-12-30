@@ -547,6 +547,7 @@ Paste it into an AI chat, copy its answer, and choose **Paste result**: it goes 
 Workshop calls no AI service itself.
 
 A pack written by the Workshop is a plain pack: the game reads it as it is, and you can still edit its files by hand.
+A Fluent term you write there (`-city = Köln`, named by `{ -city }` in a text) stays where it is when the Workshop saves.
 
 ## The translator's template and the pack check
 

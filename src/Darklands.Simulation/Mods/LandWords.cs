@@ -94,6 +94,13 @@ public sealed class LandWords(string mod, IReadOnlyList<ModMap> maps, IReadOnlyS
     }
 
     /// <summary>
+    /// What is wrong with <paramref name="word"/> where only a city or place of a map can stand, when it reads as one ("northland:isle")
+    /// and the mod has no such map; null when it does not read as one, or names one of the game's own places.
+    /// </summary>
+    public string? NoSuchMap(string? word) => word?.Split(':') is [{ Length: > 0 } map, { Length: > 0 }] && map is not ("city" or "place") && map != mod && !named.Contains(map)
+        ? $"\"{word}\" names a city or place on the map \"{map}\", and the mod has no such map{Nearest(map, named)}" : null;
+
+    /// <summary>
     /// The new places at home whose names mean a place of a map too: a map called like the mod itself, with a place called like the new one.
     /// Nobody could tell which is meant, so the mod is refused.
     /// </summary>

@@ -24,8 +24,15 @@ Bring in only a map that is yours, or that you may use. A map with mistakes can 
 **Undo** takes the map out of the mod and leaves its files in the mod's folder, under `world`, with all you changed in them. The page then offers them
 with **Use it**. A mod may have several maps: **Another map…** brings in the next, and the list at the top changes from one to the other.
 
-What the page has no field for, such as `gameQuests`, you write into `mod.json` in your text editor, under `maps`. You may do that while the mod is open
+What the page has no field for you write into the map's files or into `mod.json` in your text editor. You may do that while the mod is open
 here: the page reads it when you come back, and **Save** keeps it. That goes for everything in `mod.json`, and for the files in `records`.
+
+**Take this map out…**, at the end of the map's own panel, takes a whole map out of the mod again. It asks first, and names what of your stories speaks of
+the map; that stays as it is, and **Check** tells of it. Games saved with the mod keep what they know of the map asleep, until the mod has a map with the
+same code again. Nothing is deleted: with the next **Save** the map's files move to the Workshop's own folder, under `put-aside`, and the line at the foot of the window says
+where. If another program had changed the map as well, both versions are kept, and the line names both folders. **Undo** brings the map back, also after that
+Save; later, **Another map…** brings it in from there. If its files are gone from the disk meanwhile, the next **Save** writes the towns, the places and the
+land again, as the Workshop still has them; pictures that lay beside them it does not have.
 
 ## Looking around
 
@@ -63,7 +70,7 @@ Click a mark, and the panel on the right tells about it and has its fields. What
 whole file in your text editor.
 
 With nothing chosen (or with **About the map**), the panel tells about the whole map: its name, who can come here and how, **where a new game begins**, which
-of the game's quests run here, the small map the player sees with F6, and the map's files.
+of the game's quests run here, the small map the player sees with F6, and the map's files. More of that is [below](#the-story-of-the-map).
 
 In a narrow window the panel lies over the map and comes when you choose something, and the map moves aside if it must; **×** or Esc closes it.
 
@@ -107,6 +114,44 @@ again**. Until you choose, Save leaves the files alone.
 When a file cannot be read for a moment, because another program has it open or moved it, the page says so and goes on showing the map as it was. When a file
 cannot be written, Save says which one, and leaves the map's files as they were: close the other program and save again.
 
+## Stories on your map
+
+Once your mod has a map, the card editor and the quests know its towns and places. A card is made as always (chapters 4 to 6); these are new:
+
+* **A place in a sentence** ("the party is at …", "the standing at …", a state that begins at …) is a button. It opens the names of one land at a time,
+  with the lands at the top and a search. **On the map…** shows that land, and you click the place. A place that has no code yet gets one as you pick it.
+* **On coming to a place of a map…**, in **Card settings › Where the player finds it**, shows the card when the party comes to a town or place, from the
+  road or by ship. In that card, **the card the place itself shows** leads on to the gate, the village or the wharf. Several cards at one place are asked
+  in order, with **↑** and **↓**: the first whose condition holds is shown.
+* **Met in**, **Shown in** and **Starts in** say in which lands a meeting on the road, a line on a menu or a date counts. A new one counts in the game's own
+  lands only: click your map's name to add it.
+* **At a spot on the map** asks for the land, then shows its map. It can also stand at a town or place by its name.
+* A place on your map in the condition of a meeting that counts in the game's lands only could never hold. The card's settings say so,
+  with a button that adds the land.
+* **The party sails to…** among the effects puts the party on a ship: choose the land and the town. It is the last thing the card does. **If no ship sails**
+  says where the card goes when the passage is closed.
+* **The party is in one of the lands** is a condition of its own.
+* A **quest** can lead to a town, a place or an empty spot of your map. A random place is always in the land where the quest starts.
+
+The party's **standing** changes only in the land it is in, so on your map a card changes it "here".
+
+## The story of the map
+
+These stand in the panel of the Maps page, beside the map itself.
+
+* **On coming here**, in the panel of a town or place, lists the cards shown when the party comes there. **+ Show a card of mine…** takes one you have, **+ A new
+  card** makes one and opens it. It is the same list as in the card's settings, and **Only if…** gives each its condition.
+* **Who can come here** says from which harbours ships sail. **Only once…** keeps them away until a condition holds, such as a quest done: until then the docks
+  at home have no line for your map. A second condition is another way to open the passage: one that holds is enough. A crossing is like any voyage of the
+  game, with the game's own fare, days and dangers. **Try the crossing** starts the game at the docks at home, with the passage open.
+* **The game's quests here** has a tick for each kind of quest the game begins by itself: dragons, robber knights, the mines, the Wild Hunt, errands and the main
+  story. Each says what it needs on the map and whether it is there; **Put one on the map** gives you the missing place in hand.
+* **The small map (F6)** shows the picture the player sees. The game draws it from your land. For a picture of your own, press **Save a sheet to draw on…**: you get a
+  sheet of the right size with your coast in thin lines. Draw on it in any program and drop the file on the panel. Draw no towns: the game puts their dots on it.
+
+**Story › Quests and state** lists the games you saved while trying the mod. For a game saved on your map it says where the party is, with **Show it** to go
+there, and what your mod remembers at each town and place. When you changed a code since, it says which one the saved game still has.
+
 ## What the check finds
 
 The page checks the map as the game does. A mark with a **red** ring has a mistake: the game would refuse the mod. A **yellow** ring is a
@@ -127,6 +172,9 @@ again by itself. After each change the page checks the map anew, a moment later.
 * **Try beside it** starts the game on the map, a few steps from the place chosen.
 * A click with the **right button** on any square starts the game there.
 * **By day**, **At night** and **On another day of the year** say when. The land looks different in winter.
+* **Try the crossing**, in the map's own panel, starts at the docks at home from which ships sail to it.
+* The Try of a **card** starts at a town or place of your map too: choose it under **Where**. A line, a meeting or a date that counts only on your map starts there by
+  itself. For a quest you may choose where it leads, in any land.
 
 A map with mistakes cannot be tried: mend them first. A map also needs the **Fixed** or the **Restored** rules: with Original or Faithful the game has
 only its own lands. What every Try does is in [chapter 10](10-trying.md).

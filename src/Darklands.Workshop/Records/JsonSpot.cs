@@ -11,12 +11,13 @@ namespace Darklands.Workshop.RecordsPage;
 /// A place is named by the words on the way to it. A word of an object is its key; an element of a list its <c>id</c> or <c>number</c> or,
 /// in a list whose elements have none (the lines on the menus, the encounters), its own text after a <c>=</c>. A list whose elements cannot
 /// be told apart is one place as a whole, and so is a list of numbers (where a town stands: one number of it alone means nothing). The order
-/// of a list, when it was changed, is a place of its own (<see cref="WasOrder"/>).
+/// of a list, when it was changed, is a place of its own (<see cref="WasOrder"/>), and so is that of the things of a part of the story: the
+/// last city state that is on decides, and a quest starts at the first entry of its journal.
 /// </remarks>
 /// <param name="Path">The words on the way to it from the outermost value.</param>
 /// <param name="Was">What the file said there, null: nothing.</param>
 /// <param name="Now">What it says there now, null: nothing.</param>
-/// <param name="Before">For an element of a list: those that stand before it in the file, the nearest first.</param>
+/// <param name="Before">For an element of a list or a key of an object: those that stand before it in the file, the nearest first.</param>
 /// <param name="StoodBefore">The same as the file was.</param>
 // Not in the original: the Workshop.
 internal sealed record JsonSpot(IReadOnlyList<string> Path, JsonNode? Was, JsonNode? Now, IReadOnlyList<string> Before, IReadOnlyList<string> StoodBefore)
@@ -35,6 +36,18 @@ internal sealed record JsonSpot(IReadOnlyList<string> Path, JsonNode? Was, JsonN
     /// </summary>
     public bool InNewOfBoth { get; private init; }
 
+    /// <summary>
+    /// For an element without a name that is new in the file: the one that has gone from its place there, by its text. The two are one
+    /// element that was changed. Null: it is new.
+    /// </summary>
+    public string? Replaces { get; private init; }
+
+    /// <summary>
+    /// Whether a value has a place for this element: when the file changed it from another (<see cref="Replaces"/>), the value must have that
+    /// one. Else the element was changed or taken out there, and written into it the file's would stand beside its other self.
+    /// </summary>
+    public bool Fits(JsonNode? value, int from = 0) => Replaces is null || ListIn(value, from) is { } list && IndexOf(list, Replaces) >= 0;
+
     /// <summary>For the order of the list at <see cref="Path"/>: its elements' names as they stood, else null.</summary>
     public IReadOnlyList<string>? WasOrder { get; private init; }
 
@@ -48,7 +61,12 @@ internal sealed record JsonSpot(IReadOnlyList<string> Path, JsonNode? Was, JsonN
     public bool IsNow(JsonNode? value, int from = 0) => NowOrder is { } order ? Stands(In(value, from), order) : JsonNode.DeepEquals(In(value, from), Now);
 
     // what the list has of these elements stands in this order
-    private static bool Stands(JsonNode? list, IReadOnlyList<string> order) => list is not JsonArray elements || Stands([.. elements], order);
+    private static bool Stands(JsonNode? list, IReadOnlyList<string> order) => list switch
+    {
+        JsonArray elements => Stands([.. elements], order),
+        JsonObject things => things.Select(t => t.Key).Where(order.Contains).SequenceEqual(order.Where(things.ContainsKey), StringComparer.Ordinal),
+        _ => true,
+    };
 
     /// <summary>What a list has of the elements of these names stands in their order.</summary>
     public static bool Stands(IReadOnlyCollection<JsonNode?> list, IReadOnlyList<string> order)
@@ -136,7 +154,7 @@ internal sealed record JsonSpot(IReadOnlyList<string> Path, JsonNode? Was, JsonN
     private static void Find(IReadOnlyList<string> path, IReadOnlyList<string> before, IReadOnlyList<string> stood, JsonNode? was, JsonNode? now, JsonNode? mine,
         int parts, List<JsonSpot> found)
     {
-        if (JsonNode.DeepEquals(was, now))
+        if (JsonNode.DeepEquals(was, now) && SameOrderOfThings(path, was, now))
         {
             return;
         }
@@ -150,17 +168,27 @@ internal sealed record JsonSpot(IReadOnlyList<string> Path, JsonNode? Was, JsonN
             // (nothing there before, and both began it: as if it had been there empty)
             case (JsonObject or null, JsonObject there, JsonObject here):
                 var old = was as JsonObject ?? [];
-                foreach (var key in old.Select(p => p.Key).Union(there.Select(p => p.Key)).ToList())
+                var (keysWere, keysAre) = (old.Select(p => p.Key).ToList(), there.Select(p => p.Key).ToList());
+                foreach (var key in keysWere.Union(keysAre).ToList())
                 {
-                    Find([.. path, key], [], [], old[key], there[key], here[key], parts, found);
+                    Find([.. path, key], Up(keysAre, key), Up(keysWere, key), old[key], there[key], here[key], parts, found);
+                }
+                if (HoldsThings(path) && !SameOrder(keysWere, keysAre))
+                {
+                    found.Add(new JsonSpot(path, null, null, [], []) { WasOrder = keysWere, NowOrder = keysAre });
                 }
                 return;
             case (JsonArray or null, JsonArray there, JsonArray here) when Names(was as JsonArray ?? [], there, here) is var (had, has):
                 var list = was as JsonArray ?? [];
+                var changed = Pairs(had, has).Where(p => p.Was is not null && p.Now?.StartsWith(ByText) == true).ToDictionary(p => p.Now!, p => p.Was!);
                 foreach (var name in had.Union(has))
                 {
-                    static List<string> Up(List<string> names, string name) => [.. names.Take(Math.Max(0, names.IndexOf(name))).Reverse()];
+                    var first = found.Count;
                     Find([.. path, name], Up(has, name), Up(had, name), Of(list, name), Of(there, name), Of(here, name), parts, found);
+                    for (var i = first; i < found.Count && changed.TryGetValue(name, out var gone); i++)
+                    {
+                        found[i] = found[i] with { Replaces = gone };
+                    }
                 }
                 if (!SameOrder(had, has))
                 {
@@ -171,7 +199,88 @@ internal sealed record JsonSpot(IReadOnlyList<string> Path, JsonNode? Was, JsonN
                 found.Add(new JsonSpot(path, was, now, before, stood));
                 return;
         }
+
+        static List<string> Up(List<string> names, string name) => [.. names.Take(Math.Max(0, names.IndexOf(name))).Reverse()];
     }
+
+    // whether the order of an object's keys says something: a part of the story whose things are told by their keys, and a journal
+    private static bool HoldsThings(IReadOnlyList<string> path) =>
+        path.Count == 1 && StoryWays.Keys.Contains(path[0]) || path.Count == 3 && path[0] == "quests" && path[2] == "journal";
+
+    // two equal values have the things that such an object holds in one order
+    private static bool SameOrderOfThings(IReadOnlyList<string> path, JsonNode? was, JsonNode? now) => was is not JsonObject a || now is not JsonObject b
+        || (!HoldsThings(path) || a.Select(p => p.Key).SequenceEqual(b.Select(p => p.Key), StringComparer.Ordinal))
+        && (path.Count >= 3 || a.All(p => SameOrderOfThings([.. path, p.Key], p.Value, b[p.Key])));
+
+    /// <summary>
+    /// What became of each name of a list: between two that stayed, the first that has gone is the first that has come, changed, and so on;
+    /// what is left over of either is gone (<c>Now</c> is null) or new (<c>Was</c> is null). In the order of the list as it is now.
+    /// </summary>
+    internal static IReadOnlyList<(string? Was, string? Now)> Pairs(IReadOnlyList<string> had, IReadOnlyList<string> has)
+    {
+        var pairs = new List<(string? Was, string? Now)>();
+        var (gone, come, next) = (new List<string>(), new List<string>(), 0);
+        void Between()
+        {
+            for (var i = 0; i < Math.Max(gone.Count, come.Count); i++)
+            {
+                pairs.Add((gone.ElementAtOrDefault(i), come.ElementAtOrDefault(i)));
+            }
+            gone.Clear();
+            come.Clear();
+        }
+        foreach (var name in has)
+        {
+            // (one that stands before another it stood behind marks no place)
+            var at = had.Skip(next).ToList().IndexOf(name);
+            if (at < 0)
+            {
+                if (!had.Contains(name))
+                {
+                    come.Add(name);
+                }
+                continue;
+            }
+            gone.AddRange(had.Skip(next).Take(at).Where(n => !has.Contains(n)));
+            Between();
+            next += at + 1;
+        }
+        gone.AddRange(had.Skip(next).Where(n => !has.Contains(n)));
+        Between();
+        return pairs;
+    }
+
+    /// <summary>
+    /// Writes what the file changed in a list whose elements have no names, one by one, into the same list of <paramref name="value"/>: an
+    /// element that the file changed or lost where the list has it as it was, and what is new there. An element that was changed in the list
+    /// itself stays. (The place is the whole list, as the two cannot be told apart in what is held now, but here they can.) Returns whether
+    /// it could.
+    /// </summary>
+    public bool WriteElements(JsonNode value, int from = 0)
+    {
+        if (NowOrder is not null || Was is not JsonArray before || Now is not JsonArray file || In(value, from) is not JsonArray here
+            || Each(before, TextOf) is not { } had || Each(file, TextOf) is not { } has || Each(here, TextOf) is null)
+        {
+            return false;
+        }
+        foreach (var (was, now) in Pairs(had, has))
+        {
+            var at = was is null ? -1 : IndexOf(here, was);
+            if (at >= 0)
+            {
+                here.RemoveAt(at);
+            }
+            if (now is not null && (at >= 0 || was is null) && IndexOf(here, now) < 0)
+            {
+                here.Insert(at >= 0 ? at : PlaceIn([.. here], NamesBefore(file, now)), Of(file, now)!.DeepClone());
+            }
+        }
+        return true;
+    }
+
+    /// <summary>Whether one element can be another version of the other: at least half of what they say is the same.</summary>
+    public static bool Alike(JsonNode? a, JsonNode? b) => a is JsonObject one && b is JsonObject other
+        && 2 * one.Count(p => other.TryGetPropertyValue(p.Key, out var said) && JsonNode.DeepEquals(p.Value, said)) >= Math.Max(one.Count, other.Count);
 
     // the names of the elements of the list as it was and as it is, or null: they cannot be told apart in all three
     private static (List<string> Had, List<string> Has)? Names(JsonArray was, JsonArray now, JsonArray mine)
@@ -295,6 +404,14 @@ internal sealed record JsonSpot(IReadOnlyList<string> Path, JsonNode? Was, JsonN
                 elements.Clear();
                 ordered.ForEach(elements.Add);
             }
+            else if (In(value, from) is JsonObject things)
+            {
+                var place = -1;
+                var sorted = things.Select(t => (Thing: t, Place: place = order.Contains(t.Key) ? order.ToList().IndexOf(t.Key) : place)).OrderBy(t => t.Place)
+                    .Select(t => t.Thing).ToList();
+                things.Clear();
+                sorted.ForEach(t => things.Add(t.Key, t.Value));
+            }
             return;
         }
         var (last, with, before) = (Path[^1], back ? Was : Now, back ? StoodBefore : Before);
@@ -318,7 +435,12 @@ internal sealed record JsonSpot(IReadOnlyList<string> Path, JsonNode? Was, JsonN
             }
             var whole = !IsPart(words);
             var begun = whole ? At(File, words)!.DeepClone() : At(File, words) is JsonArray ? new JsonArray() : new JsonObject();
-            Put(around, Path[words - 1], begun, NamesBefore(At(File, words - 1) as JsonArray ?? [], Path[words - 1]));
+            Put(around, Path[words - 1], begun, At(File, words - 1) switch
+            {
+                JsonArray list => NamesBefore(list, Path[words - 1]),
+                JsonObject o => [.. o.Select(p => p.Key).TakeWhile(k => k != Path[words - 1]).Reverse()],
+                _ => [],
+            });
             if (whole)
             {
                 return;
@@ -357,7 +479,15 @@ internal sealed record JsonSpot(IReadOnlyList<string> Path, JsonNode? Was, JsonN
     {
         if (holder is JsonObject o)
         {
-            o[name] = with;
+            if (o.ContainsKey(name))
+            {
+                o[name] = with;
+            }
+            else
+            {
+                var after = before.Select(o.IndexOf).FirstOrDefault(i => i >= 0, -1);
+                o.Insert(after >= 0 ? after + 1 : before.Count == 0 ? 0 : o.Count, name, with);
+            }
         }
         else if (holder is JsonArray list)
         {

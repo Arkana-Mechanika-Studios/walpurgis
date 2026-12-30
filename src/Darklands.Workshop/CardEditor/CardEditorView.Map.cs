@@ -39,7 +39,8 @@ internal sealed partial class CardEditorView
 
     /// <summary>The story map as the board draws it now (the boxes where the modder put them).</summary>
     internal StoryBoardLayout MapOf() =>
-        StoryMap.Of(_project.ModCardList, _project.Story, CardTitle, EditorLayout.Positions(_project.Layout, StoryMap.LayoutCard), ArrivalOf, MapPicture, SpotInWords, EventInWords);
+        StoryMap.Of(_project.ModCardList, _project.Story, CardTitle, EditorLayout.Positions(_project.Layout, StoryMap.LayoutCard), ArrivalOf, MapPicture,
+            SpotOnItsLand, EventInWords, _project.PlaceOnMaps, LandOfSpot);
 
     // the board of the map, a card with a problem marked
     private Control MapBoard()

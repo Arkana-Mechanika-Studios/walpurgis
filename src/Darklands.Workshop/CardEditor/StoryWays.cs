@@ -23,7 +23,7 @@ internal sealed record StoryEdit(JsonObject? Story, string? Refused, string Labe
 internal static partial class StoryWays
 {
     /// <summary>The keys of mod.json the story parts hold.</summary>
-    public static readonly IReadOnlyList<string> Keys = ["places", "attachments", "encounters", "mapEvents", "events", "state", "quests", "cityStates", "companions", "maps"];
+    public static readonly IReadOnlyList<string> Keys = ["places", "attachments", "encounters", "mapEvents", "events", "state", "quests", "cityStates", "companions", "maps", "arrivals", "passages"];
 
     /// <summary>The terrains an encounter may name by word, in words (docs/MODS.md "Encounters").</summary>
     public static readonly IReadOnlyList<(string Word, string Words)> Terrains =
@@ -91,10 +91,10 @@ internal static partial class StoryWays
         return wanted == current ? null : wanted;
     }
 
-    // the party comes to the card on the travel map: an encounter on the road, an event at a spot, the arrival at a new place of the mod; or, on a date,
-    //   wherever it is, and the map is where a saved game can always wake
+    // the party comes to the card on the travel map: an encounter on the road, an event at a spot, the arrival at a new place or a map's
+    // place; or, on a date, wherever it is, and the map is where a saved game can always wake
     private static bool MetOnMap(JsonObject story, int card) => Encounters(story, card).Count > 0 || MapEvents(story, card).Count > 0 || Events(story, card).Count > 0
-        || PlacesOf(story, card).Count > 0;
+        || PlacesOf(story, card).Count > 0 || Arrivals(story, card).Count > 0;
 
     /// <summary>The names of the mod's new places whose arrival card is <paramref name="card"/> (<see cref="PlaceEdits"/>).</summary>
     public static IReadOnlyList<string> PlacesOf(JsonObject? story, int card) =>
@@ -117,7 +117,7 @@ internal static partial class StoryWays
         var way = Lines(story, card) is [var (_, line), ..] ? WayIn.All.FirstOrDefault(w => w.Name == CardPhrases.Str(line["at"])) : null;
         var cameFrom = way is { } w && (w.DayCard == savesAs || w.NightCard == savesAs);
         return cameFrom ? $"It follows the card's way in: the player comes from {CardWords.WayWords(way!.Name)}. Pick another place with Change… if you want."
-            : savesAs == CardWords.TravelMap && Encounters(story, card).Count + MapEvents(story, card).Count == 0 && MetOnMap(story, card)
+            : savesAs == CardWords.TravelMap && Encounters(story, card).Count + MapEvents(story, card).Count + Arrivals(story, card).Count == 0 && MetOnMap(story, card)
                 ? "It follows the card's date: the card starts wherever the party is, and a game saved in it and loaded without the mod wakes on the travel map there."
             : savesAs == CardWords.TravelMap && MetOnMap(story, card) ? "It follows the card's way in: the party is met on the travel map. Pick another place with Change… if you want."
             : "This place was picked by hand and stays when the card's ways in change.";
@@ -239,13 +239,14 @@ internal static partial class StoryWays
     }
 
     /// <summary>
-    /// The <c>if</c> of line, encounter, map event or dated event <paramref name="index"/> (<paramref name="key"/>: <c>attachments</c>, <c>encounters</c>, <c>mapEvents</c> or <c>events</c>) as
-    /// the condition's phrases write it (CARDS-5); null takes it out, so the line shows, or the encounter is met, whatever holds.
+    /// The <c>if</c> of line, encounter, map event, dated event or arrival <paramref name="index"/> (<paramref name="key"/>: its list in
+    /// mod.json) as the condition's phrases write it (CARDS-5); null takes it out, so the line shows, or the encounter is met, whatever
+    /// holds.
     /// </summary>
     public static StoryEdit SetCondition(JsonObject story, string key, int index, JsonNode? condition)
     {
-        var what = key switch { "encounters" => "encounter", "mapEvents" => "spot on the map", "events" => "date", _ => "line" };
-        if (key is not ("attachments" or "encounters" or "mapEvents" or "events") || (story[key] as JsonArray)?.ElementAtOrDefault(index) is not JsonObject)
+        var what = key switch { "encounters" => "encounter", "mapEvents" => "spot on the map", "events" => "date", "arrivals" => "card on coming to a place", _ => "line" };
+        if (key is not ("attachments" or "encounters" or "mapEvents" or "events" or "arrivals") || (story[key] as JsonArray)?.ElementAtOrDefault(index) is not JsonObject)
         {
             return StoryEdit.No($"There is no such {what}.");
         }
@@ -291,9 +292,34 @@ internal static partial class StoryWays
     }
 
     /// <summary>
-    /// One field of map event <paramref name="index"/> set: where it is (<c>at</c>: a column and a row, or the quest whose spot it stands at), <c>within</c> (0 to 10),
-    /// <c>when</c>, <c>chance</c> (1 to 100; 100 is left out of the file), <c>repeat</c> ("once" or "days"), <c>days</c> (1 to 365) or
-    /// <c>mark</c> (true or false; false is left out). Whether the party can come to the square is the map picker's to check.
+    /// A square as an event's <c>at</c> or a quest's destination writes it: <c>[column, row]</c> at home, and on a map with its code.
+    /// </summary>
+    public static JsonNode SpotAt(string land, int column, int row) =>
+        land == PlaceLand.Home ? new JsonArray(column, row) : new JsonObject { ["world"] = land, ["square"] = new JsonArray(column, row) };
+
+    /// <summary>
+    /// A town or place as an event's <c>at</c> writes it: one of a map by its word, a new place at home as <c>{ "place": ... }</c>.
+    /// </summary>
+    public static JsonNode SpotAtPlace(string place, IReadOnlyList<PlaceLand> maps) =>
+        PlaceLand.Of(maps, place) is null ? new JsonObject { ["place"] = place } : JsonValue.Create(place);
+
+    /// <summary>The land an event stands on: a map by its code, or the game's own (<see cref="PlaceLand.Home"/>).</summary>
+    public static string LandOfSpot(JsonObject spot, IReadOnlyList<PlaceLand> maps)
+    {
+        var at = spot["at"] as JsonObject;
+        if (CardPhrases.Str(at?["world"]) is { } world)
+        {
+            return maps.FirstOrDefault(m => world == $"{m.Mod}:{m.Id}")?.Id ?? world;
+        }
+        var place = CardPhrases.Str(at?["place"]) ?? CardPhrases.Str(spot["at"]);
+        return place is not null && PlaceLand.Of(maps, place) is { } map ? map.Id : PlaceLand.Home;
+    }
+
+    /// <summary>
+    /// One field of map event <paramref name="index"/> set: where it is (<c>at</c>: a square of a land, a place, or the quest whose spot it
+    /// stands at), <c>within</c> (0 to 10), <c>when</c>, <c>chance</c> (1 to 100; 100 is left out of the file), <c>repeat</c> ("once" or
+    /// "days"), <c>days</c> (1 to 365) or <c>mark</c> (true or false; false is left out). Whether the party can come to the square is the map
+    /// picker's to check.
     /// </summary>
     public static StoryEdit SetMapEvent(JsonObject story, int index, string field, JsonNode? value)
     {

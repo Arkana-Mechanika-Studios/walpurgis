@@ -365,12 +365,14 @@ public sealed class MapsPageTests
         view.Centre(60, 110, 1);
         void Frames()
         {
-            for (var i = 0; i < 40; i++)
+            var before = view.Tiles!.Frames;
+            for (var i = 0; i < 400; i++)
             {
                 view.InvalidateVisual();
                 Settle();
                 window.CaptureRenderedFrame();
-                if (!view.Tiles!.Unfinished)
+                // (a busy machine may bring no frame at first: nothing is unfinished then, and nothing drawn)
+                if (view.Tiles.Frames > before && !view.Tiles.Unfinished)
                 {
                     return;
                 }

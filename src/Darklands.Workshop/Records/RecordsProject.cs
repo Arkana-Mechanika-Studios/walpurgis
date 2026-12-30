@@ -530,6 +530,7 @@ internal sealed partial class RecordsProject
         {
             Wrote(ModFolders.ManifestName, withKinds, state => state);
         }
+        PutMapsAside(DateTime.Now);
         _unfinished = false;
         Saved();
         OpenFindings = [.. OpenFindings.Where(f => _mistakes.ContainsKey(f.File))];
@@ -619,9 +620,11 @@ internal sealed partial class RecordsProject
         // and a new place (docs/MODS.md "New places"), and the squares the mod's own stand on
         foreach (var named in mod.NewRecordsNamed.Where(n => n.Kind == "place" && mod.Places.All(p => p.Id != n.Id)))
         {
-            findings.Add(new RecordFinding(ModFolders.ManifestName, named.Id, "the story names this new place, which the mod does not add: the game plays the mod only with a mod that adds it"));
+            findings.Add(new RecordFinding(ModFolders.ManifestName, named.Id, MapOutNamed(named.Id)
+                ?? "the story names this new place, which the mod does not add: the game plays the mod only with a mod that adds it"));
         }
         findings.AddRange(PlaceFindings(mod));
+        findings.AddRange(SpotsAtHome(mod).Problems.Select(p => AtItsCard(mod, p)));
         findings.AddRange(SavedMapFindings().Where(f => f.Finding.IsProblem).Select(OnMap));
         if (findings.Count == 0 && mod.Cards.Count == 0 && !mod.HasDatedStates && mod.Places.Count == 0 && mod.Maps.Count == 0 && _values.Count == 0 && _newItems.Count == 0 && _newEnemies.Count == 0 && _newSaints.Count == 0 && _newPotions.Count == 0)
         {
@@ -725,9 +728,39 @@ internal sealed partial class RecordsProject
     public (IReadOnlyList<MapEventEntry> Events, IReadOnlyList<string> Notes) MapEvents()
     {
         var mod = ModFolder.From(ModFolders.Read(Folder));
-        var (refused, known) = mod.MapEvents.Count == 0 && !mod.Quests.Any(q => q.Destination?.Square is not null) ? ([], []) : ModMapEvents.Check(mod.MapEvents, Layered, mod.Quests);
+        var (refused, known) = SpotsAtHome(mod);
+        // (those on a map of the mod's own are asked with the walk over it)
+        var onMaps = SavedMapFindings().Select(f => $"{Id}: {f.Finding.Words}").Where(w => w.StartsWith($"{Id}: map event ", StringComparison.Ordinal));
         static bool OfASpot(string line) => line.Contains(": map event ", StringComparison.Ordinal) || line.Contains("leads to a spot on the map, and no map event", StringComparison.Ordinal);
-        return (mod.MapEvents, [.. mod.Problems.Concat(mod.Warnings).Where(OfASpot), .. refused, .. known]);
+        return (mod.MapEvents, [.. mod.Problems.Concat(mod.Warnings).Where(OfASpot), .. refused, .. known, .. onMaps]);
+    }
+
+    // what the game says of the squares of the saved events and quests in its own lands, with the mod's places on them, as when it reads the
+    // mod (ModSet.Load); nothing while a place of the mod stands wrong, which is said first
+    private (IReadOnlyList<string> Problems, IReadOnlyList<string> Warnings) SpotsAtHome(ModFolder mod)
+    {
+        if (mod.MapEvents.Count == 0 && !mod.Quests.Any(q => q.Destination?.Square is not null) || PlaceFindings(mod).Any())
+        {
+            return ([], []);
+        }
+        // a place with an "if" counts as closed: an event may wait on its square while it is not there
+        var places = mod.Places.Select(p => p.If is null ? p : p with { ArrivalCard = Core.World.NewPlace.Closed }).ToList();
+        return ModMapEvents.Check(mod.MapEvents, Laid([.. ModPlaces.Of(Patches)], places), mod.Quests);
+    }
+
+    // a line of those as a finding: at its event's card, which a click opens, or at the quest
+    private RecordFinding AtItsCard(ModFolder mod, string line)
+    {
+        var words = line.StartsWith(Id + ": ", StringComparison.Ordinal) ? line[(Id.Length + 2)..] : line;
+        var card = mod.MapEvents.FirstOrDefault(e => words.StartsWith($"map event \"{e.Id}\":", StringComparison.Ordinal))?.Card;
+        return new RecordFinding(ModFolders.ManifestName, card is int number ? $"card {number.ToString(CultureInfo.InvariantCulture)}" : "", words);
+    }
+
+    /// <summary>What the check knows of the squares of the mod's events in the game's lands that keeps no mod from being played.</summary>
+    public IReadOnlyList<RecordFinding> SpotWarnings()
+    {
+        var mod = ModFolder.From(ModFolders.Read(Folder));
+        return [.. SpotsAtHome(mod).Warnings.Select(w => AtItsCard(mod, w))];
     }
 
     /// <summary>The mod's events on a date as they are saved (docs/MODS.md "Events on a date"), with the check's lines about them.</summary>

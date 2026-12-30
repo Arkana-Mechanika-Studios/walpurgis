@@ -302,6 +302,8 @@ why, and which release to download, instead of starting a game that would quit a
 - **Maps**: *New in this mod › Maps* brings a second map into the mod and shows it, the whole land or close up as the player sees it. Towns, villages,
   castles and the rest are put down, dragged and taken out on it, ships are drawn from town to town, and a panel has their names and what they are like.
   What the check finds is marked at its place, and the game starts at any town, place or square of it.
+  The cards name its places like the game's own: wherever the card editor asks for a place, you choose the land and then the name, or click it on that land's map.
+  Its panel says who can come and which of the game's quests run there, and every *Try* can start on it.
   The land itself is drawn in a text editor.
 - **Check** gives the game's own messages and marks them on the record, the card or the page; **Try in the game** starts
   the game with the mod at a shop, a card, a page, a battle or a saved game; **Pack to share…** makes the mod's zip, and

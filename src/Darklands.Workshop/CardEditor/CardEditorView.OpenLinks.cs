@@ -1,6 +1,8 @@
 using System.Text.RegularExpressions;
 using Avalonia.Controls;
+using Avalonia.Layout;
 using Darklands.Workshop.Shell;
+using static Darklands.Workshop.CardsPage.CardsUi;
 
 namespace Darklands.Workshop.CardEditor;
 
@@ -53,8 +55,14 @@ internal sealed partial class CardEditorView
         {
             return null;
         }
-        var link = Small("Open", $"Opens {PlaceWords(place)} in the Workshop, where you can see or change it.", () => OpenPlace?.Invoke(place));
+        var link = Small("Open ▸", $"Opens {PlaceWords(place)} in the Workshop, where you can see or change it.", () => OpenPlace?.Invoke(place));
         link.Tag = "open-link";
+        link.FontSize = 12;
+        link.Foreground = B(WorkshopTheme.Accent);
         return link;
     }
+
+    // a list with the "Open" link of what is picked in it right behind it, on the same line: it is the list's, no word of the sentence
+    private Control WithOpenLink(Control list, string value) => OpenLink(value) is not { } link ? list
+        : new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, Children = { list, link } };
 }

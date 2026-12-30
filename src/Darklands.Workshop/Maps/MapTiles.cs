@@ -74,6 +74,9 @@ internal sealed class MapTiles
     /// <summary>How many blocks were drawn so far (the tests: a changed square draws only its own again).</summary>
     public int Drawn { get; private set; }
 
+    /// <summary>How many frames were drawn so far (the tests: on a busy machine a frame asked for may come later).</summary>
+    public long Frames => _frame;
+
     /// <summary>A block in sight was left for the next frame.</summary>
     public bool Unfinished { get; private set; }
 

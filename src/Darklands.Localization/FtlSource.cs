@@ -4,7 +4,8 @@ namespace Darklands.Localization;
 
 /// <summary>
 /// The messages of a Fluent file as written, for the pack's checks (L-7w): each message's id, its line and the variables its value
-/// uses (<c>{ $arg0 }</c>, <c>{ $count }</c>). Not a Fluent parser: the localizer reads the files; this only lists what they define.
+/// uses (<c>{ $arg0 }</c>, <c>{ $count }</c>), and beside them its terms (<c>-city = Köln</c>, a word the messages share). Not a Fluent
+/// parser: the localizer reads the files; this only lists what they define.
 /// </summary>
 // Not in the original: the 1.1 translation packs (docs/LOCALISATION.md).
 public static partial class FtlSource
@@ -18,6 +19,9 @@ public static partial class FtlSource
         /// message back (<see cref="Write"/>).
         /// </summary>
         public string Value { get; init; } = "";
+
+        /// <summary>A term: its id begins with <c>-</c>, and only other values name it (<c>{ -city }</c>).</summary>
+        public bool IsTerm => Id.StartsWith('-');
     }
 
     /// <summary>A message as a file holds it: <c>id = value</c>, or <c>id =</c> and the value's lines.</summary>
@@ -28,14 +32,70 @@ public static partial class FtlSource
         return id + " =" + (value.StartsWith('\n') ? value : " " + value);
     }
 
-    [GeneratedRegex(@"^([A-Za-z][A-Za-z0-9_-]*)[ \t]*=")]
+    [GeneratedRegex(@"^(-?[A-Za-z][A-Za-z0-9_-]*)[ \t]*=")]
     private static partial Regex MessageStart();
+
+    [GeneratedRegex(@"\{\s*(-[A-Za-z][A-Za-z0-9_-]*)")]
+    private static partial Regex TermNamed();
 
     [GeneratedRegex(@"\{\s*\$([A-Za-z][A-Za-z0-9_-]*)")]
     private static partial Regex Variable();
 
-    /// <summary>The messages of <paramref name="text"/> (a <c>.ftl</c> file's text), in file order.</summary>
-    public static IReadOnlyList<Message> Messages(string text)
+    /// <summary>The messages of <paramref name="text"/> (a <c>.ftl</c> file's text), in file order, without its terms.</summary>
+    public static IReadOnlyList<Message> Messages(string text) => [.. MessagesAndTerms(text).Where(m => !m.IsTerm)];
+
+    /// <summary>The terms a value names (<c>{ -city }</c> → <c>-city</c>).</summary>
+    public static IReadOnlySet<string> TermsIn(string value) =>
+        TermNamed().Matches(value ?? "").Select(m => m.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
+
+    // Whether a line goes on with the message above it: it is indented, or it stands inside braces that are open still, where Fluent lets the
+    //   closing brace, a choice and what is chosen by begin a line
+    private static bool GoesOn(string line, Braces braces) =>
+        line[0] is ' ' or '\t' || braces.Open && (line[0] is '}' or '[' or '$' or '"' || line.StartsWith("*[", StringComparison.Ordinal));
+
+    // the braces open at the end of the lines read so far; one between quotation marks inside braces is a letter as any other
+    private sealed class Braces
+    {
+        private int _open;
+
+        public bool Open => _open > 0;
+
+        public void Begin() => _open = 0;
+
+        public void Read(string line)
+        {
+            var quoted = false;
+            for (var i = 0; i < line.Length; i++)
+            {
+                switch (line[i])
+                {
+                    case '\\' when quoted:
+                        i++;
+                        break;
+                    case '"' when _open > 0:
+                        quoted = !quoted;
+                        break;
+                    case '{' when !quoted:
+                        _open++;
+                        break;
+                    case '}' when !quoted && _open > 0:
+                        _open--;
+                        break;
+                    // (the words of a choice are words again: a quotation mark in them opens nothing)
+                    case ']' when !quoted && _open > 0:
+                        i = Math.Max(i, NextBrace(line, i) - 1);
+                        break;
+                    default:
+                        break;
+                }
+            }
+        }
+
+        private static int NextBrace(string line, int at) => line.IndexOfAny(['{', '}'], at) is >= 0 and var next ? next : line.Length;
+    }
+
+    /// <summary>The messages of <paramref name="text"/> and its terms, in file order.</summary>
+    public static IReadOnlyList<Message> MessagesAndTerms(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
         var found = new List<Message>();
@@ -44,6 +104,7 @@ public static partial class FtlSource
         var value = new System.Text.StringBuilder();
         var raw = new System.Text.StringBuilder();
         var blanks = 0;
+        var braces = new Braces();
         void End()
         {
             if (id is not null)
@@ -54,13 +115,15 @@ public static partial class FtlSource
             value.Clear();
             raw.Clear();
             blanks = 0;
+            braces.Begin();
         }
         var lines = text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
         for (var i = 0; i < lines.Length; i++)
         {
             var l = lines[i];
-            if (l.Length > 0 && l[0] is ' ' or '\t')
+            if (l.Length > 0 && GoesOn(l, braces))
             {
+                braces.Read(l);
                 // a continuation of the value (or of an attribute)
                 value.Append(' ').Append(l);
                 raw.Append('\n', blanks + 1).Append(l);
@@ -80,6 +143,7 @@ public static partial class FtlSource
                 line = i + 1;
                 value.Append(l, m.Length, l.Length - m.Length);
                 raw.Append(l.AsSpan(m.Length).TrimStart(' '));
+                braces.Read(l);
             }
         }
         End();
@@ -95,14 +159,22 @@ public static partial class FtlSource
         ArgumentNullException.ThrowIfNull(text);
         var lines = text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
         var inMessage = false;
+        var braces = new Braces();
         for (var i = 0; i < lines.Length; i++)
         {
             var line = lines[i];
-            if (line.Length == 0 || inMessage && line[0] is ' ' or '\t')
+            if (line.Length == 0)
             {
                 continue;
             }
+            if (inMessage && GoesOn(line, braces))
+            {
+                braces.Read(line);
+                continue;
+            }
             inMessage = MessageStart().IsMatch(line);
+            braces.Begin();
+            braces.Read(inMessage ? line : "");
             if (!inMessage && line[0] != '#' && !string.IsNullOrWhiteSpace(line))
             {
                 return (i + 1, line.Trim());

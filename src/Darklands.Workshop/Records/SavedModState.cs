@@ -25,8 +25,8 @@ internal sealed record SavedValue(string Name, int? Place, int Value);
 /// </remarks>
 internal sealed record SavedModState(string Save, string Comment, GameDate Date, IReadOnlyList<SavedQuest> Quests, IReadOnlyList<SavedValue> Values)
 {
-    /// <summary>The name of the mod's map the game was saved on (docs/MODS.md "A map of your own"), or null: at home.</summary>
-    public string? Map { get; init; }
+    /// <summary>What the game remembers of the mods' maps (docs/MODS.md "A map of your own").</summary>
+    public SavedMaps Maps { get; init; } = SavedMaps.None;
 
     /// <summary>
     /// The state of mod <paramref name="mod"/> in each saved game of <paramref name="folder"/> that has some, newest name last
@@ -50,13 +50,23 @@ internal sealed record SavedModState(string Save, string Comment, GameDate Date,
             }
             try
             {
-                if (JsonNode.Parse(File.ReadAllText(companion)) is not JsonObject file || file["state"]?[mod] is not JsonObject state)
+                if (JsonNode.Parse(File.ReadAllText(companion)) is not JsonObject file)
                 {
                     continue;
                 }
+                var maps = SavedMaps.Of(file, mod);
+                if (file["state"]?[mod] is not JsonObject state)
+                {
+                    if (!maps.Knows(mod))
+                    {
+                        continue;
+                    }
+                    // (a mod that is a map and keeps nothing of its own)
+                    state = [];
+                }
                 var summary = saves.Summary(name);
                 var date = new GameDate((short)summary.Hour, (short)summary.Day, (short)summary.Month, (short)summary.Year);
-                found.Add(FromJson(name, summary.Comment, date, state) with { Map = summary.Map?.Name });
+                found.Add(FromJson(name, summary.Comment, date, state) with { Maps = maps });
             }
             catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException or InvalidOperationException or FormatException)
             {

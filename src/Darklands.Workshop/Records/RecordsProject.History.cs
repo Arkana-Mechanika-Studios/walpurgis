@@ -31,6 +31,9 @@ internal sealed partial class RecordsProject
         IReadOnlyList<System.Text.Json.Nodes.JsonObject> Layout,
         IReadOnlyDictionary<string, Maps.MapDraft> Maps)
     {
+        /// <summary>The maps taken out on their page, by their codes (<see cref="TakeOutMap"/>); that they are gone the story says.</summary>
+        public System.Collections.Immutable.ImmutableHashSet<string> MapsOut { get; init; } = [];
+
         /// <summary>The two states hold the same records.</summary>
         public bool SameAs(RecordsState other) => BesideMaps(other) == 0 && Count(Maps, other.Maps) == 0;
 
@@ -95,7 +98,10 @@ internal sealed partial class RecordsProject
     /// <summary>The mod's records as the page holds them now (a copy).</summary>
     internal RecordsState Current() => new(
         new Dictionary<(string, int, string), long>(_values), new Dictionary<(string, int), int>(_variants),
-        [.. _newItems], [.. _newEnemies], [.. _newSaints], [.. _newPotions], [.. _cards], [_story], [_layout], _drafts);
+        [.. _newItems], [.. _newEnemies], [.. _newSaints], [.. _newPotions], [.. _cards], [_story], [_layout], _drafts)
+    {
+        MapsOut = _mapsOut,
+    };
 
     /// <summary>Changes not written to the mod's files yet: the records differ from the state last saved.</summary>
     public bool Dirty => _unfinished || !Current().SameAs(_saved);
@@ -143,6 +149,15 @@ internal sealed partial class RecordsProject
     /// </summary>
     public IReadOnlyList<string> TakenByStep { get; private set; } = [];
 
+    /// <summary>
+    /// What the last Undo or Redo brought back beside another version of it that was written into the files by hand, in words: both stand
+    /// there now, as neither has a name by which they could be told to be one.
+    /// </summary>
+    public IReadOnlyList<string> TwiceByStep { get; private set; } = [];
+
+    /// <summary>How many steps were made, taken back and made again: another number, another state of the mod.</summary>
+    public int StepsMade { get; private set; }
+
     // the last step of one list put back into the records, its other side kept in the other list
     private string? Move(List<Step> from, List<Step> to)
     {
@@ -152,9 +167,13 @@ internal sealed partial class RecordsProject
         }
         var (step, open) = (from[^1], StillAsked);
         from.RemoveAt(from.Count - 1);
-        to.Add(step with { Before = Current() });
+        var before = Current();
+        to.Add(step with { Before = before });
         Restore(step.Before);
+        // (now, and not when a page looks at the maps: the steps left are of the map as it was changed here)
+        BringBackMaps();
         _recorded = Current();
+        StepsMade++;
         TakenByStep = [];
         if (_asked.Count > 0)
         {
@@ -162,6 +181,7 @@ internal sealed partial class RecordsProject
             var there = open.Where(c => c.Now(held)).Select(c => c.Words).ToList();
             TakenByStep = [.. there.Concat(Weigh(undone: true)).Distinct()];
         }
+        TwiceByStep = StandingTwice(before, Current());
         return step.Label;
     }
 
@@ -185,7 +205,7 @@ internal sealed partial class RecordsProject
         Replace(_cards, state.Cards);
         _story = state.Story.Count > 0 ? state.Story[0] : [];
         _layout = state.Layout.Count > 0 ? state.Layout[0] : [];
-        _drafts = state.Maps;
+        (_drafts, _mapsOut) = (state.Maps, state.MapsOut);
     }
 
     private static void Replace<T>(List<T> list, IReadOnlyList<T> with)
@@ -213,6 +233,7 @@ internal sealed partial class RecordsProject
         _undo.Add(new Step(label, _recorded));
         _redo.Clear();
         _recorded = now;
+        StepsMade++;
         if (_asked.Count > 0)
         {
             // (made here what the files say: there is nothing to ask of it any more)

@@ -35,6 +35,9 @@ internal sealed class CityBox : ComboBox
         set => SelectedIndex = _cities.Count == 0 ? -1 : Math.Max(0, _cities.FindIndex(c => c.Number == value));
     }
 
+    /// <summary>The cities in the order the list shows them, by number and name.</summary>
+    public IReadOnlyList<(int Number, string Name)> Listed => _cities;
+
     /// <summary>The names in the order the list shows them (the tests).</summary>
     public IReadOnlyList<string> Names => [.. _cities.Select(c => c.Name)];
 }

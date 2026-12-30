@@ -217,7 +217,8 @@ internal static class CardEdits
 
     /// <summary>
     /// What a page or an option does (its <c>do</c>), set or taken out (null). Where nothing is given any more, the way for a party
-    /// with no room (<c>ifNoRoom</c>) goes too: the game refuses one without an item to give or somebody to join.
+    /// with no room (<c>ifNoRoom</c>) goes too: the game refuses one without an item to give or somebody to join. Where the party now sails
+    /// to another land, its card ends there (<see cref="Sailing"/>).
     /// </summary>
     public static CardEdit SetEffects(JsonObject card, int page, int? option, JsonNode? value, IReadOnlyList<QuestName> quests, string label)
     {
@@ -225,6 +226,12 @@ internal static class CardEdits
         if (edit.Card is not { } changed || PageOf(changed, page) is not { } to)
         {
             return edit;
+        }
+        var holder = option is int o ? OptionOf(changed, page, o)! : to;
+        var before = option is int was ? OptionOf(card, page, was)?["do"] : PageOf(card, page)?["do"];
+        if (CardPhrases.Sails(before) != CardPhrases.Sails(value))
+        {
+            Sailing(holder, CardPhrases.Sails(value));
         }
         // an option may have the way for what its page gives, as the game reads it
         var pageGives = CardPhrases.NeedsRoom(to["do"], quests);
@@ -237,6 +244,26 @@ internal static class CardEdits
             }
         }
         return edit;
+    }
+
+    // The way on of a page or a choice that now sails, or no longer does. The card belongs to the land that is left, so no page of it can
+    // follow: the way it had is for when no ship sails, and in the land it comes to the party stands at the wharf until a card is picked
+    private static void Sailing(JsonObject holder, bool on)
+    {
+        if (on && CardPhrases.Str(holder["next"]) is { } next && !int.TryParse(next, out _) && next != "arrival" && !next.Contains(':', StringComparison.Ordinal))
+        {
+            holder.Remove("next");
+            holder["otherwise"] ??= next;
+        }
+        else if (!on && holder["otherwise"] is { } otherwise)
+        {
+            holder.Remove("otherwise");
+            holder["next"] ??= otherwise.DeepClone();
+        }
+        if (!on)
+        {
+            holder["next"] ??= "previous";
+        }
     }
 
     /// <summary>

@@ -101,7 +101,8 @@ internal static class MenuPlaces
     public static int WhereToTry(MenuPlace place, int near, WorldData world)
     {
         var places = world.CreateLocations();
-        bool Has(Location l) => place.Country ? l.ArrivalCard == WayIn.Named(place.Way)!.DayCard
+        // (the numbers a mod's map has no place for lie far off it)
+        bool Has(Location l) => l.X < ClosedPlace.X && place.Country ? l.ArrivalCard == WayIn.Named(place.Way)!.DayCard
             : l.Index < Location.CityCount && (place.Needs == 0 || ((CityContents)world.LoadCity(l.Index).Contents & place.Needs) != 0);
         if (near < 0 || near >= places.Count || Has(places[near]))
         {

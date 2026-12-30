@@ -59,6 +59,7 @@ internal sealed partial class CardEditorView : IBoardActions
             return new Arrival("from " + place, place);
         }
         return StoryWays.Encounters(_project.Story, card.Number).Count > 0 ? new Arrival("met on the road", "the map")
+            : StoryWays.Arrivals(_project.Story, card.Number).Count > 0 ? new Arrival("on coming to a place of a map", "the map")
             : StoryWays.MapEvents(_project.Story, card.Number).Count > 0 ? new Arrival("at a spot on the map", "the map")
             : StoryWays.Events(_project.Story, card.Number) is [var (_, e), ..] ? new Arrival(EventInWords(e), "where the party was") : null;
     }

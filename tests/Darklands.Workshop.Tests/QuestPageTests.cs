@@ -20,7 +20,7 @@ namespace Darklands.Workshop.Tests;
 public sealed class QuestPageTests
 {
     /// <summary>A saved game the save list reads: the header's comment and its game date (year, month, day, hour), nothing more.</summary>
-    private static void FakeSave(string folder, string name, string comment, GameDate date)
+    internal static void FakeSave(string folder, string name, string comment, GameDate date)
     {
         var header = new byte[0x70];
         System.Text.Encoding.ASCII.GetBytes(comment).CopyTo(header, 0x15);

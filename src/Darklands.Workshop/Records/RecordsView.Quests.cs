@@ -52,7 +52,7 @@ internal sealed partial class RecordsView
         page.Children.Add(MapEventsPanel(project));
         page.Children.Add(EventsPanel(project));
         page.Children.Add(AttachmentsPanel(project.Attachments()));
-        page.Children.Add(SavedPanel(project.Id, quests));
+        page.Children.Add(SavedPanel(project, quests));
         if (cards.Count > 0)
         {
             page.Children.Add(QuestTryPanel(state, quests, cards));
@@ -198,10 +198,10 @@ internal sealed partial class RecordsView
     }
 
     // the games played with Try: for each save that holds some of the mod's state, its quests (status, dates, journal) and values
-    private Control SavedPanel(string mod, IReadOnlyList<QuestDeclaration> quests)
+    private Control SavedPanel(RecordsProject project, IReadOnlyList<QuestDeclaration> quests)
     {
         var body = new StackPanel { Spacing = 10 };
-        var saved = SavedModState.Read(SavesFolder, mod);
+        var saved = SavedModState.Read(SavesFolder, project.Id);
         body.Children.Add(Words($"From the saved games of Try ({SavesFolder}). Save a game while trying the mod, then press State and quests again.", 11.5, WorkshopTheme.Muted));
         if (saved.Count == 0)
         {
@@ -210,8 +210,11 @@ internal sealed partial class RecordsView
         foreach (var save in saved)
         {
             var one = new StackPanel { Spacing = 3 };
-            one.Children.Add(Row(Words(save.Save, 13), Words(save.Comment, 12, WorkshopTheme.Muted), Words(SavedModState.Words(save.Date), 12, WorkshopTheme.Faint),
-                Words(save.Map is { } map ? $"saved in {map}" : "", 12, WorkshopTheme.Faint)));
+            one.Children.Add(Row(Words(save.Save, 13), Words(save.Comment, 12, WorkshopTheme.Muted), Words(SavedModState.Words(save.Date), 12, WorkshopTheme.Faint)));
+            foreach (var line in SavedOnMaps(project, save.Maps))
+            {
+                one.Children.Add(line);
+            }
             foreach (var quest in save.Quests)
             {
                 var declared = quests.FirstOrDefault(q => q.Id == quest.Id);
@@ -261,7 +264,13 @@ internal sealed partial class RecordsView
     {
         var cities = RecordCatalogue.Kind("city")!.Rows(_data);
         var card = new ComboBox { ItemsSource = cards.Select(n => $"card {n}").ToList(), SelectedIndex = 0, MinWidth = 120 };
+        // in a mod with a map of its own a town or place of its maps too
+        List<PlaceLand> lands = [.. Project!.Lands().Select(l => l.NoCodesGiven)];
         var city = CityChoice(cities);
+        var start = TryStart.AtHome(city.City);
+        PlaceChoice? where = lands.Count == 0 ? null : new PlaceChoice(
+            new PhraseSpot("tryAt", [.. city.Listed.Select(c => new HelpOption($"city:{Text(c.Number)}", c.Name))], lands, $"city:{Text(city.City)}"), QuestLands(Project), value =>
+                start = Project.StartOf(value) ?? start);
         var quest = new ComboBox { ItemsSource = quests.Select(q => q.Id).ToList(), SelectedIndex = quests.Count > 0 ? 0 : -1, MinWidth = 140, IsEnabled = quests.Count > 0 };
         var status = new ComboBox { ItemsSource = TryStatuses.Select(s => s.Words).ToList(), SelectedIndex = quests.Count > 0 ? 1 : 0, MinWidth = 140, IsEnabled = quests.Count > 0 };
         var days = new TextBox { Width = 60, Watermark = "none" };
@@ -276,7 +285,7 @@ internal sealed partial class RecordsView
         }
         Entries();
         // where the quest leads, for one that leads somewhere
-        int? destination = null;
+        string? destination = null;
         var leads = Row();
         void Leads()
         {
@@ -287,7 +296,7 @@ internal sealed partial class RecordsView
             if (leads.IsVisible)
             {
                 leads.Children.Add(Words("the quest leads to", 12.5));
-                leads.Children.Add(new TryDestination(Project!.QuestPlaces(), null, place => destination = place, quests[quest.SelectedIndex].Destination!.IsSpot));
+                leads.Children.Add(new TryDestination(Project, () => QuestLands(Project), null, place => destination = place, quests[quest.SelectedIndex].Destination!.IsSpot));
             }
         }
         Leads();
@@ -314,21 +323,26 @@ internal sealed partial class RecordsView
             int? left = int.TryParse(days.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var d) ? d : null;
             var values = boxes.Select(b => (b.Value.Name, int.TryParse(b.Box.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) ? v : 0))
                 .Where(v => v.Item2 != 0).ToList();
-            TryQuest(cards[card.SelectedIndex], city.City, quest.SelectedIndex >= 0 ? quests[quest.SelectedIndex].Id : null,
+            TryQuest(cards[card.SelectedIndex], where is null ? TryStart.AtHome(city.City) : start, quest.SelectedIndex >= 0 ? quests[quest.SelectedIndex].Id : null,
                 status.SelectedIndex, left, entry.SelectedItem as string, values, leads.IsVisible ? destination : null);
         };
-        body.Children.Add(Row(card, Words("at", 12.5), city, play));
+        body.Children.Add(Row(card, Words("at", 12.5), where is null ? city : where, play));
         return Panel("Try a quest", body);
     }
 
     /// <summary>
     /// Saves the mod, checks it, and starts the game on one of its cards at a city with quest <paramref name="quest"/> as
     /// <see cref="TryStatuses"/>[<paramref name="status"/>] says (<paramref name="daysLeft"/> for an active one, the journal at
-    /// <paramref name="entry"/>) and the mod's whole-game values set (the tests and Try a quest). <paramref name="destination"/>: the place the quest leads to,
-    /// or <see cref="TryDestination.Here"/>, where the party starts (null: drawn). Returns what happened.
+    /// <paramref name="entry"/>) and the mod's whole-game values set (the tests and Try a quest). <paramref name="destination"/>: the place
+    /// the quest leads to (<c>city:12</c>, <c>northland:isle</c>), or <see cref="TryDestination.Here"/>, where the party starts (null:
+    /// drawn). Returns what happened.
     /// </summary>
     internal string TryQuest(int card, int city, string? quest, int status, int? daysLeft, string? entry, IReadOnlyList<(string Name, int Value)> values,
-        int? destination = null)
+        string? destination = null) => TryQuest(card, TryStart.AtHome(city), quest, status, daysLeft, entry, values, destination);
+
+    /// <summary>The same in any land of the mod.</summary>
+    internal string TryQuest(int card, TryStart at, string? quest, int status, int? daysLeft, string? entry, IReadOnlyList<(string Name, int Value)> values,
+        string? destination)
     {
         if (Project is not { } project)
         {
@@ -343,12 +357,13 @@ internal sealed partial class RecordsView
             Status = word,
             DaysLeft = word == "active" ? daysLeft : null,
             Entries = entry is null ? [] : [entry],
-            Destination = atSpot ? null : TryDestination.PlaceOf(destination, city),
         };
         return Try(() =>
         {
-            var start = RecordsTry.Quest(card, city, project.Id, set, [.. values.Select(v => new ScenarioValue { Mod = project.Id, Name = v.Name, Value = v.Value })]);
-            return atSpot ? TryDestination.AtTheSpot(start, quest!, _data.World.CreateLocations()[city]) : start;
+            var start = RecordsTry.On(at, project,
+                RecordsTry.Quest(card, at.Place, project.Id, set, [.. values.Select(v => new ScenarioValue { Mod = project.Id, Name = v.Name, Value = v.Value })]));
+            return atSpot ? TryDestination.AtTheSpot(start, quest!, RecordsTry.PlacesOf(start, project)[at.Place])
+                : set is null ? start : start with { ModQuests = [TryDestination.Leading(set, destination, start, project)] };
         });
     }
 }

@@ -492,6 +492,24 @@ public sealed record ScenarioQuest
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int[]? DestinationSquare { get; init; }
 
+    /// <summary>
+    /// The map <see cref="DestinationSquare"/> is on: a mod's by its full name (<c>north-mod:northland</c>), or <c>home</c>; null: the land
+    /// the scenario opens in. With <c>home</c>, <see cref="Destination"/> is a place of the game's own lands too.
+    /// </summary>
+    // Not in the original: the 1.3 mods' second map.
+    [JsonPropertyName("destinationMap")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? DestinationMap { get; init; }
+
+    /// <summary>
+    /// The town or place of a mod's map the quest leads to, by its full name (<c>north-mod:northland:isle</c>), whatever land the scenario
+    /// opens in; or null.
+    /// </summary>
+    // Not in the original: the 1.3 mods' second map.
+    [JsonPropertyName("destinationAt")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? DestinationAt { get; init; }
+
     /// <summary>The reward was paid already.</summary>
     [JsonPropertyName("paid")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
@@ -505,9 +523,7 @@ public sealed record ScenarioQuest
     public ModQuestDetails? Details(GameState state, Mods.QuestDeclaration quest)
     {
         ArgumentNullException.ThrowIfNull(state);
-        ModQuestTarget? chosen = DestinationSquare is [>= 0 and var column, >= 0 and var row] ? new ModQuestTarget.Square(column, row)
-            : Destination is int d && d >= 0 && d < state.Locations.Count ? new ModQuestTarget.Place(d) : null;
-        var details = Mods.QuestDetails.Draw(state, state.Random.Below, quest, chosen);
+        var details = Mods.QuestDetails.Draw(state, state.Random.Below, quest, Chosen(state));
         if (details is null)
         {
             return null;
@@ -519,6 +535,30 @@ public sealed record ScenarioQuest
         }
         details.Paid = Paid && details.Reward is not null;
         return details;
+    }
+
+    // where the scenario says the quest leads, or null: it is drawn
+    private ModQuestTarget? Chosen(GameState state)
+    {
+        var land = state.Data?.Map;
+        if (DestinationAt is { } at && at.LastIndexOf(':') is > 0 and var last)
+        {
+            return new ModQuestTarget.OnAMap(at[..last], at[(last + 1)..]);
+        }
+        if (DestinationSquare is [>= 0 and var column, >= 0 and var row])
+        {
+            return new ModQuestTarget.Square(column, row) { Map = DestinationMap is null ? land?.FullName : DestinationMap == Mods.LandWords.Home ? null : DestinationMap };
+        }
+        if (Destination is >= 0 and var home && home < Core.World.Location.GameCount && DestinationMap == Mods.LandWords.Home)
+        {
+            return new ModQuestTarget.Place(home);
+        }
+        if (Destination is not int d || d < 0 || d >= state.Locations.Count)
+        {
+            return null;
+        }
+        // (a map's place is known by its name, as a drawn one is)
+        return land is null ? new ModQuestTarget.Place(d) : land.IdOf(d) is { } id ? new ModQuestTarget.OnAMap(land.FullName, id) : null;
     }
 
     /// <summary>The quest's progress at the absolute hour <paramref name="now"/> (<see cref="ModStates.HourNumber"/>).</summary>

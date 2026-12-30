@@ -56,4 +56,22 @@ public sealed class TextBoxesTests
         Assert.Equal(["arg0", "arg1"], messages[0].Variables.Order(StringComparer.Ordinal));
         Assert.Equal(["count"], messages[1].Variables);
     }
+
+    [Fact]
+    public void ATermAndAnOpenBraceAreReadAsFluentHasThem()
+    {
+        const string Text = "-term = Wort\na = { $n ->\n[one] ein \"Mann\n*[other] {\"{\"} viele\n} von { -term }\nb = { $x }\n";
+        var all = FtlSource.MessagesAndTerms(Text);
+        Assert.Equal(["-term", "a", "b"], all.Select(m => m.Id));
+        Assert.EndsWith("\n} von { -term }", all[1].Value, StringComparison.Ordinal);
+        Assert.Equal(["-term"], FtlSource.TermsIn(all[1].Value));
+        Assert.Null(FtlSource.Unread(Text));
+        Assert.Equal(Text, string.Concat(all.Select(m => FtlSource.Write(m.Id, m.Value) + "\n")));
+        // what is a mistake still: a brace nobody opened, a second line that is not indented, also inside a choice
+        Assert.Equal((2, "}"), FtlSource.Unread("a = b\n}\n"));
+        Assert.Equal((2, "und fort"), FtlSource.Unread("a = b\nund fort\n"));
+        Assert.Equal((3, "und fort"), FtlSource.Unread("a = { $n ->\n[one] b\nund fort\n}\n"));
+        // a message that begins while a brace is open is a message
+        Assert.Equal(["a", "c"], FtlSource.Messages("a = { $n\nc = d\n").Select(m => m.Id));
+    }
 }

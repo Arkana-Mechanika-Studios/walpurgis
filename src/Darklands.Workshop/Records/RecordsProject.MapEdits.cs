@@ -57,6 +57,7 @@ internal sealed partial class RecordsProject
     // the texts of every map the mod names, as the disk has them now where nothing is changed here
     private void SyncDrafts()
     {
+        BringBackMaps();
         foreach (var id in MapIds)
         {
             var held = _drafts.GetValueOrDefault(id);
@@ -345,12 +346,18 @@ internal sealed partial class RecordsProject
     {
         var saved = new List<string>();
         MapFilesSaved = saved;
+        _writtenAnew.Clear();
         foreach (var id in MapIds.Where(id => _drafts.ContainsKey(id)))
         {
             var draft = _drafts[id];
             if (draft == _onDisk[id])
             {
-                continue;
+                // (what is held is written again when its file is gone: "saved" means that the mod is on the disk)
+                if (draft.Files().All(f => File.Exists(Path.Combine(draft.Folder, f.Name))))
+                {
+                    continue;
+                }
+                _writtenAnew.Add(id);
             }
             var at = "";
             var changed = new List<(string Path, byte[] Bytes, byte[]? Old)>();
@@ -396,6 +403,7 @@ internal sealed partial class RecordsProject
             (_onDisk[id], _saved) = (draft, WithDraft(_saved, id, draft, always: true));
             _codesRead[id] = [.. draft.Ids()];
             _draftStamps[id] = StampOf(draft);
+            _notRead.Remove(id);
         }
     }
 

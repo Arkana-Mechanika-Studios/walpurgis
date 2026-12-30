@@ -9,6 +9,7 @@ using Darklands.Simulation.Overland;
 using Darklands.Workshop.MapPicker;
 using Darklands.Workshop.RecordsPage;
 using Darklands.Workshop.Shell;
+using Location = Darklands.Core.World.Location;
 using static Darklands.Workshop.CardsPage.CardsUi;
 
 namespace Darklands.Workshop.CardEditor;
@@ -49,21 +50,58 @@ internal sealed partial class CardEditorView
         return kept.Game;
     }
 
+    // the land a spot is on, and its square: of one picked on the map, or of the place it names; null: no square is known (yet)
+    private (string Land, int Column, int Row)? SquareOf(JsonObject spot)
+    {
+        if (SpotOf(spot) is var (column, row))
+        {
+            return (LandOf(spot), column, row);
+        }
+        if (PlaceNamed(spot) is not { } place || Places.Ground(LandOf(spot)) is not { } ground || Places.NumberOf(place, ground) is not int number)
+        {
+            return null;
+        }
+        return (LandOf(spot), ground.Places[number].X, ground.Places[number].Y);
+    }
+
+    // the land a spot is on: the game's own, or a map by its code
+    private string LandOf(JsonObject spot) => StoryWays.LandOfSpot(spot, _names.Maps);
+
+    // the town or place an event stands at by its name ("northland:isle", or { "place": "old-mill:mill" }), or null
+    private static string? PlaceNamed(JsonObject spot) => spot["at"] is JsonValue at && at.TryGetValue<string>(out var word) ? word : CardPhrases.Str((spot["at"] as JsonObject)?["place"]);
+
+    // the lands to choose from, in words
+    private List<HelpOption> LandOptions() => [new(PlaceLand.Home, "the game's lands"), .. _names.Maps.Select(m => new HelpOption(m.Id, m.Name))];
+
+    // the events (by their id) that are to stand at a town or place by its name, none being chosen yet
+    private readonly HashSet<string> _spotPlaceAsked = [];
+
+    // the value of the sentence's list for "a town or place"
+    private const string AtAPlace = "~place";
+
     // "+ At a spot on the map": the card gets a spot at once, on free land near the Try's city, to move on the map
     private Button AddMapEventButton(int card) => Small("+ At a spot on the map", "Makes this card come up when the party walks to a spot of the travel map: you pick the spot on the map.", () => AddMapEvent(card));
 
     /// <summary>Adds a spot on the map for card <paramref name="card"/>, on free land near the Try's city (its button, and the tests).</summary>
     internal string? AddMapEvent(int card)
     {
-        var (column, row) = FreeSpot();
+        if (FreeSpot(PlaceLand.Home) is not var (column, row))
+        {
+            return null;
+        }
         return EditStory(s => StoryWays.AddMapEvent(s, card, column, row, _project.UsedBefore(UsedIds.MapEvents)));
     }
 
-    // free land a few squares from the Try's city, which the party can walk to
-    private (int Column, int Row) FreeSpot()
+    // free land a few squares from the Try's city, on a map from its first town, which the party can walk to; null: the land cannot be read
+    private (int Column, int Row)? FreeSpot(string land)
     {
-        var squares = SpotWords.Squares(SpotGame());
-        var (column, row) = squares.OutsideCity(_tryCity);
+        if (Places.Ground(land) is not { } ground)
+        {
+            return null;
+        }
+        var squares = ground.Squares;
+        var town = land == PlaceLand.Home ? _tryCity : ground.Shown.FirstOrDefault(p => p.Index < Location.CityCount)?.Index;
+        var (column, row) = town is int near ? squares.OutsideCity(near) : squares.MainLand;
         return squares.Circle(column, row, 6)
             .Where(s => !MapSquares.Within(column, row, s.Column, s.Row, 3) && squares.IsFit(s.Column, s.Row, squares.MainLand))
             .OrderBy(s => Math.Abs(s.Column - column) * 4 + Math.Abs(s.Row - row)).Append(squares.MainLand).First();
@@ -85,7 +123,11 @@ internal sealed partial class CardEditorView
         var when = CardPhrases.Str(spot["when"]) ?? "any";
         var chance = CardPhrases.Int(spot["chance"]) ?? 100;
         var days = CardPhrases.Int((spot["repeat"] as JsonObject)?["days"]);
+        // (a town or place it names is on no map of the form: the list and its own map pick it)
         var at = SpotOf(spot);
+        var land = LandOf(spot);
+        var place = PlaceNamed(spot);
+        var byName = place is not null || _spotPlaceAsked.Contains(id);
         // where a quest leads, instead of a square: offered once a quest of the mod leads to a spot
         var quest = QuestOf(spot);
         var leading = _names.Quests.Where(q => q.LeadsToSpot || q.Id == quest).ToList();
@@ -94,8 +136,7 @@ internal sealed partial class CardEditorView
             new HelpWords("Comes up when the party is within"),
             new HelpNumber("within", within, (0, MapEventEntry.MaxWithin)),
             new HelpWords("squares of"),
-            leading.Count == 0 && quest is null ? new HelpWords("the spot")
-                : new HelpChoice("at", [new("", "the spot I pick on the map"), .. leading.Select(q => new HelpOption(q.Id, $"the spot of “{q.Title}”"))], quest ?? ""),
+            .. WhereToMeet(leading, quest, place, byName, land),
             new HelpChoice("when", [new("any", "at any time"), new("day", "by day"), new("night", "by night")], when),
             new HelpWords("with a chance of"),
             new HelpNumber("chance", chance, (1, 100)),
@@ -111,19 +152,29 @@ internal sealed partial class CardEditorView
         {
             // a smaller circle must still hold a square the party can come to
             if (field == "within" && at is { } square && CardPhrases.Int(value) is >= 0 and <= MapEventEntry.MaxWithin and var nearer
-                && SpotWords.Squares(SpotGame()).ForEvent(square.Column, square.Row, nearer).Problem is { } problem)
+                && Places.Ground(land)?.Squares.ForEvent(square.Column, square.Row, nearer).Problem is { } problem)
             {
                 return $"The card could never come up: the spot is {problem}.";
             }
-            if (field == "at")
+            if (field == "at" && CardPhrases.Str(value) == AtAPlace)
             {
-                return SetSpotAt(index, CardPhrases.Str(value) ?? "");
+                // which one is asked next: nothing is chosen for the modder
+                _spotPlaceAsked.Add(id);
+                Refresh();
+                return null;
+            }
+            if (field is "at" or "~land" or AtAPlace)
+            {
+                _spotPlaceAsked.Remove(id);
+                return field == "~land" ? SetSpotAt(index, "", CardPhrases.Str(value) ?? PlaceLand.Home)
+                    : field == AtAPlace ? EditStory(s => StoryWays.SetMapEvent(s, index, "at", StoryWays.SpotAtPlace(CardPhrases.Str(value) ?? "", _names.Maps)))
+                    : SetSpotAt(index, CardPhrases.Str(value) ?? "", land);
             }
             return EditStory(s => StoryWays.SetMapEvent(s, index, field, value));
         }
         var phrase = Phrase(pieces, Set,
             PhraseTools(("▶", "Try: saves, checks and starts the game on the travel map with the party a few steps beside the spot, at its hour, with the values, quests and items picked in Try from this page. Walk to the spot to meet the card.",
-                    at is null && quest is null ? null : () => TryMapEvent(index)),
+                    SquareOf(spot) is null && quest is null ? null : () => TryMapEvent(index)),
                 ("✕", "Takes the spot out. Ctrl+Z puts it back.", () => EditStory(s => StoryWays.RemoveMapEvent(s, index)))));
         var whole = new StackPanel { Spacing = 4, Children = { phrase } };
         if (chance < 100)
@@ -135,9 +186,17 @@ internal sealed partial class CardEditorView
             _spotPickers.Remove(id);
             whole.Children.Add(SpotNote("The spot: " + SpotInWords(spot) + ". The card waits there only while the quest is under way; a quest started anew has its spot, and this card, anew."));
         }
+        else if (byName)
+        {
+            _spotPickers.Remove(id);
+            whole.Children.Add(SpotNote(place is null ? "Choose the town or place in the sentence. Until then the card stays where it was."
+                : SquareOf(spot) is null ? "No town or place of this name is there: choose another."
+                : within == 0 ? "On the very square of a place its own card opens first, so the party never meets this one: let it come nearer than 1 square."
+                : "The card comes up as the party walks near it, before it arrives. For a card on arriving choose “+ On coming to a place of a map”."));
+        }
         else
         {
-            AddSpotMap(whole, card, index, id, spot, at, within);
+            AddSpotMap(whole, card, index, id, spot, land, at, within);
         }
         var ownMark = CardPhrases.Str(spot["mark"]) is { } named && ModFileNames.IsModName(named) ? named : null;
         var isMarked = ownMark is not null || CardPhrases.Bool(spot["mark"]);
@@ -151,10 +210,34 @@ internal sealed partial class CardEditorView
         whole.Children.Add(mark);
         if (isMarked)
         {
-            whole.Children.Add(MarkChoice(index, id, ownMark, at));
+            whole.Children.Add(MarkChoice(index, id, ownMark, SquareOf(spot)));
         }
         whole.Children.Add(StoryCondition("mapEvents", index, spot["if"]));
         return whole;
+    }
+
+    // "[the spot I pick on the map ▾] in [the game's lands ▾]", "[a town or place ▾] [Isleham, The Northland ▾]", or the quest whose spot it
+    // is
+    private IEnumerable<HelpPiece> WhereToMeet(IReadOnlyList<QuestName> leading, string? quest, string? place, bool byName, string land)
+    {
+        var maps = _names.Maps.Count > 0;
+        if (leading.Count == 0 && quest is null && !maps && !byName)
+        {
+            yield return new HelpWords("the spot");
+            yield break;
+        }
+        yield return new HelpChoice("at", [new("", "the spot I pick on the map"), .. maps || byName ? [new HelpOption(AtAPlace, "a town or place")] : Array.Empty<HelpOption>(),
+            .. leading.Select(q => new HelpOption(q.Id, $"the spot of “{q.Title}”"))], byName ? AtAPlace : quest ?? "");
+        if (byName)
+        {
+            // (a place of the game's own cannot be named here: only a square there, and a new place of the mod)
+            yield return new PhraseSpot(AtAPlace, _names.OwnPlaces, _names.Maps, place ?? "") { Note = "For a city or place of the game's own lands, pick the spot on the map beside it." };
+        }
+        else if (quest is null && maps)
+        {
+            yield return new HelpWords("in");
+            yield return new HelpChoice("~land", LandOptions(), land);
+        }
     }
 
     // the spots (by their id) whose mark is to be a picture of the modder's own, none being chosen yet
@@ -164,7 +247,7 @@ internal sealed partial class CardEditorView
     private (PlacePreview? Preview, bool Read) _markPreview;
 
     // the mark: the game's pennant or a picture of the modder's own, and how it looks on the map at the spot
-    private StackPanel MarkChoice(int index, string id, string? picture, (int Column, int Row)? at)
+    private StackPanel MarkChoice(int index, string id, string? picture, (string Land, int Column, int Row)? at)
     {
         var own = picture is not null || _ownMarkAsked.Contains(id);
         var choice = new StackPanel { Spacing = 4, Margin = new Thickness(36, 0, 0, 0) };
@@ -194,12 +277,11 @@ internal sealed partial class CardEditorView
         {
             _markPreview = (PlacePreview.From(_project.Game.Files), true);
         }
-        if (at is var (column, row) && _markPreview.Preview is { } preview)
+        if (at is var (land, column, row) && _markPreview.Preview is { } preview && _project.GroundOf(land) is { } ground)
         {
-            var map = _project.MapFor(null);
             var image = new Image
             {
-                Source = preview.Picture(SpotWords.Squares(map).Map.Data, map.World.CreateLocations(), column, row, fileOf: name => OwnMapPicture.FileOf(_project.Folder, _project.Id, name), mark: picture ?? ""),
+                Source = preview.Picture(ground.Squares.Map.Data, ground.Places, column, row, fileOf: name => OwnMapPicture.FileOf(_project.Folder, _project.Id, name), mark: picture ?? ""),
                 Width = PlacePreview.Width * 3, Height = PlacePreview.Height * 3, Stretch = Stretch.Fill, HorizontalAlignment = HorizontalAlignment.Left, Tag = "mark-preview",
             };
             RenderOptions.SetBitmapInterpolationMode(image, Avalonia.Media.Imaging.BitmapInterpolationMode.None);
@@ -226,24 +308,28 @@ internal sealed partial class CardEditorView
     }
 
     /// <summary>
-    /// Puts map event <paramref name="index"/> where quest <paramref name="quest"/> leads, or, for "", at a square of its own again: free land near the
-    /// Try's city, to move on the map (the choice in the sentence, and the tests).
+    /// Puts map event <paramref name="index"/> where quest <paramref name="quest"/> leads, or, for "", at a square of its own on a land
+    /// (<paramref name="land"/>): free land near the Try's city, or a map's first town, to move on the map (the choices in the sentence, and
+    /// the tests).
     /// </summary>
-    internal string? SetSpotAt(int index, string quest)
+    internal string? SetSpotAt(int index, string quest, string land = PlaceLand.Home)
     {
         if (quest.Length > 0)
         {
             return EditStory(s => StoryWays.SetMapEvent(s, index, "at", new JsonObject { ["quest"] = quest }));
         }
-        var (column, row) = FreeSpot();
-        return EditStory(s => StoryWays.SetMapEvent(s, index, "at", new JsonArray(column, row)));
+        return FreeSpot(land) is var (column, row) ? EditStory(s => StoryWays.SetMapEvent(s, index, "at", StoryWays.SpotAt(land, column, row)))
+            : "The land of this map cannot be read: mend it first (New in this mod › Maps).";
     }
 
     // the spot in words and its map, folded or open
-    private void AddSpotMap(StackPanel whole, ModCard card, int index, string id, JsonObject spot, (int Column, int Row)? at, int within)
+    private void AddSpotMap(StackPanel whole, ModCard card, int index, string id, JsonObject spot, string land, (int Column, int Row)? at, int within)
     {
-        var game = SpotGame();
-        var squares = SpotWords.Squares(game);
+        if (Places.Ground(land) is not { } ground)
+        {
+            whole.Children.Add(SpotNote($"The map “{land}” cannot be shown: the mod has no such map, or its land cannot be read."));
+            return;
+        }
         var shown = _spotMapShown.TryGetValue(id, out var chosen) ? chosen : StoryWays.MapEvents(_project.Story, card.Number).Count == 1;
         if (!shown)
         {
@@ -256,7 +342,7 @@ internal sealed partial class CardEditorView
         whole.Children.Add(toggle);
         if (shown)
         {
-            whole.Children.Add(SpotMap(game, squares, index, id, at, within));
+            whole.Children.Add(SpotMap(ground, land, index, id, at, within));
         }
         else
         {
@@ -265,19 +351,20 @@ internal sealed partial class CardEditorView
     }
 
     // the whole map with the spot, its circle, and the mod's other spots outlined
-    private Control SpotMap(GameData game, MapSquares squares, int index, string id, (int Column, int Row)? at, int within)
+    private Control SpotMap(MapGround ground, string land, int index, string id, (int Column, int Row)? at, int within)
     {
-        var old = _spotPickers.GetValueOrDefault(id);
+        // (a map of another land before it looked at other squares)
+        var old = _spotPickers.GetValueOrDefault(id) is { } last && last.Land == land ? last : null;
         var hadFocus = old?.View.IsFocused == true;
-        var others = (_project.Story["mapEvents"] as JsonArray ?? []).Where((_, i) => i != index).OfType<JsonObject>().Select(SpotOf).OfType<(int Column, int Row)>()
+        var others = (_project.Story["mapEvents"] as JsonArray ?? []).Where((_, i) => i != index).OfType<JsonObject>().Where(o => LandOf(o) == land).Select(SpotOf).OfType<(int Column, int Row)>()
             .Select(s => new MapMark(s.Column, s.Row, Colors.White, Filled: false)).ToList();
-        var picker = new WorldMapPicker(game, new MapPick
+        var picker = new WorldMapPicker(ground, new MapPick
         {
             Picked = at,
             Within = within,
-            Check = (column, row) => squares.ForEvent(column, row, within),
+            Check = (column, row) => ground.Squares.ForEvent(column, row, within),
             // after the click is done with: the form, and the map with it, is drawn anew
-            OnPicked = (column, row) => Dispatch(() => EditStory(s => StoryWays.SetMapEvent(s, index, "at", new JsonArray(column, row)))),
+            OnPicked = (column, row) => Dispatch(() => EditStory(s => StoryWays.SetMapEvent(s, index, "at", StoryWays.SpotAt(land, column, row)))),
             Marks = others,
             Looking = old?.View.Looking ?? (at is { } spot ? (spot.Column, spot.Row, 0.9) : null),
             Hint = "Click where the card comes up. Drag the map to move it, turn the wheel to zoom. The circle: how near the party must come. Dark squares cannot be picked: the party never comes near them."
@@ -285,7 +372,7 @@ internal sealed partial class CardEditorView
             Height = 340,
         })
         {
-            Margin = new Thickness(18, 0, 0, 0),
+            Margin = new Thickness(18, 0, 0, 0), Land = land,
         };
         if (hadFocus)
         {
@@ -295,16 +382,25 @@ internal sealed partial class CardEditorView
         return picker;
     }
 
-    // the square of an event as mod.json writes it, or null when it writes none
+    // the square of an event as mod.json writes it, on whatever land, or null when it writes none
     private static (int Column, int Row)? SpotOf(JsonObject spot) =>
-        spot["at"] is JsonArray { Count: 2 } at && CardPhrases.Int(at[0]) is { } column && CardPhrases.Int(at[1]) is { } row ? (column, row) : null;
+        (spot["at"] as JsonArray ?? (spot["at"] as JsonObject)?["square"]) is JsonArray { Count: 2 } at && CardPhrases.Int(at[0]) is { } column && CardPhrases.Int(at[1]) is { } row ? (column, row) : null;
 
     // the quest where an event stands ({ "quest": "delivery" }), or null
     private static string? QuestOf(JsonObject spot) => CardPhrases.Str((spot["at"] as JsonObject)?["quest"]);
 
     // the spot by its ground and the nearest city: "Woods, about a day north-east of Ulm"; or the quest that leads to it
     private string SpotInWords(JsonObject spot) => QuestOf(spot) is { } quest ? $"where the quest “{_names.Quests.FirstOrDefault(q => q.Id == quest)?.Title ?? quest}” leads"
-        : SpotOf(spot) is { } s ? SpotWords.Of(SpotWords.Squares(SpotGame()), SpotGame(), s.Column, s.Row) : "none is picked yet";
+        : SquareOf(spot) is var (land, column, row) && Places.Ground(land) is { } ground
+            ? ground.Words(column, row) + (land == PlaceLand.Home ? "" : $" ({_names.Maps.FirstOrDefault(m => m.Id == land)?.Name ?? land})")
+        : PlaceNamed(spot) ?? "none is picked yet";
+
+    // the same without the land's name, where that stands over it
+    private string SpotOnItsLand(JsonObject spot) => SquareOf(spot) is var (land, column, row) && Places.Ground(land) is { } ground ? ground.Words(column, row) : SpotInWords(spot);
+
+    // the map of the mod a spot is on, or null: it is in the game's lands, or a quest leads to it
+    private (string Id, string Name)? LandOfSpot(JsonObject spot) =>
+        StoryWays.LandOfSpot(spot, _names.Maps) is var land && _names.Maps.FirstOrDefault(m => m.Id == land) is { } map ? (map.Id, map.Name) : null;
 
     private static TextBlock SpotNote(string words)
     {
@@ -330,9 +426,13 @@ internal sealed partial class CardEditorView
             return;
         }
         var quest = QuestOf(spot);
-        var square = quest is null ? SpotOf(spot)
-            : _project.StoryQuests().FirstOrDefault(q => q.Id == quest)?.Destination is { } leads ? QuestExample.In(SpotGame(), _tryCity, QuestExample.NewSeed())?.SpotOf(leads) : null;
-        if (square is not var (column, row))
+        var square = quest is null ? SquareOf(spot) : null;
+        if (quest is not null && _project.StoryQuests().FirstOrDefault(q => q.Id == quest)?.Destination is { } leads
+            && QuestExample.In(SpotGame(), _tryCity, QuestExample.NewSeed())?.SpotOf(leads) is var (map, c, r))
+        {
+            square = (map is null ? PlaceLand.Home : map[(map.LastIndexOf(':') + 1)..], c, r);
+        }
+        if (square is not var (land, column, row) || _project.GroundOf(land) is null)
         {
             Refused(quest is null ? "The game cannot be started from here." : $"The quest “{quest}” leads to no spot on the map now: choose one on the quest's form (Quests and state).");
             return;
@@ -341,7 +441,8 @@ internal sealed partial class CardEditorView
         var within = CardPhrases.Int(spot["within"]) ?? 1;
         _refused = Said(start(() =>
         {
-            var scenario = WithTryChoices(RecordsTry.MapEvent(SpotWords.Squares(SpotGame()), column, row, within, night, _tryCity, _project.Id));
+            var there = RecordsTry.MapEventIn(_project, land, (column, row), within, night, _tryCity)!;
+            var scenario = WithTryChoices(there, there.Place);
             return quest is null ? scenario : RecordsTry.Leading(scenario, _project.Id, quest, (column, row));
         }));
         Changed?.Invoke();

@@ -122,6 +122,10 @@ internal sealed class MapSource
         {
             return $"The mod has a map with the code \"{code}\" already.";
         }
+        if (project.MapsTakenOut.Contains(code))
+        {
+            return $"The mod's map \"{code}\" was taken out just now, and its files are in the mod's folder until you save. Save first, or bring that map back with Undo.";
+        }
         if (CardPhrases.Int(Map.Json?["number"]) is int number && project.Maps.FirstOrDefault(m => CardPhrases.Int(m.Json?["number"]) == number) is { } same)
         {
             return $"The mod's map {same.Name} has the number {number} too. Give this one another \"number\" in its {ModMapReader.FileName} first.";

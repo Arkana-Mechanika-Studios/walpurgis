@@ -205,7 +205,9 @@ public sealed partial class TextProject
     /// <summary>Every text, in the template's order.</summary>
     public IReadOnlyList<TextEntry> Entries { get; }
 
-    /// <summary>The pack's messages that are not texts of the template (its own variables, a hand-written one), kept on save.</summary>
+    /// <summary>
+    /// The pack's messages that are not texts of the template (its own variables, a term, a hand-written one), kept on save.
+    /// </summary>
     public IReadOnlyList<(string File, FtlSource.Message Message)> Others => _others;
 
     /// <summary>Unsaved changes.</summary>
@@ -312,6 +314,12 @@ public sealed partial class TextProject
             {
                 others.Add((Path.GetRelativePath(text, Path.Combine(folder, file)).Replace('\\', '/'), message));
             }
+        }
+        // the terms, which the game's own list of the pack's messages leaves out
+        foreach (var file in Directory.Exists(text) ? Directory.EnumerateFiles(text, "*.ftl", SearchOption.AllDirectories).Order(StringComparer.Ordinal).ToList() : [])
+        {
+            others.AddRange(FtlSource.MessagesAndTerms(File.ReadAllText(file)).Where(m => m.IsTerm)
+                .Select(term => (Path.GetRelativePath(text, file).Replace('\\', '/'), term)));
         }
         var project = new TextProject(folder, pack.Language, game, boxes, entries, others);
         project.NoteDisk();
@@ -427,6 +435,7 @@ public sealed partial class TextProject
     public void Save()
     {
         Outside.Look(ReadDisk());
+        BringBackTerms();
         var (asked, write) = (Outside.Asked(), new Dictionary<string, string>(Outside.ToWrite(), StringComparer.Ordinal));
         // (what belongs into a file that is left as it is stays as that one has it)
         var unwritten = ClosedAsked();
@@ -485,7 +494,7 @@ public sealed partial class TextProject
         foreach (var (name, text) in files.Where(f => !_closed.ContainsKey(f.Key)))
         {
             if (!_writeOver.Remove(name) && _fileTexts.TryGetValue(name, out var there)
-                && FtlSource.Messages(there).Select(m => (m.Id, m.Value)).Order().SequenceEqual(messages.GetValueOrDefault(name, []).Order()))
+                && FtlSource.MessagesAndTerms(there).Select(m => (m.Id, m.Value)).Order().SequenceEqual(messages.GetValueOrDefault(name, []).Order()))
             {
                 continue;
             }

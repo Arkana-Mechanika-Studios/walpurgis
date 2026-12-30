@@ -261,6 +261,25 @@ internal sealed partial class MapsPage
         return refused;
     }
 
+    /// <summary>The map whose panel asks whether it is to be taken out, by its code; it still asks when the panel is made anew.</summary>
+    internal string? AsksToTakeOut { get; set; }
+
+    /// <summary>The map is not taken out.</summary>
+    internal void LeaveMap()
+    {
+        AsksToTakeOut = null;
+        ShowPanel();
+    }
+
+    /// <summary>Takes the map shown out of the mod (its panel asked before).</summary>
+    internal void TakeOutMap()
+    {
+        AsksToTakeOut = null;
+        var name = _drawn!.Name;
+        _say(_project.TakeOutMap(_drawn.Id) ?? $"Took out the map {name}. Undo (Ctrl+Z) brings it back; Save moves its files to the put-aside folder.");
+        Changes();
+    }
+
     // what the line under the map says of what is held
     private string HeldWords(MapHold held, MapView view)
     {

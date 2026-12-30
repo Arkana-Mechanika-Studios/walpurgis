@@ -173,7 +173,7 @@ internal static partial class StoryWays
         bool Names(JsonNode? node) => Holds(node, (key, value) => key is "cityState" or "endCityState" or "state" && value == id
             || Regex.IsMatch(value, $@"\bstate\.{id}\b"));
         return ([.. cards.Where(c => Begins(c.Json)).Select(c => c.Number)], [.. cards.Where(c => Names(c.Json)).Select(c => c.Number)],
-            new[] { "attachments", "encounters", "mapEvents", "events", "places" }.Any(k => Names(story[k])));
+            new[] { "attachments", "encounters", "mapEvents", "events", "places", "arrivals", "passages" }.Any(k => Names(story[k])));
     }
 
     /// <summary>The ids of the mod's own new places at which a card begins city state <paramref name="id"/>.</summary>

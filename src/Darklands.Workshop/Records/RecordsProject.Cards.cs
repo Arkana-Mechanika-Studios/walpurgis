@@ -289,7 +289,7 @@ internal sealed partial class RecordsProject
     public IReadOnlyList<PlaceholderFound> UnchosenItems() => Placeholders.UnchosenItems(ModCardList);
 
     /// <summary>The game's check of the cards as the editor holds them (each problem with its card and page).</summary>
-    public IReadOnlyList<CardProblem> CheckCards() => ModCards.Check(Folder, Id, Manifest(), _cards);
+    public IReadOnlyList<CardProblem> CheckCards() => ModCards.Check(Folder, Id, Manifest(), _cards, MapTexts());
 
     /// <summary>
     /// The names the card editor's phrases choose from (CARDS-1): the game's items, saints, formulas, enemy types and cities from the
@@ -320,7 +320,7 @@ internal sealed partial class RecordsProject
         {
             Companions = [.. (_story["companions"] as JsonObject ?? []).Where(c => c.Key != "//")
                 .Select(c => new HelpOption(c.Key, CardPhrases.Str((c.Value as JsonObject)?["name"]) ?? c.Key))],
-            Villages = Villages(), OwnPlaces = OwnPlaces(), Later = LaterNames(), CityStates = [.. StoryWays.CityStates(_story).Select(s => new HelpOption(s.Id, $"“{s.Title}”"))],
+            Villages = Villages(), OwnPlaces = OwnPlaces(), Maps = Lands(), Later = LaterNames(), CityStates = [.. StoryWays.CityStates(_story).Select(s => new HelpOption(s.Id, $"“{s.Title}”"))],
         };
     }
 
@@ -355,7 +355,12 @@ internal sealed partial class RecordsProject
 
     /// <summary>The mod's quests as the page holds them, saved or not, read by the game's own reader (one it cannot read is left out).</summary>
     public IReadOnlyList<QuestDeclaration> StoryQuests() =>
-        ModFolder.Parse(Folder, Id, new JsonObject { ["version"] = "1.0", ["quests"] = _story["quests"]?.DeepClone() ?? new JsonObject() }.ToJsonString(), NumberAlone).Quests;
+        // (the maps by their codes alone, without the land: a quest names no more of them)
+        ModFolder.Parse(MapIds.Count == 0 ? Folder : "", Id, new JsonObject
+        {
+            ["version"] = "1.0", ["quests"] = _story["quests"]?.DeepClone() ?? new JsonObject(),
+            ["maps"] = new JsonObject(MapIds.Select(id => KeyValuePair.Create<string, JsonNode?>(id, new JsonObject()))),
+        }.ToJsonString(), NumberAlone).Quests;
 
     /// <summary>
     /// A dungeon page's <c>dungeon</c> as the game reads it, or null and why (the card editor's example). The page is read alone, with the
@@ -467,6 +472,14 @@ internal sealed partial class RecordsProject
         if (AddedPlaces.FirstOrDefault(p => p.Id == id) is { } place)
         {
             return place.Name;
+        }
+        if (SpotNamed(id) is var (_, spot))
+        {
+            return spot.Name;
+        }
+        if (MapIds.Contains(id))
+        {
+            return Maps.First(m => m.Id == id).Name;
         }
         var colon = id.IndexOf(':', StringComparison.Ordinal);
         if (colon < 0 || !int.TryParse(id[(colon + 1)..], NumberStyles.None, CultureInfo.InvariantCulture, out var number))
