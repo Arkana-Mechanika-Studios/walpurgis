@@ -161,14 +161,16 @@ internal sealed class MapTiles
         {
             for (var column = firstColumn - 1; column <= firstColumn + BlockColumns; column++)
             {
-                var code = _map.Cell(column, row);
-                if (row < 0 || code == 0)
+                // past the edge the land goes on, as the game draws a mod's map
+                var code = _map.CellGoingOn(column, row);
+                if (code == 0)
                 {
                     continue;
                 }
-                var tile = code >= Terrain.FirstPlaceIcon ? _tiles.Icon(code) : _tiles.Tile(code, _map.NeighbourMask(column, row));
-                var (x, y) = WorldMap.PixelOf(column - firstColumn, row);
-                Put(pixels, tile, x, y - firstRow * WorldMap.RowHeight - TileAbove);
+                var tile = code >= Terrain.FirstPlaceIcon ? _tiles.Icon(code) : _tiles.Tile(code, WorldMap.NeighbourMask(column, row, _map.CellGoingOn));
+                // (counted from the block's first row, which is even: the rows above the land are odd and even like the others)
+                var (x, y) = WorldMap.PixelOf(column - firstColumn, row - firstRow + BlockRows);
+                Put(pixels, tile, x, y - BlockRows * WorldMap.RowHeight - TileAbove);
             }
         }
         return pixels;

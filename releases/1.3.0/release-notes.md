@@ -54,8 +54,8 @@ the game is included.
   - put a city under **its other lord**, as after a rising, or under one the mod names;
   - bring **a second map**: a land of its own with cities, villages, castles and a coast, to which the party sails from a harbour of the game, or where a
     new game begins. The game's quests and its main story can run there too, each land with a story of its own; the mod's cards name both lands,
-    open a passage when their story wants it, take the party over the sea, and meet it as it comes ashore. F6 shows the land the party is in. The game's own lands
-    stay as they are, and a saved game loaded without the mod has the party in the harbour it sailed from;
+    open a passage when their story wants it, take the party over the sea, and meet it as it comes ashore. F6 shows the land the party is in. At its edge the
+    land is drawn as if it went on, so that a sea does not end in a strip of meadow. The game's own lands stay as they are, and a saved game loaded without the mod has the party in the harbour it sailed from;
   - remember **up to 256 values** of its own in a game;
   - send the party into **castles and mines of its own**, built by the game's own builders, with the mod's foes, leader, treasure
     and an object to find; what the party did there stays done, and the game can be saved inside whenever no fight is going on

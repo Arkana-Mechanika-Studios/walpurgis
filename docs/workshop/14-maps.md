@@ -49,7 +49,7 @@ land again, as the Workshop still has them; pictures that lay beside them it doe
 | Start the game at it | **Try** in its panel | `T` |
 | Let go of it | click the bare land | Esc |
 
-Far away the land is drawn in plain colours, as on the game's small map. Close up you see it as the player will, in summer. The narrow green strip along the edge of the land is in the game too. The line under the map
+Far away the land is drawn in plain colours, as on the game's small map. Close up you see it as the player will, in summer. At its edge the land is drawn as if it went on, in the game too: a sea there does not end in a meadow. The line under the map
 says in words what is under the pointer.
 
 Every town and place has a round mark with a letter. The ticks in the row **Show** say what the letters mean, and hide a kind you do not want to

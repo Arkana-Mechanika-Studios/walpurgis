@@ -79,6 +79,17 @@ public sealed class WorldMap
         return column >= 0 && column < Width && row >= 0 && row < Height ? _terrain.ReadTile(column, row) : 0;
     }
 
+    /// <summary>
+    /// The code at a map cell as a mod's map is drawn: past the edge the terrain of the nearest cell, as if the land went on. Drawing only:
+    /// the steps, the encounters and the camp read the map as it is (<see cref="Cell"/>, <see cref="CellBuffer"/>).
+    /// </summary>
+    // Not in the original: at home the drawing takes 0 past the edge, or what the row buffer holds there, as the game does
+    public int CellGoingOn(int column, int row) =>
+        Has(column, row) ? Cell(column, row) : TerrainCell(Math.Clamp(column, 0, Width - 1), Math.Clamp(row, 0, Height - 1));
+
+    /// <summary>Whether the cell is one of the map's.</summary>
+    public bool Has(int column, int row) => column >= 0 && column < Width && row >= 0 && row < Height;
+
     /// <summary>Whether a place's icon lies over the terrain there.</summary>
     // Not in the original: asked for the names of the mods' new places only
     public bool HasIcon(int column, int row) => _icons.ContainsKey((column, row));
@@ -131,7 +142,7 @@ public sealed class WorldMap
     {
         ArgumentNullException.ThrowIfNull(cell);
         var code = cell(column, row);
-        var shift = row % 2;
+        var shift = row & 1;
         var mask = 0;
         if (Continues(code, cell(column - 1 + shift, row - 1))) mask |= 1;
         if (Continues(code, cell(column + shift, row - 1))) mask |= 2;

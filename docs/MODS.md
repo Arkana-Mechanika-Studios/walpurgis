@@ -1824,7 +1824,7 @@ the game begins in its own lands.
 | `number` | required | a whole number from 1; each map of the mod has its own |
 | `name` | required | what the player reads, in the list where a new game begins |
 | `about` | | a note for yourself |
-| `map` | required | the file with the land |
+| `map` | required | the file with the land. At its edge the land is drawn as if the last squares went on; nobody walks there |
 | `smallMap` | drawn | a picture of your own for the small map of the party information, F6 ([below](#the-small-map)) |
 | `cities` | required | 2 to 92 cities |
 | `places` | | at most 322 other places |

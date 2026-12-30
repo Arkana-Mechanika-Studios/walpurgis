@@ -281,7 +281,8 @@ internal sealed partial class CardEditorView
         {
             var image = new Image
             {
-                Source = preview.Picture(ground.Squares.Map.Data, ground.Places, column, row, fileOf: name => OwnMapPicture.FileOf(_project.Folder, _project.Id, name), mark: picture ?? ""),
+                Source = preview.Picture(ground.Squares.Map.Data, ground.Places, column, row,
+                    fileOf: name => OwnMapPicture.FileOf(_project.Folder, _project.Id, name), mark: picture ?? "", ofAMod: land != PlaceLand.Home),
                 Width = PlacePreview.Width * 3, Height = PlacePreview.Height * 3, Stretch = Stretch.Fill, HorizontalAlignment = HorizontalAlignment.Left, Tag = "mark-preview",
             };
             RenderOptions.SetBitmapInterpolationMode(image, Avalonia.Media.Imaging.BitmapInterpolationMode.None);

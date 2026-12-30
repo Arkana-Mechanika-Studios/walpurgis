@@ -55,9 +55,11 @@ internal sealed class PlacePreview
     /// The map round (<paramref name="column"/>, <paramref name="row"/>) with <paramref name="places"/> on it, on the first day of
     /// <paramref name="month"/> (1 to 12), one game pixel to a pixel. <paramref name="fileOf"/> gives the file of a picture of the mod's own by its
     /// name (null: none; the game's icon is drawn, as the game does without the file), <paramref name="mark"/> an event's mark on the square: a
-    /// picture's name, or "" for the pennant.
+    /// picture's name, or "" for the pennant. On a map of the mod's (<paramref name="ofAMod"/>) the land goes on past its edge, as in the
+    /// game.
     /// </summary>
-    public ArgbImage Draw(WorldMapData terrain, IEnumerable<Location> places, int column, int row, int month = 6, Func<string, string?>? fileOf = null, string? mark = null)
+    public ArgbImage Draw(WorldMapData terrain, IEnumerable<Location> places, int column, int row, int month = 6, Func<string, string?>? fileOf = null, string? mark = null,
+        bool ofAMod = false)
     {
         var all = places.ToList();
         var map = new WorldMap(terrain, all);
@@ -71,7 +73,7 @@ internal sealed class PlacePreview
         bool Land(int c) => map.Cell(c, row) is not 0 and var code && !Terrain.IsDeepWater(code);
         var beside = Land(column - 2) || !Land(column + 2) ? column - 2 : column + 2;
         var (x, y) = WorldMap.PixelOf(beside, row);
-        var page = new OverlandPage();
+        var page = new OverlandPage { LandGoesOn = ofAMod };
         var marks = OverlandMarks.Of(map, all, null, Own);
         page.Mark(mark is null ? marks : [.. marks, new OverlandMark(column, row, mark.Length > 0 ? Own(mark) : null)]);
         page.DrawScaled(map, _tiles, x, y - 7, 0, 0, (byte)background);
@@ -116,6 +118,6 @@ internal sealed class PlacePreview
     }
 
     /// <summary>The same as a picture for a page.</summary>
-    public Bitmap Picture(WorldMapData terrain, IEnumerable<Location> places, int column, int row, int month = 6, Func<string, string?>? fileOf = null, string? mark = null) =>
-        CardsUi.Bitmap(Draw(terrain, places, column, row, month, fileOf, mark));
+    public Bitmap Picture(WorldMapData terrain, IEnumerable<Location> places, int column, int row, int month = 6, Func<string, string?>? fileOf = null, string? mark = null,
+        bool ofAMod = false) => CardsUi.Bitmap(Draw(terrain, places, column, row, month, fileOf, mark, ofAMod));
 }

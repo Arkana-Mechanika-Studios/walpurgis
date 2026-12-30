@@ -210,6 +210,8 @@ public sealed class OverlandScreen(GameUi ui, PartyPanel panel, WorldMap map)
         {
             _page = new OverlandPage(ui.MapGeometry);
         }
+        // Not in the original: on a mod's map the land is drawn on past the map's edge (display only)
+        _page.LandGoesOn = state.Data.Map is not null;
         _page.ResetCamera();
         LoadPictures();
         // orig: world-map-start R030+0x0242: pointer-shape-set(5, 0, DS:9C42) after the pictures: the map's gauntlet stands 5 pixels left of the

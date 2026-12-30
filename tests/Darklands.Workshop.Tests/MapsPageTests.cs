@@ -8,6 +8,9 @@ using Avalonia.VisualTree;
 using Darklands.Content;
 using Darklands.Content.Maps;
 using Darklands.Core.World;
+using Darklands.Platform;
+using Darklands.Presentation;
+using Darklands.Presentation.Graphics;
 using Darklands.Simulation;
 using Darklands.Simulation.Maps;
 using Darklands.Simulation.Mods;
@@ -435,6 +438,80 @@ public sealed class MapsPageTests
             rows.Add(row % 2);
         }
         Assert.Equal(2, rows.Count);
+    });
+
+    /// <summary>
+    /// At every edge of a land that ends in the sea the page shows the water to the last pixel, as the game does, also with a pack's bigger
+    /// squares, where the whole edge is seen.
+    /// </summary>
+    [Fact]
+    public Task TheLandGoesOnAtItsEdgeCloseUp() => OnNewMod("dl-map-edge", async (shell, window, author) =>
+    {
+        const int Columns = 60, Rows = 200;
+        var folder = Path.Combine(author, "northland");
+        var land = MadeUpLand.Of(Columns, Rows, 2, 2);
+        var world = land.Write(folder, land.World(homeCity: Harbour));
+        // three squares of water all round, twelve rows of it above and below; the towns lie further in
+        var file = Path.Combine(folder, "land.txt");
+        var lines = File.ReadAllLines(file).Where(l => l.Length > 0).ToArray();
+        File.WriteAllLines(file, lines.Select((l, r) => r < 12 || r >= Rows - 12 ? new string('~', Columns) : "~~~" + l[3..^3] + "~~~"));
+        var page = await BringIn(shell, world);
+        var map = new WorldMap(Darklands.Content.Formats.Maps.WorldMapData.Decode(page.Map!.Land!.ToMapFile()), []);
+
+        // the game's own page with the same colours
+        var assets = new GameAssets(GameFolder.Files!);
+        var colours = assets.Picture("mapicons");
+        var canvas = new Darklands.Presentation.Graphics.Canvas(new Screen());
+        canvas.UsePalette(colours);
+        var ground = SeasonPalette.Apply(new OverlandScreen.CanvasPaletteBytes(canvas), 5, 1).Background;
+        var tiles = new OverlandTiles(colours.Image, assets.Picture("mapicon2").Image, assets.Picture("charicon").Image);
+        var party = ScreenOwners.IdOf(MapIcons.Party(0, 0));
+        var blocks = new Dictionary<(int, int), uint[]>();
+        foreach (var (column, row) in new[] { (1, 6), (Columns - 2, 6), (Columns - 2, Rows - 4), (1, Rows - 4), (Columns - 2, 100), (1, 100) })
+        {
+            var game = new OverlandPage { LandGoesOn = true };
+            var (x, y) = WorldMap.PixelOf(column, row);
+            game.DrawScaled(map, tiles, x, y, 0, 0, (byte)ground);
+            var seen = 0;
+            for (var line = 0; line < TileGeometry.AreaHeight; line++)
+            {
+                for (var dot = 0; dot < TileGeometry.AreaWidth; dot++)
+                {
+                    // (a tile begins a row of the map above its square: MapTiles)
+                    var (left, top) = (game.Camera.Column * WorldMap.TileWidth + game.Geometry.CropX + dot,
+                        (game.Camera.Row - 1) * WorldMap.RowHeight + game.Geometry.CropY + line);
+                    var at = (TileGeometry.AreaY + line) * Screen.Width + TileGeometry.AreaX + dot;
+                    if (left < 0 || top < 0 || left >= Columns * WorldMap.TileWidth || top >= Rows * WorldMap.RowHeight || game.Screen.Owners[at] == party)
+                    {
+                        continue;
+                    }
+                    var key = (left / MapTiles.BlockSide, top / MapTiles.BlockSide);
+                    if (!blocks.TryGetValue(key, out var block))
+                    {
+                        blocks[key] = block = page.View!.Tiles!.PixelsOf(key.Item1, key.Item2);
+                    }
+                    var shown = block[top % MapTiles.BlockSide * MapTiles.BlockSide + left % MapTiles.BlockSide];
+                    Assert.True((canvas.Screen.Palette[game.Screen.Pixels[at]] | 0xFF000000u) == shown, $"at [{column}, {row}] the pixel {left}, {top} of the land differs");
+                    seen++;
+                }
+            }
+            Assert.True(seen > 10000);
+        }
+
+        var shots = new GuideShots();
+        if (shots.On)
+        {
+            foreach (var (name, column, row) in new[] { ("south-east", Columns - 6, Rows - 14), ("north-west", 5, 14) })
+            {
+                page.View!.Centre(column, row, 4);
+                for (var i = 0; i < 40; i++)
+                {
+                    Settle();
+                    window.CaptureRenderedFrame();
+                }
+                shots.Save(window, $"4d-edge-page-{name}");
+            }
+        }
     });
 
     [Theory]

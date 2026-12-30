@@ -211,6 +211,8 @@ public sealed class OverlandPage
     private readonly int[] _patchOwners = new int[PatchWidth * PatchHeight];
     private readonly int[] _patchTexels = new int[PatchWidth * PatchHeight];
     private CellBuffer? _cells;
+    // the map whose land goes on past its edge in the last DrawCells, for the party's rectangle too; null at home (LandGoesOn)
+    private WorldMap? _goingOn;
     private readonly TileGeometry _geometry;
 
     // the map's pictures as DrawMap drew them, with the cell buffer's row of each (the party is put between them: Layer)
@@ -235,6 +237,13 @@ public sealed class OverlandPage
 
     /// <summary>The size the map's cells are drawn at.</summary>
     public TileGeometry Geometry => _geometry;
+
+    /// <summary>
+    /// Whether the land goes on past the map's edge in the drawing (<see cref="WorldMap.CellGoingOn"/>): on a mod's map, so that its sea does
+    /// not end in a strip of meadow. At home never: there the edge is drawn as the game draws it.
+    /// </summary>
+    // Not in the original: the 1.3 mods' second map.
+    public bool LandGoesOn { get; set; }
 
     /// <summary>The season step of the pictures the next <see cref="Layer"/> asks for (<see cref="MapSeasons.StepOf"/>; null: the base pictures).</summary>
     public string? Season { get; set; }
@@ -309,7 +318,8 @@ public sealed class OverlandPage
         {
             // a village, a castle and some others are drawn as terrain codes below 50 (Terrain.PlaceIconCode)
             var code = map.Cell(column, row);
-            image = code >= Core.World.Terrain.FirstPlaceIcon ? tiles.Icon(code) : tiles.Tile(code, map.NeighbourMask(column, row));
+            image = code >= Core.World.Terrain.FirstPlaceIcon ? tiles.Icon(code)
+                : tiles.Tile(code, WorldMap.NeighbourMask(column, row, CellsOf(map)));
         }
         else
         {
@@ -380,6 +390,7 @@ public sealed class OverlandPage
     public void DrawCells(WorldMap map, OverlandTiles tiles, int viewColumn, int viewTop, int viewRows, byte background, IndexedImage? header, IndexedImage? clock)
     {
         _cells = map.Buffer;
+        _goingOn = LandGoesOn ? map : null;
         _cellItems.Clear();
         viewColumn = Math.Max(viewColumn, 1);
         var firstRow = viewTop + Math.Max(viewRows, 1);
@@ -391,7 +402,7 @@ public sealed class OverlandPage
             var odd = (firstRow + y - 1) % 2;
             for (var x = 1; x <= 17; x++)
             {
-                if (CellAt(y, x) != 0)
+                if (DrawnAt(y, x) != 0)
                 {
                     DrawClipped(TileAt(tiles, y, x, odd), Left - BufferCrop + (x - 1) * 16 + odd * 8, AreaY - BufferCrop + (y - 1) * 4, y);
                 }
@@ -493,7 +504,7 @@ public sealed class OverlandPage
             var py = (r - row + 6) * 4;
             for (var c = column - 1; c <= column + 2; c++, px += 16)
             {
-                if (CellAt(r, c) != 0)
+                if (DrawnAt(r, c) != 0)
                 {
                     Patch(TileAt(tiles, r, c, odd), px, py);
                 }
@@ -579,6 +590,13 @@ public sealed class OverlandPage
     //   and the icons fills wrote into row 50, CellBuffer), row -1 (the masks at the top of the view) the bytes before it (CellBuffer's index)
     private int CellAt(int row, int column) => _cells is { } cells ? cells[row * CellBuffer.Columns + column] : 0;
 
+    // the buffer's cell as it is drawn: past the edge of a mod's map its land goes on (Not in the original); at home the buffer's own, always
+    private int DrawnAt(int row, int column) =>
+        _goingOn is { } map && (_bufferColumn + column - 1, _bufferRow + row - 1) is var (x, y) && !map.Has(x, y) ? map.CellGoingOn(x, y) : CellAt(row, column);
+
+    // the cells of a map as they are drawn, for the drawing that reads the map itself
+    private Func<int, int, int> CellsOf(WorldMap map) => LandGoesOn ? map.CellGoingOn : map.Cell;
+
     /// <summary>A cell's picture: a place icon, or the terrain's icon by which of its four diagonal neighbours continue it.</summary>
     // orig: the masks of R030+0x20D2 and R030+0x16C6 (the same tests): bit 1 the cell up-left, 2 up-right, 4 down-left, 8 down-right (G[r -+ 1][c - 1 + odd]
     //   and G[r -+ 1][c + odd]); rivers 1, 2, 3, 25, 27 continue each other, lakes 4..7 each other, the road 24 continues into 24, 25 and up; other codes
@@ -599,7 +617,7 @@ public sealed class OverlandPage
     }
 
     // the buffer's cell as it is drawn: under a mod's own picture of a place the land, which the land round it continues (Not in the original)
-    private int SeenAt(int row, int column) => Seen(CellAt(row, column), _bufferColumn + column - 1, _bufferRow + row - 1);
+    private int SeenAt(int row, int column) => Seen(DrawnAt(row, column), _bufferColumn + column - 1, _bufferRow + row - 1);
 
     private int Seen(int cell, int mapColumn, int mapRow) => _ground.Count > 0 && _ground.TryGetValue((mapColumn, mapRow), out var ground) ? ground : cell;
 
@@ -642,6 +660,7 @@ public sealed class OverlandPage
         var lift = Lift(terrain, fy, fx);
         FollowMarker(map, markerX, markerY, partyColumn, partyRow);
         _firstCell = Camera;
+        var cells = CellsOf(map);
         var sprite = tiles.Party(direction, frame);
         // the sprite's corner is 2 map pixels right of the marker and 1 - lift below it (DrawParty's x + 0x36, y - lift + 9 on the frame)
         var spriteX = FrameX(markerX + 2);
@@ -657,7 +676,7 @@ public sealed class OverlandPage
             var y = FrameY(row * WorldMap.RowHeight);
             for (var column = _cameraColumn; column < _cameraColumn + g.Columns; column++)
             {
-                var cell = map.Cell(column, row);
+                var cell = cells(column, row);
                 if (cell != 0)
                 {
                     var image = Picture(cell, column, row);
@@ -686,7 +705,7 @@ public sealed class OverlandPage
             var y = FrameY(row * WorldMap.RowHeight);
             for (var column = _cameraColumn; column < _cameraColumn + g.Columns; column++)
             {
-                var cell = map.Cell(column, row);
+                var cell = cells(column, row);
                 if (cell != 0)
                 {
                     var image = Picture(cell, column, row);
@@ -700,7 +719,7 @@ public sealed class OverlandPage
 
         // a cell's picture: a place's icon or the terrain's; the land under a mod's own picture
         IndexedImage Picture(int cell, int column, int row) => Seen(cell, column, row) is var seen && seen >= Core.World.Terrain.FirstPlaceIcon ? tiles.Icon(cell)
-            : tiles.Tile(seen, WorldMap.NeighbourMask(column, row, (c, r) => Seen(map.Cell(c, r), c, r)));
+            : tiles.Tile(seen, WorldMap.NeighbourMask(column, row, (c, r) => Seen(cells(c, r), c, r)));
 
         // the marks of the mods' map events and the mods' own pictures of places, after the rows whose pictures reach over their cells
         //   (Not in the original); true when the party stands before one of these and is drawn again
