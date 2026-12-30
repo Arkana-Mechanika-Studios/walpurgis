@@ -196,7 +196,7 @@ public sealed class PlaceModTests
         ModStates.SetPlacesFrom(state, ["moved"]);
         state.Locations[Village].ArrivalCard = 366;
         var name = new SaveFolder(folder) { Mods = withMod }.Save(state, "the new well", true, true);
-        Assert.Equal(0x85, ArrivalCardInSav(Path.Combine(folder, name), Village));
+        Assert.Equal(0x85, ArrivalCardInSav(Path.Combine(folder, name.ToUpperInvariant()), Village));
         var back = new SaveFolder(folder) { Mods = withMod }.Load(name, layer.World);
         Assert.Equal(366, back.State.Locations[Village].ArrivalCard);
         Assert.Equal(["moved"], ModStates.PlacesFrom(back.State));

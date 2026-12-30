@@ -172,6 +172,17 @@ public sealed class ModSet
                     }
                 }
             }
+            // a city held by its other lord needs a name for him where the game has none (only such a mod needs the game's cities read)
+            if (game is not null && mod.CityStates.Count > 0)
+            {
+                var (refused, known) = ModCityStates.CheckLords(mod, game.Original.World.Cities.Cities);
+                problems.AddRange(refused);
+                foreach (var warning in known)
+                {
+                    mod.Warn(warning);
+                    Write(warning);
+                }
+            }
             // the kinds' words are reserved: a mod named "item" would make "item:42" mean two things (mod spec §5)
             if (RecordCatalogue.Kind(mod.Source.Id) is not null)
             {
@@ -207,7 +218,7 @@ public sealed class ModSet
             var (patches, _) = changes[mod];
             // (without the game's data the records are not read: a mod that holds records is not judged empty then; pictures, sound,
             //   a translation or fonts are something to play: a cosmetic mod, as an older pack folder is)
-            if (mod.Cards.Count == 0 && mod.Places.Count == 0 && mod.Maps.Count == 0 && patches.Count == 0 && changes[mod].NewItems.Count == 0 && changes[mod].NewEnemies.Count == 0
+            if (mod.Cards.Count == 0 && !mod.HasDatedStates && mod.Places.Count == 0 && mod.Maps.Count == 0 && patches.Count == 0 && changes[mod].NewItems.Count == 0 && changes[mod].NewEnemies.Count == 0
                 && changes[mod].NewSaints.Count == 0 && changes[mod].NewPotions.Count == 0 && (game is not null || !mod.Kinds.Contains("records"))
                 && !mod.Kinds.Any(ModInfo.CosmeticKinds.Contains))
             {

@@ -263,7 +263,7 @@ public sealed class NewPotionTests
         var name = new SaveFolder(folder) { Mods = mods }.Save(state, "with a new formula", true, true);
         Assert.Equal(67, state.Events[slot]!.Type);
         // the .SAV: the member's formula bytes as they were, the brew as the base's grade 2 (formula 61); the companion file lists both
-        var saved = SaveFile.Parse(File.ReadAllBytes(Path.Combine(folder, name)));
+        var saved = SaveFile.Parse(File.ReadAllBytes(Path.Combine(folder, name.ToUpperInvariant())));
         Assert.Equal(bytes, saved.Characters[record].AsSpan(FormulasAt, Character.FormulaCount / 3).ToArray());
         var place = state.Events.All().Select(e => e.Slot).ToList().IndexOf(slot);
         Assert.Equal(61, EventRecords.Read(saved.Events[place]).Type);

@@ -110,6 +110,12 @@ public static class TimePassage
             {
                 state.Events.Free(term);
             }
+            if (!party.Slot(i).OccupiesSlot)
+            {
+                // Not in the original: nor does a mod's companion who died say goodbye, or send off whoever has the place next. The goodbye of one of the
+                // game's own hired members stays, as in the original.
+                Companions.LeavesPlace(state, i);
+            }
         }
         Reseed(state);
     }

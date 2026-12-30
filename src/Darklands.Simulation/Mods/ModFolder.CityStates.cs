@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Darklands.Cards;
 using Darklands.Core.Rules;
+using Darklands.Core.Time;
 using Darklands.Core.World;
 
 namespace Darklands.Simulation.Mods;
@@ -11,12 +12,15 @@ public sealed partial class ModFolder
     /// <summary>The states the mod declares for cities and villages, in the order written.</summary>
     public IReadOnlyList<CityStateEntry> CityStates { get; private init; } = [];
 
+    /// <summary>Whether a city state of the mod begins by the calendar: something to play, also in a mod without a card.</summary>
+    public bool HasDatedStates => CityStates.Any(s => s.Dates is not null);
+
     /// <summary>The most states one mod may declare.</summary>
     public const int MaxCityStates = 32;
 
     private const string CityStateExample = "{ \"besieged\": { \"title\": \"Under siege\", \"conditions\": [\"siege\"] } }";
 
-    private static readonly string[] CityStateKeys = ["title", "arrival", "conditions", "prices", "closedShops", "menus", "//"];
+    private static readonly string[] CityStateKeys = ["title", "arrival", "conditions", "prices", "closedShops", "menus", "dates", "in", "lord", "//"];
 
     private static readonly string[] CityMenuKeys = ["at", "when", "hide", "text", "picture", "pictureFallback", "smallPicture", "lightText", "//"];
 
@@ -55,7 +59,9 @@ public sealed partial class ModFolder
             else
             {
                 names.Add(one.Name);
-                state[one.Name] = new StateValue(id, one.Name, StateKind.Flag, PerPlace: true);
+                // (the days are read with the rest of the state; a card that asks for the state asks for them too)
+                var dated = one.Value.ValueKind == JsonValueKind.Object && one.Value.TryGetProperty("dates", out _);
+                state[one.Name] = new StateValue(id, one.Name, StateKind.Flag, PerPlace: true) { Dates = dated ? new CityStateDates(id, one.Name) : null };
             }
         }
         return names;
@@ -80,9 +86,14 @@ public sealed partial class ModFolder
                     continue;
                 }
                 states.Add(read);
-                if (!values.CityStatesStarted.Contains(name))
+                if (!values.CityStatesStarted.Contains(name) && read.Dates is null)
                 {
-                    warnings.Add($"{where} never begins: no card starts it with \"cityState\"");
+                    warnings.Add($"{where} never begins: no card starts it with \"cityState\", and it has no \"dates\"");
+                }
+                foreach (var other in states.SkipLast(1).Where(s => s.Dates is not null && read.Dates?.MeetsWith(s.Dates) == true))
+                {
+                    warnings.Add($"{where} is on at the same time and place as \"{other.Id}\": both conditions hold there, and the one written later, \"{name}\", gives the arrival card, "
+                        + "the prices and the menus' words");
                 }
                 if (read.Look.Conditions.HasFlag(CityConditions.Siege | CityConditions.Precautions))
                 {
@@ -125,7 +136,7 @@ public sealed partial class ModFolder
             }
             if (e.EnumerateObject().Select(p => p.Name).FirstOrDefault(n => !CityStateKeys.Contains(n)) is { } unknown)
             {
-                return Fail<CityStateEntry>($"{where} knows title, arrival, conditions, prices, closedShops and menus, not \"{unknown}\"");
+                return Fail<CityStateEntry>($"{where} knows title, arrival, conditions, lord, prices, closedShops, menus, dates and in, not \"{unknown}\"");
             }
             var title = Text(e, "title") ?? name;
             int? arrival = null;
@@ -157,11 +168,137 @@ public sealed partial class ModFolder
             {
                 return null;
             }
+            string? lord = null;
+            if (e.TryGetProperty("lord", out var l))
+            {
+                if (!conditions.HasFlag(CityConditions.OtherLord))
+                {
+                    return Fail<CityStateEntry>($"{where}: \"lord\" names the lord the condition \"otherLord\" brings; add it to \"conditions\"");
+                }
+                if ((lord = Content.Records.NewItems.Words(l, CityStateEntry.LongestLord, out var problem)) is null)
+                {
+                    return Fail<CityStateEntry>($"{where}: \"lord\" {problem}");
+                }
+                Shared.NewWords.Add("lord");
+            }
+            if (conditions.HasFlag(CityConditions.OtherLord))
+            {
+                Shared.NewWords.Add("otherLord");
+            }
+            var dates = state[name].Dates;
+            if (dates is null && e.TryGetProperty("in", out _))
+            {
+                return Fail<CityStateEntry>($"{where}: \"in\" goes with \"dates\": where the state is on in those days");
+            }
+            if (dates is not null && !ReadCityDates(e, where, dates, name))
+            {
+                return null;
+            }
             var look = new CityState(id, name)
             {
                 Conditions = conditions, ArrivalCard = arrival, Prices = prices, ClosedShops = closed.ToHashSet(StringComparer.Ordinal), Menus = menus,
+                Lord = lord, LordKey = lord is null ? "" : ModTextKeys.CityLord(id, name),
             };
-            return new CityStateEntry(look, title, pictures);
+            return new CityStateEntry(look, title, pictures) { Dates = dates };
+        }
+
+        private const string DatesExample = "\"dates\": [{ \"from\": { \"day\": 1, \"month\": 5 }, \"until\": { \"day\": 24, \"month\": 9 } }], \"in\": [\"city:12\"]";
+
+        /// <summary>
+        /// <c>dates</c> and <c>in</c>: the spans of days the state is on by the calendar, and the places. False with the problem said.
+        /// </summary>
+        private bool ReadCityDates(JsonElement e, string where, CityStateDates dates, string name)
+        {
+            Shared.NewWords.Add("dates");
+            var list = e.GetProperty("dates");
+            if (list.ValueKind != JsonValueKind.Array || list.GetArrayLength() is 0 or > CityStateDates.MaxSpans)
+            {
+                return No($"\"dates\" is a list of 1 to {CityStateDates.MaxSpans} spans of days, e.g. {DatesExample}");
+            }
+            if (!e.TryGetProperty("in", out var places))
+            {
+                return No($"\"dates\" needs \"in\", the places the state is on at in those days, e.g. {DatesExample}");
+            }
+            if (ReadPlaces(places, $"{where}: \"in\"") is not { } named)
+            {
+                return false;
+            }
+            if (named.Contains(CardPlace.Here))
+            {
+                return No("\"in\" names places, not \"here\": no card runs when the days come");
+            }
+            var spans = new List<CityStateSpan>();
+            foreach (var one in list.EnumerateArray())
+            {
+                if (ReadSpan(one, $"{where}, \"dates\" {spans.Count + 1}") is not { } span)
+                {
+                    return false;
+                }
+                spans.Add(span);
+            }
+            (dates.Spans, dates.Places) = (spans, [.. named.Distinct()]);
+            if (named.Any(p => p.NewPlaceId is null))
+            {
+                CityStatesInTheGamesPlaces.Add(name);
+            }
+            return true;
+
+            bool No(string why)
+            {
+                Fail<CityStateDates>($"{where}: {why}");
+                return false;
+            }
+        }
+
+        // { "from": { "day": 1, "month": 5, "year": 1410 }, "until": { "day": 24, "month": 9, "year": 1410 } }, or "days" in place of "until"
+        private CityStateSpan? ReadSpan(JsonElement one, string where)
+        {
+            const string with = "with a \"year\" if it comes only once";
+            var keys = one.ValueKind == JsonValueKind.Object ? one.EnumerateObject().Select(p => p.Name).Where(k => k != "//").ToList() : [];
+            if (keys.Count != 2 || !keys.Contains("from") || !(keys.Contains("until") || keys.Contains("days")))
+            {
+                return Fail<CityStateSpan>($"{where} has a \"from\", the first day, and an \"until\", the day it is over, or \"days\", how many it lasts: {DatesExample}");
+            }
+            var from = one.GetProperty("from");
+            if (DayOfTheYear(from, ["year"], $"{where}: \"from\"", with) is not { } first || !TheYear(from, $"{where}: \"from\"", "the state is on", out var year))
+            {
+                return null;
+            }
+            if (one.TryGetProperty("days", out var d))
+            {
+                return WholeNumber(d, out var days) && days is >= 1 and <= CityStateSpan.MaxDays ? new CityStateSpan(first, year, null, null, days)
+                    : Fail<CityStateSpan>($"{where}: \"days\" is a whole number of days from 1 to {CityStateSpan.MaxDays}");
+            }
+            var until = one.GetProperty("until");
+            if (DayOfTheYear(until, ["year"], $"{where}: \"until\"", with) is not { } last || !TheYear(until, $"{where}: \"until\"", "the state ends", out var lastYear))
+            {
+                return null;
+            }
+            if (year is null && lastYear is not null)
+            {
+                return Fail<CityStateSpan>($"{where}: \"until\" has a \"year\" and \"from\" has none: give both one, or neither, and it comes every year");
+            }
+            var span = new CityStateSpan(first, year, last, lastYear, null);
+            if (first == last && lastYear == year)
+            {
+                return Fail<CityStateSpan>($"{where} begins and ends on the same day: the \"until\" day is no longer part of it, so one day is \"days\": 1");
+            }
+            // (a saint's feast is known once the game's table is there; the years alone say most of it)
+            if (lastYear < year || (!span.ByAFeast && lastYear is not null && span.In(year!.Value, null) is var (start, end) && end <= start))
+            {
+                return Fail<CityStateSpan>($"{where} ends before it begins");
+            }
+            if (lastYear > year + 1 || (!span.ByAFeast && lastYear is not null && span.In(year!.Value, null) is var (begin, over) && over - begin > CityStateSpan.MaxDays * GameDate.HoursPerDay))
+            {
+                return Fail<CityStateSpan>($"{where} is longer than a year; write it as two spans, one after the other");
+            }
+            // Easter moves: what is some days long in one year goes round to the next year's Easter in another
+            if (span.YearsItGoesRound() is { Count: > 0 } round)
+            {
+                Shared.Notes.Add($"{where}: in {(round.Count > 3 ? $"{round.Count} years of the game, {round[0]} the first," : string.Join(" and ", round))} the day it ends comes before the day it "
+                    + "begins, because Easter moves, and the state then lasts nearly a year, until that day of the next: count both days from Easter, or use \"days\"");
+            }
+            return span;
         }
 
         // a list of words, each one of those known and named once; empty when left out
@@ -329,7 +466,7 @@ public sealed partial class ModFolder
             {
                 if (key == "endCityState" && where2.ValueKind == JsonValueKind.String && where2.GetString() == "everywhere")
                 {
-                    return new CardAction.EndCityState(mod, name, null);
+                    return new CardAction.EndCityState(mod, name, null) { Dates = state[name].Dates };
                 }
                 places = ReadPlaces(where2, $"{where}: \"at\"");
                 if (places is null)
@@ -339,7 +476,7 @@ public sealed partial class ModFolder
             }
             if (key == "endCityState")
             {
-                return new CardAction.EndCityState(mod, name, places);
+                return new CardAction.EndCityState(mod, name, places) { Dates = state[name].Dates };
             }
             CityStatesStarted.Add(name);
             if (places.Any(p => p.NewPlaceId is null))

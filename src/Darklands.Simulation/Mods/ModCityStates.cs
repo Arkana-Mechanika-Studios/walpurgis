@@ -17,6 +17,12 @@ public sealed record CityStateEntry(CityState Look, string Title, IReadOnlyList<
     /// <summary>The mod's id.</summary>
     public string Mod => Look.Owner;
 
+    /// <summary>The days it lasts by the calendar, and where; null for a state only cards begin.</summary>
+    public CityStateDates? Dates { get; init; }
+
+    /// <summary>The most letters of the name of a city's other lord: a name in the game's own city records has as many.</summary>
+    public const int LongestLord = 31;
+
     /// <summary>The state's own name, which cards start and end it by and conditions read (<c>state.besieged</c>).</summary>
     public string Id => Look.Id;
 
@@ -34,14 +40,15 @@ public sealed record CityStateEntry(CityState Look, string Title, IReadOnlyList<
         ("alert", CityConditions.Alert, "on its guard"),
         ("ban", CityConditions.Ban, "looking for the party"),
         ("fair", CityConditions.Fair, "holding a fair"),
+        ("otherLord", CityConditions.OtherLord, "held by its other lord"),
     ];
 }
 
 /// <summary>Builds the game's layer of city states (<see cref="CityStates"/>) from the played mods' declarations.</summary>
 /// <remarks>
-/// Not in the original: the 1.3 mods' city states. A state is remembered as a yes or no of its mod per place, with an end
+/// Not in the original: the 1.3 mods' city states. A state a card began is remembered as a yes or no of its mod per place, with an end
 /// (<see cref="ModState"/>): it is saved in the companion file with the rest of the mod's state, never in the .SAV, waits there while
-/// the mod is not loaded, and ends by itself.
+/// the mod is not loaded, and ends by itself. A state that lasts by the calendar (<see cref="CityStateDates"/>) is not remembered at all.
 /// </remarks>
 public static class ModCityStates
 {
@@ -61,13 +68,74 @@ public static class ModCityStates
         }
         bool Began(Location place, IReadOnlyList<Location> places) =>
             place.Index < places.Count && places[place.Index].ArrivalCard == place.ArrivalCard;
-        return new CityStates(game, [.. entries.Select(e => e.Look)], (state, place) => IsOn(game, state, place),
+        var dated = entries.Where(e => e.Dates is not null).ToList();
+        return new CityStates(game, [.. entries.Select(e => e.Look)],
+            (state, place) => IsOn(game, state, place) || dated.Any(e => ReferenceEquals(e.Look, state) && e.Dates!.AreOn(game, place)),
             place => Began(place, world) || Began(place, original));
     }
 
-    /// <summary>Whether a card of the mod started the state at a place and it has not ended.</summary>
+    /// <summary>Whether a card of the mod started the state at a place and it has not ended (not whether it lasts there by the calendar).</summary>
     public static bool IsOn(GameState game, CityState state, int place) =>
         ModStates.All(game).TryGetValue(state.Owner, out var mod) && mod.Read(state.Id, place, ModStates.HourNumber(game.Date)) != 0;
+
+    /// <summary>
+    /// What to say of the mod's states that have a city held by its other lord (<c>otherLord</c>), by the game's own city records: refused is one with no
+    /// <c>lord</c> in a city whose record has no title for a second lord; and the author should know of a city whose lord has the same title before and
+    /// after, so that only the gossip and the news of the city tell of the change.
+    /// </summary>
+    /// <param name="cities">The game's 92 cities.</param>
+    public static (IReadOnlyList<string> Refused, IReadOnlyList<string> Known) CheckLords(ModFolder mod, IReadOnlyList<Content.Formats.World.DarklandCity> cities)
+    {
+        ArgumentNullException.ThrowIfNull(mod);
+        ArgumentNullException.ThrowIfNull(cities);
+        var (refused, known) = (new List<string>(), new List<string>());
+        var begun = mod.Cards.SelectMany(c => c.Pages).SelectMany(p => p.Options.Select(o => o.Effects).Prepend(p.Effects)).SelectMany(e => e.Actions)
+            .OfType<CardAction.StartCityState>().ToList();
+        foreach (var state in mod.CityStates.Where(s => s.Look.Conditions.HasFlag(CityConditions.OtherLord) && s.Look.Lord is null))
+        {
+            var where = $"{mod.Source.Id}: city state \"{state.Id}\"";
+            var places = begun.Where(b => b.State == state.Id).SelectMany(b => b.At).Concat(state.Dates?.Places ?? []).Distinct().ToList();
+            var named = places.Where(p => p.Index >= 0 && p.Index < cities.Count).Select(p => (Place: p, City: cities[p.Index], Change: LordChange(cities[p.Index]))).ToList();
+            if (named.Where(n => n.Change == LordShown.Nothing).ToList() is { Count: > 0 } untitled)
+            {
+                refused.Add($"{where}: the game has no title for another lord of {string.Join(", ", untitled.Select(n => $"{n.Place} ({n.City.ShortName})"))}: "
+                    + "name him, e.g. \"lord\": \"Duke of Brabant\"");
+            }
+            if (named.Where(n => n.Change == LordShown.TheSame).ToList() is { Count: > 0 } same)
+            {
+                known.Add($"{where}: the lord of {string.Join(", ", same.Select(n => $"{n.Place} ({n.City.ShortName})"))} has the same title before and after, "
+                    + "so only the gossip and the news of the city tell of the change; a \"lord\" gives the new one a name");
+            }
+            if (places.Contains(CardPlace.Here))
+            {
+                known.Add($"{where} begins where the party is, which may be a city with no title for another lord (the texts then keep the first one's); a \"lord\" gives him a name");
+            }
+        }
+        return (refused, known);
+    }
+
+    /// <summary>What the texts show of a city's lord once the other one has it.</summary>
+    internal enum LordShown
+    {
+        /// <summary>Another title, or the other of the city's two names.</summary>
+        Another,
+
+        /// <summary>The same title as before.</summary>
+        TheSame,
+
+        /// <summary>The city's record has no title for him.</summary>
+        Nothing,
+    }
+
+    // orig: $CityLordTitle (TextVariables.LordTitle): the city's type word, 0 a name of its own and 1 or 2 a title by the city's number, at +0x58 for the
+    //   lord it begins with and at +0x5A for the other
+    internal static LordShown LordChange(Content.Formats.World.DarklandCity city)
+    {
+        var (first, other) = (city.ReadUInt16(0x58), city.ReadUInt16(0x5A));
+        return other > 2 ? LordShown.Nothing
+            : first != other ? LordShown.Another
+            : first == 0 && city.LeaderName != city.RulerName ? LordShown.Another : LordShown.TheSame;
+    }
 
     /// <summary>The way in's cards a menu entry changes, with the hours: both cards of a place that has one for the night, its one card at the hours asked for.</summary>
     internal static IEnumerable<(int Card, bool? ByDay)> Cards(WayIn way, AttachmentTime when) =>
@@ -96,11 +164,29 @@ public abstract partial record CardAction
         }
     }
 
-    /// <summary><c>endCityState</c>: a state of the mod ends now, at the places named or everywhere (null).</summary>
+    /// <summary>
+    /// <c>endCityState</c>: a state of the mod ends now, at the places named or everywhere (null). Where it is on by the calendar it stays ended until
+    /// that span of days is over.
+    /// </summary>
     public sealed record EndCityState(string Mod, string State, IReadOnlyList<CardPlace>? At) : CardAction
     {
+        /// <summary>The days the state lasts by the calendar, if it has any.</summary>
+        public CityStateDates? Dates { get; init; }
+
         public override bool Apply(CardContext c)
         {
+            if (Dates is { } dates)
+            {
+                foreach (var place in At ?? dates.Places)
+                {
+                    // ("here" is the place the party is in; on another land's map it is none of the state's)
+                    var named = place != CardPlace.Here ? place : c.State.Data?.Map is null ? dates.At(place.Location(c)) : null;
+                    if (named is not null)
+                    {
+                        dates.End(c.State, named);
+                    }
+                }
+            }
             var mod = ModStates.Of(c.State, Mod);
             foreach (var place in At?.Where(p => !p.IsOnTheOtherMap(c)).Select(p => p.Location(c)).ToList() ?? [.. mod.Places.Keys])
             {

@@ -103,6 +103,8 @@ public sealed class StateOwnershipTests
             // the mods' encounters, map events and events on a date happen at home alone; a dungeon is known by its card and page, wherever its door is
             ["EncountersMet"] = "home's", ["MapEvents"] = "home's", ["Events"] = "home's", ["Dungeons"] = "",
             ["Version"] = "", ["Game"] = "",
+            // who joined goes with the party; an ended state names its place
+            ["Companions"] = "", ["EndedStates"] = "",
         },
         // words for the next battle, written before each: kinds of battlefield and of enemies, no place
         [typeof(Battles.BattleOrders)] = new()

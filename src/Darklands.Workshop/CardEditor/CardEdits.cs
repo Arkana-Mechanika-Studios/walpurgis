@@ -216,7 +216,7 @@ internal static class CardEdits
 
     /// <summary>
     /// What a page or an option does (its <c>do</c>), set or taken out (null). Where nothing is given any more, the way for a party
-    /// with no room (<c>ifNoRoom</c>) goes too: the game refuses one without an item to give.
+    /// with no room (<c>ifNoRoom</c>) goes too: the game refuses one without an item to give or somebody to join.
     /// </summary>
     public static CardEdit SetEffects(JsonObject card, int page, int? option, JsonNode? value, IReadOnlyList<QuestName> quests, string label)
     {
@@ -226,11 +226,11 @@ internal static class CardEdits
             return edit;
         }
         // an option may have the way for what its page gives, as the game reads it
-        var pageGives = CardPhrases.GivesItem(to["do"], quests);
+        var pageGives = CardPhrases.NeedsRoom(to["do"], quests);
         if (!pageGives)
         {
             to.Remove("ifNoRoom");
-            foreach (var choice in (to["options"] as JsonArray ?? []).OfType<JsonObject>().Where(o => !CardPhrases.GivesItem(o["do"], quests)))
+            foreach (var choice in (to["options"] as JsonArray ?? []).OfType<JsonObject>().Where(o => !CardPhrases.NeedsRoom(o["do"], quests)))
             {
                 choice.Remove("ifNoRoom");
             }

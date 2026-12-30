@@ -239,7 +239,7 @@ public sealed class NewPlaceSaveTests
                 {
                     (state.CurrentLocation, state.CurrentCard) = (GameState.Wilderness, CardDispatcher.OverlandMap);
                 }
-                return File.ReadAllBytes(Path.Combine(folder, played.Folder(folder).Save(state, "as before", true, true)));
+                return File.ReadAllBytes(Path.Combine(folder, played.Folder(folder).Save(state, "as before", true, true).ToUpperInvariant()));
             }
             Assert.Equal(Sav(none), Sav(fifty));
         }

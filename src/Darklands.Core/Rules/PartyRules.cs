@@ -91,7 +91,8 @@ public static class PartyRules
             var e = log[i]!;
             if (e.Value == term)
             {
-                log.Create(-2, s.CurrentLocation, 0, EventKinds.MemberLeft, e.Type, e.Type, 0, EventLog.UntilEndOf1499, 0, 0);
+                // Not in the original: the mark of a mod's companion (0, as the original writes, for the game's own hired members)
+                log.Create(-2, s.CurrentLocation, Companions.MarkForGoodbye(e), EventKinds.MemberLeft, e.Type, e.Type, 0, EventLog.UntilEndOf1499, 0, 0);
                 log.Free(i);
             }
         }
@@ -192,6 +193,8 @@ public static class PartyRules
                 record.KeepRecordTail(stored);
             }
         }
+        // Not in the original: a mod's companion takes the end of the time along
+        Companions.LeavesPlace(s, slot);
         party.TrimToSize();
     }
 

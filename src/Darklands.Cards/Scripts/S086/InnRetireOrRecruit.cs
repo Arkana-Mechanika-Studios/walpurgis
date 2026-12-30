@@ -1,5 +1,6 @@
 using Darklands.Core.Characters;
 using Darklands.Core.Events;
+using Darklands.Core.Rules;
 
 namespace Darklands.Cards.Scripts;
 
@@ -42,7 +43,7 @@ public sealed class InnRetireOrRecruit : Card
         }
         for (var slot = 1; slot <= 4; slot++)
         {
-            if (c.Status(slot) != CharacterStatus.Empty && c.Events.HasType(HirelingTerm, slot))
+            if (c.Status(slot) != CharacterStatus.Empty && IsHired(c, slot))
             {
                 menu[4 + slot] = OptionState.Enabled;
             }
@@ -83,6 +84,12 @@ public sealed class InnRetireOrRecruit : Card
             new MenuLine(() => c.Next = c.IsDaylight ? c.State.SavedCard : c.State.SavedCard2, OptionHint.Saying(SuccessAssured)));
     }
 
+    /// <summary>
+    /// Whether the member in a slot is a hireling: one with a term. Not in the original: a mod's companion is one until he or she has said goodbye, also once the time is up
+    /// (<see cref="Companions.IsLeaving"/>, never so in a game without one).
+    /// </summary>
+    private static bool IsHired(CardContext c, int slot) => c.Events.HasType(HirelingTerm, slot) || Companions.IsLeaving(c.State, slot);
+
     /// <summary>Lines 1..4 become available for the occupied slots (hirelings cannot "retire": they are dismissed).</summary>
     private static void OfferRetirements(CardContext c, CardMenu menu)
     {
@@ -93,7 +100,7 @@ public sealed class InnRetireOrRecruit : Card
         }
         for (var slot = 1; slot <= 3; slot++)
         {
-            if (c.Status(slot) != CharacterStatus.Empty && !c.Events.HasType(HirelingTerm, slot))
+            if (c.Status(slot) != CharacterStatus.Empty && !IsHired(c, slot))
             {
                 menu[slot + 1] = OptionState.Enabled;
             }
@@ -162,7 +169,7 @@ public sealed class InnRetireOrRecruit : Card
     private static void LetMemberGo(CardContext c, CardMenu menu, int slot)
     {
         var party = c.State.Party;
-        if (!c.Events.HasType(HirelingTerm, slot))
+        if (!IsHired(c, slot))
         {
             // C: purse-in-pfennigs is a long stored into an unsigned (16-bit) variable, then divided unsigned:
             // purses over 65535 pfennigs (273 florins) give a wrapped share.

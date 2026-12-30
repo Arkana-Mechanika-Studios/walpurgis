@@ -350,6 +350,17 @@ public static class TextVariables
         var city = c.State.City;
         var here = c.State.Here;
         var risen = here is not null && (here.Flags & Location.UprisingFlag) != 0;   // DIVERGENCE: no location counts as not risen (the original reads locations[-1])
+        if (here is not null && !risen && c.State.CityStates?.OtherLordAt(here.Index) is { } state)
+        {
+            // Not in the original: a mod's city state may have the city held by its other lord, by the name the mod gives him or as after an uprising.
+            //   A city whose record has no title for him (type word 3) keeps its first lord's then, rather than show the bare "CityLordTitle".
+            //   In a real uprising the game's own words stay.
+            if (state.Lord is { } lord)
+            {
+                return c.ModText?.Invoke(state.LordKey) ?? lord;
+            }
+            risen = city.OtherCityType is >= 0 and <= 2;
+        }
         var kind = risen ? city.OtherCityType : city.CityType;
         return kind switch
         {

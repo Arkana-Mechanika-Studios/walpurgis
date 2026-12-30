@@ -83,6 +83,81 @@ public sealed class ModCityStatePlayTests
         }
     }
 
+    /// <summary>
+    /// The game's own card before the walls names the city's lord: the other one with <c>otherLord</c>, and the mod's with <c>lord</c>. At rest, the
+    /// picture is the game's; the mark of a rising is never written.
+    /// </summary>
+    [Fact]
+    public void TheGamesCardBeforeTheWallsNamesTheOtherLord()
+    {
+        const int BeforeTheWalls = 4;
+        if (Play(BeforeTheWalls, null, null, Look) is not var (plain, plainState))
+        {
+            return;
+        }
+        var (other, named) = (Mod("""{ "conditions": ["otherLord"] }"""), Mod("""{ "conditions": ["otherLord"], "lord": "Duke of Brabant" }"""));
+        Assert.Equal(plain.Shown!.Value.Pixels, Play(BeforeTheWalls, other, null, Look)!.Value.Host.Shown!.Value.Pixels);
+        var risen = Play(BeforeTheWalls, other, On, Look)!.Value;
+        var duke = Play(BeforeTheWalls, named, On, Look)!.Value;
+        Shot(plain, "lord-before");
+        Shot(risen.Host, "lord-other");
+        Shot(duke.Host, "lord-named");
+        Assert.NotEqual(plain.Shown!.Value.Pixels, risen.Host.Shown!.Value.Pixels);
+        Assert.NotEqual(risen.Host.Shown!.Value.Pixels, duke.Host.Shown!.Value.Pixels);
+        Assert.Equal(plainState.Locations[3].Flags, risen.State.Locations[3].Flags);
+        Assert.Equal(plainState.Random.NextRaw(), risen.State.Random.NextRaw());
+    }
+
+    /// <summary>A mod of nothing but a city state by the calendar is played, as a gameplay mod: the city changes on its days and is itself on others.</summary>
+    [Fact]
+    public void AStateByTheCalendarNeedsNoCard()
+    {
+        // (the scenario's day 100 of the year is in April)
+        static ModSet Dated(int month) => ModSet.Load([new ModManifest("x", "risings", $$"""
+            { "spec": 1, "id": "risings", "name": "Risings", "version": "1.0.0", "author": "A", "engine": ">=1.3.0 <2.0.0", "kinds": ["cards"],
+              "cityStates": { "risen": { "conditions": ["otherLord"], "lord": "Duke of Brabant", "dates": [ { "from": { "day": 1, "month": {{month}} }, "days": 30 } ], "in": ["city:3"] } } }
+            """, null)]);
+        var (april, may) = (Dated(4), Dated(5));
+        Assert.True(april.Played.Count == 1 && april.Played[0].IsGameplay, string.Join("\n", april.Log));
+        if (Play(4, null, null, Look) is not var (plain, _))
+        {
+            return;
+        }
+        Assert.NotEqual(plain.Shown!.Value.Pixels, Play(4, april, null, Look)!.Value.Host.Shown!.Value.Pixels);
+        Assert.Equal(plain.Shown!.Value.Pixels, Play(4, may, null, Look)!.Value.Host.Shown!.Value.Pixels);
+    }
+
+    /// <summary>
+    /// The mod check reads the game's own city records: ten cities have no title for another lord, where a state without a <c>lord</c> is refused; in 40
+    /// the title stays the same, which the author is told; with a <c>lord</c> there is nothing to say.
+    /// </summary>
+    [Fact]
+    public void TheCheckAsksForALordWhereTheGameHasNoTitle()
+    {
+        if (GameFolder.Files is not { } files)
+        {
+            return;
+        }
+        var game = GameData.For(files);
+        ModSet Load(int city, string lord) => ModSet.Load([new ModManifest("x", "risings", $$"""
+            { "name": "Risings", "version": "1.0", "engine": ">=1.3.0 <2.0.0", "cards": [],
+              "cityStates": { "risen": { "conditions": ["otherLord"]{{lord}}, "dates": [ { "from": { "day": 1, "month": 5 }, "days": 3 } ], "in": ["city:{{city}}"] } } }
+            """, null)], game: game);
+        var (refused, told) = (0, 0);
+        for (var city = 0; city < 92; city++)
+        {
+            var bare = Load(city, "");
+            Assert.True(bare.Log.Any(l => l.Contains("no title", StringComparison.Ordinal)) || bare.Played.Count == 1, string.Join("\n", bare.Log));
+            refused += bare.Log.Any(l => l.Contains("no title for another lord", StringComparison.Ordinal)) ? 1 : 0;
+            told += bare.Log.Any(l => l.Contains("same title before and after", StringComparison.Ordinal)) ? 1 : 0;
+            Assert.Equal(bare.Log.Any(l => l.Contains("no title for another lord", StringComparison.Ordinal)) ? 0 : 1, bare.Played.Count);
+            var named = Load(city, ", \"lord\": \"Duke of Brabant\"");
+            Assert.Single(named.Played);
+            Assert.DoesNotContain(named.Log, l => l.Contains("title", StringComparison.Ordinal));
+        }
+        Assert.Equal((10, 40), (refused, told));
+    }
+
     [Fact]
     public void WhenTheStateEndsAtTheMenuTheGamesPictureAndWordsComeBack()
     {
@@ -155,7 +230,7 @@ public sealed class ModCityStatePlayTests
             var name = new Persistence.SaveFolder(folder) { Mods = mods }.Save(state, "a siege", true, true);
             back = new Persistence.SaveFolder(folder) { Mods = mods }.Load(name, world).State;
             without = new Persistence.SaveFolder(folder).Load(name, world).State;
-            return File.ReadAllBytes(Path.Combine(folder, name));
+            return File.ReadAllBytes(Path.Combine(folder, name.ToUpperInvariant()));
         }
         var with = Saved(true, out var loaded, out var plain);
         Assert.Equal(Saved(false, out _, out _), with);

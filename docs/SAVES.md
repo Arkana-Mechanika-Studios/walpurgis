@@ -302,6 +302,20 @@ it (`dungeons` in the mod's state: the battle file's parts, packed) and, when sa
 (`dungeon`). `DungeonSaves` writes them; the `.BSV` then names only the game's own enemies and items, so that the game loads it
 without the mod: the party plays on and comes out at the card's `savesAs`.
 
+A mod's [companions](MODS.md#companions) are hired members of the game: the `.SAV` holds the character and the event that ends the time (0x43), as for the village's headman. The game writes a
+7 or a 9 into that event, by which it knows its own men again; a mod's companions have numbers from 100 up, each its own (a lower one in the companion file is not read). When the time is up the number goes into
+a spare word of the event of the goodbye (0x47), where the game writes 0 for its own men. The mod's part of the companion file says whose is which
+(`companions`), by the id in mod.json or the full name:
+
+```
+"companions": { "anna": 100, "Dietmar of Ulm": 101 },
+"endedStates": { "summerFair": { "12": 12356198, "old-mill:mill": 12356198 } }
+```
+
+So a game goes on without the mod with a hired member whose time runs out, and the mod knows him or her again when it is back. A number that a mod left out of this game remembers is given to nobody else.
+`endedStates` is for [city states by the calendar](MODS.md#city-states): where a card ended one before its day, and the hour it did, counted from the year 0 (here
+14:00 on 10 July 1410). The span of days begun by then is over there, a later one is not. Everything else of such a state follows from the date and is not saved.
+
 Since 1.3.0-rc2 it also holds the **names the player typed** with a translation pack on (`names`; GitHub issue 20,
 [LOCALISATION.md](LOCALISATION.md#party-names-and-typing)): a name with letters the record cannot hold (a Cyrillic name) is
 saved in the .SAV as its Latin stand-in, a readable transliteration cut to the original name box's 23 letters (9 for the

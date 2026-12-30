@@ -48,6 +48,11 @@ the game is included.
     when a quest's deadline passes; a stay at an inn ends on that day;
   - change a **city or a village for a time** (a siege, a fair, a plague of its own): what the game's cards see there, prices, closed
     shops, menus with lines left out and other words or pictures, and a card on arriving; all is as before when it ends;
+  - let **somebody join the party for a time**, with a name, a figure and abilities of the mod's choice, and ask whether he or she is still there;
+  - give the party **a saint's help** without a prayer, a game saint's or one of its own making;
+  - have a city's state come **by the calendar**, from one day to another, every year or once;
+  - put a city under **its other lord**, as after a rising, or under one the mod names;
+  - remember **up to 256 values** of its own in a game;
   - send the party into **castles and mines of its own**, built by the game's own builders, with the mod's foes, leader, treasure
     and an object to find; what the party did there stays done, and the game can be saved inside whenever no fight is going on
     (the game's own castles keep the original's rule);

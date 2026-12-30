@@ -187,7 +187,7 @@ public sealed record CardPlace(int Index)
 /// </remarks>
 public abstract partial record CardAction
 {
-    /// <summary>Does it. False when an item found no member with room (a page's or an option's <c>ifNoRoom</c> then leads on).</summary>
+    /// <summary>Does it. False when an item, or somebody who joins, found no room (a page's or an option's <c>ifNoRoom</c> then leads on).</summary>
     public abstract bool Apply(CardContext c);
 
     /// <summary>Money in pfennigs: given (positive) or paid (negative; a party with less pays what it has).</summary>

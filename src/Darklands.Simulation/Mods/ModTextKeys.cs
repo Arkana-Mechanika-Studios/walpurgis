@@ -54,6 +54,10 @@ public static class ModTextKeys
     public static string CityMenu(string mod, string state, string at, int nth) =>
         string.Create(CultureInfo.InvariantCulture, $"{Prefix}{mod}/city-{state}-{at}-{nth}");
 
+    /// <summary>The key of the name a city state gives a city's other lord: <c>mod:wayside-shrine/city-besieged-lord</c>.</summary>
+    public static string CityLord(string mod, string state) =>
+        string.Create(CultureInfo.InvariantCulture, $"{Prefix}{mod}/city-{state}-lord");
+
     /// <summary>The mod a key belongs to (<c>wayside-shrine</c> of <c>mod:wayside-shrine/card-366-shrine</c>), or null for a game key.</summary>
     public static string? ModOf(string key) =>
         key.StartsWith(Prefix, StringComparison.Ordinal) && key.IndexOf('/', Prefix.Length) is var slash and > 0 ? key[Prefix.Length..slash] : null;

@@ -281,7 +281,7 @@ public sealed class ModStateTests
         Assert.Contains("\"blessed\": \"flag per place\"", json);
         Assert.Contains("\"places/41/blessed\":", json);
         // the .SAV is the original's: the game's own event log is what it was
-        var original = OriginalSaves.Read(File.ReadAllBytes(Path.Combine(folder.Path, name)), [], name, CardHarness.World!);
+        var original = OriginalSaves.Read(File.ReadAllBytes(Path.Combine(folder.Path, name.ToUpperInvariant())), [], name, CardHarness.World!);
         Assert.Equal(EventSlots(state), EventSlots(original.State));
 
         // with the mod: the values come back, the time of a value set for a time too

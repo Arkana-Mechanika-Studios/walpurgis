@@ -547,6 +547,17 @@ public static class ModdedSaves
             {
                 one["dungeons"] = DungeonSaves.ToJson(values, mods ?? new SaveMods());
             }
+            // who is who among the people its cards let join the party, by the mark on the event that ends their time (Core's Companions)
+            if (values.Companions.Count > 0)
+            {
+                one["companions"] = Values(values.Companions);
+            }
+            // the city states by the calendar a card ended before their day, by place, with the hour it did
+            if (values.EndedStates.Count > 0)
+            {
+                one["endedStates"] = new JsonObject(values.EndedStates.OrderBy(s => s.Key, StringComparer.Ordinal)
+                    .Select(s => KeyValuePair.Create(s.Key, (JsonNode?)Values(s.Value))));
+            }
             all[mod] = one;
         }
         foreach (var (mod, json) in ModStates.Dormant(state))
@@ -709,6 +720,30 @@ public static class ModdedSaves
         }
         MapEventsFromJson(values, saved["mapEvents"] as JsonObject ?? []);
         EventsFromJson(values.Events, saved["events"] as JsonObject ?? []);
+        // the people its cards let join: whether anybody in the party still has the mark is asked as the game goes on (Core's Companions); a number below the
+        //   first mark is one of the game's own hired members', whom no mod may take for its own
+        foreach (var (who, node) in saved["companions"] as JsonObject ?? [])
+        {
+            if (node is JsonValue value && value.TryGetValue<int>(out var mark) && mark >= Core.Rules.Companions.FirstMark)
+            {
+                values.Companions[who] = mark;
+            }
+        }
+        // the city states a card ended before their day; one the mod no longer has, or whose place is gone, ends nothing
+        foreach (var (name, places) in saved["endedStates"] as JsonObject ?? [])
+        {
+            foreach (var (place, node) in places as JsonObject ?? [])
+            {
+                if (node is JsonValue value && value.TryGetValue<int>(out var when))
+                {
+                    if (!values.EndedStates.TryGetValue(name, out var ended))
+                    {
+                        values.EndedStates[name] = ended = [];
+                    }
+                    ended[place] = when;
+                }
+            }
+        }
         void Take(string name, int? place, JsonNode? node)
         {
             var declared = now.FirstOrDefault(d => d.Name == name);

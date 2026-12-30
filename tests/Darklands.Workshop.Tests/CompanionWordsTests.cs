@@ -1,0 +1,161 @@
+using System.Text.Json.Nodes;
+using Darklands.Simulation.Mods;
+using Darklands.Workshop.CardEditor;
+using Darklands.Workshop.RecordsPage;
+
+namespace Darklands.Workshop.Tests;
+
+/// <summary>
+/// The words of docs/MODS.md "Companions", "A saint's help" and "City states" (<c>dates</c>, <c>otherLord</c>) in the Workshop: each shown as a sentence and changed by it,
+/// and kept as written when a card, or a city state, is changed elsewhere and the mod is saved.
+/// </summary>
+public sealed class CompanionWordsTests
+{
+    private const string Mod = """
+        {
+          // a mod written by hand
+          "name": "Guests", "version": "1.0",
+          "companions": {
+            "anna": { "name": "Anna of the Mill", "shortName": "Anna", "woman": true, "skills": { "Healing": 40 } }  // the miller's daughter
+          },
+          "cityStates": {
+            "risen": {
+              "title": "After the rising", "conditions": ["otherLord"], "lord": "Duke Otto",
+              "dates": [ { "from": { "day": 1, "month": 5 }, "until": { "day": 24, "month": 9 } } ], "in": ["city:12"]
+            }
+          },
+          "cards": [
+            { "number": 366, "savesAs": 4, "pages": [
+              { "id": "meet", "text": "A traveller greets you.",
+                "options": [
+                  { "text": "\"Come with us.\"", "do": { "joinParty": "anna", "for": { "days": 20 } }, "ifNoRoom": "full", "next": 2 },
+                  { "text": "\"And you?\"", "if": "not companion", "do": { "joinParty": "Dietmar of Ulm", "shortName": "Dietmar" }, "ifNoRoom": "full", "next": 2 },
+                  { "text": "\"Farewell.\"", "if": "companion(anna)", "do": [ { "leaveParty": true, "quietly": true }, { "saintHelps": "saint:41", "to": "best:Religion" } ], "next": 2 },
+                  { "text": "Pray.", "do": { "saintHelps": [ { "raise": "Charisma", "by": [4, 8] } ] }, "next": 2 } ] },
+              { "id": "full", "text": "Your party is full.", "next": 2 } ] }
+          ]
+        }
+        """;
+
+    /// <summary>A mod may have as many values as the game reads, not the 64 of before.</summary>
+    [Fact]
+    public void AModMayHaveAsManyValuesAsTheGameReads()
+    {
+        var story = (JsonObject)KeptJson.Parse(Mod)!;
+        for (var i = 0; i < ModFolder.MaxStateValues; i++)
+        {
+            var edit = StoryWays.NewStateValue(story, $"v{i}", "flag", perPlace: false);
+            Assert.True(edit.Refused is null, $"{i}: {edit.Refused}");
+            story = edit.Story!;
+        }
+        Assert.Contains("at most 256 values", StoryWays.NewStateValue(story, "more", "flag", perPlace: false).Refused, StringComparison.Ordinal);
+    }
+
+    private static JsonObject Card => (JsonObject)((JsonObject)KeptJson.Parse(Mod)!)["cards"]![0]!;
+
+    /// <summary>One text of the card changed and the mod saved: every other line of the file is as it was, and the game reads it.</summary>
+    [Fact]
+    public void SavingACardKeepsTheNewWordsAsWritten()
+    {
+        Assert.Empty(ModFolder.Parse("x", "guests", Mod).Problems);
+        var folder = Directory.CreateTempSubdirectory("workshop-guests-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(folder, "mod.json"), Mod);
+            var edit = CardEdits.SetPart(ModCards.Read(folder)[0], 1, null, "text", "There is no place left.", "test");
+            Assert.False(edit.IsRefused, edit.Refused);
+            // as the Workshop saves: the card and the story parts around it, the companions among them
+            ModCards.Write(folder, [edit.Card!], StoryWays.Of((JsonObject)KeptJson.Parse(Mod)!));
+            var saved = File.ReadAllText(Path.Combine(folder, "mod.json"));
+            Assert.Equal(Mod.Replace("Your party is full.", "There is no place left.", StringComparison.Ordinal), saved);
+            Assert.Empty(ModFolder.Parse("x", "guests", saved).Problems);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>Another effect put beside a joinParty keeps the way for a full party; the way goes when nobody joins any more.</summary>
+    [Fact]
+    public void TheWayForAFullPartyStaysWhileSomebodyJoins()
+    {
+        var card = Card;
+        var effects = ModCard.Of(card).Page("meet")!.Options[0].Json["do"];
+        var more = CardPhrases.AddEffect(effects, "hours", PhraseNames.None).Value;
+        var kept = CardEdits.SetEffects(card, 0, 0, more, [], "test").Card!;
+        Assert.Equal("full", (string?)ModCard.Of(kept).Page("meet")!.Options[0].Json["ifNoRoom"]);
+        var none = CardEdits.SetEffects(card, 0, 0, JsonNode.Parse("""{ "hours": 1 }"""), [], "test").Card!;
+        Assert.Null(ModCard.Of(none).Page("meet")!.Options[0].Json["ifNoRoom"]);
+    }
+
+    private static readonly PhraseNames Names = PhraseNames.None with
+    {
+        Saints = [new("saint:41", "a test saint"), new("saint:3", "another")], Companions = [new("anna", "Anna of the Mill"), new("otto", "Otto")],
+    };
+
+    private static string Change(string effect, string field, JsonNode? value) =>
+        CardPhrases.ChangeEffect(JsonNode.Parse(effect), Assert.Single(CardPhrases.Rows(JsonNode.Parse(effect))), field, value, Names).Value!.ToJsonString();
+
+    [Fact]
+    public void TheEffectsAreSentencesAndEachWordOfThemChanges()
+    {
+        // every effect of the card has its sentence, and choosing what is chosen already changes nothing
+        var card = ModCard.Of(Card);
+        foreach (var effects in card.Page("meet")!.Options.Select(o => o.Json["do"]))
+        {
+            foreach (var row in CardPhrases.Rows(effects))
+            {
+                var pieces = CardPhrases.EffectPieces(effects, row, Names);
+                Assert.True(pieces.Count > 1, row.Key);
+                foreach (var choice in pieces.OfType<HelpChoice>().Where(c => !c.Field.StartsWith("~whoSkill", StringComparison.Ordinal)))
+                {
+                    var again = choice.Selected is "best:" ? "best:Religion" : choice.Selected;
+                    Assert.True(JsonNode.DeepEquals(effects, CardPhrases.ChangeEffect(effects, row, choice.Field, again, Names).Value), $"{row.Key}, {choice.Field}");
+                }
+            }
+        }
+        Assert.Equal("""{"joinParty":"otto","for":{"days":20}}""", Change("""{"joinParty":"anna","for":{"days":20}}""", "joinParty", "otto"));
+        Assert.Equal("""{"joinParty":"anna","for":{"days":9}}""", Change("""{"joinParty":"anna","for":{"days":20}}""", "~for", 9));
+        Assert.Equal("""{"joinParty":"anna"}""", Change("""{"joinParty":"anna","for":{"days":20}}""", "~forUnit", ""));
+        Assert.Equal("""{"joinParty":"Dora of Ulm","shortName":"Dietmar"}""", Change("""{"joinParty":"Dietmar of Ulm","shortName":"Dietmar"}""", "joinParty", "Dora of Ulm"));
+        Assert.Equal("""{"joinParty":"Dietmar of Ulm"}""", Change("""{"joinParty":"Dietmar of Ulm","shortName":"Dietmar"}""", "shortName", ""));
+        Assert.Equal("""{"leaveParty":true}""", Change("""{"leaveParty":"anna"}""", "leaveParty", "true"));
+        Assert.Equal("""{"leaveParty":"anna"}""", Change("""{"leaveParty":true}""", "leaveParty", "anna"));
+        Assert.Equal("""{"leaveParty":true,"quietly":true}""", Change("""{"leaveParty":true}""", "quietly", "true"));
+        Assert.Equal("""{"leaveParty":true}""", Change("""{"leaveParty":true,"quietly":true}""", "quietly", "false"));
+        Assert.Equal("""{"saintHelps":"saint:3"}""", Change("""{"saintHelps":"saint:41"}""", "saintHelps", "saint:3"));
+        Assert.Equal("""{"saintHelps":"saint:41","to":"chosen"}""", Change("""{"saintHelps":"saint:41"}""", "to", "chosen"));
+
+        Assert.Equal(["anna joins the party, for 20 days", "everybody the mod let join leaves the party", "the help of saint:41 comes"],
+            CardWords.Effects(JsonNode.Parse("""[ { "joinParty": "anna", "for": { "days": 20 } }, { "leaveParty": true, "quietly": true }, { "saintHelps": "saint:41" } ]""")));
+    }
+
+    [Fact]
+    public void AddingOneGivesWhatTheGameReads()
+    {
+        Assert.Equal("""{"joinParty":"anna","for":{"days":30}}""", CardPhrases.AddEffect(null, "joinParty", Names).Value!.ToJsonString());
+        Assert.Equal("""{"joinParty":"Dietmar of Ulm","shortName":"Dietmar","for":{"days":30}}""", CardPhrases.AddEffect(null, "joinParty", PhraseNames.None).Value!.ToJsonString());
+        foreach (var condition in new[] { "\"companion\"", "\"not companion\"", "\"companion(anna)\"", "\"companion and night\"" })
+        {
+            var read = JsonNode.Parse(condition);
+            Assert.True(JsonNode.DeepEquals(read, CardPhrases.WriteCondition(CardPhrases.Clauses(read)).Value), condition);
+        }
+        Assert.Equal("is", (string?)Assert.Single(CardPhrases.Clauses(JsonValue.Create("not companion")))["kind"]);
+    }
+
+    /// <summary>A city state's form changes one word of it; its days, places and lord stay.</summary>
+    [Fact]
+    public void ChangingACityStateKeepsItsDaysAndItsLord()
+    {
+        var story = (JsonObject)KeptJson.Parse(Mod)!;
+        var edit = StoryWays.SetCityStatePrice(story, "risen", "buy", 150);
+        Assert.Null(edit.Refused);
+        var saved = KeptJson.Write(Mod, edit.Story);
+        Assert.Contains("\"lord\": \"Duke Otto\"", saved, StringComparison.Ordinal);
+        Assert.Contains("\"dates\": [ { \"from\": { \"day\": 1, \"month\": 5 }, \"until\": { \"day\": 24, \"month\": 9 } } ], \"in\": [\"city:12\"]", saved, StringComparison.Ordinal);
+        Assert.Contains("// the miller's daughter", saved, StringComparison.Ordinal);
+        Assert.Empty(ModFolder.Parse("x", "guests", saved).Problems);
+        Assert.All(CityStateEntry.ConditionWords, c => Assert.False(string.IsNullOrEmpty(c.Words)));
+    }
+}

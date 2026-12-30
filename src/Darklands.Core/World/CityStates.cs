@@ -25,6 +25,12 @@ public enum CityConditions
 
     /// <summary>The city's fair is on, whatever the day (<c>place-query</c> 35).</summary>
     Fair = 16,
+
+    /// <summary>
+    /// Held by its other lord, as after an uprising: location flag 0x80 (<see cref="Location.UprisingFlag"/>: the lord's title, the kind of rule,
+    /// gossip, and the news of the city elsewhere).
+    /// </summary>
+    OtherLord = 32,
 }
 
 /// <summary>
@@ -49,6 +55,12 @@ public sealed record CityState(string Owner, string Id)
 
     /// <summary>What it changes on the game's menus.</summary>
     public IReadOnlyList<CityMenu> Menus { get; init; } = [];
+
+    /// <summary>With <see cref="CityConditions.OtherLord"/>: what the texts call that lord ("Duke of Brabant": they say "the" before it), or null: the city's own words for him.</summary>
+    public string? Lord { get; init; }
+
+    /// <summary>The text key a translation names <see cref="Lord"/> by.</summary>
+    public string LordKey { get; init; } = "";
 }
 
 /// <summary>What the shops ask (<paramref name="Buy"/>) and pay (<paramref name="Sell"/>), in % of the game's prices.</summary>
@@ -122,7 +134,18 @@ public sealed class CityStates(GameState game, IReadOnlyList<CityState> states, 
     }
 
     /// <summary>The place flags the game sees: the place's own <paramref name="flags"/> with those of the states on there.</summary>
-    public int FlagsSeen(int place, int flags) => flags | (int)(ConditionsAt(place) & (CityConditions.Precautions | CityConditions.Siege));
+    public int FlagsSeen(int place, int flags)
+    {
+        var on = ConditionsAt(place);
+        return flags | (int)(on & (CityConditions.Precautions | CityConditions.Siege)) | (on.HasFlag(CityConditions.OtherLord) ? Location.UprisingFlag : 0);
+    }
+
+    /// <summary>The state that has a place held by its other lord now, the last that names him before one that does not; null: none.</summary>
+    public CityState? OtherLordAt(int place)
+    {
+        var states = At(place).Where(s => s.Conditions.HasFlag(CityConditions.OtherLord)).ToList();
+        return states.FindLast(s => s.Lord is not null) ?? states.LastOrDefault();
+    }
 
     /// <summary>Whether the game sees an event of <paramref name="kind"/> at a place because of a state: the guards' alert, or the ban.</summary>
     public bool EventSeen(int kind, int place) => kind switch

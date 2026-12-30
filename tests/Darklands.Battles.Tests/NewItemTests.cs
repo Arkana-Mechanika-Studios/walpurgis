@@ -230,7 +230,7 @@ public sealed class NewItemTests
         Assert.Equal(200, member.Pack[entry].Code);
         Assert.Equal(200, state.BattleFile.Loot![6]);
         // the .SAV holds the spike, its weight in the pack's copy
-        var sav = SaveFile.Parse(File.ReadAllBytes(Path.Combine(folder, name)));
+        var sav = SaveFile.Parse(File.ReadAllBytes(Path.Combine(folder, name.ToUpperInvariant())));
         var saved = sav.Characters[record].AsSpan(CharacterRecords.PackAt + 6 * entry, 6);
         Assert.Equal((IronSpike, 0, spike.Weight), (saved[0], saved[1], (int)saved[5]));
         Assert.Equal(IronSpike, sav.Cache[5]);

@@ -84,6 +84,8 @@ public static class LocationRules
         var city = s.City;
         int Contents(CityContents bit) => city.Contents & (int)bit;
         Location Here() => s.Here ?? new Location();   // the original reads an undefined record in the wilderness
+        // Not in the original: a city state may have the city held by its other lord, as an uprising does (FlagsSeen); without one it is the place's own flag
+        int FlagsHere() => s.Here is null ? 0 : FlagsSeen(s, s.CurrentLocation);
         return what switch
         {
             0 => s.Locations[loc].Reputation,
@@ -120,8 +122,8 @@ public static class LocationRules
             37 => s.Locations[loc].Recorded[0],
             38 => s.Locations[loc].Mark,
             39 => Here().CacheHandle != -1 ? 1 : 0,
-            40 => (Here().Flags & Location.UprisingFlag) != 0 ? city.OtherCityType : city.CityType,
-            41 => (Here().Flags & Location.UprisingFlag) != 0 ? city.CityType : city.OtherCityType,
+            40 => (FlagsHere() & Location.UprisingFlag) != 0 ? city.OtherCityType : city.CityType,
+            41 => (FlagsHere() & Location.UprisingFlag) != 0 ? city.CityType : city.OtherCityType,
             >= 0 and <= 41 => 0,
             _ => what,
         };

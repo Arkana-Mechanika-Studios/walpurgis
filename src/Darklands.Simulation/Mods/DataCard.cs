@@ -55,8 +55,8 @@ public sealed record CardEffects(int Pfennigs = 0, int Hours = 0)
     /// <summary>What is done after the money and the hours, in order (items, saints; and a do list's money and hours).</summary>
     public IReadOnlyList<CardAction> Actions { get; init; } = [];
 
-    /// <summary>Whether it gives an item (an <c>ifNoRoom</c> needs one).</summary>
-    public bool GivesItem => Actions.Any(a => a is CardAction.GiveItem or CardAction.PayReward { Quest.Reward.Item: not null });
+    /// <summary>Whether it needs room: for an item it gives, or for somebody who joins the party (an <c>ifNoRoom</c> needs one of them).</summary>
+    public bool NeedsRoom => Actions.Any(a => a is CardAction.GiveItem or CardAction.PayReward { Quest.Reward.Item: not null } or CardAction.JoinParty);
 }
 
 /// <summary>
@@ -88,7 +88,7 @@ public sealed record DataOption(string Text, int RequiresPfennigs, CardEffects E
     /// <summary>The option's whole <c>if</c>: its money (<see cref="RequiresPfennigs"/>) and its tests.</summary>
     public CardCondition Condition { get; init; } = new(RequiresPfennigs, []);
 
-    /// <summary>Where it leads instead when an item it gives found no member with room (null: <see cref="Next"/> all the same).</summary>
+    /// <summary>Where it leads instead when an item it gives, or somebody who joins, finds no room (null: <see cref="Next"/> all the same).</summary>
     public CardTarget? IfNoRoom { get; init; }
 
     /// <summary>A skill or attribute test made when it is chosen (after its <c>do</c>): <see cref="Next"/> if it passes, else <see cref="Otherwise"/>.</summary>
@@ -111,7 +111,7 @@ public sealed record DataPage(string Id, int Block, int? Chance, IReadOnlyList<D
     /// <summary>A branch on an <c>if</c> (items, saints, money): <see cref="Next"/> when it holds, else <see cref="Otherwise"/>.</summary>
     public CardCondition? If { get; init; }
 
-    /// <summary>A text page's way on when an item it gives found no member with room (null: <see cref="Next"/> all the same).</summary>
+    /// <summary>A text page's way on when an item it gives, or somebody who joins, finds no room (null: <see cref="Next"/> all the same).</summary>
     public CardTarget? IfNoRoom { get; init; }
 
     /// <summary>A test page: <see cref="Next"/> when the skill or attribute test passes, else <see cref="Otherwise"/>.</summary>

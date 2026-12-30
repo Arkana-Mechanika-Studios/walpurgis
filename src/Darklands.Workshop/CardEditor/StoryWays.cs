@@ -12,7 +12,9 @@ internal sealed record StoryEdit(JsonObject? Story, string? Refused, string Labe
 
 /// <summary>
 /// The parts of mod.json around the cards that the card editor changes (WORKSHOP-1 step 4, CARDS-1): the lines a card adds to the
-/// game's menus (<c>attachments</c>), its encounters on the road (<c>encounters</c>), its events at spots of the map (<c>mapEvents</c>) and on a date (<c>events</c>, StoryWays.Events.cs), the states of cities (<c>cityStates</c>, StoryWays.CityStates.cs), and the mod's declared <c>state</c> and
+/// game's menus (<c>attachments</c>), its encounters on the road (<c>encounters</c>), its events at spots of the map (<c>mapEvents</c>) and on a date (<c>events</c>, StoryWays.Events.cs),
+/// the states of cities (<c>cityStates</c>, StoryWays.CityStates.cs), the people who may join the party (<c>companions</c>,
+/// only read by the editor), and the mod's declared <c>state</c> and
 /// <c>quests</c> a phrase may name. They are held as one JSON object with those keys (only those mod.json has, or the editor added),
 /// never changed once held: an edit makes a new one, so the undo history keeps the old. Save writes them back into mod.json with the
 /// rest of the file kept as written (<see cref="ModCards.Write"/>).
@@ -21,7 +23,7 @@ internal sealed record StoryEdit(JsonObject? Story, string? Refused, string Labe
 internal static partial class StoryWays
 {
     /// <summary>The keys of mod.json the story parts hold.</summary>
-    public static readonly IReadOnlyList<string> Keys = ["places", "attachments", "encounters", "mapEvents", "events", "state", "quests", "cityStates"];
+    public static readonly IReadOnlyList<string> Keys = ["places", "attachments", "encounters", "mapEvents", "events", "state", "quests", "cityStates", "companions"];
 
     /// <summary>The terrains an encounter may name by word, in words (docs/MODS.md "Encounters").</summary>
     public static readonly IReadOnlyList<(string Word, string Words)> Terrains =
@@ -371,9 +373,9 @@ internal static partial class StoryWays
         {
             return StoryEdit.No($"The mod already has a value “{name}”.");
         }
-        if ((story["state"] as JsonObject)?.Count >= 64)
+        if ((story["state"] as JsonObject)?.Count >= ModFolder.MaxStateValues)
         {
-            return StoryEdit.No("A mod declares at most 64 values.");
+            return StoryEdit.No($"A mod declares at most {ModFolder.MaxStateValues} values.");
         }
         return Changed(story, $"New value “{name}”", s =>
         {

@@ -297,6 +297,8 @@ internal sealed partial class RecordsProject
         }
         return new PhraseNames(items, saints, formulas, enemies, Rows("city"), StoryWays.State(_story), StoryWays.Quests(_story, NameOf), sounds)
         {
+            Companions = [.. (_story["companions"] as JsonObject ?? []).Where(c => c.Key != "//")
+                .Select(c => new HelpOption(c.Key, CardPhrases.Str((c.Value as JsonObject)?["name"]) ?? c.Key))],
             Villages = Villages(), OwnPlaces = OwnPlaces(), Later = LaterNames(), CityStates = [.. StoryWays.CityStates(_story).Select(s => new HelpOption(s.Id, $"“{s.Title}”"))],
         };
     }

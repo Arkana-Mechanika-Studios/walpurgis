@@ -220,7 +220,7 @@ public sealed class NewSaintTests
         var name = new SaveFolder(folder) { Mods = mods }.Save(state, "with a new saint", true, true);
         Assert.Contains(136, member.Saints);
         // the .SAV: no new saint, the original's bit back; the companion file lists the member's saint by id
-        Assert.Equal(0x40, SaveFile.Parse(File.ReadAllBytes(Path.Combine(folder, name))).Characters[record][CharacterRecords.SaintsAt + 17]);
+        Assert.Equal(0x40, SaveFile.Parse(File.ReadAllBytes(Path.Combine(folder, name.ToUpperInvariant()))).Characters[record][CharacterRecords.SaintsAt + 17]);
         var companion = JsonNode.Parse(File.ReadAllText(Path.Combine(folder, ModdedSaves.CompanionOf(name))))!;
         Assert.Equal($$"""[{"record":{{record}},"saint":"shrine:wayfarer"}]""", companion["saints"]!.ToJsonString());
 
@@ -235,7 +235,7 @@ public sealed class NewSaintTests
         Assert.Equal(["shrine 1"], without.Mods.MissingMods.Select(m => m.ToString()));
         Assert.DoesNotContain(136, without.State.Roster.Characters[record].Saints);
         var again = new SaveFolder(folder).Save(without.State, "without the mod", true, true);
-        Assert.Equal(0x40, SaveFile.Parse(File.ReadAllBytes(Path.Combine(folder, again))).Characters[record][CharacterRecords.SaintsAt + 17]);
+        Assert.Equal(0x40, SaveFile.Parse(File.ReadAllBytes(Path.Combine(folder, again.ToUpperInvariant()))).Characters[record][CharacterRecords.SaintsAt + 17]);
         var back = new SaveFolder(folder) { Mods = mods }.Load(again, layer.World);
         Assert.Equal([136], back.State.Roster.Characters[record].Saints.Where(n => n >= 136));
     }

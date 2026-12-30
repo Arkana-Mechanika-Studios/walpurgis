@@ -69,7 +69,9 @@ public static class InnRoster
             var status = (int)record.Status;
             // Not in the original: whoever was left in another land is not at this inn (the 1.3 mods' second map)
             if (((record.RosterLocation == s.CurrentLocation && record.RosterMap == s.Data.Map?.FullName) || status != 0) && status != (int)CharacterStatus.Away
-                && (status == 0 || !s.Events.TypeAt(EventKinds.MemberTerm, PartyRules.SlotOfCharacter(s, i), staleLocation)))
+                && (status == 0 || !(s.Events.TypeAt(EventKinds.MemberTerm, PartyRules.SlotOfCharacter(s, i), staleLocation)
+                    // (nor is a mod's companion whose time is up, until the goodbye: Companions.IsLeaving)
+                    || Companions.IsLeaving(s, PartyRules.SlotOfCharacter(s, i)))))
             {
                 var row = rows.Count;
                 if (row < PartyMenuState.RowTableLength)

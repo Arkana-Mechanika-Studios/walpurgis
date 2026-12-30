@@ -195,7 +195,7 @@ Comments (`//`, `/* */`) and trailing commas are allowed. Since 1.3 a mod.json i
   warns when the first two are missing.
 * `engine` (required): the program versions the mod runs on, as a range (below). A program outside it does not play it.
 * `kinds` (required): what the mod holds, among `pictures`, `sound`, `fonts`, `text`, `interface`, `cards`, `records`,
-  `rules` and `world`. It must name every kind the mod holds, or the mod is not played: cards in `cards`; record changes in
+  `rules` and `world`. It must name every kind the mod holds, or the mod is not played: cards in `cards` (and [city states by the calendar](#city-states)); record changes in
   `records/`; pictures in `pictures/` or a card's picture of the mod; sound in `sound/` or a card's `music` or `sound`; text
   in `text/`; fonts in `fonts/` or `capitals/`; `interface/`. A kind named with nothing behind it is only a warning.
   `world` is for a mod with [new places](#new-places) or [a map of its own](#a-map-of-your-own), whose files are in `world/`. `rules` is not read yet: a mod that holds it is not played. A mod with `cards`, `records`, `rules`
@@ -208,6 +208,9 @@ Comments (`//`, `/* */`) and trailing commas are allowed. Since 1.3 a mod.json i
 
 A **range** is `*` (any version) or comparisons joined by spaces, all of which must hold: `>=1.3.0 <2.0.0`, `>2.0.0`,
 `<=1.5.0`, `=1.2.0` (or `1.2.0` alone).
+
+Name the version that knows the words you use. An older program does not know [companions](#companions), [`saintHelps`](#a-saints-help), a city state's `dates`, `otherLord` and `lord`, or more than 64 values of
+[`state`](#mod-state): it would call them mistakes instead of saying that it is too old. With any of them write `"engine": ">=1.3.0 <2.0.0"`; the mod check says so when yours lets an older program in.
 
 Keys a spec-1 mod.json does not know are reported by the mod check and not read. A mod's folder may also hold `README.md`,
 `LICENSE` and `tests/` for people; files the game does not know are reported as a warning and not read.
@@ -366,6 +369,8 @@ stand close together. You write nothing for it.
 | `startQuest`, `journal`, `endQuest`, `payReward` | a quest of the mod starts, moves its journal on, ends, or pays its reward ([Quests](#quests)); one in a `do` object |
 | `later`, `cancelLater` | a card of the mod comes by itself some days from now, or no longer comes ([Events on a date](#events-on-a-date)); one in a `do` object |
 | `cityState`, `endCityState` | a city or village changes for a time, or is as before again ([City states](#city-states)); one in a `do` object |
+| `joinParty`, `leaveParty` | somebody joins the party for a time, or leaves it ([Companions](#companions)); one in a `do` object |
+| `saintHelps` | a saint's help, without a prayer ([A saint's help](#a-saints-help)); one in a `do` object |
 
 A `do` object is done in this order: the money, the hours, then its one action. For more than one action, or
 another order, `do` may be a list of such objects (up to 20), done one after another, with one `sound` in all:
@@ -554,6 +559,91 @@ cards lose such an item without a word; a mod's never does.)
 player's language. A page's own text already names the item its own `do` gives or takes (the first such action), though
 the action itself runs after the text, as always ("Take this $ItemName." on the page that gives it). An option's `do` names
 its item for the pages after it. A saint has no such name: write it in the mod's own words.
+
+### A saint's help
+
+A card can give the party **what an answered prayer gives**: the healing, the strength for a day, the safe road. Nobody prays: it costs no
+Divine Favor, there is no chance to fail, and nobody needs to know the saint.
+
+```json
+{ "saintHelps": "saint:81", "to": "leader" }
+{ "saintHelps": [ { "raise": "Endurance", "by": [2, 5] }, { "sparedFromAmbush": 168 } ], "to": "best:Religion" }
+```
+
+The value is a saint's id, one of the game's (`saint:0` to `saint:135`) or a mod's [new saint](#new-saints), or a list of the blocks a new saint's `help`
+is written in ([modding/SAINT-HELP.md](modding/SAINT-HELP.md) has them all). `to` is one member: `"leader"` (when left out), a number 1 to 5,
+`"best:<skill>"`, `"worst:<skill>"` or `"chosen"`; help that is for the whole party is for the whole party, whoever is named.
+
+It is the game's own help, with the game's own numbers and limits:
+
+* A saint who protects from ambush keeps the party from being surprised; robbers still come.
+* The faster journey some saints give does something with the *Fixed* and *Restored* rules only; in the 1992 game it has no effect.
+* Travel blessed by a saint lets the party walk over deep water too, for a day. Mind it when your story needs a river to stop them.
+
+The words of the card are yours: the game says nothing of the help. A saint who teaches or gives something does so here too.
+
+### Companions
+
+A card can let **somebody join the party for a time**: a guide, a pilgrim, a knight who has business in the same town. He or she is a full member, seen on the
+party's list, in the character screen and in battle, and is moved, equipped and healed as any other.
+
+```json
+{ "joinParty": "Dietmar of Ulm", "shortName": "Dietmar", "for": { "days": 20 } }
+{ "leaveParty": true }
+```
+
+That is enough for a man as able as those the game itself lets join (a village's headman, the merchants' man). To say more of somebody, describe him or her at the
+top of `mod.json`, beside `cards`, and name the id:
+
+```json
+"companions": {
+  "anna": {
+    "name": "Anna of the Mill",
+    "shortName": "Anna",
+    "woman": true,
+    "age": 31,
+    "attributes": { "Strength": 30, "Charisma": 40 },
+    "skills": { "Healing": 45, "Virtue": 50 }
+  }
+}
+```
+
+```json
+{ "text": "\"Come with us, Anna.\"", "do": { "joinParty": "anna", "for": { "days": 20 } }, "ifNoRoom": "full", "next": "road" }
+```
+
+| field | when left out | |
+|---|---|---|
+| the id | required | what the cards call it: a letter, then letters and digits. At most 32 companions |
+| `name` | required | the full name, at most 24 letters |
+| `shortName` | the first ten letters of the name | the name on the party's list, at most 10 letters |
+| `woman` | `false` | `true` for a woman |
+| `figure` | a man's or a woman's | how he or she looks in battle, one of the game's: `"F01"` a man, `"F60"` a woman, `"A00"` a scholar, `"C00"` a cleric |
+| `age` | 25 | 15 to 90 |
+| `attributes` | the game's own | only those you want different, up to what a character of the game can have: `Endurance` 43, `Strength` 43, `Agility` 43, `Perception` 46, `Intelligence` 57, `Charisma` 54, `DivineFavor` 99 |
+| `skills` | the game's own | only those you want different, 0 to 99, by the names of [Skill tests](#skill-tests) |
+
+More than a character of the game can have is refused by the mod check. Everybody brings what the game gives its own, in the pack and not yet put on: a long sword,
+plate armour and chainmail for the legs.
+
+**A full party.** The party has five places. When all are taken nobody joins, and the option's (or the page's) `ifNoRoom` leads on instead of `next`. Always give one:
+a party of four has room for one only.
+
+**How long.** `for` is a number of `days` (1 to 365) or `hours`. Then he or she says goodbye on the game's own card, the next time the party goes to the travel map, and takes along
+whatever is in the pack. Without `for` it lasts until a card ends it. `joinParty` for one who is in the party already sets the time anew.
+
+**Leaving early.** `leaveParty` takes an id, the full name of one you did not describe, or `true`: everybody your mod's cards let join (never the player's own people, nor
+another mod's). The goodbye is the game's, as above; with `"quietly": true` he or she is gone at once and your card tells of it.
+
+**Asking.** `"if": "companion"` holds while anybody your cards let join is alive and with the party, `"if": "companion(anna)"` for Anna alone, and `"not companion(anna)"` when she is
+not there: dead, gone, or her time is up.
+
+**Dead or left behind.** Somebody who is dead, or was left behind on a battlefield, is no longer with the party. `joinParty` then lets him or her join anew, for the whole time, as soon as a
+place is free; while the game has not yet taken the lost one off the party's list, the place is taken, and `ifNoRoom` leads on. The last able one of a party never leaves
+`quietly`: he or she says the game's goodbye.
+
+**Saved games.** The companion is in the `.SAV`, as the game's own hired members are. Without the mod he or she stays until the time is up; with the mod back, your cards know him or her
+again. The player can also send a companion away at an inn, as the game's own hired people, also when the time is up and the goodbye has not come yet.
 
 ### New items
 
@@ -1010,6 +1100,7 @@ and the world through the game's own rules, and changes nothing: it draws no ran
 | `standingBand`, `standingBand(city:3)` | the game's band of that standing: 0 (51 or more) to 5 (-75 or less) |
 | `at(city:12)`, `at(place:128)` | the party is at that city (`city:0` to `city:91`) or at that village or other place (`place:0` to `place:413`): yes or no. On the road, the nearest city counts, as for `$PlaceName`. On a menu line's `if` it makes the line show in that place only |
 | `inCity`, `citySize`, `festival`, `hasBuilding(Cathedral)` | the party is in a city (yes or no); its size as the game's city record holds it (the Workshop's Cities, Size), its festival is within 14 days, it has the building (`Fortress`, `Docks`, `Slums`, `Mint`, `TownHall`, `Barracks`, `University`, `Monastery`, `Cathedral`, `Pawnshop`); outside a city 0 or no |
+| `companion`, `companion(anna)` | somebody a card of the mod let join is alive and with the party, or the one of the mod's [companions](#companions) named: yes or no |
 | `today` | the day, as a whole number that grows by 1 each day (for a date: `today - state.lastVisit >= 7`) |
 | `state.visits`, `state.blessed(city:7)` | a value of the mod's own state ([Mod state](#mod-state)) |
 | `quest.pilgrimage.active`, `.started`, `.done`, `.failed`, `.expired`; `quest.pilgrimage.daysLeft` | where a quest of the mod stands (yes or no), and the days left before its deadline ([Quests](#quests)) |
@@ -1074,7 +1165,7 @@ a visit. It declares each value once, at the top of `mod.json`:
 | `date` | a day, as `today` gives it | 0 (never) |
 
 `scope` is `"game"` (the default: one value for the whole game) or `"place"` (one value for each city or place). A name
-is a letter, then letters and digits (at most 32); a mod declares at most 64. Each mod's names are its own: two mods
+is a letter, then letters and digits (at most 32); a mod declares at most 256. Each mod's names are its own: two mods
 never share a value.
 
 | in `do` | example | |
@@ -1468,6 +1559,8 @@ out, the place is as it was. A mod describes its states at the top of `mod.json`
 | `prices` | the game's | in % of the game's: `buy`, what the party pays (50 to 300), and `sell`, what it is paid (50 to 150) |
 | `closedShops` | none | shops shut while it lasts: `blacksmith`, `swordsmith`, `armourer`, `bowyer`, `artificer`, `clothmaker`, `merchant`, `arms-outfitter`, `foreign-trader`, `pawnshop`, `stable`, `herbalist`, `physician`, `alchemist` |
 | `menus` | none | changes to the game's menus there (below) |
+| `lord` | the game's | with the condition `otherLord`: what the texts call the lord who holds the city now, at most 31 letters. Most of them say "the" before it, so write a title: `"Duke of Brabant"` |
+| `dates`, `in` | none | the days the state is on by itself, and the places (below, **By the calendar**) |
 
 **Beginning and ending.** An effect of a card begins a state; the same place may be named again to set a new end:
 
@@ -1481,6 +1574,33 @@ out, the place is as it was. A mod describes its states at the top of `mod.json`
 lasts until a card ends it. A condition asks for it by its name: `"if": "state.besieged"` (here), `"state.besieged(city:12)"`,
 or `{ "state": "besieged", "at": "city:12" }`.
 
+**By the calendar.** A state can also be on by itself, from one day to another, wherever the party is then. No card begins it:
+
+```json
+"cityStates": {
+  "summerFair": {
+    "conditions": ["fair"],
+    "dates": [ { "from": { "day": 1, "month": 5 }, "until": { "day": 24, "month": 9 } } ],
+    "in": ["city:12", "city:40"]
+  }
+}
+```
+
+`dates` is a list of spans of days (1 to 16), and `in` the places, as `at` names them (not `"here"`). A day is written as for [events](#events-on-a-date): `{ "day": 1, "month": 5 }`,
+`{ "feast": "saint:22" }` or `{ "easter": -2 }`. The state is on from the first hour of the day `from`; **the day `until` is the day it is over, no longer part of it**. In place of `until`, `"days": 3`
+says how long it lasts. It comes back every year, also over New Year (from 24 December until 7 January); a `year` in `from` (and in `until`) makes it come once:
+
+```json
+{ "from": { "day": 1, "month": 12, "year": 1410 }, "until": { "day": 1, "month": 3, "year": 1411 } }
+{ "from": { "easter": -2 }, "days": 4 }
+```
+
+A span is a year at most. Conditions (`state.summerFair`) and cards know such a state as any other: `cityState` begins it on other days too, and `endCityState` ends it for this span of
+days at the places named; it comes back with the next span that begins, also when two of them overlap.
+
+Easter moves between March and April. A span from 1 April until Easter would last nearly a year whenever Easter falls in March, as in 1402: the mod check names such years. Count both
+days from Easter, or use `days`.
+
 **Conditions.** They say what the game's own cards show, and only those that already react:
 
 | `conditions` | what the player sees |
@@ -1490,9 +1610,23 @@ or `{ "state": "besieged", "at": "city:12" }`.
 | `alert` | the guards are on the alert, as after trouble in the city |
 | `ban` | the guards want the party, as if it were banished |
 | `fair` | the city square and the marketplace show their fair by day, with the player's chance to lose money at it, once a day |
+| `otherLord` | the city is held by its other lord, as after a rising in the game: the texts name him by his title, or by the state's `lord`. With `siege` or `precautions` too, the notices on the city square leave out the war, as the game does in a besieged city that has risen |
 
 These are the game's own reactions, prices included; `prices` comes on top of them. The game's own story comes first: an uprising stays the game's, and a village its story has changed keeps that change and takes no
 state. The game's texts for war that nothing in it shows stay unseen; write your own with `text`. A village has no fair.
+
+**The other lord.** The game knows a second lord for most cities, whom it shows when a rising has thrown out the first: a bishop's town becomes a free one.
+`otherLord` shows him for as long as your state lasts, and changes nothing for good:
+
+```json
+"taken": { "conditions": ["otherLord"], "lord": "Duke of Brabant" }
+```
+
+Ten cities have no title for a second lord in the game's files: there the mod check asks for a `lord`. In others the title is the same before and after, and the check says so.
+
+The game shows more than the title: the gossip tells of the city what it tells of one that has risen, and the words before the walls speak of the other kind of rule, a free city's instead of a
+bishop's, say. In a real uprising the game's own words stay, also where your state has a `lord`. On
+[a map of your own](#a-map-of-your-own) city states have no effect yet.
 
 **Prices.** `prices` counts for the goods of the shops there, not for a room at the inn. Whatever the numbers, a shop never pays more for
 a thing than it asks for the same thing at the same quality.
@@ -1550,10 +1684,10 @@ Workshop makes for you (*Leads to*, **into the city**). Give it `"savesAs": 4`, 
 **Two states at once** in one place add up: conditions, lines left out, shops shut. For a picture, words, an arrival card or prices, the
 state of the mod played last wins; within a mod, the one described last.
 
-**Where it is kept.** In the companion file under the mod's id, with when it ends; nothing in the `.SAV`. A game without such a mod asks
+**Where it is kept.** In the companion file under the mod's id, with when it ends; nothing in the `.SAV`. Of a state by the calendar only an end before its day is kept. A game without such a mod asks
 nothing, and no state draws a random number.
 
-**Translating.** A menu's words have the key `mod:<mod>/city-<state>-<way in>-<n>`, *n* the entry's place in `menus` from 1;
+**Translating.** A lord's name has the key `mod:<mod>/city-<state>-lord`. A menu's words have the key `mod:<mod>/city-<state>-<way in>-<n>`, *n* the entry's place in `menus` from 1;
 in the translation file that is `mod-<mod>-city-<state>-<way in>-<n>`, in small letters: `mod-walls-city-undersiege-marketplace-1`.
 
 **In the Workshop.** *Story › City states*: ready states to start from, boxes to tick, and the menu as the game draws it. Click a line to
@@ -1653,7 +1787,7 @@ my-mod/
 
 | field | |
 |---|---|
-| (the key) | the map's id: small letters, digits and `-`, the name of its folder. With the mod's id it is the map's name for good, `my-mod:northland`: keep it |
+| (the key) | the map's id: small letters, digits and `-`, the name of its folder; not `home`, `city` or `place`, which name the game's own lands and places. With the mod's id it is the map's name for good, `my-mod:northland`: keep it |
 | `newGame` | a city's id: a new game may begin in that city. `true`: in any city of the map, by chance. Without it, no new game begins on the map |
 | `gameQuests` | which of the game's own quests the map has: `sabbat`, `robberKnights`, `dragons`, `wildHunt`, `errands`, `mines`, each `true` or `false`. It is checked, but nothing follows it yet |
 
@@ -1951,7 +2085,7 @@ the game starts without it:
   played only with that mod, and only when that mod is played);
 * a mistake in its `records` files (an unknown file or field, a value out of range, a record the game does not have:
   [modding/RECORDS.md](modding/RECORDS.md#changing-records-with-a-mod));
-* no cards and no record changes: nothing to play;
+* no cards, no city state by the calendar and no record changes: nothing to play;
 * a spec-1 `mod.json` without its required fields, an id that is not the folder's name, a kind it holds but does not name,
   a kind not read yet (`rules`; of `world` only the [new places](#new-places) are), a `mod.json` larger than 4 MB, a mod larger than 2 GB;
 * the order: a program outside its `engine`, a mod it `requires` not played or not at a version it accepts, a conflict, a
@@ -2323,7 +2457,7 @@ whole `CardContext`: the party, the events, the battles, the screens. Such a car
 ## Not yet
 
 [A map of your own](#a-map-of-your-own) is not finished. The small map of the party information (F6) still shows the game's own lands, and a rumour may still name one of their towns. A mod's stories
-have no words for a map yet, and the game's main story does not start there.
+have no words for a map yet, [city states](#city-states) change nothing there, and the game's main story does not start there.
 
 The game's own war, which would besiege cities by itself, is not something a mod switches on: bringing it back belongs to the
 [Restored](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/RESTORED.md) rules. A mod sets its own sieges, city by city, with [city states](#city-states).

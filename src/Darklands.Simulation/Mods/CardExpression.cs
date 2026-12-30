@@ -62,6 +62,9 @@ public sealed class CardExpression
     /// <summary>The value of a <see cref="IsConstant"/> expression (needs no game).</summary>
     public int ConstantValue => IsConstant ? _root.Evaluate(null!) : throw new InvalidOperationException("the expression reads the game");
 
+    /// <summary>Whether it asks who has joined the party (<c>companion</c>).</summary>
+    public bool AsksForCompanions { get; private init; }
+
     /// <summary>The number it gives now (a condition gives 1 or 0).</summary>
     public int Number(CardContext c) => _root.Evaluate(c);
 
@@ -77,8 +80,9 @@ public sealed class CardExpression
     /// <param name="state">The values the mod declared, by name (<c>state.name</c> reads them); null or empty: none.</param>
     /// <param name="quests">The quests the mod declared, by id (<c>quest.id.active</c> reads them); null or empty: none.</param>
     /// <param name="newPlace">The number of a mod's new place by its id (docs/MODS.md "New places"), or null when no played mod adds it.</param>
+    /// <param name="companions">The people the mod declares (<c>companion(anna)</c> asks for them, <c>companion</c> for anybody); null: no mod asks.</param>
     public static CardExpression? Parse(string text, bool condition, out string? problem, IReadOnlyDictionary<string, StateValue>? state = null,
-        IReadOnlyDictionary<string, QuestDeclaration>? quests = null, Func<string, int?>? newPlace = null)
+        IReadOnlyDictionary<string, QuestDeclaration>? quests = null, Func<string, int?>? newPlace = null, CompanionNames? companions = null)
     {
         problem = null;
         if (text.Length > MaxLength)
@@ -88,7 +92,7 @@ public sealed class CardExpression
         }
         try
         {
-            var parser = new Parser(text, state ?? new Dictionary<string, StateValue>(), quests ?? new Dictionary<string, QuestDeclaration>(), newPlace);
+            var parser = new Parser(text, state ?? new Dictionary<string, StateValue>(), quests ?? new Dictionary<string, QuestDeclaration>(), newPlace, companions);
             var root = parser.Whole();
             var wanted = condition ? ValueType.Bool : ValueType.Int;
             if (root.Type != wanted)
@@ -97,7 +101,7 @@ public sealed class CardExpression
                     ? "this must say yes or no, e.g. \"skill(leader, Religion) >= 30\""
                     : "this must give a number, e.g. \"skill(chosen, Religion) + 15\"");
             }
-            return new CardExpression(text, root, parser.UsesChosen, parser.ReadsTheGame, parser.StateRead, parser.QuestsRead);
+            return new CardExpression(text, root, parser.UsesChosen, parser.ReadsTheGame, parser.StateRead, parser.QuestsRead) { AsksForCompanions = parser.AsksForCompanions };
         }
         catch (ExpressionException e)
         {
@@ -187,12 +191,15 @@ public sealed class CardExpression
     /// minus sign, then a number, a name, a call or brackets). Each part is checked for its type as it is read.
     /// </summary>
     private sealed class Parser(string text, IReadOnlyDictionary<string, StateValue> state, IReadOnlyDictionary<string, QuestDeclaration> quests,
-        Func<string, int?>? newPlace)
+        Func<string, int?>? newPlace, CompanionNames? companions)
     {
         private int _at;
         private int _nodes;
 
         public bool UsesChosen { get; private set; }
+
+        /// <summary>Whether <c>companion</c> was met.</summary>
+        public bool AsksForCompanions { get; private set; }
 
         /// <summary>Whether a name or a call reading the game was met (else the expression is numbers only).</summary>
         public bool ReadsTheGame { get; private set; }
@@ -458,6 +465,8 @@ public sealed class CardExpression
             "inCity" => Bool(c => c.State.InCity),
             "citySize" => Int(c => c.State.InCity ? LocationRules.Query(c.State, c.State.CurrentLocation, PlaceQuery.CitySize) : 0),
             "festival" => Bool(c => c.State.InCity && LocationRules.Query(c.State, c.State.CurrentLocation, PlaceQuery.Festival) != 0),
+            // anybody a card of the mod let join is alive and with the party (docs/MODS.md "Companions")
+            "companion" => CompanionHere(null, column),
             "true" => Bool(_ => true),
             "false" => Bool(_ => false),
             "state" => throw Error("\"state\" is followed by a dot and a declared name, e.g. state.visits", column),
@@ -469,14 +478,14 @@ public sealed class CardExpression
         private static readonly string[] Names =
         [
             "size", "fame", "money", "hour", "day", "month", "year", "night", "difficulty", "reputation", "standingBand", "today", "lore",
-            "inCity", "citySize", "festival", "true", "false", "state.<name>", "quest.<id>.<active|done|...>",
+            "inCity", "citySize", "festival", "companion", "true", "false", "state.<name>", "quest.<id>.<active|done|...>",
         ];
 
         private static readonly string[] Functions =
         [
             "skill", "attr", "attrMax", "able", "female", "has", "count", "knows",
             "maxSkill", "minSkill", "avgSkill", "maxAttr", "minAttr", "avgAttr",
-            "reputation", "standingBand", "at", "hasBuilding", "min", "max", "clamp", "abs",
+            "reputation", "standingBand", "at", "hasBuilding", "companion", "min", "max", "clamp", "abs",
         ];
 
         /// <summary>The <c>place-query</c> codes an expression reads (<see cref="LocationRules.Query"/>, the original's numbering).</summary>
@@ -505,7 +514,7 @@ public sealed class CardExpression
             ["Pawnshop"] = 31,
         };
 
-        private static string Example(string name) => name switch
+        private string Example(string name) => name switch
         {
             "skill" => "skill(leader, Religion)",
             "attr" or "attrMax" => $"{name}(chosen, Strength)",
@@ -518,6 +527,7 @@ public sealed class CardExpression
             "standingBand" => "standingBand(city:3)",
             "at" => "at(city:3)",
             "hasBuilding" => "hasBuilding(Cathedral)",
+            "companion" => companions?.Ids.Count > 0 ? $"companion({companions.Ids[0]})" : "companion(anna)",
             "clamp" => "clamp(1, 99, skill(leader, Healing))",
             "abs" => "abs(reputation)",
             _ => $"{name}(fame, 10)",
@@ -630,6 +640,18 @@ public sealed class CardExpression
                     result = Bool(c => c.State.InCity && LocationRules.Query(c.State, c.State.CurrentLocation, code) != 0);
                     break;
                 }
+                case "companion":
+                {
+                    var at = Column;
+                    var who = Name();
+                    if (who is null || companions?.Ids.Contains(who) != true)
+                    {
+                        throw Error(companions?.Ids.Count > 0 ? $"one of the mod's \"companions\" is needed here: {string.Join(", ", companions.Ids)}"
+                            : "\"companion(...)\" asks for one of the mod's \"companions\", and this mod declares none; \"companion\" alone asks for anybody its cards let join", at);
+                    }
+                    result = CompanionHere(who, column);
+                    break;
+                }
                 case "abs":
                 {
                     var v = Number();
@@ -657,6 +679,14 @@ public sealed class CardExpression
                 throw Error($"\"{name}\" has too many values, or a \")\" is missing", column);
             }
             return result;
+        }
+
+        /// <summary>Whether a companion of the mod is alive and with the party: the one named, or anybody a card of the mod let join (null).</summary>
+        private Reader CompanionHere(string? who, int column)
+        {
+            var owner = companions?.Mod ?? throw Error("\"companion\" is known to a mod's cards only", column);
+            AsksForCompanions = true;
+            return Bool(c => ModCompanions.AreWithTheParty(c.State, owner, who));
         }
 
         /// <summary>Nobody is able: the game's "lowest" queries give 199 then, which a mod reads as 0.</summary>

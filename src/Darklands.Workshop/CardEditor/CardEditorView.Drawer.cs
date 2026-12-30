@@ -587,7 +587,7 @@ internal sealed partial class CardEditorView
         var index = page.Index;
         var exits = option is int o ? page.Options[o].Exits : page.Exits;
         var written = exits.FirstOrDefault(e => e.Field == "ifNoRoom");
-        var gives = CardPhrases.GivesItem(PartOf(page, option, "do"), _names.Quests);
+        var gives = CardPhrases.NeedsRoom(PartOf(page, option, "do"), _names.Quests);
         if (written is null && !gives)
         {
             return null;
@@ -606,9 +606,9 @@ internal sealed partial class CardEditorView
         }
         row.Children.Add(way);
         // the reward's item taken out on the quest's form leaves the way behind, which the game refuses
-        if (!gives && !(option is not null && CardPhrases.GivesItem(page.Effects, _names.Quests)))
+        if (!gives && !(option is not null && CardPhrases.NeedsRoom(page.Effects, _names.Quests)))
         {
-            return new StackPanel { Spacing = 2, Children = { row, Words("No item is given here any more: take this way out with ✕, or the game refuses the card.", 12.5, WorkshopTheme.Warn) } };
+            return new StackPanel { Spacing = 2, Children = { row, Words("No item is given here any more, and nobody joins: take this way out with ✕, or the game refuses the card.", 12.5, WorkshopTheme.Warn) } };
         }
         return row;
     }

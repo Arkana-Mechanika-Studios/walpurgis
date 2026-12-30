@@ -40,6 +40,12 @@ public sealed partial class ModFolder
                 problems.Add($"{where}a map's id has small letters, digits and \"-\", at most 40");
                 continue;
             }
+            // (what a card writes before a place is a map's id, or one of these words: "home:...", "city:12", "place:120")
+            if (entry.Name is "home" or "city" or "place")
+            {
+                problems.Add($"{where}a map cannot be called \"home\", \"city\" or \"place\": the cards name the game's own land and places by these words");
+                continue;
+            }
             if (!named.Add(entry.Name))
             {
                 problems.Add($"{where}it is written twice in \"maps\"");

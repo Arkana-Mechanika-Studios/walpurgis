@@ -38,6 +38,7 @@ internal sealed partial class RecordsView
         ["siege"] = "The city's own cards see a besieged city, as they do when the game brings one about.",
         ["alert"] = "The guards and the watch behave as after trouble in the city.",
         ["ban"] = "The guards behave as if the party were wanted here.",
+        ["otherLord"] = "The game's own cards name the city's other lord, as after a rising. A name of his own goes into mod.json (\"lord\").",
         ["fair"] = "The city square and the marketplace show their fair by day. A village shows none.",
     };
 
@@ -210,6 +211,7 @@ internal sealed partial class RecordsView
     private static Grid StateUsesRow(RecordsProject project, CityStateName state, Action<Func<JsonObject, StoryEdit>> edit, TextBlock why)
     {
         var (begin, _, _) = StoryWays.CityStateUses(project.Story, project.ModCardList, state.Id);
+        var byTheCalendar = StoryWays.CityState(project.Story, state.Id)?.ContainsKey("dates") == true;
         string Cards(IReadOnlyList<int> cards) => (cards.Count == 1 ? "card " : "cards ") + string.Join(", ", cards.Select(Num));
         var remove = WorkshopTheme.Outline(new TextBlock { Text = "Take this state out", FontSize = 13 });
         Tips.Set(remove, "Takes the state out of the mod. Ctrl+Z brings it back.");
@@ -223,7 +225,8 @@ internal sealed partial class RecordsView
             }
         };
         return FormRow("Begins",
-            begin.Count > 0 ? Words($"Begun by {Cards(begin)}.", 12.5)
+            begin.Count > 0 ? Words($"Begun by {Cards(begin)}{(byTheCalendar ? ", and by the calendar (\"dates\" in mod.json)" : "")}.", 12.5)
+                : byTheCalendar ? Words("It begins and ends by the calendar, on the days mod.json gives it (\"dates\").", 12.5)
                 : Words("No card begins this state yet. Open a card (Story › Cards), then “Add an effect” › “A state begins”.", 12.5, WorkshopTheme.Warn),
             FormLine(remove));
     }

@@ -37,6 +37,9 @@ internal sealed record PhraseNames(
     /// <summary>The states the mod declares for cities and villages (docs/MODS.md "City states"), by their titles.</summary>
     public IReadOnlyList<HelpOption> CityStates { get; init; } = [];
 
+    /// <summary>The people the mod declares who may join the party (docs/MODS.md "Companions"), by their names.</summary>
+    public IReadOnlyList<HelpOption> Companions { get; init; } = [];
+
     /// <summary>The mod's own new places (docs/MODS.md "New places"), before the cities in the list of places.</summary>
     public IReadOnlyList<HelpOption> OwnPlaces { get; init; } = [];
 
@@ -147,6 +150,9 @@ internal static class CardPhrases
         ["cancelLater"] = [],
         ["cityState"] = ["at", "for"],
         ["endCityState"] = ["at"],
+        ["joinParty"] = ["shortName", "for"],
+        ["leaveParty"] = ["quietly"],
+        ["saintHelps"] = ["to"],
     };
 
     /// <summary>The group of the effects that change a city for a time.</summary>
@@ -172,7 +178,10 @@ internal static class CardPhrases
         ("The members", "injure", "Wound a member"),
         ("The members", "heal", "Heal a member"),
         ("Saints and formulas", "teachSaint", "Teach a saint"),
+        ("The members", "joinParty", "Somebody joins the party for a time"),
+        ("The members", "leaveParty", "Somebody a card let join leaves the party"),
         ("Saints and formulas", "teachFormula", "Teach a formula"),
+        ("Saints and formulas", "saintHelps", "A saint helps, without a prayer"),
         ("Standing and fame", "reputation", "Standing at a place rises or falls"),
         ("Standing and fame", "fame", "Fame: a prize or a cost"),
         ("The mod's state", "set", "Set a value of the mod's state"),
@@ -319,6 +328,21 @@ internal static class CardPhrases
                 return [W("The state"), Pick("cityState", names.CityStates), W("begins at"), .. StatePlaces(o, names), .. ForPieces(o, "until a card ends it")];
             case "endCityState":
                 return [W("The state"), Pick("endCityState", names.CityStates), W("ends"), .. StatePlaces(o, names)];
+            case "joinParty":
+                // one the mod declares, or somebody by a full name (and the short one the party's list shows)
+                var joins = Str(o["joinParty"]) ?? "";
+                return [.. names.Companions.Any(c => c.Value == joins) ? [Pick("joinParty", names.Companions)]
+                        : new HelpPiece[] { new PhraseText("joinParty", joins, "The full name of who joins the party, at most 24 letters, as “Dietmar of Ulm”."), W("(for short"),
+                            new PhraseText("shortName", Str(o["shortName"]) ?? "", "The name the party's list shows, at most 10 letters; empty: the first letters of the full one.", 110), W(")") },
+                    W("joins the party"), .. ForPieces(o, "until a card sends him away")];
+            case "leaveParty":
+                var everybody = o["leaveParty"] is JsonValue all && all.TryGetValue<bool>(out _);
+                return [Choice("leaveParty", [.. names.Companions, new(Everybody, "everybody the mod's cards let join")], everybody ? Everybody : Str(o["leaveParty"]) ?? ""),
+                    W("leaves the party"), Choice("quietly", [new("false", "with the game's farewell"), new("true", "without a word of farewell")],
+                        o["quietly"] is JsonValue q && q.TryGetValue<bool>(out var quiet) && quiet ? "true" : "false")];
+            case "saintHelps":
+                return [.. o["saintHelps"] is JsonArray ? [W("A saint's help written in mod.json")] : new HelpPiece[] { W("The help of"), Pick("saintHelps", names.Saints) },
+                    W("comes to"), .. Who(o, "to", OneMember), W("(nothing is prayed)")];
             case "rejoin":
                 return [W("The members who left the field come back")];
             case "dropAway":
@@ -373,6 +397,9 @@ internal static class CardPhrases
         return [new HelpWords("for"), new HelpNumber("~for", days ?? Int(time["hours"]) ?? 1, days is not null ? (1, 365) : (1, 8760)),
             Choice("~forUnit", [new("days", "days"), new("hours", "hours"), new("", noEnd)], days is not null ? "days" : "hours")];
     }
+
+    // the choice "everybody" of a leaveParty, which the file writes as true
+    private const string Everybody = "true";
 
     /// <summary>The field of the place number <c>n</c> of a city state's effect: <c>~place:0</c>; one after the last adds a place.</summary>
     internal const string PlaceField = "~place:";
@@ -684,6 +711,20 @@ internal static class CardPhrases
         {
             value = size;
         }
+        if (field == "leaveParty" && word == Everybody)
+        {
+            o[field] = true;
+            return;
+        }
+        if (field == "quietly")
+        {
+            o.Remove(field);
+            if (word == "true")
+            {
+                o[field] = true;
+            }
+            return;
+        }
         if (field is "to" && key == "set" && word is "true" or "false")
         {
             value = word == "true";
@@ -772,6 +813,11 @@ internal static class CardPhrases
             "cancelLater" when names.Later.Count > 0 => new JsonObject { ["cancelLater"] = named ?? names.Later[0].Value },
             "cityState" when names.CityStates.Count > 0 => new JsonObject { ["cityState"] = names.CityStates[0].Value, ["for"] = new JsonObject { ["days"] = 30 } },
             "endCityState" when names.CityStates.Count > 0 => new JsonObject { ["endCityState"] = names.CityStates[0].Value },
+            // one of the mod's companions, or a name to be written over
+            "joinParty" => names.Companions.Count > 0 ? new JsonObject { ["joinParty"] = names.Companions[0].Value, ["for"] = new JsonObject { ["days"] = 30 } }
+                : new JsonObject { ["joinParty"] = "Dietmar of Ulm", ["shortName"] = "Dietmar", ["for"] = new JsonObject { ["days"] = 30 } },
+            "leaveParty" => new JsonObject { ["leaveParty"] = true },
+            "saintHelps" when names.Saints.Count > 0 => new JsonObject { ["saintHelps"] = names.Saints[0].Value },
             "rejoin" => new JsonObject { ["rejoin"] = true },
             "dropAway" => new JsonObject { ["dropAway"] = true },
             _ => null,
@@ -851,12 +897,12 @@ internal static class CardPhrases
     }
 
     /// <summary>
-    /// Whether a <c>do</c> gives an item the party may have no room for: a <c>giveItem</c>, or a <c>payReward</c> whose quest
-    /// promises an item. Only then may its page or choice have an <c>ifNoRoom</c> (docs/MODS.md "Items and saints").
+    /// Whether a <c>do</c> needs room the party may not have: a <c>giveItem</c>, a <c>payReward</c> whose quest promises an item, or a
+    /// <c>joinParty</c>. Only then may its page or choice have an <c>ifNoRoom</c> (docs/MODS.md "Items and saints").
     /// </summary>
-    public static bool GivesItem(JsonNode? effects, IReadOnlyList<QuestName>? quests) =>
+    public static bool NeedsRoom(JsonNode? effects, IReadOnlyList<QuestName>? quests) =>
         (effects switch { JsonArray list => list.OfType<JsonObject>(), JsonObject one => [one], _ => [] })
-        .Any(o => o.ContainsKey("giveItem") || Str(o["payReward"]) is { } paid && quests?.Any(q => q.Id == paid && q.RewardHasItem) == true);
+        .Any(o => o.ContainsKey("giveItem") || o.ContainsKey("joinParty") || Str(o["payReward"]) is { } paid && quests?.Any(q => q.Id == paid && q.RewardHasItem) == true);
 
     // a "do" as mod.json writes it: none, one object, or a list
     private static JsonNode? Pack(List<JsonObject> objects) => objects.Count switch
@@ -1220,7 +1266,7 @@ internal static class CardPhrases
         {
             return new JsonObject { ["kind"] = "place", ["at"] = place.Groups[1].Value, ["negate"] = negate };
         }
-        if (M("(night|inCity|festival)") is { Success: true } state)
+        if (M("(night|inCity|festival|companion)") is { Success: true } state)
         {
             return new JsonObject { ["kind"] = "is", ["what"] = (negate ? "!" : "") + state.Groups[1].Value };
         }
@@ -1378,6 +1424,7 @@ internal static class CardPhrases
     [
         new("night", "it is night"), new("!night", "it is day"), new("inCity", "the party is in a city"), new("!inCity", "the party is not in a city"),
         new("festival", "the city's festival is within 14 days"), new("!festival", "no festival is near"),
+        new("companion", "somebody the mod let join is with the party"), new("!companion", "nobody the mod let join is with the party"),
     ];
 
     /// <summary>A new clause of kind <paramref name="kind"/> made so the game reads it; null with why when the mod has nothing to name.</summary>
@@ -1746,6 +1793,9 @@ internal static class CardPhrases
         .. Enumerable.Range(1, 5).Select(i => new HelpOption(N(i), $"member {N(i)}")),
         new("best:", "the best at"),
     ];
+
+    // one member, never the whole party: a saint helps the one who prays
+    private static readonly IReadOnlyList<HelpOption> OneMember = [.. OneOrParty.Where(w => w.Value != "party")];
 
     // a member's pieces: the list, and for "the best at" the skill or attribute
     private static IEnumerable<HelpPiece> Who(JsonObject o, string field, IReadOnlyList<HelpOption> options, string fallback = "leader")

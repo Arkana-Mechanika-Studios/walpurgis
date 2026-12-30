@@ -257,7 +257,7 @@ Each is a core-logic divergence where the C# does something the original does no
   original: `R039+0x0558` (1462:0558, matched)  
   divergence: `while (!place-query(loc, d + 3))` loops forever in a city without any shop; here the search stops after seven days.  
   recommendation: **justify** - The original loops for ever when no place has the shop or icon searched for. The bound (seven days; one round) only replaces a hang; reachable only in modified data.
-- **D-553226** `deliberate-fix` - `src/Darklands.Core/Rules/LocationRules.cs:408` `LocationRules.RandomOfType`  
+- **D-553226** `deliberate-fix` - `src/Darklands.Core/Rules/LocationRules.cs:410` `LocationRules.RandomOfType`  
   original: `R039+0x0504` (1462:0504, matched)  
   divergence: the original loops forever when no place has the icon; here the scan stops after one round.  
   recommendation: **justify** - The original loops for ever when no place has the shop or icon searched for. The bound (seven days; one round) only replaces a hang; reachable only in modified data.
@@ -288,7 +288,7 @@ Each is a core-logic divergence where the C# does something the original does no
   original: `R022+0x051C` (1EF8:051C, draft)  
   divergence: a length above 6 (a saved game's bytes) would read the globals after the order; here the entries stop at the sixth.  
   recommendation: **justify** (checked against the original) - The game's own code never sets the length above 6 (R016+0x0E2E writes at most 5; R022+0x07AA at a length of 5 overwrites the length with slot + 1 <= 5), so readers never go past the sixth byte; a larger length needs a hand-edited saved game (header +0xA0 or battle file +0x1578).
-- **D-5b8579** `other` - `src/Darklands.Core/Rules/PartyRules.cs:152` `PartyRules.RemoveFromParty`  
+- **D-5b8579** `other` - `src/Darklands.Core/Rules/PartyRules.cs:153` `PartyRules.RemoveFromParty`  
   original: `R037+0x3B58` (1462:3B58, draft)  
   divergence: the shield picture is the party panel's (loaded on demand).  
   recommendation: **justify** (checked against the original) - party-leave (R037 3b58) frees the slot's shield picture handle; the C# party panel loads shield pictures on demand from Character.ShieldLetter, so no game state differs (presentation resource handling only).
@@ -553,11 +553,11 @@ Where the original reads or writes outside its defined data, the outcome can sti
   original: `R038+0x23EC` (1462:23EC, draft), `R038+0x02F8` (1462:02F8, draft)  
   divergence: rows past the 20th write past the row table into the record buffer, which the next read replaces (from the 39th the name drawn is changed); here the rows are listed and the table keeps its 20 entries.  
   deterministic: **yes** (checked against the original); action: **document** - R038+0x23EC stores each listed row's entry at DS:8D06 + 2 x row; from the 21st row the word lands in the record buffer DS:8D2E that the next record read (0x80 bytes) replaces, so only rows from the 39th (word offset 0x24 = the name at +0x25) change the name drawn before it is drawn. It needs more than 20 characters listed at one place (the party and 17 characters made or left at that inn); deterministic but far from any normal game. Documented; the list here shows every row.
-- **D-ba3c6e** `undefined-memory` - `src/Darklands.Core/Rules/InnRoster.cs:88` `InnRoster.RowEntry`  
+- **D-ba3c6e** `undefined-memory` - `src/Darklands.Core/Rules/InnRoster.cs:90` `InnRoster.RowEntry`  
   original: `R038+0x23EC` (1462:23EC, draft), `R038+0x02F8` (1462:02F8, draft)  
   divergence: a row outside the table (the highlight below a 20th row, or −1) reads the words around it (the record buffer DS:8D2E after it, DS:8D04 before it); here it shows no entry (−1).  
   deterministic: **yes** (checked against the original); action: **justify** - The highlight can go below the listed rows (DS:E7DC counts every record) and below row 19 only with more than 20 records; then DS:8D06[row] is a word of the record buffer DS:8D2E, i.e. a word of the last record R038+0x23EC read (deterministic: the last roster record). Row -1 needs an empty roster, which the game never has (the party is in it). Reproducing needs the record bytes in the core model (CharacterRecords is in Persistence). Justified for 1.0: the case needs more than 20 characters at one inn (the party plus 17 made or left there), a state no play reaches near the game's own start; the C# shows no entry, which is the safe reading of the original's stray word.
-- **D-6f60dd** `undefined-memory` - `src/Darklands.Core/Rules/InnRoster.cs:169` `InnRoster.AddOrRemove`  
+- **D-6f60dd** `undefined-memory` - `src/Darklands.Core/Rules/InnRoster.cs:171` `InnRoster.AddOrRemove`  
   original: `root 0000:1716` (0000:1716, draft), `R038+0x02F8` (1462:02F8, draft), `R029+0x392C` (0E76:392C, draft) +2 more  
   divergence: an entry past the roster's end (a stale row after a character was deleted) reads past the file's records: nothing is read and the slot's old bytes get status 1; here nobody joins (the original's slot would hold the previous occupant's record).  
   deterministic: **yes**; action: **justify** - A stale row (DS:8D06 kept from an earlier listing) can name an entry past the roster only after a character was deleted from CHARACTR.TMP (R037+0x4048, a hireling dismissed or the dead after a battle) and the highlight is moved below the listed rows. The original then seeks past the records: fread returns nothing, the slot keeps its old bytes and gets status 1 (the previous occupant comes back unequipped), and the slot's id names a missing record. Deterministic; reproducing needs the slot residue as a member, which Party.Slot models. Justified for 1.0: it needs a character deleted from the roster file and the highlight moved below the listed rows; the C# lets nobody join, where the original brings back the previous occupant of the slot unequipped (an oddity of the original the C# does not reproduce).
@@ -613,7 +613,7 @@ Where the original reads or writes outside its defined data, the outcome can sti
   original: `R029+0x281C` (0E76:281C, draft)  
   divergence: in the wilderness the original reads locations[-1] (an undefined record) for the castle search; here the party's map position.  
   deterministic: **no** (checked against the original); action: **keep** - 281c reads locations[location-now]->x,y with location-now=-1 in the wilderness (month rollover while travelling: reachable every third month): locations[-1] is the far pointer at 2e38:10BA (last 4 bytes of the enemy item area, null in practice) so x,y are the words at 0000:0004/0006, the INT 1 vector (offset, segment) - BIOS/DOS dependent - and far_of_type(0x1a) then searches from that point. Not a function of game state; the C# uses the party position, which is a sensible choice. Keep.
-- **D-edd533** `undefined-memory` - `src/Darklands.Core/Rules/PartyRules.cs:205` `PartyRules.AddFromRoster`  
+- **D-edd533** `undefined-memory` - `src/Darklands.Core/Rules/PartyRules.cs:208` `PartyRules.AddFromRoster`  
   original: `R037+0x3CD6` (1462:3CD6, draft)  
   divergence: an entry past the roster's end makes the original read past the file's records (stale bytes); here nobody joins.  
   deterministic: **no** (checked against the original); action: **keep** - party-join reads the roster record of entry c from CHARACTR.TMP; an entry past the file's records reads stale file-buffer bytes (host/file state, not a modelled value). Callers pass roster entries from the roster itself, so the case needs a corrupted roster; keep the C# (nobody joins).
@@ -952,23 +952,23 @@ Where the original reads or writes outside its defined data, the outcome can sti
   original: `R136+0xA813` (290E:2183, data)  
   divergence: no location counts as not risen (the original reads locations[-1])  
   deterministic: **n/a** (checked against the original); action: **document** - Case 51 reads locations[location-now]->flags & 0x80 (+0x14) to pick city-record->f58/f5a and the name; with -1 that would be the byte at 0000:0014 (INT 5 vector, host dependent). The 24 texts that use $CityLordTitle ($CITYE*, $REVOL*, $NOBLE00, $COUNC00 ...) are city cards run at a place, so location-now>=0 and the guard never fires.
-- **D-f7cab9** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:364` `TextVariables.Support`  
+- **D-f7cab9** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:375` `TextVariables.Support`  
   original: `R136+0xB1EB` (290E:2B5B, data)  
   divergence: a value outside -1..1 gives "" (the original indexes its table unchecked and copies whatever string the neighbouring pointer gives).  
   deterministic: **n/a** (checked against the original); action: **document** - R136+0xB1EB is addressed with -1..1: its pointers sit at 290E:2B57 'oppose', 2B5B 'are undecided about', 2B5F 'support' (the C# SupportWords[value+1] is exactly this), followed by unrelated data (index 2 = 0059:004B, physical 0x5DB; indices below -1 hit other tables). All setters yield place-side-read() (-1/0/1) or roll-below(3)-1, so out-of-range values cannot occur; '' is fine.
-- **D-d7c7c6** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:396` `TextVariables.DirectionFromHere`  
+- **D-d7c7c6** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:407` `TextVariables.DirectionFromHere`  
   original: `R136+0xA773` (290E:20E3, data), `R030+0x29BC` (1462:29BC, draft)  
   divergence: the original indexes locations[location-now] and locations[text-slot-place] unchecked  
   deterministic: **n/a** (checked against the original); action: **document** - Case 57 is R136+0xA773[R030+0x29BC(text-slot-place)] = direction (0..7, fixed 8-name table) from locations[location-now] to locations[text-slot-place] using x/y at +4/+6. The nine cards using $Direction ($AFFAI00, $CITYN00, $COUNT05, $MINES00, $RAUBI00, $RESCU00, $SITUA01, $SNUCK00, $SPECI00) are place/quest cards with a valid text-slot-place; with location-now=-1 the x,y would be the words at 0000:0004/0006 (INT 1 vector), host dependent. Not reachable as far as the card scripts show (not all nine were traced).
-- **D-8cf4db** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:409` `TextVariables.DirectionBetweenLocations`  
+- **D-8cf4db** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:420` `TextVariables.DirectionBetweenLocations`  
   original: `R136+0xA773` (290E:20E3, data)  
   divergence: unchecked indexes in the original  
   deterministic: **n/a** (checked against the original); action: **document** - Case 58 is R136+0xA773[R030+0x29FA(locations[text-slot-place-two].x,y, locations[text-slot-place].x,y)]; text-slot-place-two is normally closest-city(locations[text-slot-place]) (never -1 here) and text-slot-place a quest site, in the seven texts that use $Direction2 ($MCGUF12 etc.). An invalid index would read the NULL-pointer record (interrupt table, host dependent); not reachable.
-- **D-09b57b** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:434` `TextVariables.RelativeToNearestCity`  
+- **D-09b57b** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:445` `TextVariables.RelativeToNearestCity`  
   original: `R043+0x1316` (150B:0886, draft)  
   divergence: the original indexes locations[-1] when there is no such place  
   deterministic: **no** (checked against the original); action: **keep** - Case 69 uses kg=thunk 09C0:20FD() = R039+0x1CFE, which returns events[i]->f2a of the sabbat fact (event-search(0x1c,4,..)) and, when none is planned, falls off its end with AX still -1 (asm 1632b-1634b), then reads locations[-1]->x,y (= words 0000:0004/0006, the INT 1 vector) into closest-city and the direction call, so the printed text is host dependent. Cases 71/72 (closest-place-of-kind icons 0x16/0x17) always find a site. No sabbat is planned in play only after a full event log at a planning (D-185ea3) or after 31.12.1499 (forever events end, the quest clears its facts); the start card and each sabbat's begin always plan the next one. The card oracle's start states carry no sabbat quest, so cards 08A 0F7 123 127 132 139 144 14D (and 06C, 091 through other -1 reads) print the oracle's own vectors (F800:0030 in every slot: 'North of Flensburg'; older oracle builds other bytes): tester memory, stray-flagged, not the game's. Keep the C# ''. local/batch/b24text
-- **D-1cbe8f** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:451` `TextVariables.Names`  
+- **D-1cbe8f** `undefined-memory` - `src/Darklands.Cards/TextVariables.cs:462` `TextVariables.Names`  
   original: `R043+0x1316` (150B:0886, draft)  
   divergence: an index past the record's 16 names (the record ends at 0x6E + 16 x 0x20 = 0x26E) gives "" here; the original reads the memory after the record (city-record is the far block at DS:9785). Not reached in play: the callers pass 0..15 or -1, and $CityLocation's DS:ED52 is always 0 (see CardVariables.CityLocation).  
   deterministic: **n/a** (checked against the original); action: **keep** - Re-derived from the EXE (capstone, every indexed function): text-slot-expand case 52 (R043+0x13CE) is `mov ax, [DS:ED52]; shl ax, 5; add ax, [DS:9785]` then the names offset, unchecked. That read is the only instruction in the EXE that names DS:ED52; the word 0xED52 occurs nowhere else in the file (no near or far pointer to it); the tables and buffers below it end before it (the handler table at DS:ECF6, 5 x 4 far pointers, ends at DS:ED45; $Money5 is DS:ED46..ED4B, $Number1 DS:ED4C, $Number2 DS:ED50, word stores only). DS:ED52 is in the BSS the start-up clears (DS:83B6..F400), so it is always 0 and $CityLocation is names[0]. The other callers of the names pass 0..15 or -1. Not reached in play; keep.

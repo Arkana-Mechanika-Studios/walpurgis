@@ -569,7 +569,7 @@ internal sealed partial class RecordsProject
             findings.Add(new RecordFinding(ModFolders.ManifestName, named.Id, "the story names this new place, which the mod does not add: the game plays the mod only with a mod that adds it"));
         }
         findings.AddRange(PlaceFindings(mod));
-        if (findings.Count == 0 && mod.Cards.Count == 0 && mod.Places.Count == 0 && mod.Maps.Count == 0 && _values.Count == 0 && _newItems.Count == 0 && _newEnemies.Count == 0 && _newSaints.Count == 0 && _newPotions.Count == 0)
+        if (findings.Count == 0 && mod.Cards.Count == 0 && !mod.HasDatedStates && mod.Places.Count == 0 && mod.Maps.Count == 0 && _values.Count == 0 && _newItems.Count == 0 && _newEnemies.Count == 0 && _newSaints.Count == 0 && _newPotions.Count == 0)
         {
             findings.Add(new RecordFinding(ModFolders.ManifestName, "", HoldsNothing));
         }

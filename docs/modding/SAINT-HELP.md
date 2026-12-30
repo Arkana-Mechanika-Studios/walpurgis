@@ -3,6 +3,7 @@
 A mod's new saint ([MODS.md](../MODS.md#new-saints)) may have help of its own: what it gives when a prayer to it is heard,
 written in `records/saints.json` as a list of **blocks**. Each block is how one of the game's own saints helps, run by the
 same code that does it for that saint, the code that is checked against the 1992 game. This page lists them all.
+A card can give the same help without a prayer, with the effect `saintHelps` ([MODS.md](../MODS.md#a-saints-help)).
 
 ## Why blocks
 

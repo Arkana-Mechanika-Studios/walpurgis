@@ -71,6 +71,10 @@ internal static class ModCardCheck
             CardAction.ClearState clear => $"clears state.{clear.Value.Name}{StateAt(clear.Value, clear.At)}",
             CardAction.StartCityState start => $"begins the city state \"{start.State}\" at {string.Join(" and ", start.At.Select(Place))}{(start.ForHours is null ? " until a card ends it" : For(start.ForHours))}",
             CardAction.EndCityState end => $"ends the city state \"{end.State}\" {(end.At is { } at ? "at " + string.Join(" and ", at.Select(Place)) : "everywhere")}",
+            CardAction.JoinParty join => $"{join.Companion.Who.Name} ({join.Companion.Who.ShortName}) joins the party{(join.ForHours is null ? " until a card ends it" : For(join.ForHours))}, if there is a place",
+            CardAction.LeaveParty leave => $"{leave.Id ?? "everybody the mod let join"} leaves the party{(leave.Quietly ? ", without a farewell" : "")}",
+            CardAction.SaintHelps help => $"{Saint(help.Saint)} helps {help.To}, without a prayer",
+            CardAction.HelpAsASaint help => $"a saint's help of {Counted.Of(help.Help.Count, "block")} for {help.To}, without a prayer",
             CardAction.Rejoin => "brings back the members who left the battle's field",
             CardAction.DropAway => "lets the members who left the battle's field go for good",
             CardAction.StartQuest start => $"starts the quest \"{start.Quest.Id}\" at its journal entry \"{start.Entry}\""
@@ -646,6 +650,10 @@ internal static class ModCardCheck
         // the words a city state puts before a menu's lines: one key for the menu's cards of the day and the night
         foreach (var state in mod.CityStates)
         {
+            if (state.Look.Lord is { } lord)
+            {
+                yield return (state.Look.LordKey, $"city state \"{state.Id}\", the name of the city's other lord", lord);
+            }
             foreach (var menu in state.Look.Menus.Where(m => m.Opening is not null).DistinctBy(m => m.OpeningKey))
             {
                 yield return (menu.OpeningKey, $"city state \"{state.Id}\", the words before a menu's lines", CardTextForm.ToWritten(menu.Opening!));

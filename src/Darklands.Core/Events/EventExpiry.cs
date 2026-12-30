@@ -71,7 +71,8 @@ public static class EventExpiry
             case ExpiryHandler.MemberTermEnds:
                 if (s.Party.OccupiedSlot(e.Type) is not null)
                 {
-                    s.Events.Create(-2, s.CurrentLocation, 0, EventKinds.MemberLeft, e.Type, e.Type, 0, EventLog.UntilEndOf1499, 0, 0);
+                    // Not in the original: the mark of a mod's companion (0, as the original writes, for the game's own hired members)
+                    s.Events.Create(-2, s.CurrentLocation, Companions.MarkForGoodbye(e), EventKinds.MemberLeft, e.Type, e.Type, 0, EventLog.UntilEndOf1499, 0, 0);
                 }
                 break;
             case ExpiryHandler.UndoTemporaryBoost:

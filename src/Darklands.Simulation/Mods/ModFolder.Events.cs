@@ -152,51 +152,68 @@ public sealed partial class ModFolder
         // { "day": 24, "month": 6 }, { "feast": "saint:22" } or { "easter": -2 }, each with "hour" and "year" if wanted
         private EventTrigger.OnDay? OnDate(JsonElement on, string where)
         {
-            var keys = on.ValueKind == JsonValueKind.Object ? on.EnumerateObject().Select(p => p.Name).ToList() : [];
-            var kinds = keys.Where(k => k is not ("hour" or "year")).Order(StringComparer.Ordinal).ToList();
-            EventDay? day;
-            switch (kinds)
+            if (DayOfTheYear(on, ["hour", "year"], where, "with an \"hour\" (0 to 23) and a \"year\" if wanted") is not { } day)
             {
-                case ["day", "month"]:
-                    if (!WholeNumber(on.GetProperty("month"), out var month) || month is < 1 or > 12
-                        || !WholeNumber(on.GetProperty("day"), out var n) || n < 1 || n > GameDate.DaysInMonth(month - 1))
-                    {
-                        return Fail<EventTrigger.OnDay>($"{where}: \"month\" is 1 (January) to 12 (December) and \"day\" a day of that month; the game's February always has 28");
-                    }
-                    day = new EventDay.Fixed(n, month);
-                    break;
-                case ["feast"]:
-                    if (ReadId(on.GetProperty("feast"), "saint", SaintCount, $"{where}: \"feast\"") is not { } saint)
-                    {
-                        return null;
-                    }
-                    day = new EventDay.Feast(saint);
-                    break;
-                case ["easter"]:
-                    if (!WholeNumber(on.GetProperty("easter"), out var days) || Math.Abs(days) > EventDay.AroundEaster.Most)
-                    {
-                        return Fail<EventTrigger.OnDay>($"{where}: \"easter\" is the days after Easter Sunday, from -{EventDay.AroundEaster.Most} to {EventDay.AroundEaster.Most} (0: Easter Sunday, -2: Good Friday)");
-                    }
-                    day = new EventDay.AroundEaster(days);
-                    break;
-                default:
-                    return Fail<EventTrigger.OnDay>($"{where} is {{ \"day\": 24, \"month\": 6 }}, {{ \"feast\": \"saint:22\" }} or {{ \"easter\": -2 }}, with an \"hour\" (0 to 23) and a \"year\" if wanted");
+                return null;
             }
             var hour = EventEntry.DefaultHour;
             if (on.TryGetProperty("hour", out var h) && (!WholeNumber(h, out hour) || hour is < 0 or > 23))
             {
                 return Fail<EventTrigger.OnDay>($"{where}: \"hour\" is a whole number from 0 to 23");
             }
-            int? year = null;
-            if (on.TryGetProperty("year", out var y))
+            return TheYear(on, where, "the event comes", out var year) ? new EventTrigger.OnDay(day, year, hour) : null;
+        }
+
+        /// <summary>The <c>year</c> of a day, null when it has none; false with the problem said when it is no year of the game.</summary>
+        /// <param name="comes">What there is in that year: "the event comes".</param>
+        private bool TheYear(JsonElement on, string where, string comes, out int? year)
+        {
+            year = null;
+            if (!on.TryGetProperty("year", out var y))
             {
-                if (!WholeNumber(y, out var once) || once is < 1400 or > 1600)
-                {
-                    return Fail<EventTrigger.OnDay>($"{where}: \"year\" is the one year the event comes in, from 1400 to 1600; without it, it comes every year");
-                }
-                year = once;
+                return true;
             }
-            return new EventTrigger.OnDay(day, year, hour);
+            if (!WholeNumber(y, out var once) || once is < 1400 or > 1600)
+            {
+                Fail<EventDay>($"{where}: \"year\" is the one year {comes} in, from 1400 to 1600; without it, it comes every year");
+                return false;
+            }
+            year = once;
+            return true;
+        }
+
+        /// <summary>
+        /// A day of the year: <c>{ "day": 24, "month": 6 }</c>, <c>{ "feast": "saint:22" }</c> or <c>{ "easter": -2 }</c>, which may stand with the keys
+        /// <paramref name="others"/> (<paramref name="with"/> says so in words).
+        /// </summary>
+        private EventDay? DayOfTheYear(JsonElement on, string[] others, string where, string with)
+        {
+            var keys = on.ValueKind == JsonValueKind.Object ? on.EnumerateObject().Select(p => p.Name).ToList() : [];
+            var kinds = keys.Where(k => !others.Contains(k)).Order(StringComparer.Ordinal).ToList();
+            switch (kinds)
+            {
+                case ["day", "month"]:
+                    if (!WholeNumber(on.GetProperty("month"), out var month) || month is < 1 or > 12
+                        || !WholeNumber(on.GetProperty("day"), out var n) || n < 1 || n > GameDate.DaysInMonth(month - 1))
+                    {
+                        return Fail<EventDay>($"{where}: \"month\" is 1 (January) to 12 (December) and \"day\" a day of that month; the game's February always has 28");
+                    }
+                    return new EventDay.Fixed(n, month);
+                case ["feast"]:
+                    if (ReadId(on.GetProperty("feast"), "saint", SaintCount, $"{where}: \"feast\"") is not { } saint)
+                    {
+                        return null;
+                    }
+                    return new EventDay.Feast(saint);
+                case ["easter"]:
+                    if (!WholeNumber(on.GetProperty("easter"), out var days) || Math.Abs(days) > EventDay.AroundEaster.Most)
+                    {
+                        return Fail<EventDay>($"{where}: \"easter\" is the days after Easter Sunday, from -{EventDay.AroundEaster.Most} to {EventDay.AroundEaster.Most} (0: Easter Sunday, -2: Good Friday)");
+                    }
+                    return new EventDay.AroundEaster(days);
+                default:
+                    return Fail<EventDay>($"{where} is {{ \"day\": 24, \"month\": 6 }}, {{ \"feast\": \"saint:22\" }} or {{ \"easter\": -2 }}, {with}");
+            }
         }
 
         // { "quest": "delivery", "days": 5 }

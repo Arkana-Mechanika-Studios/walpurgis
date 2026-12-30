@@ -91,6 +91,8 @@ public sealed class DamagedCompanionTests
         mod.MapEvents["hermit"] = new MapEventMemory(hour - 7, true);
         (mod.Events.Since["one"], mod.Events.Due["one"], mod.Events.Shown["one"]) = (hour - 9, hour + 9, hour - 8);
         mod.Dungeons["366/in"] = new DungeonMemory(state.BattleFile!, "a dungeon", true, false);
+        (mod.Companions["anna"], mod.Companions["Dietmar of Ulm"]) = (100, 101);
+        mod.EndedStates["fair"] = new() { ["3"] = hour + 60, ["test-mod:mill"] = hour + 60 };
         ModStates.KeepDormant(state, "gone-mod", """{ "version": "1", "game": { "x": 1 } }""");
         ModStates.SetInterrupted(state, new InterruptedMenu(366, 12));
         ModStates.SetEncounterUnderWay(state, true);
@@ -302,7 +304,7 @@ public sealed class DamagedCompanionTests
         foreach (var broken in new[] { "", "[]", "{}", "{", text[..(text.Length / 2)], text[..^3], text.Insert(1, "\"format\": 1,"), text.Insert(1, "\"newPlaces\": {},") })
         {
             Assert.Equal(plain, Is(Load(broken)));
-            Assert.False(ModdedSaves.IsCompanionOf(broken, File.ReadAllBytes(Path.Combine(folder, name!))) && broken.Length < 10);
+            Assert.False(ModdedSaves.IsCompanionOf(broken, File.ReadAllBytes(Path.Combine(folder, name!.ToUpperInvariant()))) && broken.Length < 10);
         }
     }
 }

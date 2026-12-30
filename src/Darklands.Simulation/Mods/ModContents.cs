@@ -19,7 +19,7 @@ public static class ModContents
 
     /// <summary>
     /// The kinds a mod holds, in the order of mod spec §4: a file in a kind's folder or <c>rules.json</c> (Content's
-    /// ModLimits.KindsOnDisk), the cards of its mod.json,
+    /// ModLimits.KindsOnDisk), the cards of its mod.json (and its city states by the calendar),
     /// and what those cards use (a picture of the mod: pictures; music or a sound: sound).
     /// </summary>
     /// <param name="cityStates">The mod's city states, whose menus may show a picture of the mod too.</param>
@@ -27,7 +27,9 @@ public static class ModContents
     public static IReadOnlyList<string> Held(string folder, JsonElement root, IReadOnlyList<DataCardDefinition> cards, IReadOnlyList<CityStateEntry> cityStates, bool onTheMap)
     {
         var held = new HashSet<string>(ModLimits.KindsOnDisk(folder), StringComparer.Ordinal);
-        if (root.TryGetProperty("cards", out var list) && list.ValueKind == JsonValueKind.Array && list.GetArrayLength() > 0)
+        if (root.TryGetProperty("cards", out var list) && list.ValueKind == JsonValueKind.Array && list.GetArrayLength() > 0
+            // (a city state by the calendar needs no card and changes the game as one does)
+            || cityStates.Any(s => s.Dates is not null))
         {
             held.Add("cards");
         }
@@ -101,7 +103,7 @@ public static class ModContents
     /// <summary>Where a kind lives, in words.</summary>
     private static string What(string kind) => kind switch
     {
-        "cards" => "cards (\"cards\" in mod.json)",
+        "cards" => "cards (\"cards\" in mod.json, or a city state with \"dates\")",
         "records" => "record changes (records/)",
         "pictures" => "pictures (pictures/, or a card's picture of the mod)",
         "sound" => "sound (sound/, or a card's music or sound)",

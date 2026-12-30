@@ -66,7 +66,7 @@ public sealed class WitchOverflowTests
             var saves = new SaveFolder(folder) { Mods = new SaveMods { NewSaints = [new SavedNewSaint(136, "m:x")] } };
             var name = saves.Save(modded, "the witch", true, true);
             var record = modded.Roster.Characters.IndexOf(first);
-            var saved = SaveFile.Parse(File.ReadAllBytes(Path.Combine(folder, name))).Characters[record];
+            var saved = SaveFile.Parse(File.ReadAllBytes(Path.Combine(folder, name.ToUpperInvariant()))).Characters[record];
             Assert.Equal(original, saved[(CharacterRecords.SaintsAt + PastTheGames)..(CharacterRecords.SaintsAt + CharacterRecords.SaintBytes)]);
         }
         finally

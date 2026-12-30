@@ -85,10 +85,10 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 - **B-074e99** `bug`, no fix flag - `src/Darklands.Core/Rules/DayJobs.cs:65` `DayJobs.static`  
   original: `R036+0x197E` (1462:197E, draft)  
   why: the second contents test is written `!otherContents & city.Contents`, so a job with OtherContents != 0 is never open.
-- **B-1d4d7c** `bug`, flag `FixRosterStaleRow` - `src/Darklands.Core/Rules/InnRoster.cs:142` `InnRoster.SlotOfRow`  
+- **B-1d4d7c** `bug`, flag `FixRosterStaleRow` - `src/Darklands.Core/Rules/InnRoster.cs:144` `InnRoster.SlotOfRow`  
   original: `R038+0x02F8` (1462:02F8, draft)  
   why: OriginalBehaviour.FixRosterStaleRow - the highlight reaches every row up to the number of records (DS:E7DC), listed or not, and a row the list did not fill keeps the entry an earlier listing left there (0 before any: the data segment's start value): H or S on such an empty row changes the shield or the figure of the member whose record that entry is (saved with the game). Measured: vis10 roster-stale (DKSAVE0: six records, five listed; Gretchen, record 0, joins, then H and S on the empty sixth row change her shield and figure in the original's member data). Fixed (data safety, DataSafe): nobody's on a row the list did not show.
-- **B-9db08d** `bug`, flag `FixRosterColourRow` - `src/Darklands.Core/Rules/InnRoster.cs:280` `InnRoster.CycleColour`  
+- **B-9db08d** `bug`, flag `FixRosterColourRow` - `src/Darklands.Core/Rules/InnRoster.cs:282` `InnRoster.CycleColour`  
   original: `R038+0x02F8` (1462:02F8, draft)  
   why: OriginalBehaviour.FixRosterColourRow - the colour keys compare the highlighted ROW number with the slots' roster entries, not the row's entry DS:8D06[row] as H and S do: once a record before a member is not listed (left at another inn, away), the row and the entry differ and a colour key changes the figure colours of ANOTHER member (the one whose entry equals the row number), or of nobody; the colours are saved with the game. Measured: vis10 roster-colour (synthetic save DKSAVE0-unlist0, record 0 not listed): key 1 on Ebhard's row 2 (entry 3, slot 1) changes slot 2's (Hans's) colours in the original's member data. Fixed (data safety, DataSafe): the highlighted row's own character's slot (none on a row the list did not show).
 - **B-b28ef4** `bug`, flag `FixItemQualityByFlags` - `src/Darklands.Core/Rules/Inventory.cs:134` `Inventory.BestQualityByFlags`  
@@ -103,13 +103,13 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 - **B-e458c5** `bug`, flag `FixKeepItemsOffByOne` - `src/Darklands.Core/Rules/Inventory.cs:431` `Inventory.KeepEach`  
   original: `R031+0x5308` (18E7:0AB8, draft)  
   why: i starts at nitems (FixKeepItemsOffByOne).
-- **B-42ba6c** `bug`, flag `FixRecordedListShift`, `FixShopSetSwap` - `src/Darklands.Core/Rules/LocationRules.cs:159` `LocationRules.Set`  
+- **B-42ba6c** `bug`, flag `FixRecordedListShift`, `FixShopSetSwap` - `src/Darklands.Core/Rules/LocationRules.cs:161` `LocationRules.Set`  
   original: `R029+0x1DFE` (0E76:1DFE, draft)  
   why: 6 writes city-record[0x66] and 11 city-record[0x67] (FixShopSetSwap); 37 overwrites every occupied slot (FixRecordedListShift).
-- **B-55afd6** `bug`, flag `FixHostileUnrestTest` - `src/Darklands.Core/Rules/LocationRules.cs:232` `LocationRules.Hostile`  
+- **B-55afd6** `bug`, flag `FixHostileUnrestTest` - `src/Darklands.Core/Rules/LocationRules.cs:234` `LocationRules.Hostile`  
   original: `R039+0x00BA` (1462:00BA, matched)  
   why: event-at-place(location-now, 0x13) has its arguments swapped (FixHostileUnrestTest); the three tests short-circuit in this order.
-- **B-e63363** `bug`, no fix flag - `src/Darklands.Core/Rules/LocationRules.cs:390` `LocationRules.FarOfType`  
+- **B-e63363** `bug`, no fix flag - `src/Darklands.Core/Rules/LocationRules.cs:392` `LocationRules.FarOfType`  
   original: `R030+0x28F2` (1462:28F2, draft)  
   why: only the icon is tested: a pagan altar the party has purged (its cards closed, 0x62: PaganAltarOnTheHill) is still chosen as an errand's site, which can then never be done; NearestOfType's flag-4 test does not catch it either.
 - **B-dc949d** `bug`, no fix flag - `src/Darklands.Core/Rules/LootSharing.cs:34` `LootSharing.ReplaceFallenLeader`  
@@ -141,10 +141,10 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 - **B-82a302** `bug`, flag `FixAttributeSums` - `src/Darklands.Core/Rules/PartyQueries.cs:163` `PartyQueries.MaxAttributeSum`  
   original: `R029+0x179C` (0E76:179C, draft)  
   why: top-value-so-far = a * 2 (FixAttributeSums); DS:9A44 is not written here.
-- **B-c48d94** `bug`, flag `FixLeavingMemberRecordTail` - `src/Darklands.Core/Rules/PartyRules.cs:186` `PartyRules.RemoveFromParty`  
+- **B-c48d94** `bug`, flag `FixLeavingMemberRecordTail` - `src/Darklands.Core/Rules/PartyRules.cs:187` `PartyRules.RemoveFromParty`  
   original: `R037+0x3B58` (1462:3B58, draft)  
   why: OriginalBehaviour.FixLeavingMemberRecordTail - the write-back is the 0x80-byte member record (combatants + p * 0x80 at the record's start, item count +0x7E included): the file's saints (+0x80), formulas (+0x94) and pack entries (+0xAA) stay as it had them, the slot's own (saints-learned, formulas, inventories) are not written; the roster entry is that mix
-- **B-3dcbd1** `bug`, flag `FixBattleSeed` - `src/Darklands.Core/Rules/PartyRules.cs:274` `PartyRules.BattleSeed`  
+- **B-3dcbd1** `bug`, flag `FixBattleSeed` - `src/Darklands.Core/Rules/PartyRules.cs:277` `PartyRules.BattleSeed`  
   original: `R029+0x2278` (0E76:2278, draft)  
   why: seed -2 gets party-random-seed twice (FixBattleSeed).
 - **B-11a75a** `bug`, flag `FixWeaponPotionsWearOff` - `src/Darklands.Core/Rules/PotionEffects.cs:72` `PotionEffects.Drink`  
@@ -672,17 +672,17 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 
 ### events (9)
 
-- **B-ace31b** `bug`, flag `FixBrewMishapRisk` - `src/Darklands.Core/Events/EventExpiry.cs:119` `EventExpiry.AlchemyResult`  
+- **B-ace31b** `bug`, flag `FixBrewMishapRisk` - `src/Darklands.Core/Events/EventExpiry.cs:120` `EventExpiry.AlchemyResult`  
   original: `R029+0x3FB2` (0E76:3FB2, draft)  
   why: the formula's risk works backwards: the explosion (longer = 1, the inn barred 120 days) comes when roll-below(4 - risk) is not 0, so a low-risk formula (0) explodes three times in four and a high-risk one (2) half the time. Fixed (FixBrewMishapRisk): a low-risk formula never makes a mishap; a moderate one half the time, an explosion in 1 of 3 mishaps (roll-below(3) is 0); a high-risk one half the time, an explosion in 3 of 4 (roll-below(4) is not 0), as the manual has the risk. Two draws in the original's order, one generator step each, so everything drawn afterwards is the original's. Decision: fix, in Fixed (the user's choice, 2026-11-27, F-1 set 3).
   decision: fix: in Fixed (the user's choice, 2026-11-27, F-1 set 3)
-- **B-024865** `bug`, flag `FixEverybodyBoostsUndone` - `src/Darklands.Core/Events/EventExpiry.cs:168` `EventExpiry.UndoBoost`  
+- **B-024865** `bug`, flag `FixEverybodyBoostsUndone` - `src/Darklands.Core/Events/EventExpiry.cs:169` `EventExpiry.UndoBoost`  
   original: `R029+0x448A` (0E76:448A, draft)  
   why: boosts given to the whole party are never taken back (FixEverybodyBoostsUndone).
-- **B-2c6441** `bug`, flag `FixEverybodyBoostsUndone` - `src/Darklands.Core/Events/EventExpiry.cs:169` `EventExpiry.UndoBoost`  
+- **B-2c6441** `bug`, flag `FixEverybodyBoostsUndone` - `src/Darklands.Core/Events/EventExpiry.cs:170` `EventExpiry.UndoBoost`  
   original: `R029+0x448A` (0E76:448A, draft)  
   why: the weapon potions' kind 0x4A events (Deadly Blade, Strongedge, Great Power: PotionEffects.Drink) run out here and nothing is undone: only kinds 0x48 and 0x49 are, so the bonus byte (+0x34) keeps them for good.
-- **B-dcf1be** `bug`, flag `FixEverybodyBoostsUndone` - `src/Darklands.Core/Events/EventExpiry.cs:171` `EventExpiry.UndoBoost`  
+- **B-dcf1be** `bug`, flag `FixEverybodyBoostsUndone` - `src/Darklands.Core/Events/EventExpiry.cs:172` `EventExpiry.UndoBoost`  
   original: `R029+0x448A` (0E76:448A, draft)  
   why: the recorded amount is taken off whatever the attribute is by then (raise-attribute-by(owner, type, -value)): a boost that a night's rest (Endurance back to its maximum) or wounds (Strength) have already used up is taken off again and leaves the attribute below where it was; a saint's lowering (a negative value) is given back the same way.
 - **B-e1b48f** `bug`, flag `FixBattleEventsKept` - `src/Darklands.Core/Events/EventLog.cs:140` `EventLog.Reload`  

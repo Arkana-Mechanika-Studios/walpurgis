@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using Darklands.Core.Time;
 
 namespace Darklands.Core;
 
@@ -54,9 +55,28 @@ public sealed class ModState
     /// <summary>The mod's dungeons the party has been in, as it left them, by <see cref="Battles.Dungeons.DungeonVisit.Key"/> (docs/MODS.md "Dungeons").</summary>
     public Dictionary<string, Battles.Dungeons.DungeonMemory> Dungeons { get; } = new(StringComparer.Ordinal);
 
-    /// <summary>Whether it holds nothing (every value at its default, no quest started, no encounter or map event met, no event on a date known, no dungeon entered).</summary>
+    /// <summary>
+    /// The people the mod's cards let join the party (docs/MODS.md "Companions"), by the companion's id or full name: the mark on the event of the
+    /// game that ends their time (<see cref="Rules.Companions"/>). One who has left or died may still be listed: the mark says whether anybody has it.
+    /// </summary>
+    public Dictionary<string, int> Companions { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Where a card ended a city state that lasts by the calendar (docs/MODS.md "City states"), by the state's name and the place (a place of the
+    /// game's own map by its number, a mod's new place by its id): the absolute hour (<see cref="ModStates.HourNumber"/>) it did. The spans of days
+    /// begun by then are over there, a later one is not.
+    /// </summary>
+    public Dictionary<string, Dictionary<string, int>> EndedStates { get; } = new(StringComparer.Ordinal);
+
+    // a span of days is a year long at most, a little more when it hangs on Easter
+    private const int EndKeptHours = 2 * GameDate.DaysPerYear * GameDate.HoursPerDay;
+
+    /// <summary>
+    /// Whether it holds nothing (every value at its default, no quest started, no encounter or map event met, no event on a date known, no dungeon entered,
+    /// nobody taken into the party, no city state ended before its day).
+    /// </summary>
     public bool IsEmpty => Game.Count == 0 && Places.Values.All(p => p.Count == 0) && Quests.Count == 0 && EncountersMet.Count == 0 && MapEvents.Count == 0
-        && Events.IsEmpty && Dungeons.Count == 0;
+        && Events.IsEmpty && Dungeons.Count == 0 && Companions.Count == 0 && EndedStates.Count == 0;
 
     /// <summary>The value now: its default (0) when not held, or when its time ran out at <paramref name="hour"/>.</summary>
     public int Read(string name, int? place, int hour)
@@ -111,8 +131,8 @@ public sealed class ModState
     }
 
     /// <summary>
-    /// Drops the values whose time ran out at <paramref name="hour"/>, and marks as expired the quests whose deadline passed (before a
-    /// save writes them: the companion file then says "expired", as the quest already reads).
+    /// Drops the values whose time ran out at <paramref name="hour"/> and the ends of city states so long ago that no span of days they ended can still last, and marks as expired the
+    /// quests whose deadline passed (before a save writes them: the companion file then says "expired", as the quest already reads).
     /// </summary>
     public void DropExpired(int hour)
     {
@@ -125,6 +145,17 @@ public sealed class ModState
             var parts = key.Split('/');
             Write(parts[^1], parts.Length == 3 ? int.Parse(parts[1], System.Globalization.CultureInfo.InvariantCulture) : null, 0, null);
             Until.Remove(key);
+        }
+        foreach (var (state, places) in EndedStates)
+        {
+            foreach (var place in places.Where(p => hour >= p.Value + EndKeptHours).Select(p => p.Key).ToList())
+            {
+                places.Remove(place);
+            }
+            if (places.Count == 0)
+            {
+                EndedStates.Remove(state);
+            }
         }
     }
 }

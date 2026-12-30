@@ -88,6 +88,7 @@ internal static class CompanionShape
     private static readonly Shape ModState = With(("version", Word), ("declared", Each(Word)), ("game", Each(Anything)), ("places", Each(Anything)), ("until", Each(Whole)),
         ("quests", Each(Quest)), ("encountersMet", Each(Whole)), ("mapEvents", Each(With(("met", Whole), ("resting", Flag)))),
         ("events", With(("since", Each(Whole)), ("due", Each(Whole)), ("shown", Each(Whole)))),
+        ("companions", Each(Whole)), ("endedStates", Each(Each(Whole))),
         ("dungeons", Each(With(("definition", Word), ("found", Flag), ("leaderEndsTheVisit", Flag), ("field", Field)))));
 
     private static readonly Shape Brews = ListOf(With(("event", Whole), ("potion", Word), ("grade", Whole)));

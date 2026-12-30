@@ -25,6 +25,9 @@ public enum StateKind
 /// <param name="PerPlace">One value per place (<c>"scope": "place"</c>), else one for the whole game.</param>
 public sealed record StateValue(string Mod, string Name, StateKind Kind, bool PerPlace)
 {
+    /// <summary>For one of the mod's city states that lasts by the calendar: its days and places, which read as yes too.</summary>
+    public CityStateDates? Dates { get; init; }
+
     /// <summary>The largest counter, either way.</summary>
     public const int MaxCounter = ModState.MaxCounter;
 
@@ -42,8 +45,16 @@ public sealed record StateValue(string Mod, string Name, StateKind Kind, bool Pe
     public string KindWord => Kind switch { StateKind.Flag => "flag", StateKind.Counter => "counter", _ => "date" };
 
     /// <summary>The value now, at <paramref name="at"/> for a value per place (here: where the party is; on the road the nearest city). A place of the game's own map has the default while the party is on a mod's.</summary>
-    public int Read(CardContext c, CardPlace? at) => PerPlace && at?.IsOnTheOtherMap(c) == true ? 0
-        : ModStates.Of(c.State, Mod).Read(Name, PerPlace ? (at ?? CardPlace.Here).Location(c) : null, ModStates.HourNumber(c.State.Date));
+    public int Read(CardContext c, CardPlace? at)
+    {
+        if (PerPlace && at?.IsOnTheOtherMap(c) == true)
+        {
+            return 0;
+        }
+        int? place = PerPlace ? (at ?? CardPlace.Here).Location(c) : null;
+        var value = ModStates.Of(c.State, Mod).Read(Name, place, ModStates.HourNumber(c.State.Date));
+        return value == 0 && Dates is not null && Dates.AreOn(c.State, place!.Value) ? 1 : value;
+    }
 
     /// <summary>
     /// Sets the value (kept within its kind: a flag 1 or 0, a counter within ±<see cref="MaxCounter"/>, a date 0 or more) for

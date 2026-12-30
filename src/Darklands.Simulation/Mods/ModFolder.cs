@@ -133,7 +133,10 @@ public sealed partial class ModFolder
     public IReadOnlyList<StateValue> State { get; }
 
     /// <summary>The most values one mod may declare.</summary>
-    public const int MaxStateValues = 64;
+    public const int MaxStateValues = 256;
+
+    /// <summary>How many a mod could declare before that: with more, its <c>engine</c> should name the version that takes them (<see cref="CheckEngine"/>).</summary>
+    private const int StateValuesOfOlderPrograms = 64;
 
     /// <summary>The quests the mod declares in its <c>quests</c> (docs/MODS.md "Quests", release 1.3 V6), in the order written.</summary>
     public IReadOnlyList<QuestDeclaration> Quests { get; }
@@ -219,13 +222,14 @@ public sealed partial class ModFolder
         var description = info.Description;
         var state = ReadState(root, id, problems);
         var cityStateNames = DeclareCityStates(root, id, state, problems);
-        var quests = ReadQuests(root, id, new CardReader(id, -1, folder, state, new Dictionary<string, QuestDeclaration>(), newRecordNumber, newRecordsNamed), problems);
+        var shared = new SharedReading { Companions = ReadCompanions(root, id, problems) };
+        var quests = ReadQuests(root, id, new CardReader(id, -1, folder, state, new Dictionary<string, QuestDeclaration>(), newRecordNumber, newRecordsNamed) { Shared = shared }, problems);
         var (askedEvents, eventsAskedFor) = (ReadAskedEvents(root), new HashSet<string>(StringComparer.Ordinal));
         var (cityStatesStarted, inTheGamesPlaces) = (new HashSet<string>(StringComparer.Ordinal), new HashSet<string>(StringComparer.Ordinal));
         var ownCards = CardNames(root);
         CardReader Reader(int card = -1) => new(id, card, folder, state, quests, newRecordNumber, newRecordsNamed)
         {
-            OwnCards = ownCards,
+            OwnCards = ownCards, Shared = shared,
             AskedEvents = askedEvents, EventsAskedFor = eventsAskedFor, CityStateNames = cityStateNames, CityStatesStarted = cityStatesStarted,
             CityStatesInTheGamesPlaces = inTheGamesPlaces,
         };
@@ -275,12 +279,20 @@ public sealed partial class ModFolder
         var cityStates = ReadCityStates(root, id, cityStateNames, cards, Reader(), problems, warnings);
         var mapsNamed = new HashSet<string>(StringComparer.Ordinal);
         var maps = ReadMaps(root, id, folder, mapsNamed, problems, warnings);
+        CheckCompanions(id, shared, cards, problems, warnings);
+        if (state.Count > StateValuesOfOlderPrograms)
+        {
+            shared.NewWords.Add($"more than {StateValuesOfOlderPrograms} values of \"state\"");
+        }
+        CheckEngine(id, info, shared, warnings);
+        warnings.AddRange(shared.Notes.Distinct(StringComparer.Ordinal));
         var held = ModContents.Held(folder, root, cards, cityStates, onTheMap: places.Any(p => p.PictureFile is not null) || mapEvents.Any(e => e.MarkPicture is not null));
         ModContents.CheckFolder(folder, id, info, held, mapsNamed, problems, warnings);
         // a mod without cards that holds a translation or fonts, with a pack.json saying which: a language or font pack too (step L2)
         var pack = cards.Count == 0 && (held.Contains("text") || held.Contains("fonts")) ? ModPacks.Read(folder, evenWithManifest: true) : null;
         return new ModFolder(folder, new CardSource(id, name, version), description, cards, problems, [.. state.Values], [.. quests.Values], newRecordsNamed,
-            info, warnings, held, encounters, attachments) { Pack = pack is { Language: not null } or { Fonts: true } ? pack : null, MapEvents = mapEvents, Places = places, Maps = maps, Events = events, CityStates = cityStates };
+            info, warnings, held, encounters, attachments) { Pack = pack is { Language: not null } or { Fonts: true } ? pack : null, MapEvents = mapEvents, Places = places, Maps = maps, Events = events, CityStates = cityStates,
+            Companions = [.. shared.Companions.Values] };
     }
 
     /// <summary>
@@ -1116,7 +1128,7 @@ public sealed partial class ModFolder
                     return null;
                 }
             }
-            if (!ReadIfNoRoom(page, where, overrides, effects.GivesItem, out var noRoom))
+            if (!ReadIfNoRoom(page, where, overrides, effects.NeedsRoom, out var noRoom))
             {
                 return null;
             }
@@ -1124,19 +1136,19 @@ public sealed partial class ModFolder
         }
 
         /// <summary>
-        /// The optional <c>"ifNoRoom"</c>: where a page or an option leads when an item it gives found no member with room. It goes only
-        /// with a <c>giveItem</c> (<paramref name="gives"/>). False on a problem.
+        /// The optional <c>"ifNoRoom"</c>: where a page or an option leads when an item it gives found no member with room, or somebody who joins no
+        /// place in the party. It goes only with an effect that needs room (<paramref name="needsRoom"/>). False on a problem.
         /// </summary>
-        private bool ReadIfNoRoom(JsonElement holder, string where, bool overrides, bool gives, out CardTarget? target)
+        private bool ReadIfNoRoom(JsonElement holder, string where, bool overrides, bool needsRoom, out CardTarget? target)
         {
             target = null;
             if (!holder.TryGetProperty("ifNoRoom", out _))
             {
                 return true;
             }
-            if (!gives)
+            if (!needsRoom)
             {
-                Problems.Add($"{_where}: {where}: \"ifNoRoom\" goes with a \"giveItem\" in its \"do\", or a \"payReward\" whose quest promises an item");
+                Problems.Add($"{_where}: {where}: \"ifNoRoom\" goes with a \"giveItem\" or a \"joinParty\" in its \"do\", or a \"payReward\" whose quest promises an item");
                 return false;
             }
             target = ReadTarget(holder, "ifNoRoom", where, overrides);
@@ -1160,7 +1172,7 @@ public sealed partial class ModFolder
             }
             var effects = ReadEffects(option, where);
             var next = ReadTarget(option, "next", where, overrides);
-            if (effects is null || next is null || !ReadIfNoRoom(option, where, overrides, effects.GivesItem || pageEffects.GivesItem, out var noRoom))
+            if (effects is null || next is null || !ReadIfNoRoom(option, where, overrides, effects.NeedsRoom || pageEffects.NeedsRoom, out var noRoom))
             {
                 return null;
             }
@@ -1339,7 +1351,7 @@ public sealed partial class ModFolder
                 return null;
             }
             var text = at is null ? $"state.{value.Name}" : $"state.{value.Name}({at})";
-            var expression = CardExpression.Parse(text, condition: true, out _, state, quests, NewPlaceNumber)!;
+            var expression = CardExpression.Parse(text, condition: true, out _, state, quests, NewPlaceNumber, Companions)!;
             return new CardTest.Expression(expression);
         }
 
@@ -1702,13 +1714,18 @@ public sealed partial class ModFolder
         /// <summary>An expression's text (see <see cref="ReadExpression"/>), with the mod's declared state.</summary>
         private CardExpression? ReadExpressionText(string text, string where, bool asCondition)
         {
-            if (CardExpression.Parse(text, asCondition, out var problem, state, quests, NewPlaceNumber) is not { } expression)
+            if (CardExpression.Parse(text, asCondition, out var problem, state, quests, NewPlaceNumber, Companions) is not { } expression)
             {
                 return Fail<CardExpression>($"{where}: \"{text}\" {problem}");
             }
             if (expression.UsesChosen)
             {
                 _chosenAt ??= where;
+            }
+            if (expression.AsksForCompanions)
+            {
+                Shared.AsksForCompanions = true;
+                Shared.NewWords.Add("companion");
             }
             // best(...) and worst(...) in an expression read a member without choosing one
             return expression;
@@ -1755,6 +1772,9 @@ public sealed partial class ModFolder
             ["cancelLater"] = [],
             ["cityState"] = ["at", "for"],
             ["endCityState"] = ["at"],
+            ["joinParty"] = ["shortName", "for"],
+            ["leaveParty"] = ["quietly"],
+            ["saintHelps"] = ["to"],
         };
 
         /// <summary>The longest a card may pass in days.</summary>
@@ -2012,6 +2032,14 @@ public sealed partial class ModFolder
                 case "cityState":
                 case "endCityState":
                     return ReadCityStateAction(effects, value, key, where, at);
+                // somebody joins the party for a time, or leaves it (docs/MODS.md "Companions")
+                case "joinParty":
+                    return ReadJoinParty(effects, value, where, at);
+                case "leaveParty":
+                    return ReadLeaveParty(effects, value, where, at);
+                // a saint's help without a prayer (docs/MODS.md "A saint's help")
+                case "saintHelps":
+                    return ReadSaintHelps(effects, value, where, at);
                 // after a battle: the members away come back, or leave for good (docs/MODS.md "Battles")
                 case "rejoin":
                 case "dropAway":

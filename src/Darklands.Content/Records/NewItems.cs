@@ -416,7 +416,7 @@ public static class NewItems
     }
 
     /// <summary>A name in a mod's record: words the game can write, at most <paramref name="length"/> letters; or null with the problem.</summary>
-    internal static string? Words(JsonElement value, int length, out string? problem)
+    public static string? Words(JsonElement value, int length, out string? problem)
     {
         problem = null;
         if (value.ValueKind != JsonValueKind.String || value.GetString() is not { } text || text.Trim().Length == 0)

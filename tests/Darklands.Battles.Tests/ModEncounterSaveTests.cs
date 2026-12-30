@@ -58,7 +58,7 @@ public sealed class ModEncounterSaveTests
             ModStates.SetInterrupted(state, underWay ? null : new InterruptedMenu(0x12, 6));
             var name = new SaveFolder(folder) { Mods = mods }.Save(state, "on the shrine", true, true);
             // the .SAV names only game cards: the mod's card as its savesAs, the card before as it was
-            var sav = File.ReadAllBytes(Path.Combine(folder, name));
+            var sav = File.ReadAllBytes(Path.Combine(folder, name.ToUpperInvariant()));
             int Word(int at) => sav[at] | sav[at + 1] << 8;
             Assert.Equal(savedAs, Word(OriginalSaves.CardFieldOffsets[0]));
             Assert.Equal(previous, Word(OriginalSaves.CardFieldOffsets[3]));

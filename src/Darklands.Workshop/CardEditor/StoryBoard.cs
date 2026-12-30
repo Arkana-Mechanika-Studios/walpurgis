@@ -263,7 +263,7 @@ internal static class StoryBoard
             {
                 Add(option, "ifNoRoom", label, null, written.Target, sub);
             }
-            else if (CardPhrases.GivesItem(effects, quests))
+            else if (CardPhrases.NeedsRoom(effects, quests))
             {
                 rows.Add(new BoardRow(page.Index, option, "ifNoRoom", label, null, new PageTarget(TargetKind.Missing), null, "goes on as usual", false, true, sub));
             }
