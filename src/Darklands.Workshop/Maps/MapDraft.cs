@@ -5,6 +5,8 @@ using System.Text.Json.Nodes;
 using Darklands.Content;
 using Darklands.Content.Maps;
 using Darklands.Workshop.CardEditor;
+using Darklands.Workshop.RecordsPage;
+using Darklands.Workshop.Text;
 
 namespace Darklands.Workshop.Maps;
 
@@ -28,7 +30,7 @@ internal sealed record MapDraft
     public string Id { get; }
 
     /// <summary>The map's folder on the disk.</summary>
-    public string Folder { get; }
+    public string Folder { get; private init; }
 
     /// <summary>A number no other draft has, for telling whether something was read from this one.</summary>
     public long Number { get; private init; } = Interlocked.Increment(ref _made);
@@ -52,6 +54,11 @@ internal sealed record MapDraft
     /// missing.
     /// </summary>
     public string? NotRead { get; private init; }
+
+    /// <summary>
+    /// Why that file will not be read as it is (it is too large, or behind a link), or null: it may be readable again in a moment.
+    /// </summary>
+    public string? NeverRead { get; private init; }
 
     /// <summary>The name of the land's file as world.json gives it, also when it could not be read.</summary>
     public string? LandNamed { get; private init; }
@@ -81,10 +88,12 @@ internal sealed record MapDraft
         // without a readable world.json the land may still be found: the one text file beside it
         landName ??= Directory.Exists(folder) && Directory.GetFiles(folder, "*.txt") is [var only] ? Path.GetFileName(only) : null;
         var land = landName is { Length: > 0 } && landName == Path.GetFileName(landName) ? TextFile.Read(modFolder, folder, landName) : null;
+        var notRead = world is null ? ModMapReader.FileName : land is null ? landName : null;
         return new MapDraft(id, folder)
         {
+            NeverRead = notRead is { Length: > 0 } && notRead == Path.GetFileName(notRead) ? TextFile.WhyNever(modFolder, folder, notRead) : null,
             World = world?.Text, WorldMarked = world?.Marked == true, Json = json,
-            LandNamed = landName, NotRead = world is null ? ModMapReader.FileName : land is null ? landName : null,
+            LandNamed = landName, NotRead = notRead,
             LandName = land is null ? null : landName, Land = land is null ? null : LandText.Of(land.Text), LandMarked = land?.Marked == true,
             Fixed = world is null ? $"{ModMapReader.FileName} cannot be read."
                 : json is null ? $"{ModMapReader.FileName} {(OwnMap.WrittenTwice(world.Text) is null ? "is no JSON the program can read" : "has a name twice between the same braces")}, so the page changes nothing on this map. Mend it in a text editor first."
@@ -98,6 +107,9 @@ internal sealed record MapDraft
     public MapDraft WithWorld(string text) =>
         text == World ? this : this with { World = text, Json = ObjectOf(text) ?? throw new JsonException("the map's text is no object"),
             Number = Interlocked.Increment(ref _made) };
+
+    /// <summary>The same texts for the map's files in another folder.</summary>
+    public MapDraft In(string folder) => this with { Folder = folder };
 
     /// <summary>The draft just read, with what the towns on its land are known to cover.</summary>
     public MapDraft Covering(ImmutableDictionary<(int Column, int Row), char> covered) => this with { Covered = covered };
@@ -130,6 +142,12 @@ internal sealed record MapDraft
     public bool SameFiles(MapDraft other) => ReferenceEquals(this, other)
         || World == other.World && WorldMarked == other.WorldMarked && LandName == other.LandName && LandMarked == other.LandMarked && Fixed == other.Fixed
             && (ReferenceEquals(Land, other.Land) || Land is not null && other.Land is not null && Land.DifferentFrom(other.Land) is { Count: 0 });
+
+    /// <summary>
+    /// How many changes lie between two drafts, as the number of changes not saved counts them: what is said of each town, place and line of
+    /// ships, one that was moved counted once; at least one when they are not the same.
+    /// </summary>
+    public int ChangesFrom(MapDraft other) => this == other ? 0 : Json is null || other.Json is null ? 1 : Math.Max(1, JsonSpot.Count(other.Json, Json, ["x", "y", "exit"]));
 
     /// <summary>
     /// The texts for the game's reader in place of the files (<see cref="ModManifest.Unsaved"/>); none of a map it must read from the disk
@@ -177,13 +195,20 @@ internal sealed record MapDraft
     // a text file as read: whether it began with the mark, and whether its text gives the same bytes again
     private sealed record TextFile(string Text, bool Marked, bool Exact)
     {
+        // why a file that is there is not read as it is, in words, or null
+        public static string? WhyNever(string modFolder, string folder, string file)
+        {
+            var path = Path.Combine(folder, file);
+            return !File.Exists(path) ? null : ModLimits.LinkOnTheWay(modFolder, Path.GetRelativePath(modFolder, path).Replace('\\', '/')) is not null
+                ? $"{file} is behind a link: it is not read" : ModLimits.TextFileProblem(path);
+        }
+
         public static TextFile? Read(string modFolder, string folder, string file)
         {
             var path = Path.Combine(folder, file);
             try
             {
-                if (!File.Exists(path) || ModLimits.LinkOnTheWay(modFolder, Path.GetRelativePath(modFolder, path).Replace('\\', '/')) is not null
-                    || ModLimits.TextFileProblem(path) is not null)
+                if (!File.Exists(path) || WhyNever(modFolder, folder, file) is not null)
                 {
                     return null;
                 }

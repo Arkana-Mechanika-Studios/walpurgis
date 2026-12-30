@@ -58,6 +58,21 @@ page, or shut the computer down. Words you are still typing count as changes too
 
 The question stops the computer from shutting down. Once you have answered, shut it down again.
 
+### When something goes wrong
+
+The Workshop itself may meet a mistake it does not expect. Then it first puts the mod aside, with the changes you had not saved, and
+tells you so in a small window. Your mod's own files are not touched.
+
+* **Go on** closes the window. Look whether all is as you want it, and save.
+* **Close the Workshop** closes it without a question. At the next start, the start page offers to open the mod with what was put aside.
+  Nothing is written until you save, and **Undo** takes it back. It offers this at every start until you take it or choose **Not now**.
+  What you wrote into the mod's files by hand meanwhile stays; where it is about the same thing, the Workshop asks which to keep.
+
+The copies are in the folder `put-aside` of the Workshop's own folder ([where that is](../TRANSLATING.md#where-the-workshop-keeps-its-things)),
+each in a folder named by the day and the time. The newest ten are kept. Each holds your mod's files, without its pictures and sounds, which are in the
+mod still, and `what-happened.txt`, which you may add to a report: the path to your own folder, with your name, stands in it as `%USERPROFILE%`. Beside
+them, `as last read` has the mod as its files said it before your last changes. Nothing is sent by itself.
+
 ## The sidebar
 
 At the left, the parts of your mod, in five groups (their names are in capitals on screen). Click one and the page at the

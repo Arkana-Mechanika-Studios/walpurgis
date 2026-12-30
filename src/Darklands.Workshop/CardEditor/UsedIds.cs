@@ -29,6 +29,17 @@ internal sealed class UsedIds
     /// <summary>Remembers an id; false when it was already.</summary>
     public bool Add(string kind, string id) => _ids[kind].Add(id);
 
+    /// <summary>Remembers all of another's too; returns whether it had all that this one has.</summary>
+    public bool AddAll(UsedIds other)
+    {
+        var all = Kinds.All(kind => _ids[kind].IsSubsetOf(other._ids[kind]));
+        foreach (var kind in Kinds)
+        {
+            _ids[kind].UnionWith(other._ids[kind]);
+        }
+        return all;
+    }
+
     /// <summary>The ids the parts of a mod.json have now: its events on a date and on the map, its places and its city states.</summary>
     public static IEnumerable<(string Kind, string Id)> In(JsonObject story)
     {

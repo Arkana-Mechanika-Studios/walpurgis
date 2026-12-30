@@ -5,6 +5,7 @@ using Darklands.Content;
 using Darklands.Content.Records;
 using Darklands.Simulation.Mods;
 using Darklands.Workshop.CardEditor;
+using Darklands.Workshop.Text;
 
 namespace Darklands.Workshop.RecordsPage;
 
@@ -57,24 +58,35 @@ internal sealed partial class RecordsProject
     {
         _cards.AddRange(ModCards.Read(Folder));
         _story = StoryWays.Of(DiskManifest());
-        _mapsOnDisk = _story["maps"]?.DeepClone();
-        _layout = EditorLayout.Read(Folder);
-        _usedIds = UsedIds.From(_layout);
+        var layout = EditorLayout.Read(Folder);
+        _usedIds = UsedIds.From(layout);
+        _layout = Boxes(layout);
+    }
+
+    // the layout without the ids given up, which are held beside it (UsedIds) and are no step of the undo
+    private static JsonObject Boxes(JsonObject layout)
+    {
+        var boxes = (JsonObject)layout.DeepClone();
+        boxes.Remove("used");
+        boxes.Remove("about");
+        return boxes;
     }
 
     // the cards and story parts written into mod.json when they changed since the last save (an untouched mod.json is never
     //   written), the layout beside it
     private void WriteCards()
     {
+        var held = Current();
         if (CardsChanged)
         {
-            ModCards.Write(Folder, _cards, _story);
-            _mapsOnDisk = _story["maps"]?.DeepClone();
+            NotChangedSince(ModFolders.ManifestName);
+            Wrote(ModFolders.ManifestName, ModCards.Write(Folder, _cards, _story, _takenOut), state => state with { Cards = held.Cards, Story = held.Story });
         }
-        GiveUpIds();
+        // (from here on only what the Workshop itself needs is missing, which no page shows as a change)
+        _unfinished = true;
         if (LayoutChanged || _usedIdsChanged)
         {
-            EditorLayout.Write(Folder, _layout, _usedIds);
+            Wrote(EditorLayout.FileName, EditorLayout.Write(Folder, _layout, _usedIds), state => state with { Layout = held.Layout });
             _usedIdsChanged = false;
         }
     }
@@ -84,7 +96,11 @@ internal sealed partial class RecordsProject
     {
         var saved = ModCards.Read(Folder);
         return saved.Count == _cards.Count && saved.Zip(_cards).All(p => JsonNode.DeepEquals(p.First, p.Second))
-            && JsonNode.DeepEquals(StoryWays.Of(DiskManifest()), _story);
+            && JsonNode.DeepEquals(WithoutEmptyParts(StoryWays.Of(DiskManifest())), WithoutEmptyParts(_story));
+
+        // (a part with nothing in it says no more than none)
+        static JsonObject WithoutEmptyParts(JsonObject story) =>
+            new(story.Where(p => p.Value is not (JsonObject { Count: 0 } or JsonArray { Count: 0 })).Select(p => KeyValuePair.Create(p.Key, p.Value?.DeepClone())));
     }
 
     /// <summary>
@@ -251,14 +267,17 @@ internal sealed partial class RecordsProject
     {
         try
         {
-            return KeptJson.Parse(File.ReadAllText(Path.Combine(Folder, ModFolders.ManifestName))) is JsonObject root
-                ? CardNames.InNumbers(root, CardNames.Of(CardNames.CardsOf(root))) : null;
+            return ManifestOf(File.ReadAllText(Path.Combine(Folder, ModFolders.ManifestName)));
         }
-        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
+        catch (Exception e) when (e is JsonException or ArgumentException or IOException or UnauthorizedAccessException)
         {
+            // (ArgumentException: a word written twice between the same braces)
             return null;
         }
     }
+
+    private static JsonObject? ManifestOf(string text) =>
+        KeptJson.Parse(text) is JsonObject root ? CardNames.InNumbers(root, CardNames.Of(CardNames.CardsOf(root))) : null;
 
     /// <summary>The texts of the mod's cards and lines still holding the editor's placeholder words (Check lists them, Pack asks about them).</summary>
     public IReadOnlyList<PlaceholderFound> PlaceholdersLeft() => Placeholders.In(ModCardList, _story);

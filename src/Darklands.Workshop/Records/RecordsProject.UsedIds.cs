@@ -40,7 +40,21 @@ internal sealed partial class RecordsProject
         }
         try
         {
-            EditorLayout.Write(Folder, _saved.Layout.Count > 0 ? _saved.Layout[0] : [], _usedIds);
+            var text = ReadText(EditorLayout.FileName);
+            if (text == _texts.GetValueOrDefault(EditorLayout.FileName))
+            {
+                Wrote(EditorLayout.FileName, EditorLayout.Write(Folder, LayoutIn(_saved), _usedIds), state => state);
+            }
+            else if (EditorLayout.Of(text ?? "{}") is { } layout)
+            {
+                // (another program wrote it, and it is looked at yet: what it says stays)
+                _ = _usedIds.AddAll(UsedIds.From(layout));
+                EditorLayout.Write(Folder, layout, _usedIds);
+            }
+            else
+            {
+                _usedIdsChanged = true;
+            }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

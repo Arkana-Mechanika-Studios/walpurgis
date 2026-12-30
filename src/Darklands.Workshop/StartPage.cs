@@ -47,6 +47,18 @@ internal sealed class StartPage
     /// <summary>Chooses the game folder.</summary>
     public required Action ChooseGame { get; init; }
 
+    /// <summary>A copy of a mod put aside when something went wrong in the Workshop, offered at the next start; null: none.</summary>
+    public Shell.PutAsideCopy? PutAside { get; init; }
+
+    /// <summary>Opens the mod with what was put aside of it.</summary>
+    public Action<Shell.PutAsideCopy>? TakeBack { get; init; }
+
+    /// <summary>Puts the offer away.</summary>
+    public Action<Shell.PutAsideCopy>? NotNow { get; init; }
+
+    /// <summary>Opens a folder in the system's file manager.</summary>
+    public Action<string>? ShowFolder { get; init; }
+
     /// <summary>Opens a web address.</summary>
     public required Action<string> Link { get; init; }
 
@@ -110,6 +122,10 @@ internal sealed class StartPage
         {
             body.Children.Add(Callout("Find your game first", "The Workshop reads your own Darklands: its texts for a translation, its records and cards for a mod. Choose the folder that holds DARKLAND.EXE.",
                 "Choose the game folder…", ChooseGame, Shell.Tips.ChooseGame));
+        }
+        if (PutAside is { } copy)
+        {
+            body.Children.Add(PutAsideOffer(copy));
         }
         // a game older than the Workshop needs (WorkshopVersion.NeedsGame): said in words, before Play in game is tried
         if (WorkshopApp.OlderGame() is { } older)
@@ -713,10 +729,34 @@ internal sealed class StartPage
         };
     }
 
-    private Control Callout(string title, string text, string action, Action run, string tip)
+    // what was put aside when something went wrong the last time: the mod opened with it, or the folder looked at
+    private Control PutAsideOffer(Shell.PutAsideCopy copy)
+    {
+        var show = WorkshopTheme.Outline(new TextBlock { Text = "Show the copy" });
+        show.Click += (_, _) => ShowFolder?.Invoke(copy.Folder);
+        Shell.Tips.Set(show, "Opens the copy's folder.");
+        ToolButtons["Show the copy"] = show;
+        var not = WorkshopTheme.Outline(new TextBlock { Text = "Not now" });
+        not.Click += (_, _) => NotNow?.Invoke(copy);
+        Shell.Tips.Set(not, "Puts this away, and it is not asked again. The copy stays in its folder.");
+        ToolButtons["Not now"] = not;
+        var there = File.Exists(Path.Combine(copy.Mod, Darklands.Content.ModFolders.ManifestName));
+        var at = copy.At.ToString("d MMMM, HH:mm", CultureInfo.InvariantCulture);
+        return Callout($"Something went wrong while {copy.Name} was open ({at})",
+            "What you had not saved was put aside in a copy of the mod. "
+            + (there ? $"Open the mod with it: nothing is written until you save, and Undo takes it back. " : $"The mod itself is no longer in {copy.Mod}. ")
+            + $"The copy is in {copy.Folder}.",
+            there ? $"Open {copy.Name} with it" : null, () => TakeBack?.Invoke(copy), "Opens the mod with the changes that were not saved.", show, not);
+    }
+
+    private Control Callout(string title, string text, string? action, Action run, string tip, params Button[] others)
     {
         var button = Shell.Tips.Set(WorkshopTheme.Primary(new TextBlock { Text = action }), tip);
+        button.IsVisible = action is not null;
         button.Click += (_, _) => run();
+        ToolButtons[title] = button;
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { button } };
+        buttons.Children.AddRange(others);
         return new Border
         {
             Margin = new Thickness(0, 0, 0, 20),
@@ -737,7 +777,7 @@ internal sealed class StartPage
                         {
                             new TextBlock { Text = title, FontWeight = FontWeight.SemiBold },
                             new TextBlock { Text = text, FontSize = 12, Foreground = WorkshopTheme.Brush(WorkshopTheme.Muted), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 8) },
-                            button,
+                            buttons,
                         },
                     },
                 },

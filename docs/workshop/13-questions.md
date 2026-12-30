@@ -27,6 +27,10 @@ saved at once, not with Ctrl+S, and Undo does not take them back.
 Not without a question: when a mod has changes not saved, the Workshop asks **Save the changes to …?** before you leave it. Only
 **Don't save** loses them. See [chapter 2](02-mod-window.md#leaving-a-mod).
 
+### The Workshop stopped with a mistake of its own. Is my work lost?
+No: it puts the mod aside first, with the changes not saved, and offers it at the next start. The last ten copies are in the folder
+`put-aside` of the Workshop's own folder. See [chapter 2](02-mod-window.md#when-something-goes-wrong).
+
 ### Can I see a finished story?
 Yes. On the start page, under **Learn from an example**, open **The Grey Keep**: a whole storyline with three quests, a dungeon, a castle on the
 map and a siege. [Chapter 6](06-quests-state-ways-in.md#a-whole-storyline-the-grey-keep) says what to look at.

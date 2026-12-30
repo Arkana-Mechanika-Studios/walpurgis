@@ -84,6 +84,7 @@ internal sealed partial class MapsPage : UserControl
         };
         KeyDown += OnKey;
         _panel.AddHandler(LostFocusEvent, PanelLeft, RoutingStrategies.Bubble);
+        WatchClicks();
     }
 
     /// <summary>The mod the page shows.</summary>
@@ -132,10 +133,13 @@ internal sealed partial class MapsPage : UserControl
         {
             return;
         }
-        if (_project.TakeMapsFromDisk())
+        if (_project.TakeFromDisk() is var (taken, asked) && taken.Count + asked.Count > 0)
         {
-            _say("mod.json was changed outside the Workshop: what it says of the mod's maps was read again.");
-            // (the sidebar's count, the number of changes not saved)
+            if (taken.Count > 0)
+            {
+                _say(ModShell.ReadAgain(taken));
+            }
+            // (the sidebar's count, the number of changes not saved, the bar that asks)
             Changed?.Invoke();
         }
         var maps = _project.Maps;
@@ -199,7 +203,7 @@ internal sealed partial class MapsPage : UserControl
         var (looking, chosen) = _drawn?.Id == map.Id && View is { } old ? (old.Looking, old.ChosenSpot) : (null, null);
         (_shown, _drawn, _squares, _findings) = (map.Id, map, null, map.Findings);
         _reads = _project.MapReads(map.Id);
-        (_walked, _notWalked) = (false, null);
+        (_walked, _notWalked, _tryWaits) = (false, null, null);
         View = map.Land is null ? null : new MapView(map, _project.Game.Files) { Start = looking };
         Control middle;
         if (View is { } view)
@@ -298,6 +302,7 @@ internal sealed partial class MapsPage : UserControl
                 _say(_notWalked);
                 ShowPanel();
                 Checked?.Invoke();
+                GoOnWithTry();
             }
             return;
         }
@@ -308,16 +313,14 @@ internal sealed partial class MapsPage : UserControl
         _walked = true;
         _findings = [.. map.Findings, .. found.Where(f => f.Map == map.Id).Select(f => f.Finding)];
         ShowTrouble();
-        if (IsTyping)
+        // a word half typed is not taken away, nor a list just opened: the panel is made again once that is done
+        _panelWaits = true;
+        if (!IsTyping)
         {
-            // a word half typed is not taken away: the panel is made again once it is kept
-            _panelWaits = true;
-        }
-        else
-        {
-            ShowPanel();
+            ShowWhatWaits();
         }
         Checked?.Invoke();
+        GoOnWithTry();
     }
 
     private void ShowTrouble()
@@ -682,6 +685,11 @@ internal sealed partial class MapsPage : UserControl
         {
             return;
         }
+        if (_pressed)
+        {
+            _panelWaits = true;
+            return;
+        }
         var panel = new MapPanel(this, map, _findings);
         // (made again after a change and when the check is done: the keyboard and the place in it stay)
         var keyboard = _panel.IsKeyboardFocusWithin;
@@ -782,19 +790,54 @@ internal sealed partial class MapsPage : UserControl
 
     /// <summary>Why no Try can begin on the map shown, or null: it can.</summary>
     public string? TryWhyNot => _drawn is null ? "Bring in a map first: Try then starts the game on it."
-        : (_walked ? _findings : _drawn.Findings).Any(f => f.IsProblem) || _drawn.Sound is null
+        : HasMistakes
             ? "The map has mistakes the game would refuse: mend them first, then Try starts the game on it."
         : !_walked ? "The map is being checked: a moment, then Try starts the game on it." : _notWalked;
+
+    // the game would refuse the map shown
+    private bool HasMistakes => _drawn is { } map && ((_walked ? _findings : map.Findings).Any(f => f.IsProblem) || map.Sound is null);
 
     /// <summary>The page's Try, as the toolbar shows it: the one of what is chosen, or how to choose; null when there is none.</summary>
     public Control? TryContent() => _drawn is not { } map || TryWhyNot is not null ? null
         : Panel("Try in the game", new MapPanel(this, map, _findings).Try(Chosen));
 
     /// <summary>Starts the game at a town's gate or docks, or beside a place; returns what happened, in words.</summary>
-    public string TrySpot(OwnSpot spot, bool docks) => TryWhyNot ?? _tryer(() => ScenarioOf(spot, docks));
+    public string TrySpot(OwnSpot spot, bool docks)
+    {
+        // (as it is now: the click may be the one that ended the typing of its new name)
+        OwnSpot Now() => _drawn?.Spot(spot.Number) is { } now && now.IsTown == spot.IsTown ? now : spot;
+        return OnceChecked(() => TryWhyNot ?? _tryer(() => ScenarioOf(Now(), docks)));
+    }
+
+    // a Try chosen while the map is being checked, which a change just made began anew: it goes on when that is done. Another change ends it
+    private Func<string>? _tryWaits;
+
+    private string OnceChecked(Func<string> start)
+    {
+        if (_drawn is null || _walked || HasMistakes)
+        {
+            return start();
+        }
+        _tryWaits = start;
+        const string waits = "The map is being checked: the game starts when that is done.";
+        _say(waits);
+        return waits;
+    }
+
+    // the map is checked: the Try that waited for it goes on
+    private void GoOnWithTry()
+    {
+        if (_tryWaits is { } start)
+        {
+            _tryWaits = null;
+            _say(start());
+        }
+    }
 
     /// <summary>Starts the game on a square of the map; returns what happened, or why not, in words.</summary>
-    public string TrySquare((int Column, int Row) at)
+    public string TrySquare((int Column, int Row) at) => OnceChecked(() => StartOn(at));
+
+    private string StartOn((int Column, int Row) at)
     {
         if (TryWhyNot is { } why)
         {

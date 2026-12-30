@@ -112,7 +112,8 @@ public sealed class NewPotionFormTests
                 Assert.True(project.SavedFilesMatch());
                 Assert.Empty(window.RunCheck());
                 var text = File.ReadAllText(Path.Combine(folder, "records", "formulae.json"));
-                Assert.Contains("\"wayside-shrine:pilgrims-sunfire\": { \"base\": \"item:101\", \"name\": \"Pilgrim's sunfire\"", text, StringComparison.Ordinal);
+                var written = WrittenRecord.Of(text, "wayside-shrine:pilgrims-sunfire");
+                Assert.Equal(("item:101", "Pilgrim's sunfire"), ((string?)written["base"], (string?)written["name"]));
                 Assert.Contains(project.ChangeList(withGameValues: false), l => l.StartsWith("new potion \"wayside-shrine:pilgrims-sunfire\"", StringComparison.Ordinal));
                 // the layer the page tries: an item after the mod's badge, staff and draught (200 to 202), its formulae after the draught's (69 to 71)
                 var layered = project.Layered;

@@ -1082,15 +1082,32 @@ internal sealed partial class RecordsView : UserControl
         {
             return "";
         }
-        Save();
+        if (Save() is { } why)
+        {
+            // (else the game would start without what is on the page)
+            return "Not started, as the mod could not be saved: " + why;
+        }
         // the check is shown; only the game's own findings keep the game from playing the mod (a picture or sound that cannot be
         //   used gives the card's fallback, and is the Pictures and Sounds pages' concern)
         RunCheck();
-        if (project.Check().Count > 0)
+        if (_notChecked is { } unread)
         {
-            return "The check found mistakes: the game would not play the mod.";
+            return "Not started. " + unread;
         }
-        var said = RecordsTry.Start(scenario(), project.Folder, _gameFolder);
+        string said;
+        try
+        {
+            if (project.Check().Count > 0)
+            {
+                return "The check found mistakes: the game would not play the mod.";
+            }
+            said = RecordsTry.Start(scenario(), project.Folder, _gameFolder);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // (another program opened one of the files since)
+            said = "Not started. " + NotRead(e);
+        }
         Say([(said, said.StartsWith("The game starts", StringComparison.Ordinal) ? WorkshopTheme.Ok : WorkshopTheme.Bad)]);
         return said;
     }
@@ -1105,13 +1122,16 @@ internal sealed partial class RecordsView : UserControl
         string? why = null;
         try
         {
+            var (taken, _) = project.TakeFromDisk();
             project.Save();
+            Shell.PutAsideCopy.Saved(project.Folder);
             var maps = project.MapFilesSaved.Count == 0 ? "" : " and " + Maps.MapWords.List(project.MapFilesSaved);
+            var also = taken.Count == 0 ? "" : " " + Shell.ModShell.ReadAgain(taken);
             // (a mod that changes no record has its cards and story in mod.json, and nothing in records/)
             Say([(project.Patches.Count == 0 && NewItemWords(project).Length == 0
-                ? $"Saved: {ModFolders.ManifestName}{maps} in {project.Folder}."
+                ? $"Saved: {ModFolders.ManifestName}{maps} in {project.Folder}.{also}"
                 : $"Saved: {Counted.Of(project.Patches.Count, "field")}{NewItemWords(project)} in "
-                    + $"{Path.Combine(project.Folder, RecordPatchFiles.Folder)}{maps}.", WorkshopTheme.Muted)]);
+                    + $"{Path.Combine(project.Folder, RecordPatchFiles.Folder)}{maps}.{also}", WorkshopTheme.Muted)]);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
         {
@@ -1136,7 +1156,13 @@ internal sealed partial class RecordsView : UserControl
             Say([(done == "Undone" ? "Nothing to undo." : "Nothing to make again.", WorkshopTheme.Muted)]);
             return null;
         }
-        Say([($"{done}: {label}.", WorkshopTheme.Muted)]);
+        // (what was changed in the files and here too: the modder is told that he sees the files' now, as Redo then brings his own back over
+        // it)
+        var there = Project?.TakenByStep is { Count: > 0 } taken
+            ? $" Another program had changed the same, and you see what the files say now: {RecordsProject.InWords(taken)}."
+                + (done == "Undone" ? " Redo (Ctrl+Y) brings back yours, and Save then writes it over the files'." : "")
+            : "";
+        Say([($"{done}: {label}.{there}", WorkshopTheme.Muted)]);
         ModHasChanged();
         Refresh();
         return label;
@@ -1154,10 +1180,33 @@ internal sealed partial class RecordsView : UserControl
     /// </summary>
     internal IReadOnlyList<RecordFinding> RunCheck()
     {
+        _notChecked = null;
         if (Project is not { } project)
         {
             return [];
         }
+        try
+        {
+            return CheckFiles(project);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // a file of the mod is open in another program that lets nobody read it: said, and nothing said of the mod as if it were checked
+            _notChecked = NotRead(e);
+            Say([(_notChecked, WorkshopTheme.Bad)]);
+            return [new RecordFinding("", "", _notChecked)];
+        }
+    }
+
+    // why the last Check could not be made, or null: it was made
+    private string? _notChecked;
+
+    private static string NotRead(Exception e) =>
+        $"The mod could not be checked, as one of its files cannot be read: {e.Message.TrimEnd('.')}. Close it in the other program and try again.";
+
+    // the check itself, and its telling
+    private IReadOnlyList<RecordFinding> CheckFiles(RecordsProject project)
+    {
         // a mod that holds nothing yet is not told what it lacks: the Overview says to add something first
         var empty = ModContents.HoldsNothing(project);
         var findings = project.Check().Where(f => !(empty && f.Message == RecordsProject.HoldsNothing)).ToList();
@@ -1172,7 +1221,7 @@ internal sealed partial class RecordsView : UserControl
         else if (!project.SavedFilesMatch())
         {
             messages.Add(new ShellMessage("The mod's files were changed outside the Workshop and no longer hold what the page shows: the check is of the files. "
-                + "Open the mod again to read them; Save writes the page's values over them.", MessageLevel.Warning, new ProblemPlace(ShellPart.OverviewKey)));
+                + "Come back to this window, or Save, to read them.", MessageLevel.Warning, new ProblemPlace(ShellPart.OverviewKey)));
         }
         messages.Add(findings.Count == 0
             ? empty ? new ShellMessage("The mod holds nothing yet: the game leaves it out until it has a card or changes a record (the Overview says how).", MessageLevel.Quiet)
@@ -1259,7 +1308,22 @@ internal sealed partial class RecordsView : UserControl
         {
             return null;
         }
-        var (zip, findings) = project.Pack(into);
+        if (Save() is not null)
+        {
+            return null;
+        }
+        string? zip;
+        IReadOnlyList<RecordFinding> findings;
+        try
+        {
+            (zip, findings) = project.Pack(into);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
+        {
+            // (a file of the mod or an older zip is open in another program, or there is no room)
+            Say([($"Not packed: {e.Message.TrimEnd('.')}.", WorkshopTheme.Bad)]);
+            return null;
+        }
         Say(zip is not null ? [($"Packed: {zip}", WorkshopTheme.Ok), .. project.ChangeList().Select(l => ("  " + l, WorkshopTheme.Muted))]
             : [($"Not packed: the check found {Counted.Of(findings.Count, "mistake")}.", WorkshopTheme.Bad), .. findings.Select(f => (f.ToString(), WorkshopTheme.Bad))]);
         ModHasChanged();

@@ -131,12 +131,11 @@ internal sealed partial class MapsPage
         var same = before.Spots.Count == map.Spots.Count && before.Spots.Zip(map.Spots).All(p => p.First.Number == p.Second.Number);
         var kept = same ? _findings.Except(before.Findings).ToList() : [];
         (_drawn, _squares, _stand) = (map, null, null);
-        (_walked, _notWalked) = (false, null);
+        (_walked, _notWalked, _tryWaits) = (false, null, null);
         _findings = [.. map.Findings, .. kept];
         view.ChosenSpot = view.ChosenSpot is { } chosen ? map.Spot(chosen)?.Number : null;
         ShowChanged();
-        _top.Content = Bars(_project.Maps, map);
-        ShowKinds();
+        ShowTop();
         ShowTrouble();
         SayLooked();
         ShowPanel();
@@ -394,7 +393,8 @@ internal sealed partial class MapsPage
             return null;
         }
         var row = new WrapPanel { Orientation = Orientation.Horizontal, ItemSpacing = 8, LineSpacing = 6 };
-        var words = Words($"The files of {map.Name} were changed in another program, and here too. Nothing is saved until you choose.", 13);
+        var never = _project.NeverReadElsewhere(map.Id) is { } why ? $" As it is now, {why}." : "";
+        var words = Words($"The files of {map.Name} were changed in another program, and here too.{never} Nothing is saved until you choose.", 13);
         words.VerticalAlignment = VerticalAlignment.Center;
         row.Children.Add(words);
         void Choice(string text, string tip, bool mine)
@@ -452,8 +452,90 @@ internal sealed partial class MapsPage
         }
     }
 
-    // the panel was made while something was being typed in it, and is to be made again when that is done
+    // the panel is to be made again when what is done in it now is done: something is being typed in it, or a button is held down
     private bool _panelWaits;
+
+    // the same for the row above the map
+    private bool _topWaits;
+
+    // a mouse button is down on the page. A click is a press and a release on the same button: what is typed is kept as soon as the box is
+    // left, at the press, and were the page made again then, the click would be lost
+    private bool _pressed;
+
+    private void WatchClicks()
+    {
+        AddHandler(PointerPressedEvent, (_, _) => _pressed = true, RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(PointerReleasedEvent, (_, _) => Released(), RoutingStrategies.Bubble, handledEventsToo: true);
+        // (the button went up where the page does not hear of it)
+        AddHandler(PointerMovedEvent, (_, e) =>
+        {
+            if (_pressed && e.GetCurrentPoint(this).Properties is { IsLeftButtonPressed: false, IsRightButtonPressed: false, IsMiddleButtonPressed: false })
+            {
+                Released();
+            }
+        }, RoutingStrategies.Tunnel, handledEventsToo: true);
+    }
+
+    private void Released()
+    {
+        _pressed = false;
+        if (_panelWaits || _topWaits)
+        {
+            // (after the click itself)
+            Dispatcher.UIThread.Post(ShowWhatWaits, DispatcherPriority.Background);
+        }
+    }
+
+    // makes the panel and the row above the map again when they wait for it; what the click has opened stays open until it is closed
+    private void ShowWhatWaits()
+    {
+        if (_pressed || !_panelWaits && !_topWaits)
+        {
+            return;
+        }
+        foreach (var opened in this.GetVisualDescendants())
+        {
+            if (opened is Button { Flyout: { IsOpen: true } flyout })
+            {
+                void Closed(object? sender, EventArgs e)
+                {
+                    flyout.Closed -= Closed;
+                    Dispatcher.UIThread.Post(ShowWhatWaits, DispatcherPriority.Background);
+                }
+                flyout.Closed += Closed;
+                return;
+            }
+            if (opened is ComboBox { IsDropDownOpen: true } list)
+            {
+                void Closed(object? sender, EventArgs e)
+                {
+                    list.DropDownClosed -= Closed;
+                    Dispatcher.UIThread.Post(ShowWhatWaits, DispatcherPriority.Background);
+                }
+                list.DropDownClosed += Closed;
+                return;
+            }
+        }
+        if (_topWaits)
+        {
+            ShowTop();
+        }
+        if (_panelWaits)
+        {
+            ShowPanel();
+        }
+    }
+
+    // the row above the map, with the kinds of marks
+    private void ShowTop()
+    {
+        _topWaits = _pressed;
+        if (!_pressed && _drawn is { } map)
+        {
+            _top.Content = Bars(_project.Maps, map);
+            ShowKinds();
+        }
+    }
 
     // a text box of the panel holds words not kept yet
     private bool IsTyping => _panelScroll.GetVisualDescendants().OfType<TextBox>().Any(b => b is { IsFocused: true, IsReadOnly: false });
@@ -464,9 +546,9 @@ internal sealed partial class MapsPage
         {
             Dispatcher.UIThread.Post(() =>
             {
-                if (_panelWaits && !IsTyping)
+                if (!IsTyping)
                 {
-                    ShowPanel();
+                    ShowWhatWaits();
                 }
             }, DispatcherPriority.Background);
         }

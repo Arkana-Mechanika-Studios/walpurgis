@@ -76,7 +76,12 @@ Keep a zip of every pack you make (the Workshop's **… › Export texts…**, o
 ![The New pack dialog](translating/2-new-pack.png)
 
 A pack is a plain folder: a `pack.json` naming it, and your texts in `.ftl` text files. You never need to edit them
-by hand.
+by hand, but you may, also while the pack is open: the Workshop reads them again when you come back to its window, and says so. A text
+changed there and here too is asked about in a bar above the page: **Keep mine** or **Take the files'**. Until you choose, its file keeps what it has,
+and all other texts are saved. Comments you write into a `.ftl` file stay only until the Workshop writes that file again; those in `pack.json` stay.
+
+A file with a mistake in it, such as a line without its `=` or a second line that is not set in, is left as it is until you mend it, and so is one you
+took away: the Workshop says which file and which line, and keeps its texts. Only when you change a text that belongs into it does the bar ask.
 
 ## Fonts for other alphabets
 

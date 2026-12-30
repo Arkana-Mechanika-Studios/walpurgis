@@ -8,6 +8,12 @@
     <ProjectReference Include="..\Darklands.Content\Darklands.Content.csproj" />
   </ItemGroup>
 
+  <!-- the Workshop writes its mods' JSON files with the same writer as the packs' (KeptJson) -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="WalpurgisWorkshop" />
+    <InternalsVisibleTo Include="Darklands.Workshop.Tests" />
+  </ItemGroup>
+
   <!-- the cards' titles in the list: the card scripts' class names in words (TextTitles; made by a developer's tool from src) -->
   <ItemGroup>
     <EmbeddedResource Include="Resources\card-titles.json" LogicalName="Darklands.Workshop.Text.card-titles.json" />

@@ -25,7 +25,7 @@ Bring in only a map that is yours, or that you may use. A map with mistakes can 
 with **Use it**. A mod may have several maps: **Another map…** brings in the next, and the list at the top changes from one to the other.
 
 What the page has no field for, such as `gameQuests`, you write into `mod.json` in your text editor, under `maps`. You may do that while the mod is open
-here: the page reads it when you come back, and **Save** keeps it.
+here: the page reads it when you come back, and **Save** keeps it. That goes for everything in `mod.json`, and for the files in `records`.
 
 ## Looking around
 

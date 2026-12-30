@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Darklands.Workshop.CardEditor;
 using Darklands.Workshop.Maps;
+using Darklands.Workshop.Text;
 
 namespace Darklands.Workshop.Tests;
 

@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Darklands.Content;
 using Darklands.Simulation.Mods;
+using Darklands.Workshop.Text;
 
 namespace Darklands.Workshop.CardEditor;
 
@@ -25,15 +26,17 @@ internal static partial class ModCards
     {
         try
         {
-            return KeptJson.Parse(ReadText(folder, out _)) is JsonObject root ? InNumbers(root) : [];
+            return KeptJson.Parse(ManifestText.Read(folder, out _)) is JsonObject root ? Of(root) : [];
         }
-        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
+        catch (Exception e) when (e is JsonException or ArgumentException or IOException or UnauthorizedAccessException)
         {
+            // (ArgumentException: a word written twice between the same braces)
             return [];
         }
     }
 
-    private static List<JsonObject> InNumbers(JsonObject root)
+    /// <summary>The cards of a mod.json read already (<see cref="Read"/>).</summary>
+    public static List<JsonObject> Of(JsonObject root)
     {
         var cards = CardNames.CardsOf(root).ToList();
         var names = CardNames.Of(cards);
@@ -45,21 +48,31 @@ internal static partial class ModCards
     /// parts around them when given, keeping the rest of mod.json as it is on disk now (its About may have been written since the cards
     /// were read) and the text of every card, page and option that did not change; a card its author named by its name keeps the name
     /// while the link leads to that card and the card has that name (<see cref="CardNames"/>). Nothing is written when the file would stay the same.
+    /// What stands among the cards and is none (a word its author left there) stays behind the card it follows. Returns the file's text.
     /// </summary>
     /// <param name="folder">The mod's folder.</param>
     /// <param name="cards">The cards as the editor holds them.</param>
     /// <param name="story">The story parts as the editor holds them (StoryWays): each key it has is written, each it lacks taken out; null leaves them as on disk.</param>
-    public static void Write(string folder, IReadOnlyList<JsonObject> cards, JsonObject? story = null)
+    /// <param name="taken">What was taken out of the file since it was opened (<see cref="KeptJson.TakenOut"/>).</param>
+    public static string Write(string folder, IReadOnlyList<JsonObject> cards, JsonObject? story = null, KeptJson.TakenOut? taken = null)
     {
-        var text = ReadText(folder, out var bom);
+        var text = ManifestText.Read(folder, out var mark);
         if (KeptJson.Parse(text) is not JsonObject root)
         {
             throw new InvalidDataException($"{ModFolders.ManifestName} is not an object: open it in a text editor to mend it first");
         }
         var updated = CardNames.InNumbers(root, CardNames.Of(CardNames.CardsOf(root)));
-        if (cards.Count > 0 || updated.ContainsKey("cards"))
+        if (updated["cards"] is { } other and not JsonArray && (cards.Count == 0 || other is not JsonObject { Count: 0 }))
         {
-            updated["cards"] = new JsonArray([.. cards.Select(c => (JsonNode)c.DeepClone())]);
+            // (no list, and nothing to write: left to its author)
+            if (cards.Count > 0)
+            {
+                throw new InvalidDataException($"\"cards\" in {ModFolders.ManifestName} is not a list: open it in a text editor to mend it first");
+            }
+        }
+        else if (cards.Count > 0 || updated.ContainsKey("cards"))
+        {
+            updated["cards"] = WithTheOthers(cards, updated["cards"] as JsonArray ?? []);
         }
         foreach (var key in story is null ? [] : StoryWays.Keys)
         {
@@ -75,20 +88,35 @@ internal static partial class ModCards
         // (a spec-1 mod.json's "kinds" gains "cards" afterwards, with the other kinds the mod holds: ModManifestKinds.Sync)
         // the file as it was, its names read with the cards as they are now: a name that still means the same card is no change
         var names = CardNames.Of(cards.Count > 0 ? cards : CardNames.CardsOf(root));
-        var written = KeptJson.Write(text, updated, CardNames.InNumbers(root, names));
+        var written = KeptJson.Write(text, updated, CardNames.InNumbers(root, names), taken);
         if (written != text)
         {
-            File.WriteAllText(Path.Combine(folder, ModFolders.ManifestName), written, new UTF8Encoding(encoderShouldEmitUTF8Identifier: bom));
+            ManifestText.Write(folder, written, mark);
         }
+        return written;
     }
 
-    // mod.json's text (a byte-order mark set apart)
-    private static string ReadText(string folder, out bool bom)
+    // the cards as a list, with what the list on the disk has among them that is no card
+    private static JsonArray WithTheOthers(IReadOnlyList<JsonObject> cards, JsonArray old)
     {
-        var bytes = File.ReadAllBytes(Path.Combine(folder, ModFolders.ManifestName));
-        bom = bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF;
-        var skip = bom ? 3 : 0;
-        return Encoding.UTF8.GetString(bytes, skip, bytes.Length - skip);
+        var list = new JsonArray([.. cards.Select(c => (JsonNode)c.DeepClone())]);
+        for (var i = 0; i < old.Count; i++)
+        {
+            if (old[i] is JsonObject)
+            {
+                continue;
+            }
+            // behind the nearest before it that is still there: a card by its number, another of these by its place
+            var at = 0;
+            for (var b = i - 1; b >= 0 && at == 0; b--)
+            {
+                at = old[b] is JsonObject card
+                    ? list.Select((e, n) => (e, n)).Where(e => e.e is JsonObject c && ModCard.Of(c).Number == ModCard.Of(card).Number).Select(e => e.n + 1).FirstOrDefault()
+                    : list.Select((e, n) => (e, n)).Where(e => e.e is not JsonObject && JsonNode.DeepEquals(e.e, old[b])).Select(e => e.n + 1).LastOrDefault();
+            }
+            list.Insert(at, old[i]?.DeepClone());
+        }
+        return list;
     }
 
     /// <summary>

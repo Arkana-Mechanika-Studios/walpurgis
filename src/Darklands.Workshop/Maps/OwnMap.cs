@@ -7,6 +7,7 @@ using Darklands.Core.World;
 using Darklands.Simulation;
 using Darklands.Simulation.Overland;
 using Darklands.Workshop.CardEditor;
+using Darklands.Workshop.Text;
 using Location = Darklands.Core.World.Location;
 
 namespace Darklands.Workshop.Maps;

@@ -42,6 +42,12 @@ internal sealed partial class RecordsProject
     public IReadOnlyDictionary<string, string> MapsNotRead => _notRead;
 
     /// <summary>
+    /// Why the files of a map as another program wrote them cannot be read at all (one is too large now), or null: they can, or nothing is to
+    /// be chosen.
+    /// </summary>
+    public string? NeverReadElsewhere(string id) => _elsewhere.GetValueOrDefault(id)?.NeverRead;
+
+    /// <summary>
     /// How often the texts of a map were taken anew from the disk: what was known of it by a number may be another town or place since.
     /// </summary>
     public int MapReads(string id) => _mapReads.GetValueOrDefault(id);
@@ -60,13 +66,20 @@ internal sealed partial class RecordsProject
                 TakeDraft(id, theirs);
                 continue;
             }
+            if (held is not null && _elsewhere.TryGetValue(id, out var same) && held.SameFiles(same))
+            {
+                // (or they say here what the files say: the steps to and from it stay)
+                _elsewhere.Remove(id);
+                (_onDisk[id], _saved) = (held, WithDraft(_saved, id, held, always: true));
+                continue;
+            }
             if (held is not null && _draftStamps.GetValueOrDefault(id) == StampOf(held))
             {
                 continue;
             }
             var disk = MapDraft.Read(Folder, MapFolder(id), id);
             _draftStamps[id] = StampOf(disk);
-            if (disk.NotRead is { } file)
+            if (disk is { NotRead: { } file, NeverRead: null })
             {
                 // (a file open elsewhere has the same length and time once it can be read again)
                 _draftStamps.Remove(id);
@@ -149,16 +162,7 @@ internal sealed partial class RecordsProject
         }
         if (!first)
         {
-            foreach (var steps in new[] { _undo, _redo })
-            {
-                for (var i = steps.Count - 1; i >= 0; i--)
-                {
-                    if (steps[i].Before.SameAs(i + 1 < steps.Count ? steps[i + 1].Before : _recorded))
-                    {
-                        steps.RemoveAt(i);
-                    }
-                }
-            }
+            DropEmptySteps();
         }
     }
 
@@ -286,10 +290,19 @@ internal sealed partial class RecordsProject
         {
             throw new InvalidDataException($"the files of the map \"{id}\" were changed in another program, and here too. Go to New in this mod > Maps and choose which to keep");
         }
+        // what a file says that is open in another program is not known, and it may be free again in a moment
+        foreach (var (map, file) in _notRead.Where(n => _drafts[n.Key] != _onDisk[n.Key]))
+        {
+            if (File.Exists(Path.Combine(_drafts[map].Folder, file)))
+            {
+                throw new IOException($"{file} of the map \"{map}\" cannot be read just now, so nothing is written over it. "
+                    + "Another program may have it open: close it there, and save again");
+            }
+        }
     }
 
     // a file as it was before the Save, or gone if there was none. An editor may be reading what was just written: it is tried for a moment
-    private static void PutBack(string path, byte[]? old, string id)
+    private void PutBack(string path, byte[]? old, string id)
     {
         for (var tries = 1; ; tries++)
         {
@@ -309,6 +322,9 @@ internal sealed partial class RecordsProject
             {
                 if (tries == 10)
                 {
+                    // the disk has the new world.json with the old land. That is the Workshop's own doing: the next Save writes the rest
+                    var half = _onDisk[id].Land is { } land ? _drafts[id].WithLand(land, _onDisk[id].Covered) : _drafts[id];
+                    (_onDisk[id], _draftStamps[id], _saved) = (half, StampOf(half), WithDraft(_saved, id, half, always: true));
                     throw new IOException($"Only {Path.GetFileName(path)} of the map \"{id}\" could be written, and it cannot be put back as it was: the map's files do not go "
                         + $"together now. Leave the Workshop open, close the other programs that have them open, and save again. ({e.Message})", e);
                 }
@@ -316,6 +332,9 @@ internal sealed partial class RecordsProject
             }
         }
     }
+
+    /// <summary>A file of a map was put in its place (the tests: another program opens it in this moment).</summary>
+    internal Action<string>? MapFileWritten { get; set; }
 
     /// <summary>The files of the maps the last Save wrote, by their names in the mod's folder.</summary>
     public IReadOnlyList<string> MapFilesSaved { get; private set; } = [];
@@ -354,6 +373,7 @@ internal sealed partial class RecordsProject
                     at = Path.GetFileName(file.Path);
                     File.Move(file.Path + PartOfSave, file.Path, overwrite: true);
                     done.Add(file);
+                    MapFileWritten?.Invoke(file.Path);
                 }
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -373,7 +393,7 @@ internal sealed partial class RecordsProject
                 }
             }
             saved.AddRange(changed.Select(f => $"{ModMapReader.Folder}/{id}/{Path.GetFileName(f.Path)}"));
-            _onDisk[id] = draft;
+            (_onDisk[id], _saved) = (draft, WithDraft(_saved, id, draft, always: true));
             _codesRead[id] = [.. draft.Ids()];
             _draftStamps[id] = StampOf(draft);
         }

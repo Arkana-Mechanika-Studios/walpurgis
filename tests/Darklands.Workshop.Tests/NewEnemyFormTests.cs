@@ -112,7 +112,7 @@ public sealed class NewEnemyFormTests
                 Assert.Empty(window.RunCheck());
                 var text = File.ReadAllText(Path.Combine(folder, "records", "enemies.json"));
                 Assert.Contains($"\"{Robbers}\"", text, StringComparison.Ordinal);
-                Assert.Contains("\"wayside-shrine:toll-keeper\": { \"base\": \"enemy:7\"", text, StringComparison.Ordinal);
+                Assert.Equal("enemy:7", (string?)WrittenRecord.Of(text, "wayside-shrine:toll-keeper")["base"]);
                 Assert.Contains(project.ChangeList(withGameValues: false), l => l.StartsWith("new enemy type \"wayside-shrine:toll-keeper\"", StringComparison.Ordinal));
                 // the layer the page tries: type 82 the robbers, 83 the keeper, each on sheets of its own after the game's 71
                 var layered = project.Layered.Enemies;

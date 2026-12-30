@@ -8,6 +8,7 @@ using Avalonia.VisualTree;
 using Darklands.Workshop.CardEditor;
 using Darklands.Workshop.Maps;
 using Darklands.Workshop.Shell;
+using Darklands.Workshop.Text;
 using static Darklands.Workshop.Tests.MapsPageTests;
 using Location = Darklands.Core.World.Location;
 
@@ -179,7 +180,8 @@ public sealed class MapsPageEditTests
                 view.InvalidateVisual();
                 Settle();
                 window.CaptureRenderedFrame();
-                if (!view.Tiles!.Unfinished)
+                // (the first frame may still be the one before the view was centred)
+                if (i > 1 && view.Tiles is { Drawn: > 0, Unfinished: false })
                 {
                     return;
                 }

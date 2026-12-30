@@ -18,8 +18,8 @@ internal interface IWorkshopEditor
     /// <summary>Unsaved changes.</summary>
     bool Dirty { get; }
 
-    /// <summary>Writes the changes.</summary>
-    void Save();
+    /// <summary>Writes the changes. Returns why they are not all written, in words, or null: they are.</summary>
+    string? Save();
 
     /// <summary>The game's check of what is saved (its findings).</summary>
     IReadOnlyList<LanguagePackCheck.Finding> Check();

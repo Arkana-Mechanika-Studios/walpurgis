@@ -32,25 +32,47 @@ internal sealed partial class RecordsProject
         IReadOnlyDictionary<string, Maps.MapDraft> Maps)
     {
         /// <summary>The two states hold the same records.</summary>
-        public bool SameAs(RecordsState other) => Differences(other) == 0;
+        public bool SameAs(RecordsState other) => BesideMaps(other) == 0 && Count(Maps, other.Maps) == 0;
 
         /// <summary>
         /// How many changes lie between the two states, counted as the header's "3 changes not saved" counts them: each field whose
-        /// value differs, each enemy whose variant differs, each new thing and each card added, removed or edited.
+        /// value differs, each enemy whose variant differs, each new thing and each card added, removed or edited, and what was changed on
+        /// each map (<see cref="Maps.MapDraft.ChangesFrom"/>).
         /// </summary>
-        public int Differences(RecordsState other) =>
+        public int Differences(RecordsState other) => BesideMaps(other)
+            + Maps.Keys.Union(other.Maps.Keys).Sum(id => Maps.TryGetValue(id, out var here) && other.Maps.TryGetValue(id, out var there) ? here.ChangesFrom(there) : 1);
+
+        private int BesideMaps(RecordsState other) =>
             Count(Values, other.Values) + Count(Variants, other.Variants)
-            + Count(Items, other.Items) + Count(Enemies, other.Enemies) + Count(Saints, other.Saints) + Count(Potions, other.Potions)
-            + Count(Cards, other.Cards) + Count(Story, other.Story) + Count(Layout, other.Layout)
-            + Count(Maps, other.Maps);
+            + Count(Items, other.Items, i => i.Id) + Count(Enemies, other.Enemies, e => e.Id) + Count(Saints, other.Saints, s => s.Id)
+            + Count(Potions, other.Potions, p => p.Id) + Count(Cards, other.Cards, c => CardEditor.ModCard.Of(c).Number)
+            + Count(Story, other.Story, _ => null) + Count(Layout, other.Layout, _ => null);
 
         // the keys whose value is not the same in both (one side lacking a key counts as a difference)
         private static int Count<TKey, TValue>(IReadOnlyDictionary<TKey, TValue> a, IReadOnlyDictionary<TKey, TValue> b) =>
             a.Keys.Union(b.Keys).Count(k => !a.TryGetValue(k, out var x) || !b.TryGetValue(k, out var y) || !EqualityComparer<TValue>.Default.Equals(x, y));
 
-        // the elements at the same place that are not the same object, plus the ones only the longer list has
-        private static int Count<T>(IReadOnlyList<T> a, IReadOnlyList<T> b) where T : class =>
-            Enumerable.Range(0, Math.Min(a.Count, b.Count)).Count(i => !ReferenceEquals(a[i], b[i])) + Math.Abs(a.Count - b.Count);
+        // the elements that are not the same object in both, one that was changed (it has the same name in both) counted once; or 1: they
+        // only stand in another order
+        private static int Count<T>(IReadOnlyList<T> a, IReadOnlyList<T> b, Func<T, object?> name) where T : class
+        {
+            var same = 0;
+            while (same < a.Count && same < b.Count && ReferenceEquals(a[same], b[same]))
+            {
+                same++;
+            }
+            if (same == a.Count && same == b.Count)
+            {
+                return 0;
+            }
+            static List<T> Only(IEnumerable<T> of, IEnumerable<T> other)
+            {
+                var others = other.ToHashSet<T>(ReferenceEqualityComparer.Instance);
+                return [.. of.Where(e => !others.Contains(e))];
+            }
+            var (here, there) = (Only(a.Skip(same), b.Skip(same)), Only(b.Skip(same), a.Skip(same)));
+            return Math.Max(1, here.Concat(there).Select(name).Distinct().Count());
+        }
     }
 
     // one step of the history: what it was called and the state before it
@@ -76,10 +98,13 @@ internal sealed partial class RecordsProject
         [.. _newItems], [.. _newEnemies], [.. _newSaints], [.. _newPotions], [.. _cards], [_story], [_layout], _drafts);
 
     /// <summary>Changes not written to the mod's files yet: the records differ from the state last saved.</summary>
-    public bool Dirty => !Current().SameAs(_saved);
+    public bool Dirty => _unfinished || !Current().SameAs(_saved);
 
     /// <summary>How many changes are not saved yet (the header's pill: "3 changes not saved").</summary>
-    public int UnsavedChanges => Current().Differences(_saved);
+    public int UnsavedChanges => Math.Max(Current().Differences(_saved), _unfinished ? 1 : 0);
+
+    // the last Save wrote the cards and the story, but not all that goes with them
+    private bool _unfinished;
 
     // the records as the last Check read them, null before any Check (WSUI-13)
     private RecordsState? _checkedState;
@@ -112,6 +137,12 @@ internal sealed partial class RecordsProject
     /// <summary>Makes again the last step undone; returns its label, or null when there was none.</summary>
     public string? Redo() => Move(_redo, _undo);
 
+    /// <summary>
+    /// What the last Undo or Redo has as another program wrote it into the files, in words: it had been changed there and here, and the
+    /// change made here is taken back. (Made again, it is the one made here, and Save writes it.)
+    /// </summary>
+    public IReadOnlyList<string> TakenByStep { get; private set; } = [];
+
     // the last step of one list put back into the records, its other side kept in the other list
     private string? Move(List<Step> from, List<Step> to)
     {
@@ -119,11 +150,18 @@ internal sealed partial class RecordsProject
         {
             return null;
         }
-        var step = from[^1];
+        var (step, open) = (from[^1], StillAsked);
         from.RemoveAt(from.Count - 1);
         to.Add(step with { Before = Current() });
         Restore(step.Before);
         _recorded = Current();
+        TakenByStep = [];
+        if (_asked.Count > 0)
+        {
+            var held = new Moment(Current(), new Copies());
+            var there = open.Where(c => c.Now(held)).Select(c => c.Words).ToList();
+            TakenByStep = [.. there.Concat(Weigh(undone: true)).Distinct()];
+        }
         return step.Label;
     }
 
@@ -175,6 +213,11 @@ internal sealed partial class RecordsProject
         _undo.Add(new Step(label, _recorded));
         _redo.Clear();
         _recorded = now;
+        if (_asked.Count > 0)
+        {
+            // (made here what the files say: there is nothing to ask of it any more)
+            Weigh();
+        }
     }
 
     /// <summary>
@@ -222,6 +265,7 @@ internal sealed partial class RecordsProject
         _saved = _recorded = Current();
         _undo.Clear();
         _redo.Clear();
+        _disk = _base = _saved;
     }
 
     // after a save: the state written is the state saved (the history stays: a save can be undone like any other moment)

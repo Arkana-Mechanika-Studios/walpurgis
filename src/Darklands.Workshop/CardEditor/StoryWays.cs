@@ -440,8 +440,8 @@ internal static partial class StoryWays
 
     /// <summary>The quests the mod declares with their titles and journal entries' words, in the file's order.</summary>
     public static IReadOnlyList<QuestDetail> QuestDetails(JsonObject story) =>
-        [.. (story["quests"] as JsonObject ?? []).Select(q => new QuestDetail(q.Key, CardPhrases.Str(q.Value?["title"]) ?? "",
-            [.. (q.Value?["journal"] as JsonObject ?? []).Select(e => new JournalEntry(e.Key, CardPhrases.Str(e.Value) ?? ""))]))];
+        [.. (story["quests"] as JsonObject ?? []).Select(q => new QuestDetail(q.Key, CardPhrases.Str(Of(q.Value, "title")) ?? "",
+            [.. (Of(q.Value, "journal") as JsonObject ?? []).Select(e => new JournalEntry(e.Key, CardPhrases.Str(e.Value) ?? ""))]))];
 
     /// <summary>Whether <paramref name="text"/> is one of the words a new quest and its journal start with.</summary>
     public static bool IsPlaceholderQuestText(string? text) =>
@@ -503,11 +503,14 @@ internal static partial class StoryWays
         });
     }
 
+    // a word of a thing as it was written by hand: one that is no thing at all (a text in its place, which the check speaks of) has none
+    private static JsonNode? Of(JsonNode? thing, string word) => (thing as JsonObject)?[word];
+
     private static JsonObject? QuestOf(JsonObject story, string id) => (story["quests"] as JsonObject)?[id] as JsonObject;
 
     /// <summary>The values the mod declares, as the phrases name them.</summary>
     public static IReadOnlyList<StateName> State(JsonObject story) =>
-        [.. (story["state"] as JsonObject ?? []).Select(p => new StateName(p.Key, CardPhrases.Str(p.Value?["kind"]) ?? "flag", CardPhrases.Str(p.Value?["scope"]) == "place"))];
+        [.. (story["state"] as JsonObject ?? []).Select(p => new StateName(p.Key, CardPhrases.Str(Of(p.Value, "kind")) ?? "flag", CardPhrases.Str(Of(p.Value, "scope")) == "place"))];
 
     /// <summary>The quests the mod declares, as the phrases name them.</summary>
     /// <param name="nameOf">Names a place or an item by its id, for the examples of the quests' $-words.</param>

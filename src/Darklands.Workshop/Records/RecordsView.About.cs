@@ -23,6 +23,12 @@ internal sealed partial class RecordsView
     /// </summary>
     internal const string SavedAtOnceWords = "Saved at once: the five values go into mod.json when you press the button, not with Ctrl+S, and Undo does not take them back. The mod's other changes keep their own Save.";
 
+    // whether something is typed into the About form last made that is not in mod.json yet
+    private Func<bool> _aboutTyped = () => false;
+
+    /// <summary>Something is typed into the About form that "Save these now" has not written yet.</summary>
+    internal bool AboutTyped => _aboutTyped();
+
     /// <summary>Whether the page shows the About form rather than a record (the tests).</summary>
     internal bool AboutShown { get; private set; }
 
@@ -88,8 +94,25 @@ internal sealed partial class RecordsView
         var why = Words("", 11.5, WorkshopTheme.Bad);
         var save = WorkshopTheme.Primary(new TextBlock { Text = "Save these now" });
         Tips.Set(save, SavedAtOnceWords);
-        save.Click += (_, _) =>
-            why.Text = SetAbout(name.Text ?? "", version.Text ?? "", description.Text ?? "", authors.Text ?? "", licence.Text ?? "") ?? "";
+        // the form's boxes, and mod.json as it was when they were filled (a description still the placeholder is an empty box)
+        ModManifestAbout.About Typed() => new(name.Text ?? "", version.Text ?? "", description.Text ?? "", ModManifestAbout.SplitAuthors(authors.Text ?? ""), licence.Text ?? "");
+        ModManifestAbout.About shown = Typed();
+        _aboutTyped = () => ModManifestAbout.Differ(shown, Typed());
+        string? SaveAbout()
+        {
+            var file = ModManifestAbout.Read(project.Folder);
+            var (written, asked, known) = ModManifestAbout.Beside(shown, Typed(), file.Description == ModManifestAbout.PlaceholderDescription ? file with { Description = "" } : file);
+            if (asked is not null)
+            {
+                shown = known;
+                return asked;
+            }
+            // (pressed, what is typed is written: the page made again shows it)
+            shown = Typed();
+            return SetAbout(written.Name, written.Version, written.Description, string.Join(", ", written.Authors), written.Licence);
+        }
+
+        save.Click += (_, _) => why.Text = SaveAbout() ?? "";
 
         var form = new Grid { ColumnDefinitions = new ColumnDefinitions("130,*") };
         var line = 0;

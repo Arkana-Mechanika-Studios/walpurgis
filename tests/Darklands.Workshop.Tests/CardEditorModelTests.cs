@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Darklands.Workshop.CardEditor;
+using Darklands.Workshop.Text;
 
 namespace Darklands.Workshop.Tests;
 

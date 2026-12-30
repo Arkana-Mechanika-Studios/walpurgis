@@ -472,9 +472,9 @@ public static class RecordPatchFiles
     /// <summary>
     /// Writes a kind's changes into the mod's file for it, in record order and the catalogue's field order, so the file reads the
     /// same way each time; the items' file then lists the mod's new items (<paramref name="newItems"/>), in their order. Nothing of that
-    /// kind: an existing file is emptied ({}), and none is made.
+    /// kind: an existing file is emptied ({}), and none is made. Returns the text written, or null: there is no file.
     /// </summary>
-    public static void Write(string modFolder, RecordKind kind, IEnumerable<RecordPatch> patches, IReadOnlyList<NewItem>? newItems = null,
+    public static string? Write(string modFolder, RecordKind kind, IEnumerable<RecordPatch> patches, IReadOnlyList<NewItem>? newItems = null,
         IReadOnlyList<NewEnemy>? newEnemies = null, IReadOnlyList<NewSaint>? newSaints = null, IReadOnlyList<NewPotion>? newPotions = null)
     {
         var path = PathOf(modFolder, kind);
@@ -485,10 +485,12 @@ public static class RecordPatchFiles
         var potions = kind.Word == "formula" ? newPotions ?? [] : [];
         if (mine.Count == 0 && added.Count == 0 && enemies.Count == 0 && saints.Count == 0 && potions.Count == 0 && !File.Exists(path))
         {
-            return;
+            return null;
         }
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, Text(kind, mine, added, enemies, saints, potions));
+        var text = Text(kind, mine, added, enemies, saints, potions);
+        File.WriteAllText(path, text);
+        return text;
     }
 
     /// <summary>A kind's file as <see cref="Write"/> writes it.</summary>

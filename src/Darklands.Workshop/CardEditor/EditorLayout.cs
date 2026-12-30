@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Darklands.Workshop.Text;
 
 namespace Darklands.Workshop.CardEditor;
 
@@ -43,35 +44,56 @@ internal static class EditorLayout
         var path = Path.Combine(folder, FileName);
         try
         {
-            return File.Exists(path) && JsonNode.Parse(File.ReadAllText(path)) is JsonObject o ? o : [];
+            return File.Exists(path) ? Of(File.ReadAllText(path)) ?? [] : [];
         }
-        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             return [];
         }
     }
 
-    /// <summary>Writes the layout, and the ids given up, beside mod.json; with no box moved and none given up it writes nothing new (a file already there is emptied).</summary>
-    public static void Write(string folder, JsonObject layout, UsedIds used)
+    /// <summary>The layout of the file's text, or null: it is none.</summary>
+    public static JsonObject? Of(string text)
+    {
+        try
+        {
+            var layout = KeptJson.Parse(text) as JsonObject;
+            // (a word written twice between the same braces is only found when it is looked at)
+            _ = layout?.DeepClone().ToJsonString();
+            return layout;
+        }
+        catch (Exception e) when (e is JsonException or ArgumentException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Writes the layout, and the ids given up, beside mod.json; with no box moved and none given up it writes nothing new (a file already
+    /// there is emptied). Returns its text, or null: there is none.
+    /// </summary>
+    public static string? Write(string folder, JsonObject layout, UsedIds used)
     {
         var path = Path.Combine(folder, FileName);
         var moved = layout["cards"] is JsonObject cards && cards.Count > 0;
         var given = used.ToJson();
         if (!moved && given is null && !File.Exists(path))
         {
-            return;
+            return null;
         }
-        var file = new JsonObject
-        {
-            ["about"] = About,
-            ["cards"] = (layout["cards"] as JsonObject)?.DeepClone() ?? new JsonObject(),
-        };
+        // (what a later Workshop keeps in it stays)
+        var file = new JsonObject { ["about"] = About, ["cards"] = (layout["cards"] as JsonObject)?.DeepClone() ?? new JsonObject() };
         if (given is not null)
         {
             file["used"] = given;
         }
+        foreach (var (key, value) in layout.Where(p => p.Key != "used" && !file.ContainsKey(p.Key)))
+        {
+            file[key] = value?.DeepClone();
+        }
         var text = file.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n";
         File.WriteAllText(path, text, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        return text;
     }
 
     /// <summary>The boxes of card <paramref name="card"/> the modder has placed, by their key.</summary>

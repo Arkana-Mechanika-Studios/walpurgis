@@ -6,6 +6,7 @@ using Darklands.Content.Maps;
 using Darklands.Core.World;
 using Darklands.Workshop.CardEditor;
 using Darklands.Workshop.RecordsPage;
+using Darklands.Workshop.Text;
 
 namespace Darklands.Workshop.Maps;
 

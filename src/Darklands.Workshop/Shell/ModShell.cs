@@ -25,7 +25,7 @@ namespace Darklands.Workshop.Shell;
 /// read only. Ctrl+S saves, Ctrl+Z undoes, Ctrl+Y makes again, F8 opens the problems.
 /// </summary>
 // Not in the original: the Workshop's shell.
-internal sealed class ModShell : UserControl
+internal sealed partial class ModShell : UserControl
 {
     private readonly string _gameFolder;
     private readonly WorkshopSettings _settings;
@@ -91,6 +91,7 @@ internal sealed class ModShell : UserControl
         _problems.GoTo += GoTo;
         _problems.CheckAgain += () => Check();
         AddHandler(KeyDownEvent, OnKey, Avalonia.Interactivity.RoutingStrategies.Bubble);
+        WatchFiles();
         Refresh();
         Show(ShellPart.KindKey("item"));
     }
@@ -159,9 +160,13 @@ internal sealed class ModShell : UserControl
             Child = new ScrollViewer { Content = _sidebar, Padding = new Thickness(10, 12) },
         };
         var body = new Grid { ColumnDefinitions = new ColumnDefinitions("260,*") };
-        Grid.SetColumn(_page, 1);
+        var page = new DockPanel();
+        DockPanel.SetDock(_asks, Dock.Top);
+        page.Children.Add(_asks);
+        page.Children.Add(_page);
+        Grid.SetColumn(page, 1);
         body.Children.Add(side);
-        body.Children.Add(_page);
+        body.Children.Add(page);
         var status = StatusBar();
         var root = new DockPanel();
         DockPanel.SetDock(header, Dock.Top);
@@ -589,6 +594,7 @@ internal sealed class ModShell : UserControl
         Sidebar();
         Crumb();
         Buttons();
+        Asks();
     }
 
     // ---- what the pages say ----
@@ -700,6 +706,42 @@ internal sealed class ModShell : UserControl
         Opened();
     }
 
+    /// <summary>
+    /// Opens a mod with what was put aside of it when something went wrong (the start page's offer): as a change not saved, which Undo takes
+    /// back.
+    /// </summary>
+    internal void OpenWith(PutAsideCopy copy)
+    {
+        OpenMod(copy.Mod);
+        if (Project is not { } project || !string.Equals(project.Folder, copy.Mod, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+        var (said, colour) = ("The mod says all that was put aside already: there is nothing to save.", WorkshopTheme.Muted);
+        try
+        {
+            var (any, since) = project.TakeBack(copy.ModFolder, copy.AsReadFolder);
+            if (any)
+            {
+                (said, colour) = ("Here is the mod with what was put aside. Look whether it is as you want it, then save. Undo takes it back.", WorkshopTheme.Ok);
+            }
+            if (since.Count > 0)
+            {
+                // (what was changed in both is asked about above the page)
+                said += $" The mod's files were changed since then: {RecordsProject.InWords(since)}. That was kept.";
+            }
+            // (one that could not be read is offered again)
+            copy.Settle();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException or ArgumentException)
+        {
+            (said, colour) = ($"What was put aside cannot be read ({e.Message.TrimEnd('.')}). The copy is in {copy.Folder}.", WorkshopTheme.Bad);
+        }
+        ModChanged();
+        RefreshPage();
+        Say(said, colour);
+    }
+
     /// <summary>Makes a new mod in a new or empty folder (the tests and New mod…); its Overview shown.</summary>
     internal void NewMod(string folder, string? name = null)
     {
@@ -733,7 +775,7 @@ internal sealed class ModShell : UserControl
     }
 
     // the words being typed are kept when their box is left: Ctrl+S leaves the keyboard in it, so it is left first, or they would miss the file
-    private void KeepTyped()
+    internal void KeepTyped()
     {
         if (TopLevel.GetTopLevel(this)?.FocusManager is { } focus && focus.GetFocusedElement() is TextBox)
         {
@@ -768,7 +810,12 @@ internal sealed class ModShell : UserControl
             return [];
         }
         KeepTyped();
-        Records.Save();
+        if (Records.Save() is not null)
+        {
+            // (why is said in the status bar: a check of the files as they were would say nothing of the mod as it is here)
+            RefreshPage();
+            return [];
+        }
         var found = Records.RunCheck();
         RefreshPage();
         return found;
@@ -786,7 +833,12 @@ internal sealed class ModShell : UserControl
             return null;
         }
         KeepTyped();
-        Records.Save();
+        if (Records.Save() is not null)
+        {
+            // (why is said in the status bar)
+            RefreshPage();
+            return null;
+        }
         if (ask && project.PlaceholdersLeft() is { Count: > 0 } left)
         {
             AskAboutPlaceholders(left);

@@ -185,11 +185,88 @@ internal sealed class TextEditorView : IWorkshopEditor
 
     public event Action? Changed;
 
-    public void Save()
+    public string? Save()
     {
-        _project.Save();
-        _glossary.Save(_project.Folder);
-        _marks.Save(_project.Folder);
+        string? why = null;
+        var before = Seen();
+        try
+        {
+            _project.Save();
+            _glossary.Save(_project.Folder);
+            _marks.Save(_project.Folder);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            why = "Not saved: " + e.Message;
+        }
+        ShowOthers(before);
+        return why ?? (AskedAbout is { Count: > 0 } asked ? $"Not all is saved: another program changed {Shell.ModShell.InWords(asked)} too. Choose above which to keep." : null);
+    }
+
+    /// <summary>
+    /// What was changed in the pack's files by another program and here too, in words: the files keep their own until it is settled.
+    /// </summary>
+    public IReadOnlyList<string> AskedAbout =>
+        [.. _project.AskedAbout.Select(a => a.Entry is { } entry ? $"“{ListTitle(entry)}”" : a.Words), .. _glossary.AskedAbout];
+
+    /// <summary>
+    /// Reads again what another program changed in the pack's files, if anything (the window come back to). Returns what there is to say of
+    /// it, or null.
+    /// </summary>
+    public string? LookOutside()
+    {
+        var before = Seen();
+        var closed = _project.LeftAlone;
+        int taken;
+        try
+        {
+            taken = _project.TakeFromDisk() + _glossary.TakeFromDisk(_project.Folder);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // (held by the other program still: looked at again the next time, and before a Save)
+            return null;
+        }
+        ShowOthers(before);
+        // (a file with a mistake that is not asked about is only told of: nothing of it is lost, nor written over)
+        var broken = _project.LeftAlone.Except(closed).Except(AskedAbout).ToList();
+        var words = new List<string>();
+        if (taken > 0)
+        {
+            words.Add($"Another program changed the pack's files. Read again: {Counted.Of(taken, "change")}.");
+        }
+        if (broken.Count > 0)
+        {
+            words.Add($"Left as it is until it is mended: {Shell.ModShell.InWords(broken)}.");
+        }
+        return words.Count == 0 ? null : string.Join(' ', words);
+    }
+
+    /// <summary>The choice between what is here and what the files say (the bar's buttons).</summary>
+    public void Settle(bool mine)
+    {
+        var before = Seen();
+        _project.Settle(mine);
+        _glossary.Settle(mine);
+        ShowOthers(before);
+    }
+
+    // the words of every text, and the page made again when others came from the files: the text shown only when it is one of them, for a box
+    // may be written in just now
+    private (Dictionary<TextEntry, string?> Texts, SlotLayout? Place) Seen() =>
+        (_project.Entries.ToDictionary(e => e, e => e.Translation), _current is null ? null : _project.LayoutOf(_current));
+
+    private void ShowOthers((Dictionary<TextEntry, string?> Texts, SlotLayout? Place) before)
+    {
+        var others = _project.Entries.Where(e => before.Texts[e] != e.Translation).ToList();
+        if (others.Count > 0)
+        {
+            Fill();
+        }
+        if (_current is { } shown && (others.Contains(shown) || _project.LayoutOf(shown) != before.Place))
+        {
+            Show(shown);
+        }
         Changed?.Invoke();
     }
 

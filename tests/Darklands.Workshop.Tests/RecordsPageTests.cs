@@ -145,7 +145,15 @@ public sealed class RecordsPageTests
                 // the strip says first that the files no longer hold what the page shows (its box still says 30)
                 Assert.StartsWith("The mod's files were changed outside the Workshop", window.Status[0], StringComparison.Ordinal);
                 Shot("records-6-check-error");
-                // Pack saves the page's values first (over the hand-made mistake), then refuses a mod the check finds wrong
+                // neither Pack nor Try writes over the file changed by hand: it is asked about first
+                Assert.Null(window.PackTo(root));
+                Assert.Empty(Directory.EnumerateFiles(root, "*.zip"));
+                window.ShowRecord(3);
+                Assert.DoesNotContain("The game starts", window.TryShop(3, 1), StringComparison.Ordinal);
+                Assert.Empty(started);
+                Assert.Contains("300", File.ReadAllText(cityFile), StringComparison.Ordinal);
+                File.WriteAllText(cityFile, good);
+                // Pack saves the page's values first, then refuses a mod the check finds wrong
                 var manifest = Path.Combine(folder, "mod.json");
                 var about = File.ReadAllText(manifest);
                 File.WriteAllText(manifest, about.Replace("\"version\"", "\"cards\": 5, \"version\"", StringComparison.Ordinal));
@@ -154,7 +162,7 @@ public sealed class RecordsPageTests
                 Assert.Contains(window.Status, l => l.StartsWith("Not packed", StringComparison.Ordinal));
                 File.WriteAllText(manifest, about);
 
-                // Try: saved over the mistake (the page's values), the game started at the city's merchant with the mod
+                // Try: the game started at the city's merchant with the mod
                 window.ShowRecord(3);
                 Assert.StartsWith("The game starts", window.TryShop(3, 1), StringComparison.Ordinal);
                 var arguments = Assert.Single(started).ArgumentList;

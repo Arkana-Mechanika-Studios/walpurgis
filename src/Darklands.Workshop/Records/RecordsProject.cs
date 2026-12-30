@@ -11,6 +11,8 @@ using Darklands.Core.Battles;
 using Darklands.Core.Items;
 using Darklands.Core.Rules;
 using Darklands.Simulation.Mods;
+using Darklands.Workshop.CardEditor;
+using Darklands.Workshop.Text;
 
 namespace Darklands.Workshop.RecordsPage;
 
@@ -85,25 +87,22 @@ internal sealed partial class RecordsProject
     public static RecordsProject Open(string folder, GameData game)
     {
         var project = new RecordsProject(Path.GetFullPath(folder), game);
+        // (before anything is read of them: what is written there from now on is another program's)
+        project._texts = project.ReadTexts();
         var files = RecordPatchFiles.Read(project.Folder, project.Game, project.Id);
         // an older mod's weapon or armour named after a game item fights with that item's numbers: the page shows them, and saving
         //   writes them out (KINDS-Q1, KINDS-W1), so the item fights exactly as before
-        project._newItems.AddRange(files.NewItems.Select(project.WithStandInNumbers));
-        project._newEnemies.AddRange(files.NewEnemies);
-        project._newSaints.AddRange(files.NewSaints);
-        project._newPotions.AddRange(files.NewPotions);
-        foreach (var patch in files.Patches)
-        {
-            project._values[(patch.Kind, patch.Index, patch.Field)] = patch.Value;
-            if (patch.Variant is { } variant)
-            {
-                project._variants[(patch.Kind, patch.Index)] = variant;
-            }
-        }
+        project.Restore(project.StateOf(files));
         project.OpenFindings = files.Findings;
+        project._toWrite.UnionWith(RecordPatchFiles.PatchableKinds
+            .Where(k => k.Word == "item" && !files.NewItems.SequenceEqual(project._newItems)).Select(k => k.Word));
         // its cards, for the card editor (WORKSHOP-1)
         project.ReadCards();
         project.StartHistory();
+        foreach (var kind in RecordPatchFiles.PatchableKinds)
+        {
+            project.NoteMistake(kind, files.Findings);
+        }
         return project;
     }
 
@@ -305,7 +304,11 @@ internal sealed partial class RecordsProject
     public int ChangedFields(RecordKind kind, int index) => _values.Keys.Count(k => k.Kind == kind.Word && k.Index == index);
 
     /// <summary>The changes as patches, in kind, record and field order.</summary>
-    public IReadOnlyList<RecordPatch> Patches => [.. _values.Select(v => new RecordPatch(v.Key.Kind, v.Key.Index, v.Key.Field, v.Value) { Variant = Variant(RecordCatalogue.Kind(v.Key.Kind)!, v.Key.Index) })
+    public IReadOnlyList<RecordPatch> Patches => PatchesOf(Current());
+
+    // a moment's changes as patches
+    private static IReadOnlyList<RecordPatch> PatchesOf(RecordsState state) => [.. state.Values.Select(v => new RecordPatch(v.Key.Kind, v.Key.Index, v.Key.Field, v.Value)
+        { Variant = state.Variants.TryGetValue((v.Key.Kind, v.Key.Index), out var variant) ? variant : null })
         .OrderBy(p => p.Kind, StringComparer.Ordinal).ThenBy(p => p.Index).ThenBy(p => p.Field, StringComparer.Ordinal)];
 
     /// <summary>The items the mod adds (release 1.3 R5), in its file's order: numbered 200 on in the game, in load order.</summary>
@@ -498,25 +501,67 @@ internal sealed partial class RecordsProject
 
     /// <summary>
     /// Writes the changes into the mod's record files (one per kind; a kind it no longer changes gets an empty file if it had one) and
-    /// the cards, when they changed, into mod.json (the rest of it kept as written: ModCards.Write).
+    /// the cards, when they changed, into mod.json (the rest of it kept as written: ModCards.Write). A kind whose file says already what is
+    /// held keeps it as it is, with its author's comments. What another program changed meanwhile is read first; what was changed there and
+    /// here is not written over: it throws with the words why.
     /// </summary>
     public void Save()
     {
-        // (it refuses to write over a map's file that another program changed, before anything is written)
+        // (both refuse before anything is written)
+        FilesMayBeWritten();
         MapsMayBeWritten();
+        // (told by what was saved last: before any of it is written)
+        GiveUpIds();
         // (the maps first: it is their files that are most often open in another program, and then nothing is written)
         WriteMaps();
-        foreach (var kind in RecordPatchFiles.PatchableKinds)
+        var held = Current();
+        foreach (var kind in RecordPatchFiles.PatchableKinds.Where(k => _toWrite.Contains(k.Word) || !SameKind(held, _disk, k)))
         {
-            RecordPatchFiles.Write(Folder, kind, Patches, _newItems, _newEnemies, _newSaints, _newPotions);
+            NotChangedSince(NameOf(kind));
+            Wrote(NameOf(kind), WriteRecords(kind, held), state => WithKind(state, held, kind));
+            _mistakes.Remove(NameOf(kind));
+            _toWrite.Remove(kind.Word);
         }
-        // "maps" may have been changed by hand meanwhile: that stays
-        TakeMapsFromDisk(always: true);
         WriteCards();
         // a spec-1 mod.json names the kinds the mod now holds (records, once it changes one)
-        ModManifestKinds.Sync(Folder);
+        var asKnown = ReadText(ModFolders.ManifestName) == _texts.GetValueOrDefault(ModFolders.ManifestName);
+        ModManifestKinds.Sync(Folder, out var withKinds);
+        if (asKnown && withKinds is not null)
+        {
+            Wrote(ModFolders.ManifestName, withKinds, state => state);
+        }
+        _unfinished = false;
         Saved();
-        OpenFindings = [];
+        OpenFindings = [.. OpenFindings.Where(f => _mistakes.ContainsKey(f.File))];
+    }
+
+    // what was taken out of the files since the mod was opened, with its comments: an Undo brings both back
+    private readonly KeptJson.TakenOut _takenOut = new();
+    private readonly Dictionary<string, RecordFileText.TakenOut> _takenOutOf = new(StringComparer.Ordinal);
+
+    // a kind's file with what was changed here. Where its author wrote in it, his comments and layout stay as they are; one that is as the
+    //   Workshop wrote it is written by the Workshop again, in its own order. Returns its text
+    private string? WriteRecords(RecordKind kind, RecordsState held)
+    {
+        var path = RecordPatchFiles.PathOf(Folder, kind);
+        string Text(RecordsState state) => RecordPatchFiles.Text(kind, PatchesOf(state).Where(p => p.Kind == kind.Word), kind.Word == "item" ? state.Items : [],
+            kind.Word == "enemy" ? state.Enemies : [], kind.Word == "saint" ? state.Saints : [], kind.Word == "formula" ? state.Potions : []);
+        // (one read in an older form is written anew)
+        if (!_toWrite.Contains(kind.Word) && _texts.GetValueOrDefault(NameOf(kind)) is { } there && there.ReplaceLineEndings("\n") != Text(_disk)
+            && RecordFileText.Changed(there, Text(_disk), Text(held), TakenOutOf(kind)) is { } text)
+        {
+            var marked = File.ReadAllBytes(path).AsSpan().StartsWith(Encoding.UTF8.Preamble);
+            File.WriteAllText(path, text, new UTF8Encoding(encoderShouldEmitUTF8Identifier: marked));
+            var files = RecordPatchFiles.Read(Folder, Game, Id);
+            if (files.Findings.All(f => f.File != NameOf(kind)) && SameKind(StateOf(files), held, kind))
+            {
+                return text;
+            }
+        }
+        // (nor is it kept when it would not say what is held: it has a mistake that is to be written over)
+        return RecordPatchFiles.Write(Folder, kind, Patches, _newItems, _newEnemies, _newSaints, _newPotions);
+
+        RecordFileText.TakenOut TakenOutOf(RecordKind of) => _takenOutOf.TryGetValue(of.Word, out var taken) ? taken : _takenOutOf[of.Word] = new();
     }
 
     /// <summary>True when the mod's record files on disk read back as exactly the fields the page holds (and read without a finding).</summary>
@@ -761,14 +806,14 @@ internal sealed partial class RecordsProject
     }
 
     /// <summary>
-    /// Packs the mod (spec §12): saves it, runs the check, and writes <c>&lt;id&gt;-&lt;version&gt;.zip</c> into <paramref name="into"/> with
-    /// one top folder <c>&lt;id&gt;/</c>, every file of the mod's folder (but the card editor's layout, which only the Workshop reads:
-    /// EditorLayout), a README.txt (the mod's description and its changes; the mod's own README.txt when it has one) and CONTENTS.sha256 (the SHA-256 of every other file). Refused, with the findings, when the
-    /// check finds anything (also a picture or sound of the mod that cannot be used). The zip holds only the mod's own work: the numbers the mod sets, never a game file, name or value.
+    /// Packs the mod as it is saved (spec §12): runs the check, and writes <c>&lt;id&gt;-&lt;version&gt;.zip</c> into <paramref name="into"/>
+    /// with one top folder <c>&lt;id&gt;/</c>, every file of the mod's folder (but the card editor's layout, which only the Workshop reads:
+    /// EditorLayout), a README.txt (the mod's description and its changes; the mod's own README.txt when it has one) and CONTENTS.sha256 (the
+    /// SHA-256 of every other file). Refused, with the findings, when the check finds anything (also a picture or sound of the mod that
+    /// cannot be used). The zip holds only the mod's own work: the numbers the mod sets, never a game file, name or value.
     /// </summary>
     public (string? Zip, IReadOnlyList<RecordFinding> Findings) Pack(string into)
     {
-        Save();
         // the game's check, then the media's: a picture or sound a card names must be usable before the mod is shared
         var findings = Check().Concat(CheckMedia().Problems).ToList();
         if (findings.Count > 0)
@@ -795,16 +840,38 @@ internal sealed partial class RecordsProject
         }
         entries.Add(("CONTENTS.sha256", Encoding.UTF8.GetBytes(contents.ToString())));
         var temporary = zip + ".tmp";
-        using (var archive = ZipFile.Open(temporary, ZipArchiveMode.Create))
+        try
         {
-            foreach (var (entry, bytes) in entries)
+            // (one left behind by a Pack that was ended is written over)
+            using (var archive = new ZipArchive(File.Create(temporary), ZipArchiveMode.Create))
             {
-                using var stream = archive.CreateEntry($"{Id}/{entry}", CompressionLevel.Optimal).Open();
-                stream.Write(bytes);
+                foreach (var (entry, bytes) in entries)
+                {
+                    using var stream = archive.CreateEntry($"{Id}/{entry}", CompressionLevel.Optimal).Open();
+                    stream.Write(bytes);
+                }
             }
+            File.Move(temporary, zip, overwrite: true);
         }
-        File.Move(temporary, zip, overwrite: true);
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // the older zip is open in another program, or there is no room: nothing half made stays beside the mod
+            TryDelete(temporary);
+            throw;
+        }
         return (zip, []);
+    }
+
+    private static void TryDelete(string file)
+    {
+        try
+        {
+            File.Delete(file);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // it is written over the next time
+        }
     }
 
     // the README a packed mod carries when it has none of its own

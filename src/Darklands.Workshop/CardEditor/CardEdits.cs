@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using Darklands.Cards;
 using Darklands.Simulation.Mods;
+using Darklands.Workshop.Text;
 
 namespace Darklands.Workshop.CardEditor;
 
@@ -282,7 +283,7 @@ internal static class CardEdits
         }
         catch (System.Text.Json.JsonException e)
         {
-            return CardEdit.No("The page cannot be read as JSON: " + e.Message);
+            return CardEdit.No($"The page's text {e.Message}.");
         }
         if (PageOf(card, page) is null)
         {

@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Darklands.Workshop.CardEditor;
 using Darklands.Workshop.Maps;
 using Darklands.Workshop.RecordsPage;
+using Darklands.Workshop.Text;
 using static Darklands.Workshop.Tests.MapEditsTests;
 
 namespace Darklands.Workshop.Tests;

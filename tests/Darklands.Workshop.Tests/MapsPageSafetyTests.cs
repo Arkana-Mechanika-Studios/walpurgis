@@ -14,6 +14,7 @@ using Darklands.Workshop.MapPicker;
 using Darklands.Workshop.Maps;
 using Darklands.Workshop.RecordsPage;
 using Darklands.Workshop.Shell;
+using Darklands.Workshop.Text;
 using static Darklands.Workshop.Tests.MapsPageTests;
 using Location = Darklands.Core.World.Location;
 
@@ -63,13 +64,14 @@ public sealed class MapsPageSafetyTests
         Assert.Contains(typed.Replace("dragons", "mines", StringComparison.Ordinal), File.ReadAllText(Manifest(shell)), StringComparison.Ordinal);
         Assert.NotNull(ReadManifest(shell)["places"]);
 
-        // an Undo of another change does not take it away; Undo of the bringing in still takes the map out
+        // an Undo does not take it away, neither one of another change nor that of the bringing in: the map holds words of another hand
+        // now, so there is nothing left that Undo could take back, and the next Save keeps them
         shell.Undo();
         shell.Save();
         Assert.Contains("\"mines\": false", File.ReadAllText(Manifest(shell)), StringComparison.Ordinal);
+        Assert.Null(page.Project.UndoLabel);
         shell.Undo();
-        Assert.Empty(page.Project.MapIds);
-        shell.Redo();
+        Assert.Equal(["northland"], page.Project.MapIds);
         Assert.False(page.Project.MapEntry("northland")!["gameQuests"]!["mines"]!.GetValue<bool>());
 
         // a map changed here and another word by hand: both stay

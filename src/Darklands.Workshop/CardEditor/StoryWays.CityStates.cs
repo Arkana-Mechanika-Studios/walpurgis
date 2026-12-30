@@ -16,7 +16,7 @@ internal static partial class StoryWays
 {
     /// <summary>The city states the mod declares, in the file's order.</summary>
     public static IReadOnlyList<CityStateName> CityStates(JsonObject story) =>
-        [.. (story["cityStates"] as JsonObject ?? []).Select(p => new CityStateName(p.Key, CardPhrases.Str(p.Value?["title"]) is { Length: > 0 } title ? title : p.Key))];
+        [.. (story["cityStates"] as JsonObject ?? []).Select(p => new CityStateName(p.Key, CardPhrases.Str(Of(p.Value, "title")) is { Length: > 0 } title ? title : p.Key))];
 
     /// <summary>What the mod.json says of city state <paramref name="id"/>, or null.</summary>
     public static JsonObject? CityState(JsonObject story, string id) => (story["cityStates"] as JsonObject)?[id] as JsonObject;
@@ -138,7 +138,7 @@ internal static partial class StoryWays
     /// </summary>
     public static StoryEdit SetCityMenuPicture(JsonObject story, string id, string at, string when, JsonNode? picture, IEnumerable<JsonObject> cards)
     {
-        var elsewhere = (story["cityStates"] as JsonObject ?? []).SelectMany(s => (s.Value?["menus"] as JsonArray ?? []).OfType<JsonObject>());
+        var elsewhere = (story["cityStates"] as JsonObject ?? []).SelectMany(s => (Of(s.Value, "menus") as JsonArray ?? []).OfType<JsonObject>());
         var same = CardPhrases.Str(picture) is { } name && name.StartsWith("mod:", StringComparison.Ordinal)
             ? cards.Concat(elsewhere).FirstOrDefault(o => string.Equals(CardPhrases.Str(o["picture"]), name, StringComparison.OrdinalIgnoreCase)) : null;
         return EditCityMenu(story, id, at, when, menu =>
@@ -154,7 +154,7 @@ internal static partial class StoryWays
     /// <summary>White words on the mod's own picture of a menu, or black: for every menu of the mod's states that shows the picture.</summary>
     public static StoryEdit SetCityMenuLight(JsonObject story, string picture, bool light) => Changed(story, light ? "White words on " + picture : "Black words on " + picture, s =>
     {
-        foreach (var menu in (s["cityStates"] as JsonObject ?? []).SelectMany(p => (p.Value?["menus"] as JsonArray ?? []).OfType<JsonObject>())
+        foreach (var menu in (s["cityStates"] as JsonObject ?? []).SelectMany(p => (Of(p.Value, "menus") as JsonArray ?? []).OfType<JsonObject>())
             .Where(m => string.Equals(CardPhrases.Str(m["picture"]), picture, StringComparison.OrdinalIgnoreCase)))
         {
             Put(menu, "lightText", true, !light);

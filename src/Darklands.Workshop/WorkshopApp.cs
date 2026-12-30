@@ -119,7 +119,9 @@ internal sealed class WorkshopApp : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            desktop.MainWindow = new WorkshopWindow(WorkshopSettings.Load(), desktop.Args ?? []);
+            var window = new WorkshopWindow(WorkshopSettings.Load(), desktop.Args ?? []);
+            new Shell.LastHandler(window).Listen();
+            desktop.MainWindow = window;
         }
         base.OnFrameworkInitializationCompleted();
     }

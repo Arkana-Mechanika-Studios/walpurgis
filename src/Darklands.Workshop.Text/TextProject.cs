@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Darklands.Content;
 using Darklands.Localization;
 using Darklands.Presentation;
@@ -69,7 +70,7 @@ public sealed class TextEntry(TranslatorTemplate.Message template)
 /// template's comment; a pack saved here loads in the game unchanged. The pack lives in its own folder, outside the repository.
 /// </summary>
 // Not in the original: the 1.1 Workshop (decision 13).
-public sealed class TextProject
+public sealed partial class TextProject
 {
     /// <summary>The group of the texts no recorded session showed.</summary>
     public const string NotSeen = "not seen";
@@ -227,15 +228,7 @@ public sealed class TextProject
             if (!_styleRead)
             {
                 _styleRead = true;
-                try
-                {
-                    var manifest = System.Text.Json.Nodes.JsonNode.Parse(System.IO.File.ReadAllText(Path.Combine(Folder, LanguagePack.ManifestName)));
-                    _style = manifest?["style"]?.GetValue<string>();
-                }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or FormatException)
-                {
-                    _style = null;
-                }
+                _style = ReadManifest();
             }
             return _style;
         }
@@ -250,28 +243,34 @@ public sealed class TextProject
 
     private bool _styleChanged;
 
-    // the style and the Workshop's version (WorkshopVersion: the one that last wrote the pack) into pack.json, its other fields as they are
-    private void SaveManifest()
+    // the style and the Workshop's version (WorkshopVersion: the one that last wrote the pack) into pack.json, its other fields, its comments
+    //   and its layout as they are
+    private void SaveManifest(bool withStyle)
     {
-        var path = Path.Combine(Folder, LanguagePack.ManifestName);
-        var manifest = (File.Exists(path) ? System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path)) as System.Text.Json.Nodes.JsonObject : null)
-            ?? new System.Text.Json.Nodes.JsonObject();
-        var written = manifest[WorkshopVersion.ManifestField] is System.Text.Json.Nodes.JsonValue w && w.TryGetValue<string>(out var by) ? by : null;
-        if (!_styleChanged && written == WorkshopVersion.Current)
+        if (_closed.ContainsKey(ManifestFile))
+        {
+            return;
+        }
+        var path = Path.Combine(Folder, ManifestFile);
+        var manifest = (JsonObject)KeptJson.Parse(_manifest)!;
+        var written = manifest[WorkshopVersion.ManifestField] is JsonValue w && w.TryGetValue<string>(out var by) ? by : null;
+        var style = _styleChanged && withStyle;
+        if (!style && written == WorkshopVersion.Current && File.Exists(path) && !_writeOver.ContainsKey(ManifestFile))
         {
             return;
         }
         manifest[WorkshopVersion.ManifestField] = WorkshopVersion.Current;
-        if (_styleChanged && _style is null)
+        if (style && _style is null)
         {
             manifest.Remove("style");
         }
-        else if (_styleChanged)
+        else if (style)
         {
             manifest["style"] = _style;
         }
-        File.WriteAllText(path, manifest.ToJsonString(new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }) + "\n");
-        _styleChanged = false;
+        File.WriteAllText(path, _manifest = KeptJson.Write(_manifest, manifest));
+        _writeOver.Remove(ManifestFile);
+        _styleChanged &= !style;
     }
 
     /// <summary>Makes a new pack in <paramref name="folder"/> (its <c>pack.json</c>) and opens it.</summary>
@@ -293,6 +292,7 @@ public sealed class TextProject
     /// <summary>Opens the pack in <paramref name="folder"/> against the game in <paramref name="gameFolder"/> (its <c>boxes.json</c> when it has one).</summary>
     public static TextProject Open(string folder, string gameFolder)
     {
+        LookIntoManifest(Path.Combine(folder, ManifestFile));
         var pack = LanguagePack.Load(folder, out var why) ?? throw new InvalidDataException(why);
         var game = new GameFiles(gameFolder);
         var boxesFile = Path.Combine(folder, TranslatorCommands.BoxesFile);
@@ -313,7 +313,25 @@ public sealed class TextProject
                 others.Add((Path.GetRelativePath(text, Path.Combine(folder, file)).Replace('\\', '/'), message));
             }
         }
-        return new TextProject(folder, pack.Language, game, boxes, entries, others);
+        var project = new TextProject(folder, pack.Language, game, boxes, entries, others);
+        project.NoteDisk();
+        return project;
+    }
+
+    // a pack.json that cannot be read is said in words, before the pack is loaded
+    private static void LookIntoManifest(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+            {
+                _ = KeptJson.Parse(File.ReadAllText(path));
+            }
+        }
+        catch (JsonException e)
+        {
+            throw new InvalidDataException($"{ManifestFile} {e.Message}. Mend it in a text editor, then open the pack again");
+        }
     }
 
     /// <summary>The file a new pack variable goes to.</summary>
@@ -402,11 +420,29 @@ public sealed class TextProject
     /// <summary>
     /// Writes the pack's files: one per template file (exe.ftl, ui.ftl, msg/&lt;FILE&gt;.ftl) with its translated texts in the
     /// template's order, each under the template's comment, and the pack's other messages in their own files as they were. A file
-    /// the pack had is rewritten, never removed.
+    /// the pack had is rewritten, never removed; one that says already what is to be written is left as it is, with its comments. What
+    /// another program changed meanwhile is read first, and what was changed there and here (<see cref="AskedAbout"/>) stays as the file has
+    /// it. So does all that belongs into a file that cannot be read as it is now (<see cref="LeftAlone"/>).
     /// </summary>
     public void Save()
     {
+        Outside.Look(ReadDisk());
+        var (asked, write) = (Outside.Asked(), new Dictionary<string, string>(Outside.ToWrite(), StringComparer.Ordinal));
+        // (what belongs into a file that is left as it is stays as that one has it)
+        var unwritten = ClosedAsked();
+        foreach (var name in Outside.Names().Where(IsClosed).ToList())
+        {
+            if (Outside.InFiles(name) is { } words)
+            {
+                write[name] = words;
+            }
+            else
+            {
+                write.Remove(name);
+            }
+        }
         var files = new SortedDictionary<string, StringBuilder>(StringComparer.Ordinal);
+        var messages = new Dictionary<string, List<(string Id, string Value)>>(StringComparer.Ordinal);
         StringBuilder File(string name)
         {
             if (!files.TryGetValue(name, out var text))
@@ -415,41 +451,69 @@ public sealed class TextProject
             }
             return text;
         }
-        foreach (var entry in Entries.Where(e => e.Translation is not null))
+        void Add(string name, string id, string value)
+        {
+            File(name).Append(FtlSource.Write(id, value)).Append("\n\n");
+            if (!messages.TryGetValue(name, out var list))
+            {
+                messages[name] = list = [];
+            }
+            list.Add((id, value));
+        }
+        foreach (var entry in Entries.Where(e => write.ContainsKey(Text + e.Id) && !IsClosed(Text + e.Id)))
         {
             var text = File(entry.Template.File);
             foreach (var comment in entry.Template.Comments)
             {
                 text.Append("# ").Append(comment).Append('\n');
             }
-            text.Append(FtlSource.Write(entry.Id, entry.Translation!)).Append("\n\n");
+            Add(entry.Template.File, entry.Id, write[Text + entry.Id]);
         }
-        foreach (var (file, message) in _others)
+        foreach (var (name, value) in write.Where(w => w.Key.StartsWith(Other, StringComparison.Ordinal)))
         {
-            File(file).Append(FtlSource.Write(message.Id, message.Value)).Append("\n\n");
+            var parts = name[Other.Length..].Split('\n');
+            Add(parts[0], parts[1], value);
         }
         // a file the pack had and no longer fills keeps its place (empty but for the heading)
         if (Directory.Exists(TextFolder))
         {
             foreach (var existing in Directory.EnumerateFiles(TextFolder, "*.ftl", SearchOption.AllDirectories))
             {
-                File(Path.GetRelativePath(TextFolder, existing).Replace('\\', '/'));
+                File(NameOf(existing));
             }
         }
-        foreach (var (name, text) in files)
+        foreach (var (name, text) in files.Where(f => !_closed.ContainsKey(f.Key)))
         {
+            if (!_writeOver.Remove(name) && _fileTexts.TryGetValue(name, out var there)
+                && FtlSource.Messages(there).Select(m => (m.Id, m.Value)).Order().SequenceEqual(messages.GetValueOrDefault(name, []).Order()))
+            {
+                continue;
+            }
             var path = Path.Combine(TextFolder, name.Replace('/', Path.DirectorySeparatorChar));
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            System.IO.File.WriteAllText(path, text.ToString(), new UTF8Encoding(false));
+            System.IO.File.WriteAllText(path, _lastWords[name] = text.ToString(), new UTF8Encoding(false));
         }
         // a layout.json that could not be read stays as the translator left it (never written over with the original layout)
-        if (_layouts is not null && _layoutsEdited && LayoutsProblem is null)
+        if (_layouts is not null && _layoutsEdited && LayoutsProblem is null && !asked.Contains(Places))
         {
-            SlotLayouts.Save(Folder, _layouts);
-            _layoutsEdited = false;
+            var places = new Dictionary<string, Dictionary<string, SlotLayout>>(StringComparer.Ordinal);
+            foreach (var (name, layout) in write.Where(w => w.Key.StartsWith(Place, StringComparison.Ordinal)))
+            {
+                var parts = name[Place.Length..].Split('\n');
+                if (!places.TryGetValue(parts[0], out var slots))
+                {
+                    places[parts[0]] = slots = new Dictionary<string, SlotLayout>(StringComparer.Ordinal);
+                }
+                slots[parts[1]] = JsonSerializer.Deserialize<SlotLayout>(layout)!;
+            }
+            SlotLayouts.Save(Folder, places);
+            _layoutsEdited = asked.Any(name => name.StartsWith(Place, StringComparison.Ordinal));
         }
-        SaveManifest();
-        Dirty = false;
+        SaveManifest(withStyle: !asked.Contains(Notes));
+        // (known is what was written, not what the files say now: another program may have written them already, which is looked at next)
+        _stamps = "";
+        Outside.Note(new Dictionary<string, string>(write, StringComparer.Ordinal) { [Places] = asked.Contains(Places) ? write[Places] : LayoutsProblem ?? Sound });
+        Dirty = asked.Count + unwritten.Count > 0;
     }
 
     /// <summary>Runs the game's pack check on the saved pack; each text gets its findings; the findings come back.</summary>

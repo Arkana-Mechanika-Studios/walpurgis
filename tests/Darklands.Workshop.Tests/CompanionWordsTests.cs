@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Darklands.Simulation.Mods;
 using Darklands.Workshop.CardEditor;
 using Darklands.Workshop.RecordsPage;
+using Darklands.Workshop.Text;
 
 namespace Darklands.Workshop.Tests;
 

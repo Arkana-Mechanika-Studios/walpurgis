@@ -94,4 +94,12 @@ A mod is a folder in a `mods` folder, named by its id, holding a `mod.json` and 
 all of it for you. You never need to open `mod.json`, but you may: its format is described in
 [MODS.md](../MODS.md#modjson).
 
+You may change `mod.json` and the files in `records` in a text editor while the mod is open in the Workshop. Your comments in them stay. When you come back to the
+Workshop's window it reads what you changed, and says so. If you had changed the same thing in the Workshop too, a bar above the page asks
+which to keep: **Keep mine** or **Take the files'**. Nothing is saved until you choose. Mostly that is one card, one place or one field; where
+only a whole list can be kept or taken (the encounters have no names to tell them by), the bar says what is in yours and what in the files'.
+The same goes for a file that has a mistake in it: it is written over only when you say so.
+**Undo** never takes away what was written by hand. When you undo your own change to such a thing, you get what the file says, and the status bar says
+so; **Redo** brings yours back.
+
 Next: [The mod window](02-mod-window.md).

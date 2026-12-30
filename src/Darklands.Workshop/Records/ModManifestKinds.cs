@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Darklands.Content;
 using Darklands.Simulation.Mods;
+using Darklands.Workshop.CardEditor;
 
 namespace Darklands.Workshop.RecordsPage;
 
@@ -16,8 +17,12 @@ internal static class ModManifestKinds
     private static readonly Regex KindsList = new("(\"kinds\"\\s*:\\s*)\\[[^\\]]*\\]", RegexOptions.CultureInvariant);
 
     /// <summary>Adds the kinds the mod holds but its mod.json does not name; returns those added (none: the file is not written).</summary>
-    public static IReadOnlyList<string> Sync(string folder)
+    public static IReadOnlyList<string> Sync(string folder) => Sync(folder, out _);
+
+    /// <summary>The same, with the text it wrote, or null: it wrote nothing.</summary>
+    public static IReadOnlyList<string> Sync(string folder, out string? written)
     {
+        written = null;
         var manifest = ModFolders.Read(folder);
         if (manifest.Json is not { } json)
         {
@@ -34,7 +39,8 @@ internal static class ModManifestKinds
             return [];
         }
         var list = "[" + string.Join(", ", declared.Concat(missing).Select(k => $"\"{k}\"")) + "]";
-        File.WriteAllText(Path.Combine(folder, ModFolders.ManifestName), KindsList.Replace(json, m => m.Groups[1].Value + list, 1));
+        written = KindsList.Replace(ManifestText.Read(folder, out var mark), m => m.Groups[1].Value + list, 1);
+        ManifestText.Write(folder, written, mark);
         return missing;
     }
 }

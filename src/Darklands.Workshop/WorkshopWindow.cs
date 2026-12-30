@@ -30,6 +30,9 @@ internal sealed class WorkshopWindow : Window
 
     // over the editor, for a pack outside the game's packs (opened from elsewhere): the launcher will not list it; Add to the game
     private readonly Border _outside = new() { IsVisible = false };
+
+    // what another program changed in the pack's files and the translator here too, with the choice; empty when there is nothing to ask
+    private readonly ContentControl _packAsks = new();
     private readonly TextBlock _outsideText = new() { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
     // the line over the editor when the game's launcher plays another copy of the game than the Workshop's (LauncherGameFolder)
     private readonly Border _otherGame = new() { IsVisible = false };
@@ -114,10 +117,16 @@ internal sealed class WorkshopWindow : Window
         }
         Closing += (_, e) =>
         {
-            if (_editor?.Dirty == true)
+            if (!_mayClose && _editor?.Dirty == true && !SavePack())
             {
-                // unsaved words are never lost: they are saved before the window goes
-                _editor.Save();
+                // unsaved words are never lost: they are saved before the window goes, or it is asked first
+                e.Cancel = true;
+                _ = AskToLeavePack(() =>
+                {
+                    _mayClose = true;
+                    Close();
+                });
+                return;
             }
             _settings.Save();
             if (!_mayClose && _shell?.HasUnsavedChanges() == true)
@@ -142,7 +151,15 @@ internal sealed class WorkshopWindow : Window
     private Control Build()
     {
         _gameButton.Click += async (_, _) => await ChooseGame();
-        _save.Click += (_, _) => _editor?.Save();
+        _save.Click += (_, _) => SavePack();
+        // the pack's files may have been changed in a text editor meanwhile: looked at again when the window is come back to
+        Activated += (_, _) =>
+        {
+            if (!ShellShown && _editor?.LookOutside() is { } said)
+            {
+                _status.Text = said;
+            }
+        };
         _check.Click += (_, _) => RunCheck();
         _run.Click += (_, _) => RunGame(atText: true);
         ToolTip.SetTip(_run, "Save, then start the game with this pack at the text chosen (a Quick Start party; its saves stay in the pack's .workshop folder)");
@@ -279,6 +296,8 @@ internal sealed class WorkshopWindow : Window
         DockPanel.SetDock(bottom, Dock.Bottom);
         DockPanel.SetDock(_checkPanel, Dock.Bottom);
         root.Children.Add(top);
+        DockPanel.SetDock(_packAsks, Dock.Top);
+        root.Children.Add(_packAsks);
         root.Children.Add(_outside);
         root.Children.Add(_otherGame);
         root.Children.Add(bottom);
@@ -301,6 +320,15 @@ internal sealed class WorkshopWindow : Window
             Samples = samples,
             PlaySample = PlaySample,
             StartFromSample = folder => _ = StartFromSample(folder),
+            // (without the game no mod can be opened: it waits)
+            PutAside = _game is null ? null : Shell.PutAsideCopy.Offer(),
+            TakeBack = copy => ShowShell(shell => shell.LeaveFor(() => shell.OpenWith(copy))),
+            NotNow = copy =>
+            {
+                copy.Settle();
+                UpdateState();
+            },
+            ShowFolder = folder => _ = Launcher.LaunchDirectoryInfoAsync(new DirectoryInfo(folder)),
             Open = Open,
             NewPack = () => _ = NewPack(),
             OpenFolder = () => _ = OpenPack(),
@@ -321,6 +349,26 @@ internal sealed class WorkshopWindow : Window
         _status.Text = $"{mods.Count} mod{(mods.Count == 1 ? "" : "s")} and {packs.Count} language pack{(packs.Count == 1 ? "" : "s")} found"
             + " · looking in the game's mods and packs folders, the program's packs folder and the folders you opened";
         return page.Build();
+    }
+
+    /// <summary>
+    /// Saves the language pack open, as closing the window does, when something went wrong. Returns what is to be said of it, or "": there
+    /// was nothing to save.
+    /// </summary>
+    internal string SavePackAtFault()
+    {
+        try
+        {
+            if (_editor is not { Dirty: true } editor)
+            {
+                return "";
+            }
+            return editor.Save() is { } why ? $"Your last translations: {why}" : "Your translations were saved in the pack.";
+        }
+        catch (Exception e)
+        {
+            return $"Your last translations could not be saved in the pack ({e.Message.TrimEnd('.')}).";
+        }
     }
 
     private IReadOnlyList<PackSummary> _startPacks = [];
@@ -503,7 +551,7 @@ internal sealed class WorkshopWindow : Window
     {
         if (_editor?.Dirty == true)
         {
-            _editor.Save();
+            SavePack();
         }
         var (result, url, message) = WorkshopReport.Make(_game, _project);
         _status.Text = message;
@@ -543,7 +591,7 @@ internal sealed class WorkshopWindow : Window
     {
         if (_editor is not null && await new NotesDialog(_editor.Project).ShowDialog<bool>(this))
         {
-            _editor.Save();
+            SavePack();
             UpdateState();
         }
     }
@@ -717,13 +765,39 @@ internal sealed class WorkshopWindow : Window
         }
     }
 
+    // saves the pack open; what could not be written is said in the status line. Returns whether all was
+    private bool SavePack()
+    {
+        var why = _editor?.Save();
+        if (why is not null)
+        {
+            _status.Text = why;
+        }
+        return why is null;
+    }
+
+    // the pack could not be saved whole: left all the same only when the translator says so
+    private async Task AskToLeavePack(Action go)
+    {
+        if (await new QuestionDialog("Not all is saved", $"{_status.Text}\n\nLeave the pack without saving the rest? It is lost then.", "Leave", "Stay").ShowDialog<bool>(this))
+        {
+            go();
+        }
+    }
+
     // back to the start page (the pack saved)
     private void ClosePack()
     {
-        if (_editor?.Dirty == true)
+        if (_editor?.Dirty == true && !SavePack())
         {
-            _editor.Save();
+            _ = AskToLeavePack(LeavePack);
+            return;
         }
+        LeavePack();
+    }
+
+    private void LeavePack()
+    {
         _project = null;
         _editor = null;
         _checkPanel.IsVisible = false;
@@ -760,8 +834,10 @@ internal sealed class WorkshopWindow : Window
         }
         else if (ctrl && e.Key == Avalonia.Input.Key.S && _editor is not null)
         {
-            _editor.Save();
-            _status.Text = "Saved " + DateTime.Now.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture) + ".";
+            if (SavePack())
+            {
+                _status.Text = "Saved " + DateTime.Now.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture) + ".";
+            }
             e.Handled = true;
         }
         else if (ctrl && e.Key == Avalonia.Input.Key.N && _game is not null)
@@ -781,8 +857,21 @@ internal sealed class WorkshopWindow : Window
         }
     }
 
+    private void AskAboutPack()
+    {
+        var asked = ShellShown ? [] : _editor?.AskedAbout ?? [];
+        var words = asked.Count == 0 ? "" : $"Another program changed the pack's files, and you changed the same here: {Shell.ModShell.InWords(asked)}. "
+            + "The files keep their own until you choose.";
+        if (words != (string?)_packAsks.Tag)
+        {
+            _packAsks.Tag = words;
+            _packAsks.Content = words.Length == 0 ? null : Shell.ModShell.AskBar(words, asked, mine => _editor?.Settle(mine));
+        }
+    }
+
     private void UpdateState()
     {
+        AskAboutPack();
         _where.Text = _project is null ? "" : $"Game {_game ?? "not found"} · Pack {_project.Folder}";
         _packActions.IsVisible = _run.IsVisible = _runMenu.IsVisible = _project is not null;
         _gameButton.IsVisible = _project is null;
@@ -1047,7 +1136,10 @@ internal sealed class WorkshopWindow : Window
         {
             return;
         }
-        _editor?.Save();
+        if (!SavePack())
+        {
+            return;
+        }
         var from = _project.Folder;
         var copy = await CopyIntoTheGame(from, Path.GetFileName(Path.TrimEndingDirectorySeparator(from)), "Add to the game",
             "The pack is copied into the game's packs\\languages folder, where the launcher lists it, and the Workshop goes on with the copy. "
@@ -1100,9 +1192,10 @@ internal sealed class WorkshopWindow : Window
 
     private void Show(TextProject project)
     {
-        if (_editor?.Dirty == true)
+        if (_editor?.Dirty == true && !SavePack())
         {
-            _editor.Save();
+            // (why is said: the pack open stays)
+            return;
         }
         _project = project;
         // a pack outside the game's packs plays and edits as any other, but the launcher will not list it: said, with the way in
@@ -1208,7 +1301,10 @@ internal sealed class WorkshopWindow : Window
         {
             return;
         }
-        _editor.Save();
+        if (!SavePack())
+        {
+            return;
+        }
         // the fonts and layouts the translator wrote by hand since the pack was opened (the preview shows the text the check measures);
         //   what is wrong with them is among the check's findings (the check reads the same files)
         if (ReadPackFilesAgain() is null)
@@ -1261,7 +1357,10 @@ internal sealed class WorkshopWindow : Window
         {
             return;
         }
-        _editor.Save();
+        if (!SavePack())
+        {
+            return;
+        }
         // the fonts and layouts the translator wrote by hand since the pack was opened: the preview shows what the game will draw
         if (ReadPackFilesAgain() is not { } problems)
         {

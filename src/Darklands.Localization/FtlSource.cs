@@ -86,6 +86,31 @@ public static partial class FtlSource
         return found;
     }
 
+    /// <summary>
+    /// The first line of <paramref name="text"/> that belongs to no message and is no comment, with its number (from 1): it is lost when the
+    /// messages are written anew. Null: every line is read.
+    /// </summary>
+    public static (int Line, string Words)? Unread(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        var lines = text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+        var inMessage = false;
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var line = lines[i];
+            if (line.Length == 0 || inMessage && line[0] is ' ' or '\t')
+            {
+                continue;
+            }
+            inMessage = MessageStart().IsMatch(line);
+            if (!inMessage && line[0] != '#' && !string.IsNullOrWhiteSpace(line))
+            {
+                return (i + 1, line.Trim());
+            }
+        }
+        return null;
+    }
+
     /// <summary>The variables a Fluent value names (<c>{ $arg0 }</c> → <c>arg0</c>).</summary>
     public static IReadOnlySet<string> Variables(string value) =>
         Variable().Matches(value ?? "").Select(m => m.Groups[1].Value).ToHashSet(StringComparer.Ordinal);

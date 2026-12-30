@@ -3,6 +3,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using Darklands.Content;
 using Darklands.Simulation.Mods;
+using Darklands.Workshop.CardEditor;
 
 namespace Darklands.Workshop.RecordsPage;
 
@@ -70,10 +71,7 @@ internal static class ModManifestAbout
         {
             return problem;
         }
-        var path = Path.Combine(folder, ModFolders.ManifestName);
-        var bytes = File.ReadAllBytes(path);
-        var bom = bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF ? 3 : 0;
-        var text = Encoding.UTF8.GetString(bytes, bom, bytes.Length - bom);
+        var text = ManifestText.Read(folder, out var mark);
         var values = new (string Key, string Json)[]
         {
             ("name", JsonSerializer.Serialize(about.Name.Trim(), Written)),
@@ -86,9 +84,45 @@ internal static class ModManifestAbout
         {
             return "mod.json could not be read as an object: open it in a text editor to mend it first.";
         }
-        File.WriteAllText(path, written, new UTF8Encoding(encoderShouldEmitUTF8Identifier: bom > 0));
+        ManifestText.Write(folder, written, mark);
         return null;
     }
+
+    /// <summary>
+    /// What the form writes when mod.json was changed in another program while it was open: a value typed is taken as typed, one left as it
+    /// was
+    /// <paramref name="shown"/> as the file has it now. Where both changed, <c>Asked</c> says so in words, nothing is to be written, and
+    /// <c>Shown</c> is what the form knows from then on: pressed again it writes what is typed.
+    /// </summary>
+    public static (About Written, string? Asked, About Shown) Beside(About shown, About typed, About file)
+    {
+        var asked = new List<string>();
+        (string Written, string Shown) One(string name, Func<About, string> of)
+        {
+            var (was, mine, now) = (of(shown).Trim(), of(typed).Trim(), of(file).Trim());
+            if (mine == was || mine == now)
+            {
+                return (now, was);
+            }
+            if (now == was)
+            {
+                return (mine, was);
+            }
+            asked.Add($"the {name} (now \"{now}\")");
+            return (mine, now);
+        }
+        static string Joined(About about) => string.Join(", ", Clean(about.Authors));
+        var (name, version, description) = (One("name", a => a.Name), One("version", a => a.Version), One("description", a => a.Description));
+        var (authors, licence) = (One("authors", Joined), One("licence", a => a.Licence));
+        return (new About(name.Written, version.Written, description.Written, SplitAuthors(authors.Written), licence.Written),
+            asked.Count == 0 ? null : $"Another program changed mod.json meanwhile, and there too: {string.Join("; ", asked)}. Press again to write yours over it.",
+            new About(name.Shown, version.Shown, description.Shown, SplitAuthors(authors.Shown), licence.Shown));
+    }
+
+    /// <summary>The two say different things.</summary>
+    public static bool Differ(About a, About b) =>
+        (a.Name.Trim(), a.Version.Trim(), a.Description.Trim(), a.Licence.Trim()) != (b.Name.Trim(), b.Version.Trim(), b.Description.Trim(), b.Licence.Trim())
+        || !Clean(a.Authors).SequenceEqual(Clean(b.Authors));
 
     /// <summary>The authors as typed in one box, separated by commas ("Anna, Ben Ott"): each trimmed, the empty ones left out.</summary>
     public static IReadOnlyList<string> SplitAuthors(string typed) => Clean(typed.Split(','));

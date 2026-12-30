@@ -156,9 +156,10 @@ public sealed class NewItemFormTests
                 Assert.Empty(window.RunCheck());
                 var text = File.ReadAllText(Path.Combine(folder, "records", "items.json"));
                 Assert.Contains($"\"{Badge}\"", text, StringComparison.Ordinal);
-                Assert.Contains("\"wayside-shrine:shrine-token\": { \"kind\": \"trinket\", \"name\": \"Shrine token\"", text, StringComparison.Ordinal);
+                var written = WrittenRecord.Of(text, "wayside-shrine:shrine-token");
+                Assert.Equal(("trinket", "Shrine token"), ((string?)written["kind"], (string?)written["name"]));
                 Assert.Contains("\"damage\": 6", text, StringComparison.Ordinal);
-                Assert.Contains("\"shops\": { \"stock\": \"chance\"", text, StringComparison.Ordinal);
+                Assert.Contains("\"stock\": \"chance\"", text, StringComparison.Ordinal);
                 Assert.Contains(project.ChangeList(withGameValues: false), l => l.StartsWith("new item \"wayside-shrine:shrine-token\"", StringComparison.Ordinal));
                 // the layer the page tries: item 200 the badge, 202 the token, each with its plain item's type; 203 the staff with its numbers
                 var layered = project.Layered.World.Items.Items;

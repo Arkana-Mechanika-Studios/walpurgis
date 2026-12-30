@@ -107,7 +107,10 @@ public sealed class NewSaintFormTests
                 Assert.True(project.SavedFilesMatch());
                 Assert.Empty(window.RunCheck());
                 var text = File.ReadAllText(Path.Combine(folder, "records", "saints.json"));
-                Assert.Contains("\"wayside-shrine:st-wayfarer\": { \"base\": \"saint:81\", \"name\": \"St. Wayfarer\"", text, StringComparison.Ordinal);
+                var written = WrittenRecord.Of(text, "wayside-shrine:st-wayfarer");
+                Assert.Equal(("saint:81", "St. Wayfarer"), ((string?)written["base"], (string?)written["name"]));
+                // the author's comment above his own saint stays
+                Assert.Contains("// the shrine's own saint", text, StringComparison.Ordinal);
                 Assert.Contains(project.ChangeList(withGameValues: false), l => l.StartsWith("new saint \"wayside-shrine:st-wayfarer\"", StringComparison.Ordinal));
                 // the layer the page tries: the saint after the game's 136 (and the mod's others), its numbers and names its own
                 var number = 136 + before;
@@ -199,8 +202,12 @@ public sealed class NewSaintFormTests
                 Assert.True(project.SavedFilesMatch());
                 Assert.Empty(window.RunCheck());
                 var text = File.ReadAllText(Path.Combine(folder, "records", "saints.json"));
-                Assert.Contains("\"wayside-shrine:st-pilgrim\": { \"name\": \"St. Pilgrim\"", text, StringComparison.Ordinal);
-                Assert.Contains("{ \"if\": \"able-woman\", \"help\": [", text, StringComparison.Ordinal);
+                var written = WrittenRecord.Of(text, "wayside-shrine:st-pilgrim");
+                Assert.False(written.ContainsKey("base"));
+                Assert.Equal("St. Pilgrim", (string?)written["name"]);
+                var block = Assert.Single(written["help"]!.AsArray())!;
+                Assert.Equal("able-woman", (string?)block["if"]);
+                Assert.NotEmpty(block["help"]!.AsArray());
                 var number = project.Layered.NewRecordCode("saint", id)!.Value;
                 Assert.Equal(NewSaints.NoBase, project.Layered.World.SaintOrigin(number));
                 Assert.NotNull(project.Layered.World.SaintOwnHelp(number));

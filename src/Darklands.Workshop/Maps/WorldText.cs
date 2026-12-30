@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Darklands.Content.Maps;
 using Darklands.Workshop.CardEditor;
+using Darklands.Workshop.Text;
 
 namespace Darklands.Workshop.Maps;
 
