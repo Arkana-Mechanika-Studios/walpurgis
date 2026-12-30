@@ -32,8 +32,11 @@ public sealed partial class ModMapReader
     /// <summary>The ports a city of the game may offer: its ships' and the passages to the game's own lands together.</summary>
     public const int MostPorts = 4;
 
-    /// <summary>The game's sizes: a city's, and any place's.</summary>
-    private const int SmallestCity = 3, SmallestPlace = 1, LargestSize = 8;
+    /// <summary>The game's sizes: a city's.</summary>
+    public const int SmallestCity = 3, LargestSize = 8;
+
+    // and of any other place, up to the same
+    private const int SmallestPlace = 1;
 
     private static readonly string[] MapKeys = ["id", "number", "name", "about", "map", "smallMap", "crossings", "cities", "places"];
     private static readonly string[] CityKeys =
@@ -54,9 +57,11 @@ public sealed partial class ModMapReader
     // the mod's folder, and the map's in it ("world/northland")
     private readonly string _modFolder, _folder;
     private readonly MapFindings _found;
+    private readonly IReadOnlyDictionary<string, string>? _unsaved;
     private readonly HashSet<string> _ids = new(StringComparer.Ordinal);
 
-    private ModMapReader(string modFolder, string folder, MapFindings found) => (_modFolder, _folder, _found) = (modFolder, folder, found);
+    private ModMapReader(string modFolder, string folder, MapFindings found, IReadOnlyDictionary<string, string>? unsaved) =>
+        (_modFolder, _folder, _found, _unsaved) = (modFolder, folder, found, unsaved);
 
     /// <summary>Whether a text can be the id of a map, a city or a place: small letters, digits and <c>-</c>.</summary>
     public static bool IsValidId(string id) => IdForm().IsMatch(id);
@@ -77,11 +82,14 @@ public sealed partial class ModMapReader
         return map;
     }
 
-    /// <summary>The same with what each sentence is about (the Workshop's page of maps): added to <paramref name="found"/>.</summary>
-    public static ModMap? Read(string modFolder, string modId, string id, MapFindings found)
+    /// <summary>
+    /// The same with what each sentence is about (the Workshop's page of maps): added to <paramref name="found"/>. A text of
+    /// <paramref name="unsaved"/>, by its path in the mod, stands in for that file (<see cref="ModManifest.Unsaved"/>).
+    /// </summary>
+    public static ModMap? Read(string modFolder, string modId, string id, MapFindings found, IReadOnlyDictionary<string, string>? unsaved = null)
     {
         ArgumentNullException.ThrowIfNull(modFolder);
-        return Read(modFolder, $"{Folder}/{id}", modId, id, found);
+        return Read(modFolder, $"{Folder}/{id}", modId, id, found, unsaved);
     }
 
     /// <summary>
@@ -91,19 +99,20 @@ public sealed partial class ModMapReader
     public static ModMap? ReadFolder(string folder, string modId, string id, MapFindings found)
     {
         var whole = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
-        return Read(Path.GetDirectoryName(whole) ?? whole, Path.GetFileName(whole), modId, id, found);
+        return Read(Path.GetDirectoryName(whole) ?? whole, Path.GetFileName(whole), modId, id, found, unsaved: null);
     }
 
-    private static ModMap? Read(string modFolder, string folder, string modId, string id, MapFindings found)
+    private static ModMap? Read(string modFolder, string folder, string modId, string id, MapFindings found, IReadOnlyDictionary<string, string>? unsaved)
     {
         ArgumentNullException.ThrowIfNull(found);
         var file = Path.Combine(modFolder, folder, FileName);
-        if (!File.Exists(file))
+        var held = unsaved?.GetValueOrDefault($"{folder}/{FileName}");
+        if (held is null && !File.Exists(file))
         {
             found.Problem($"there is no {folder}/{FileName}");
             return null;
         }
-        if (NotRead(modFolder, $"{folder}/{FileName}") is { } why)
+        if (held is null && NotRead(modFolder, $"{folder}/{FileName}") is { } why)
         {
             found.Problem(why);
             return null;
@@ -112,9 +121,9 @@ public sealed partial class ModMapReader
         var text = "";
         try
         {
-            text = File.ReadAllText(file);
+            text = held ?? File.ReadAllText(file);
             using var document = JsonDocument.Parse(text, Loose);
-            var map = new ModMapReader(modFolder, folder, found).ReadMap(document.RootElement, modId, id);
+            var map = new ModMapReader(modFolder, folder, found, unsaved).ReadMap(document.RootElement, modId, id);
             return found.Problems == before ? map : null;
         }
         catch (InvalidOperationException)
@@ -235,19 +244,20 @@ public sealed partial class ModMapReader
         {
             return null;
         }
+        var held = _unsaved?.GetValueOrDefault($"{_folder}/{file}");
         // the file is one of the map's own folder: no path leads out of a mod
-        if (file.Length == 0 || file != Path.GetFileName(file) || file is "." or ".." || !File.Exists(Path.Combine(_modFolder, _folder, file)))
+        if (file.Length == 0 || file != Path.GetFileName(file) || file is "." or ".." || held is null && !File.Exists(Path.Combine(_modFolder, _folder, file)))
         {
             _found.Problem($"the terrain file \"{file}\" is not in the map's folder");
             return null;
         }
-        if (NotRead(_modFolder, $"{_folder}/{file}") is { } why)
+        if (held is null && NotRead(_modFolder, $"{_folder}/{file}") is { } why)
         {
             _found.Problem(why);
             return null;
         }
         var problems = new List<string>();
-        var terrain = MapTerrain.Parse(File.ReadAllText(Path.Combine(_modFolder, _folder, file)), problems);
+        var terrain = MapTerrain.Parse(held ?? File.ReadAllText(Path.Combine(_modFolder, _folder, file)), problems);
         problems.ForEach(p => _found.Problem(p));
         return terrain;
     }

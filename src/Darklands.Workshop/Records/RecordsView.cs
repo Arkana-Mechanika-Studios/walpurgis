@@ -1106,11 +1106,12 @@ internal sealed partial class RecordsView : UserControl
         try
         {
             project.Save();
-            // (a mod that changes no record has its cards, story and maps in mod.json, and nothing in records/)
+            var maps = project.MapFilesSaved.Count == 0 ? "" : " and " + Maps.MapWords.List(project.MapFilesSaved);
+            // (a mod that changes no record has its cards and story in mod.json, and nothing in records/)
             Say([(project.Patches.Count == 0 && NewItemWords(project).Length == 0
-                ? $"Saved: {ModFolders.ManifestName} in {project.Folder}."
+                ? $"Saved: {ModFolders.ManifestName}{maps} in {project.Folder}."
                 : $"Saved: {Counted.Of(project.Patches.Count, "field")}{NewItemWords(project)} in "
-                    + $"{Path.Combine(project.Folder, RecordPatchFiles.Folder)}.", WorkshopTheme.Muted)]);
+                    + $"{Path.Combine(project.Folder, RecordPatchFiles.Folder)}{maps}.", WorkshopTheme.Muted)]);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
         {

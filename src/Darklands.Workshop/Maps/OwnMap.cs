@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Darklands.Content;
@@ -33,7 +32,7 @@ internal sealed record OwnSpot(int Number, string? Id, string Name, string Kind,
 /// <summary>
 /// A map of a mod's own as the page of maps shows it (docs/MODS.md "A map of your own"): what its two files hold, read with patience, so that
 /// a map with mistakes in it is shown too and can be mended. What the game itself makes of the files is <see cref="Sound"/>, and what its
-/// reader had to say <see cref="Findings"/>. Nothing here writes to the files.
+/// reader had to say <see cref="Findings"/>. It is never changed: an edit (<see cref="MapEdits"/>) makes another draft, and so another map.
 /// </summary>
 // Not in the original: the Workshop's page of maps.
 internal sealed class OwnMap
@@ -45,6 +44,9 @@ internal sealed class OwnMap
 
     /// <summary>The map's folder on the disk.</summary>
     public string Folder { get; }
+
+    /// <summary>The texts of its files it was read from.</summary>
+    public MapDraft Draft { get; private init; } = null!;
 
     /// <summary>Its world.json.</summary>
     public string File => Path.Combine(Folder, ModMapReader.FileName);
@@ -82,58 +84,26 @@ internal sealed class OwnMap
     public OwnSpot? Spot(int number) => Spots.FirstOrDefault(s => s.Number == number);
 
     /// <summary>
-    /// Reads the map <paramref name="id"/> in <paramref name="folder"/> (the map's own), which must be in the mod's folder
-    /// <paramref name="modFolder"/>. A file behind a link, or one too large for the game, is not read: the findings say so.
+    /// The map the texts of <paramref name="draft"/> hold; <paramref name="sound"/> and <paramref name="findings"/> are what the game's
+    /// reader makes of the same.
     /// </summary>
-    public static OwnMap Read(string modFolder, string folder, string id, ModMap? sound, IReadOnlyList<MapFinding> findings)
+    public static OwnMap Of(MapDraft draft, ModMap? sound, IReadOnlyList<MapFinding> findings)
     {
-        string? TextOf(string file)
+        var json = draft.Json;
+        var map = new OwnMap(draft.Id, draft.Folder)
         {
-            var path = Path.Combine(folder, file);
-            var inMod = Path.GetRelativePath(modFolder, path).Replace('\\', '/');
-            try
-            {
-                return System.IO.File.Exists(path) && ModLimits.LinkOnTheWay(modFolder, inMod) is null && ModLimits.TextFileProblem(path) is null ? System.IO.File.ReadAllText(path) : null;
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                return null;
-            }
-        }
-        var text = TextOf(ModMapReader.FileName);
-        var json = text is null ? null : ObjectOf(text);
-        var landName = json is null ? null : CardPhrases.Str(json["map"]);
-        // without a readable world.json the land may still be found: the one text file beside it
-        landName ??= Directory.Exists(folder) && Directory.GetFiles(folder, "*.txt") is [var only] ? Path.GetFileName(only) : null;
-        var landText = landName is { Length: > 0 } && landName == Path.GetFileName(landName) ? TextOf(landName) : null;
-        var land = landText is null ? null : MapTerrain.Parse(landText, []);
-        var map = new OwnMap(id, folder)
-        {
+            Draft = draft,
             Json = json,
-            Name = json is not null && CardPhrases.Str(json["name"]) is { Length: > 0 } name ? name : id,
-            LandFile = landText is null ? null : Path.Combine(folder, landName!),
-            Land = land,
-            Spots = json is null ? [] : [.. SpotsOf(json, text!, "cities", 0, Location.CityCount), .. SpotsOf(json, text!, "places", Location.CityCount, Location.GameCount)],
+            Name = json is not null && CardPhrases.Str(json["name"]) is { Length: > 0 } name ? name : draft.Id,
+            LandFile = draft.LandName is { } file ? Path.Combine(draft.Folder, file) : null,
+            Land = draft.Land is { } land ? MapTerrain.Parse(land.Text, []) : null,
+            Spots = json is null ? [] : [.. SpotsOf(json, draft.World!, "cities", 0, Location.CityCount),
+                .. SpotsOf(json, draft.World!, "places", Location.CityCount, Location.GameCount)],
             Sound = sound,
-            Findings = json is null && text is not null && WrittenTwice(text) is { } twice ? [new MapFinding(twice, IsProblem: false), .. findings] : findings,
+            Findings = json is null && draft.World is { } text && WrittenTwice(text) is { } twice ? [new MapFinding(twice, IsProblem: false), .. findings] : findings,
         };
         map.LayOut();
         return map;
-    }
-
-    // the object of a file, or null: no JSON, or a word written twice in one object
-    private static JsonObject? ObjectOf(string text)
-    {
-        try
-        {
-            var root = KeptJson.Parse(text) as JsonObject;
-            LookInto(root);
-            return root;
-        }
-        catch (Exception e) when (e is JsonException or ArgumentException or InvalidOperationException)
-        {
-            return null;
-        }
     }
 
     /// <summary>
@@ -171,17 +141,6 @@ internal sealed class OwnMap
         }
     }
 
-    // an object made from a text finds a word written twice, or a text with half a letter, only when it is looked into, and then throws: here,
-    //   and never later
-    private static void LookInto(JsonNode? node)
-    {
-        _ = (node as JsonValue)?.TryGetValue<string>(out _);
-        foreach (var inside in node switch { JsonObject o => o.Select(p => p.Value), JsonArray a => a, _ => [] })
-        {
-            LookInto(inside);
-        }
-    }
-
     // the objects of one of the file's two lists, numbered from first
     private static IEnumerable<OwnSpot> SpotsOf(JsonObject root, string text, string list, int first, int end)
     {
@@ -189,7 +148,7 @@ internal sealed class OwnMap
         {
             yield break;
         }
-        var texts = TextsOf(text, list);
+        var texts = WorldText.Of(text, list);
         for (var i = 0; i < entries.Count && first + i < end; i++)
         {
             if (entries[i] is not JsonObject entry)
@@ -204,35 +163,6 @@ internal sealed class OwnMap
                 entry["exit"] is JsonArray { Count: 2 } exit && CardPhrases.Int(exit[0]) is int ex && CardPhrases.Int(exit[1]) is int ey ? (ex, ey) : null,
                 entry, i < texts.Count ? texts[i] : entry.ToJsonString());
         }
-    }
-
-    // each entry of a list of the file as it is written there
-    private static List<string> TextsOf(string text, string list)
-    {
-        var bytes = Encoding.UTF8.GetBytes(text);
-        var reader = new Utf8JsonReader(bytes, new JsonReaderOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
-        var texts = new List<string>();
-        while (reader.Read())
-        {
-            if (reader.TokenType != JsonTokenType.PropertyName || reader.CurrentDepth != 1)
-            {
-                continue;
-            }
-            var here = reader.ValueTextEquals(list);
-            reader.Read();
-            if (!here || reader.TokenType != JsonTokenType.StartArray)
-            {
-                reader.Skip();
-                continue;
-            }
-            while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
-            {
-                var start = (int)reader.TokenStartIndex;
-                reader.Skip();
-                texts.Add(Encoding.UTF8.GetString(bytes, start, (int)reader.BytesConsumed - start));
-            }
-        }
-        return texts;
     }
 
     // the towns and places on their numbers, and the land with their icons

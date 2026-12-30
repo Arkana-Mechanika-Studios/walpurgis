@@ -76,6 +76,8 @@ internal sealed class WorkshopWindow : Window
         Icon = WorkshopTheme.Icon();
         Width = 1280;
         Height = 800;
+        // the header and a page beside the sidebar still have room (HeaderFit)
+        (MinWidth, MinHeight) = (640, 420);
         Background = WorkshopTheme.Brush(WorkshopTheme.Bg);
         Foreground = WorkshopTheme.Brush(WorkshopTheme.Text);
         KeyDown += OnKey;

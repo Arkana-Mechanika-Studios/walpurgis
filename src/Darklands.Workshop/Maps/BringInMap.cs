@@ -61,12 +61,13 @@ internal sealed class MapSource
         {
             return No(folder, above, $"The folder {name} has no {ModMapReader.FileName}: that is the file a map begins with.");
         }
-        var written = OwnMap.Read(above, folder, name, null, []);
+        var draft = MapDraft.Read(above, folder, name);
+        var written = OwnMap.Of(draft, null, []);
         var own = CardPhrases.Str(written.Json?["id"]);
         var proposed = own ?? (ModMapReader.IsValidId(name) ? name : NewModDialog.IdFrom(written.Name));
         var found = new MapFindings();
         var sound = ModMapReader.ReadFolder(folder, project.Id, proposed, found);
-        var map = OwnMap.Read(above, folder, name, sound, found.All);
+        var map = OwnMap.Of(draft, sound, found.All);
 
         List<string> files = [ModMapReader.FileName];
         foreach (var named in new[] { CardPhrases.Str(map.Json?["map"]) ?? (map.LandFile is { } land ? Path.GetFileName(land) : null), CardPhrases.Str(map.Json?["smallMap"]) })
@@ -87,7 +88,7 @@ internal sealed class MapSource
         };
     }
 
-    private static MapSource No(string folder, string above, string why) => new(folder, OwnMap.Read(above, folder, "", null, [])) { Refused = why };
+    private static MapSource No(string folder, string above, string why) => new(folder, OwnMap.Of(MapDraft.Read(above, folder, ""), null, [])) { Refused = why };
 
     // why a file must not be copied: it is a link, or larger than the game reads
     private static string? WhyNot(string above, string folder, string file)
@@ -143,7 +144,10 @@ internal sealed class MapSource
             return refused;
         }
         var world = Path.Combine(project.Folder, ModMapReader.Folder);
-        var (to, part) = (Path.Combine(world, code), Path.Combine(world, code + ".part"));
+        var to = Path.Combine(world, code);
+        // a name nothing there has: a folder of the author's own is not touched
+        var part = Enumerable.Range(1, int.MaxValue).Select(n => $"{to}-{n.ToString(System.Globalization.CultureInfo.InvariantCulture)}.part").First(p => !Path.Exists(p));
+        var moved = false;
         var (isHere, hadWorld) = (IsHere(project, Folder, code), Directory.Exists(world));
         // what is at work, for the words when it fails
         var at = $"the folder world/{code}";
@@ -151,7 +155,6 @@ internal sealed class MapSource
         {
             if (!isHere)
             {
-                TakeAway(part);
                 Directory.CreateDirectory(part);
                 foreach (var file in Files)
                 {
@@ -163,6 +166,7 @@ internal sealed class MapSource
                 }
                 at = $"the folder world/{code}";
                 Directory.Move(part, to);
+                moved = true;
             }
             at = ModFolders.ManifestName;
             ModManifestKinds.Sync(project.Folder);
@@ -171,8 +175,7 @@ internal sealed class MapSource
         {
             if (!isHere)
             {
-                TakeAway(part);
-                TakeAway(to);
+                TakeAway(moved ? to : part);
                 if (!hadWorld && Directory.Exists(world) && !Directory.EnumerateFileSystemEntries(world).Any())
                 {
                     TakeAway(world);
@@ -184,7 +187,7 @@ internal sealed class MapSource
         return project.NameMap(code, Map.Name, newGame);
     }
 
-    // a folder this program made, with what is in it; one that cannot go now is left, and is gone at the next try
+    // a folder this program made, with what is in it; one that cannot go now is left
     private static void TakeAway(string folder)
     {
         try

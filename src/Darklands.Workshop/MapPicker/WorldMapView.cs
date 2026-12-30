@@ -35,7 +35,7 @@ internal class WorldMapView : Control
     private const double CityNamesFrom = 0.3, PlaceNamesFrom = 0.95;
 
     private readonly int _columns, _rows;
-    private readonly Func<int, int, int> _terrainAt;
+    private Func<int, int, int> _terrainAt;
     private readonly IReadOnlyList<Location> _places;
     private readonly WriteableBitmap _land;
     private WriteableBitmap? _shade;
@@ -105,6 +105,9 @@ internal class WorldMapView : Control
         _shade = Picture((column, row) => refused(column, row) ? 0xB0141418u : 0u);
         InvalidateVisual();
     }
+
+    /// <summary>Another land of the same size, its changed squares told one by one (<see cref="LandChanged"/>).</summary>
+    protected void UseLand(Func<int, int, int> terrainAt) => _terrainAt = terrainAt;
 
     /// <summary>Draws one square of the land anew: its terrain has changed.</summary>
     public virtual void LandChanged(int column, int row)
@@ -220,7 +223,7 @@ internal class WorldMapView : Control
     protected bool OnMap((int Column, int Row) square) => square is { Column: >= 0, Row: >= 0 } && square.Column < _columns && square.Row < _rows;
 
     /// <summary>Another square is looked at, or none.</summary>
-    protected void Look((int Column, int Row)? square)
+    internal void Look((int Column, int Row)? square)
     {
         if (square is { } s && !OnMap(s))
         {
@@ -229,9 +232,15 @@ internal class WorldMapView : Control
         if (square != Looked)
         {
             Looked = square;
+            OnLooked();
             LookedChanged?.Invoke();
             InvalidateVisual();
         }
+    }
+
+    /// <summary>Another square is looked at, before <see cref="LookedChanged"/> says so.</summary>
+    protected virtual void OnLooked()
+    {
     }
 
     // ---- the pointer and the keys ----

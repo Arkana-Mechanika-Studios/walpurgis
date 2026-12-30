@@ -36,7 +36,7 @@ internal sealed class MapTiles
 
     private const int June = 5;
 
-    private readonly WorldMap _map;
+    private WorldMap _map;
     private readonly OverlandTiles _tiles;
     private readonly uint[] _colours;
     private readonly uint _background;
@@ -67,6 +67,9 @@ internal sealed class MapTiles
             return null;
         }
     }
+
+    /// <summary>Another land of the same size; its changed squares are told one by one (<see cref="Changed"/>).</summary>
+    public void Use(WorldMap map) => _map = map;
 
     /// <summary>How many blocks were drawn so far (the tests: a changed square draws only its own again).</summary>
     public int Drawn { get; private set; }
@@ -101,6 +104,7 @@ internal sealed class MapTiles
         _frame++;
         Unfinished = false;
         var side = BlockSide * zoom;
+        var before = Drawn;
         var time = Stopwatch.StartNew();
         using var clip = context.PushClip(land);
         for (var row = Block(land.Top - offset.Y); row <= Block(land.Bottom - offset.Y - 0.01); row++)
@@ -109,7 +113,8 @@ internal sealed class MapTiles
             {
                 if (!_blocks.TryGetValue((column, row), out var block))
                 {
-                    if (time.Elapsed.TotalMilliseconds > FrameMilliseconds)
+                    // (one at least in every frame, or a busy machine would never come to an end)
+                    if (Drawn > before && time.Elapsed.TotalMilliseconds > FrameMilliseconds)
                     {
                         Unfinished = true;
                         continue;

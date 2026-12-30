@@ -589,7 +589,7 @@ internal sealed partial class RecordsView
     }
 
     // calls back with a box's text once it is changed and kept: on Enter, or on leaving the box
-    private static void OnKept(TextBox box, Func<string> kept, Action<string> keep)
+    internal static void OnKept(TextBox box, Func<string> kept, Action<string> keep)
     {
         box.VerticalContentAlignment = VerticalAlignment.Center;
         EnterCue.Attach(box, kept);

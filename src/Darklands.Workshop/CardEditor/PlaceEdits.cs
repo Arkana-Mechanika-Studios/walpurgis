@@ -148,7 +148,7 @@ internal static partial class PlaceEdits
         : null;
 
     // "Old Mill" → "old-mill", "old-mill-2" when there is one, or was
-    private static string KeyOf(string name, Func<string, bool> taken)
+    internal static string KeyOf(string name, Func<string, bool> taken)
     {
         var plain = NotPlain().Replace(name.ToLowerInvariant().Replace("'", "", StringComparison.Ordinal), "-").Trim('-');
         plain = plain.Length == 0 || !char.IsAsciiLetterLower(plain[0]) ? ("place-" + plain).TrimEnd('-') : plain;

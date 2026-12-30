@@ -13,8 +13,8 @@ namespace Darklands.Workshop.RecordsPage;
 
 /// <summary>
 /// The mod's own maps in the project (docs/MODS.md "A map of your own"). Which maps the mod has, and where a new game begins on them, stands in
-/// mod.json (<c>maps</c>) and is changed as the other story parts are, a step of the undo each. The maps themselves are read from their files in
-/// the mod's world folder, again when one has changed there, since many draw their land in a text editor; nothing here writes to them.
+/// mod.json (<c>maps</c>) and is changed as the other story parts are, a step of the undo each. The maps themselves are held as the texts of
+/// their files (<see cref="MapDraft"/>), and what is changed on them is in RecordsProject.MapEdits.cs.
 /// </summary>
 // Not in the original: the Workshop's page of maps.
 internal sealed partial class RecordsProject
@@ -175,8 +175,11 @@ internal sealed partial class RecordsProject
     private MapReading ReadMaps(bool saved)
     {
         ref var kept = ref saved ? ref _mapsSaved : ref _mapsHeld;
-        var manifest = saved ? ModFolders.Read(Folder) : new ModManifest(Folder, Id, UnsavedManifest()?.ToJsonString(), null);
-        var from = MapStamp() + manifest.Json;
+        SyncDrafts();
+        var drafts = saved ? _onDisk : _drafts;
+        var manifest = saved ? ModFolders.Read(Folder)
+            : new ModManifest(Folder, Id, UnsavedManifest()?.ToJsonString(), null) { Unsaved = MapIds.SelectMany(id => drafts[id].Texts()).ToDictionary() };
+        var from = string.Join('|', _notRead) + MapStamp() + string.Concat(drafts.OrderBy(d => d.Key, StringComparer.Ordinal).Select(d => $"{d.Key}|{d.Value.Number}\n")) + manifest.Json;
         if (kept?.From == from)
         {
             return kept;
@@ -190,7 +193,7 @@ internal sealed partial class RecordsProject
         var mod = ModFolder.From(manifest);
         var named = saved ? CardEditor.StoryWays.Of(DiskManifest())["maps"] as JsonObject : _story["maps"] as JsonObject;
         return kept = new MapReading(from, mod, [.. (named ?? []).Select(m => m.Key).Where(ModMapReader.IsValidId).Select(id =>
-            OwnMap.Read(Folder, MapFolder(id), id, mod.Maps.FirstOrDefault(m => m.Id == id), [.. mod.MapFindings.Where(f => f.Map == id).Select(f => f.Finding)]))]);
+            OwnMap.Of(drafts.TryGetValue(id, out var draft) ? draft : MapDraft.Read(Folder, MapFolder(id), id), mod.Maps.FirstOrDefault(m => m.Id == id), [.. mod.MapFindings.Where(f => f.Map == id).Select(f => f.Finding)]))]);
     }
 
     // mod.json with the changes not saved yet, the cards' too: a card not saved yet may sail to a map
@@ -209,13 +212,14 @@ internal sealed partial class RecordsProject
 
     private string MapFolder(string id) => Path.Combine(Folder, ModMapReader.Folder, id);
 
-    // the maps' files by name, length and time: changed in another program, they are read again
+    // the other files of the maps by name, length and time (their pictures; the texts are held): changed in another program, they are read
+    // again
     private string MapStamp()
     {
         var world = new DirectoryInfo(Path.Combine(Folder, ModMapReader.Folder));
         try
         {
-            return !world.Exists ? "" : string.Concat(world.GetDirectories().SelectMany(d => d.GetFiles()).OrderBy(f => f.FullName, StringComparer.Ordinal)
+            return !world.Exists ? "" : string.Concat(world.GetDirectories().SelectMany(d => d.GetFiles().Where(f => !IsHeld(d.Name, f.Name))).OrderBy(f => f.FullName, StringComparer.Ordinal)
                 .Select(f => string.Create(CultureInfo.InvariantCulture, $"{f.FullName}|{f.Length}|{f.LastWriteTimeUtc.Ticks}\n")));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)

@@ -299,15 +299,16 @@ why, and which release to download, instead of starting a game that would quit a
   travel map with a click. A new item
   has its kind, a new weapon or armour its own fighting numbers, and you choose the shops that sell it; a new saint's help
   is built block by block.
-- **Maps**: *New in this mod › Maps* brings a second map into the mod and shows it, the whole land or close up as the player sees it. Its towns and
-  places are found by name or with a click, what the check finds is marked at its place, and the game starts at any town, place or square of it.
+- **Maps**: *New in this mod › Maps* brings a second map into the mod and shows it, the whole land or close up as the player sees it. Towns, villages,
+  castles and the rest are put down, dragged and taken out on it, ships are drawn from town to town, and a panel has their names and what they are like.
+  What the check finds is marked at its place, and the game starts at any town, place or square of it.
   The land itself is drawn in a text editor.
 - **Check** gives the game's own messages and marks them on the record, the card or the page; **Try in the game** starts
   the game with the mod at a shop, a card, a page, a battle or a saved game; **Pack to share…** makes the mod's zip, and
   asks first when a text is still a placeholder. The … menu copies the cards' text keys for the mod's translators.
 - **Pictures and sounds**: a mod's own card pictures as the game will draw them and its sounds, with import and a check.
   An enemy type's form shows its battle figures and writes the game's frames as templates.
-- **A guide for modders**, in 13 chapters with pictures, from a first mod in 15 minutes to sharing it:
+- **A guide for modders**, in 14 chapters with pictures, from a first mod in 15 minutes to sharing it:
   [the Workshop guide](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/workshop/README.md). The
   … menu's **Modding guide** and the card editor's **Show me how** open it online; the guide also comes with the Workshop,
   in `Workshop/docs/workshop`.

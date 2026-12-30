@@ -423,7 +423,7 @@ public sealed class MapSquares
     }
 
     /// <summary>The squares beside one, as the figure moves: left and right, and two in each of the rows above and below.</summary>
-    internal static IEnumerable<(int Column, int Row)> Beside(int column, int row)
+    public static IEnumerable<(int Column, int Row)> Beside(int column, int row)
     {
         var shift = row % 2;
         yield return (column - 1, row);

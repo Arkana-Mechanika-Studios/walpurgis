@@ -43,12 +43,15 @@ internal sealed class ProblemsPanel : Border
         var head = new DockPanel { Height = 34, Margin = new Thickness(14, 0), Background = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.Hand) };
         DockPanel.SetDock(_hint, Dock.Right);
         head.Children.Add(_hint);
-        head.Children.Add(new StackPanel
+        var said = new StackPanel
         {
             Orientation = Orientation.Horizontal,
             Spacing = 10,
             Children = { _chevron, new TextBlock { Text = "Problems", FontSize = 13.5, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center }, _counts, _ran, _again },
-        });
+        };
+        head.Children.Add(said);
+        // in a narrow window the hint goes first, then when the check ran
+        _ = new HeaderFit(head, path: null, [said, _hint], [[_hint], [_ran]]);
         head.PointerPressed += (_, _) => Toggle();
         Tips.Set(head, Tips.ProblemsHead);
         Child = new DockPanel { Children = { Top(head), _list } };

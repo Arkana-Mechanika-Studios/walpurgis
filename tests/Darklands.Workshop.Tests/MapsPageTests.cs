@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
+using Avalonia.VisualTree;
 using Darklands.Content;
 using Darklands.Content.Maps;
 using Darklands.Core.World;
@@ -78,16 +79,16 @@ public sealed class MapsPageTests
     internal static async Task Walked(MapsPage page)
     {
         await page.Project.MapFindingsNow();
-        for (var i = 0; i < 5; i++)
+        for (var i = 0; i < 5 || page.Map is not null && !page.IsChecked && i < 1000; i++)
         {
             Settle();
-            await Task.Yield();
+            await Task.Delay(i < 5 ? 0 : 10);
         }
     }
 
-    private static Point At(MapsPage page, Window window, OwnSpot spot) => page.View!.TranslatePoint(page.View!.PointOf(spot.At!.Value.Column, spot.At.Value.Row), window)!.Value;
+    internal static Point At(MapsPage page, Window window, OwnSpot spot) => page.View!.TranslatePoint(page.View!.PointOf(spot.At!.Value.Column, spot.At.Value.Row), window)!.Value;
 
-    private static void Click(Window window, Point at, MouseButton button = MouseButton.Left)
+    internal static void Click(Window window, Point at, MouseButton button = MouseButton.Left)
     {
         window.MouseMove(at);
         window.MouseDown(at, button);
@@ -469,7 +470,7 @@ public sealed class MapsPageTests
                 }
                 shell.Maps.View.InvalidateVisual();
             }
-            shots.Save(window, $"4a-{width}-{name}");
+            shots.Save(window, $"4b-{width}-{name}");
         }
         var land = MadeUpLand.Of(160, 460, 26, 74, seed: 11);
         shell.Show(ShellPart.MapsKey);
@@ -490,6 +491,47 @@ public sealed class MapsPageTests
         Save("close-town");
         page.Choose(page.Map.Spots.First(s => s.Kind == "castle").Number, centre: true);
         Save("close-place");
+
+        // what is changed by hand: held where it can stand and where it cannot, ships drawn, something new, the panel's fields further down
+        page.View!.ShowWhole();
+        var moved = page.Map.Spots[1];
+        page.Choose(moved.Number, centre: false);
+        page.Hold(MapHoldKind.Spot);
+        var stand = new MapStand(page.Map, page.Map.Draft.Land!, moved);
+        page.View.Look(Enumerable.Range(4, 40).Select(r => (moved.At!.Value.Column + 3, moved.At.Value.Row + r)).First(s => stand.WhyNot(s) is null));
+        Save("move");
+        page.View.Look((3, 200));
+        Save("move-no");
+        page.View.Held = null;
+        page.Hold(MapHoldKind.Ships);
+        page.View.Look(page.Map.Spots[5].At);
+        Save("ships");
+        page.View.Held = null;
+        page.Edit(m => MapEdits.Ships(m, 1, 5, there: true, back: true));
+        page.Edit(m => MapEdits.Ships(m, 1, 8, there: true, back: false));
+        page.Edit(m => MapEdits.HomeShips(m, 1, Harbour, page.HomeName(Harbour), sail: true));
+        Settle();
+        Save("ships-drawn");
+        page.View.Centre(moved.At!.Value.Column, moved.At.Value.Row, 1.2);
+        Save("close-gate");
+        page.View.ShowWhole();
+        page.Begin("monastery");
+        page.View.Look((60, 200));
+        Save("new-place");
+        page.View.Held = null;
+        page.NamesOpen = true;
+        page.Choose(1, centre: false);
+        Settle();
+        var fields = page.GetVisualDescendants().OfType<ScrollViewer>().First(s => s.IsEffectivelyVisible && s.GetVisualDescendants().OfType<Expander>().Any());
+        fields.Offset = new Vector(0, 420);
+        Save("fields");
+        fields.Offset = new Vector(0, 100000);
+        Save("fields-end");
+        page.NamesOpen = false;
+        for (var i = 0; i < 3; i++)
+        {
+            shell.Undo();
+        }
 
         // what the check marks: a town without its ground, a castle in the sea
         var (town, castle) = (land.Towns[4], land.Places.First(p => p.Kind == "castle"));

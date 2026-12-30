@@ -15,8 +15,11 @@ internal sealed class UsedIds
     /// <summary>The kinds of part, by their key in mod.json.</summary>
     public const string Events = "events", MapEvents = "mapEvents", Places = "places", CityStates = "cityStates", Cards = "cards";
 
+    /// <summary>The towns and places of the mod's own maps, each with its map's code before it: <c>northland:isle</c>.</summary>
+    public const string OnMaps = "onMaps";
+
     /// <summary>All the kinds.</summary>
-    public static readonly IReadOnlyList<string> Kinds = [Events, MapEvents, Places, CityStates, Cards];
+    public static readonly IReadOnlyList<string> Kinds = [Events, MapEvents, Places, CityStates, Cards, OnMaps];
 
     private readonly Dictionary<string, SortedSet<string>> _ids = Kinds.ToDictionary(k => k, _ => new SortedSet<string>(StringComparer.Ordinal), StringComparer.Ordinal);
 

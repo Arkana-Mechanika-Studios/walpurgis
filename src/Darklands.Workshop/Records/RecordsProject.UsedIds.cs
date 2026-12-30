@@ -24,13 +24,36 @@ internal sealed partial class RecordsProject
     // remembers the ids the version last saved has and the one being saved has not (taken out, or gone with an Undo)
     private void GiveUpIds()
     {
-        foreach (var (kind, id) in SavedIds().Except(IdsOf(_story, _cards)))
+        foreach (var (kind, id) in SavedIds().Except(IdsOf(_story, _cards).Concat(IdsOnMaps(_drafts))))
         {
             _usedIdsChanged |= _usedIds.Add(kind, id);
         }
     }
 
-    private IEnumerable<(string Kind, string Id)> SavedIds() => IdsOf(_saved.Story.Count > 0 ? _saved.Story[0] : [], _saved.Cards);
+    // remembers at once ids that were taken out by hand in the files: nothing need be saved here for it, and the next time the Workshop opens
+    // the mod nothing shows that they were there
+    private void GiveUpNow(IEnumerable<(string Kind, string Id)> ids)
+    {
+        if (ids.ToList().Count(i => _usedIds.Add(i.Kind, i.Id)) == 0)
+        {
+            return;
+        }
+        try
+        {
+            EditorLayout.Write(Folder, _saved.Layout.Count > 0 ? _saved.Layout[0] : [], _usedIds);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // (written with the next Save then)
+            _usedIdsChanged = true;
+        }
+    }
+
+    private IEnumerable<(string Kind, string Id)> SavedIds() => IdsOf(_saved.Story.Count > 0 ? _saved.Story[0] : [], _saved.Cards).Concat(IdsOnMaps(_saved.Maps));
+
+    // the codes of the towns and places of the mod's maps, each with its map's: "northland:isle"
+    private static IEnumerable<(string Kind, string Id)> IdsOnMaps(IReadOnlyDictionary<string, Maps.MapDraft> maps) =>
+        maps.SelectMany(m => m.Value.Ids().Select(id => (UsedIds.OnMaps, $"{m.Key}:{id}")));
 
     private static IEnumerable<(string Kind, string Id)> IdsOf(JsonObject story, IEnumerable<JsonObject> cards) =>
         UsedIds.In(story).Concat(cards.Select(c => (UsedIds.Cards, ModCard.Of(c).Number.ToString(CultureInfo.InvariantCulture))));

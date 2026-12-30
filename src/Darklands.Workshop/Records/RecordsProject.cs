@@ -502,6 +502,10 @@ internal sealed partial class RecordsProject
     /// </summary>
     public void Save()
     {
+        // (it refuses to write over a map's file that another program changed, before anything is written)
+        MapsMayBeWritten();
+        // (the maps first: it is their files that are most often open in another program, and then nothing is written)
+        WriteMaps();
         foreach (var kind in RecordPatchFiles.PatchableKinds)
         {
             RecordPatchFiles.Write(Folder, kind, Patches, _newItems, _newEnemies, _newSaints, _newPotions);
@@ -522,7 +526,7 @@ internal sealed partial class RecordsProject
         var (patches, findings, newItems) = files;
         return findings.Count == 0 && patches.OrderBy(p => p.Kind, StringComparer.Ordinal).ThenBy(p => p.Index).ThenBy(p => p.Field, StringComparer.Ordinal)
             .SequenceEqual(Patches) && newItems.SequenceEqual(_newItems) && SameEnemies(files.NewEnemies, _newEnemies)
-            && SameSaints(files.NewSaints, _newSaints) && SamePotions(files.NewPotions, _newPotions) && SavedCardsMatch();
+            && SameSaints(files.NewSaints, _newSaints) && SamePotions(files.NewPotions, _newPotions) && SavedCardsMatch() && SavedMapsMatch();
     }
 
     /// <summary>

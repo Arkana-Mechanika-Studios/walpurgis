@@ -70,8 +70,8 @@ internal sealed partial class RecordsProject
         {
             ModCards.Write(Folder, _cards, _story);
             _mapsOnDisk = _story["maps"]?.DeepClone();
-            GiveUpIds();
         }
+        GiveUpIds();
         if (LayoutChanged || _usedIdsChanged)
         {
             EditorLayout.Write(Folder, _layout, _usedIds);

@@ -1,11 +1,11 @@
 # A map of your own
 
 A mod can bring a whole land beside the game's: its own coast, roads, towns, villages and castles. The party sails there from a
-harbour of the game, or a new game begins there. The part **New in this mod › Maps** shows such a map, tells you what is wrong with
-it, and starts the game on it.
+harbour of the game, or a new game begins there. The part **New in this mod › Maps** shows such a map, lets you put towns, places and ships on it,
+tells you what is wrong with it, and starts the game on it.
 
-For now the page **shows** a map and changes nothing in its files. The land is drawn in a text editor, one letter for each square, and the towns and
-places are written in a second file. [MODS.md](../MODS.md#a-map-of-your-own) says how, with a small example to begin from.
+The **land** itself is still drawn in a text editor, one letter for each square. [MODS.md](../MODS.md#a-map-of-your-own) says how, with a small example to
+begin from. All the rest you do on the page.
 
 ![A made-up map on the Maps page, with a town chosen](images/14-map.png)
 
@@ -24,8 +24,8 @@ Bring in only a map that is yours, or that you may use. A map with mistakes can 
 **Undo** takes the map out of the mod and leaves its files in the mod's folder, under `world`, with all you changed in them. The page then offers them
 with **Use it**. A mod may have several maps: **Another map…** brings in the next, and the list at the top changes from one to the other.
 
-What the page has no field for yet, such as `newGame` and `gameQuests`, you write into `mod.json` in your text editor, under `maps`. You may do that
-while the mod is open here: the page reads it when you come back, and **Save** keeps it.
+What the page has no field for, such as `gameQuests`, you write into `mod.json` in your text editor, under `maps`. You may do that while the mod is open
+here: the page reads it when you come back, and **Save** keeps it.
 
 ## Looking around
 
@@ -50,14 +50,62 @@ see. Where many marks would cover each other, the smaller ones become dots until
 
 ## A town or a place
 
-Click a mark, and the panel on the right tells about it: where it lies, which of the game's cities it is like, where its ships go, how many of its
-buildings have a name. Close up, a yellow square on the map shows where the party comes out of a town's gate. **As the file has it** shows its lines in the
-file. **Open world.json** opens the file in your text editor.
+Click a mark, and the panel on the right tells about it and has its fields. What you type is kept with Enter, or when you leave the field.
 
-With nothing chosen (or with **About the map**), the panel tells about the whole map: who can come here and how, which of the game's quests run here, the small
-map the player sees with F6, and the map's files.
+* **Name**: 20 letters at most, those the game's own letters can write. A new town or place takes its **code** from its first name. The code is what your
+  stories and the players' saved games know it by, so once you have saved it, it stays when you change the name. **Change the code…** is there for the
+  rare case you want another: in games begun with the old one, the town or place is then a new one.
+* A town: **its shops, buildings and prices are those of** one of the game's own towns. Type "harbour" or "university" to find one that has it. Under that are
+  how large it is, its ships, a line of yours read at its gate, and the names of its buildings and lords. What you leave empty is as the game has it.
+* A place: **what it is**. A village, a mine or a monastery does what the game's own do.
+
+**As the file has it** shows its lines in the file. You may write there too, and **Use this text** puts it into the map. **Open world.json** opens the
+whole file in your text editor.
+
+With nothing chosen (or with **About the map**), the panel tells about the whole map: its name, who can come here and how, **where a new game begins**, which
+of the game's quests run here, the small map the player sees with F6, and the map's files.
 
 In a narrow window the panel lies over the map and comes when you choose something, and the map moves aside if it must; **×** or Esc closes it.
+
+## Putting down, moving, taking out
+
+| To do this | Mouse | Keys (click the map first) |
+|---|---|---|
+| A new town | **+ Town**, then click its square | then the arrows and Enter |
+| A new village, castle, mine… | **+ Place…**, choose its kind, then click its square | then the arrows and Enter |
+| Move one | choose it, then drag its mark | `M`, the arrows, Enter |
+| Move a town's gate | close up, drag its sign, the small **gateway** under the town | `G`, the arrows, Enter |
+| Ships between two towns | choose one, drag from the **anchor** beside it to the other | `S`, Tab to the other, Enter |
+| Take it out | **Take it out** in its panel | Delete |
+| Let go without a change | right button | Esc |
+
+While you hold something, its mark goes with the pointer. **Green** says it can stand there. A **white cross on red** says it cannot, and the line under the
+map says why: the sea, the edge of the map, or a neighbour so near that the party would never come to one of the two.
+
+Only the mark you have chosen can be dragged, so moving the map never moves a town by mistake. The right button on a square offers the same things for that
+square.
+
+A town brings its ground and its gate with it. The line under the map tells when it would lie on a road or a small river. Set it down there for a moment and
+move it on, and what it lay on comes back; the page knows that until you close the Workshop. Where a town stood from the beginning, the land around closes the
+gap. Roads you draw yourself, in the land's file: a town you have moved needs one to its new gate.
+
+**Ships** between two towns sail both ways; the list in the panel says so, and there you can have them sail one way only. The map shows them as dashed lines,
+with an arrow when there is no way back. **Ships to the game's lands…** gives a town a passage to one of the game's harbours, and that is how the party comes
+to your map. Ships from one harbour can sail to four others at most.
+
+A town or place that one of your stories names is not taken out: the page says which one names it. Take it out of the story first.
+
+Two towns or places may have the same code by mistake, when one was copied by hand in the file. Choose the one that is to have another, and press **Change the
+code…**: only that one changes. Where ships or stories name the code, the page asks which of the two they mean.
+
+**Undo** takes back one step at a time. Nothing is written before **Save**, and then only what you changed: your own order of words, your comments and your
+line ends stay as they are in both files.
+
+If you change the map's files in another program while the page has changes that are not saved, it asks which to keep: **Keep mine**, or **Read the files
+again**. Until you choose, Save leaves the files alone.
+
+When a file cannot be read for a moment, because another program has it open or moved it, the page says so and goes on showing the map as it was. When a file
+cannot be written, Save says which one, and leaves the map's files as they were: close the other program and save again.
 
 ## What the check finds
 
@@ -70,7 +118,8 @@ while a file cannot be read at all, it says nothing of the rest: mend the mistak
 
 **Check** in the toolbar lists the same lines in the problems panel. Click one and the page goes there.
 
-Mend the files in your text editor, save them, and come back to the Workshop: the page reads them again by itself.
+Mend it here on the map. What is wrong in the land itself you mend in your text editor: save the file and come back to the Workshop, and the page reads it
+again by itself. After each change the page checks the map anew, a moment later.
 
 ## Trying it
 

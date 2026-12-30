@@ -12,6 +12,12 @@ public sealed record ModManifest(string Folder, string Id, string? Json, string?
     /// (release 1.3 step L2).
     /// </summary>
     public PackContents? Pack { get; init; }
+
+    /// <summary>
+    /// Texts that stand in for files of the mod, by their path in it ("world/northland/world.json"): a map as the Workshop holds it, with
+    /// changes not saved yet. The game itself gives none.
+    /// </summary>
+    public IReadOnlyDictionary<string, string>? Unsaved { get; init; }
 }
 
 /// <summary>

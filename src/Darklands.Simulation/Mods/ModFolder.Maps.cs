@@ -28,10 +28,11 @@ public sealed partial class ModFolder
     /// belongs to this program stands here in mod.json; <c>world/northland/world.json</c> describes the map alone (<see cref="ModMapReader"/>).
     /// A problem line for each map that cannot be used. Whether the party can come to its towns is asked by <see cref="Simulation.Maps.ModMapCheck"/>.
     /// </summary>
+    /// <param name="unsaved">Texts in place of the maps' files (<see cref="Content.ModManifest.Unsaved"/>), or null.</param>
     /// <param name="named">Receives the id of every map mod.json names, those with problems too.</param>
     /// <param name="findings">Receives the same lines as the last two, each with its map and what it is about.</param>
-    private static List<ModMap> ReadMaps(JsonElement root, string id, string folder, HashSet<string> named, List<(string Map, MapFinding Finding)> findings,
-        List<string> problems, List<string> warnings)
+    private static List<ModMap> ReadMaps(JsonElement root, string id, string folder, IReadOnlyDictionary<string, string>? unsaved, HashSet<string> named,
+        List<(string Map, MapFinding Finding)> findings, List<string> problems, List<string> warnings)
     {
         var maps = new List<ModMap>();
         if (!root.TryGetProperty("maps", out var all))
@@ -70,7 +71,7 @@ public sealed partial class ModFolder
                 continue;
             }
             var found = new MapFindings();
-            var map = ModMapReader.Read(folder, id, entry.Name, found);
+            var map = ModMapReader.Read(folder, id, entry.Name, found, unsaved);
             foreach (var name in entry.Value.EnumerateObject().Select(p => p.Name).Where(n => n != "//" && !MapKeys.Contains(n)))
             {
                 found.Warning($"\"maps\" in {ManifestName} has \"{name}\" for it, which this program does not read");

@@ -19,14 +19,14 @@ namespace Darklands.Workshop.Maps;
 
 /// <summary>
 /// The panel beside a map of the mod's own: what its files say of the town or place chosen, or of the map itself, in sentences instead of
-/// codes and numbers. The author's own words are always one click away ("As the file has it", "Open the file"). It only tells; it changes
-/// nothing.
+/// codes and numbers, with a field for what can be changed (MapPanel.Fields.cs). The author's own words are always one click away ("As the
+/// file has it", "Open the file").
 /// </summary>
 /// <param name="page">The page it stands on.</param>
 /// <param name="map">The map shown.</param>
 /// <param name="findings">What the check says of it.</param>
 // Not in the original: the Workshop's page of maps.
-internal sealed class MapPanel(MapsPage page, OwnMap map, IReadOnlyList<MapFinding> findings)
+internal sealed partial class MapPanel(MapsPage page, OwnMap map, IReadOnlyList<MapFinding> findings)
 {
     private readonly RecordsProject _project = page.Project;
 
@@ -39,23 +39,21 @@ internal sealed class MapPanel(MapsPage page, OwnMap map, IReadOnlyList<MapFindi
         body.Children.Add(Head(spot.Name, (spot.IsTown ? "a town" : MapWords.AKind(spot.Kind)) + (spot.Id is { } id ? $", code {id}" : ""), MapsPage.Sign(spot.Kind)));
         Findings(body, findings.Where(f => f.Place == spot.Number));
         body.Children.Add(Line(Where(spot)));
-        if (spot.IsTown)
+        body.Children.Add(Hands(spot));
+        if (!spot.IsTown && MapWords.HiddenUntil(spot.Kind) is { } hidden)
         {
-            OfTown(body, spot);
+            body.Children.Add(Line(hidden));
         }
-        else
+        if (map.Draft.Fixed is { } why)
         {
-            OfPlace(body, spot);
+            body.Children.Add(Words(why, 13, WorkshopTheme.Warn));
         }
+        body.Children.Add(spot.IsTown ? TownFields(spot) : PlaceFields(spot));
+        body.Children.Add(CodeLine(spot));
         body.Children.Add(Rule());
         body.Children.Add(Try(spot));
         body.Children.Add(Rule());
-        body.Children.Add(new Expander
-        {
-            Header = new TextBlock { Text = "As the file has it", FontSize = 13 },
-            Content = new TextBox { Text = Undented(spot.Text), IsReadOnly = true, FontFamily = Mono, FontSize = 12, TextWrapping = TextWrapping.Wrap },
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-        });
+        body.Children.Add(FileText(spot));
         body.Children.Add(FileLink(map.File));
         return body;
     }
@@ -78,88 +76,6 @@ internal sealed class MapPanel(MapsPage page, OwnMap map, IReadOnlyList<MapFindi
         return words == on ? "" : (spot.IsTown ? words.Replace("It lies, ", "It lies ", StringComparison.Ordinal) : words) + ".";
     }
 
-    private void OfTown(StackPanel body, OwnSpot town)
-    {
-        var json = town.Json;
-        if (CardPhrases.Str(json["fullName"]) is { Length: > 0 } full && full != town.Name)
-        {
-            body.Children.Add(Line($"Its long name is {full}."));
-        }
-        var like = CardPhrases.Int(json["like"]) is int number && _project.Game.World.Cities.Find(number) is { } city ? city.ShortName : null;
-        if (like is not null)
-        {
-            body.Children.Add(Line($"Its shops, buildings and prices are those of {like}."));
-        }
-        body.Children.Add(Line(CardPhrases.Int(json["size"]) is int size ? $"It is {MapWords.Size(size)}." : like is null ? "" : $"It is as large as {like}."));
-        body.Children.Add(Ships(town));
-        if (CardPhrases.Str(json["description"]) is { Length: > 0 } told)
-        {
-            body.Children.Add(Line($"At its gate the player reads: \"{told}\""));
-        }
-        if (json["changesHands"]?.ToString() == "true")
-        {
-            body.Children.Add(Line("Another lord may take it in a story."));
-        }
-        if (town.Exit is { } exit)
-        {
-            var gate = new WrapPanel();
-            gate.Children.Add(Words("The party comes out below its gate: close up, the yellow square on the map.", 13));
-            gate.Children.Add(ShellUi.Link("Show the gate", () => page.View?.Centre(exit.Column, exit.Row, 1.5), "Brings the gate into the middle of the map, close up."));
-            body.Children.Add(gate);
-        }
-        var names = (json["names"] as JsonObject)?.Where(n => CardPhrases.Str(n.Value) is { Length: > 0 }).ToList() ?? [];
-        var all = CityNames.All.Count(n => n.Word is not null);
-        var list = new StackPanel { Spacing = 3 };
-        foreach (var (word, value) in names)
-        {
-            list.Children.Add(Words($"{MapWords.Building(word)}: {value}", 12.5));
-        }
-        list.Children.Add(Words(names.Count == all ? "Every one has its name." : "For the others the game's texts say a plain word, such as \"market\".", 12.5, WorkshopTheme.Muted));
-        body.Children.Add(new Expander
-        {
-            Header = new TextBlock { Text = $"Names of its buildings: {names.Count.ToString(CultureInfo.InvariantCulture)} of {all.ToString(CultureInfo.InvariantCulture)}", FontSize = 13 },
-            Content = list, HorizontalAlignment = HorizontalAlignment.Stretch,
-        });
-    }
-
-    // where a town's ships sail: on the map, both ways or one, and to the game's lands
-    private Control Ships(OwnSpot town)
-    {
-        var lines = new StackPanel { Spacing = 3 };
-        var docks = Docks(town);
-        foreach (var other in map.Spots.Where(s => s.IsTown && s.Id is not null && docks.Contains(s.Id)))
-        {
-            var back = Docks(other).Contains(town.Id);
-            lines.Children.Add(ShellUi.Link($"Ships to {other.Name}" + (back ? "" : ", but none back"), () => page.Choose(other.Number, centre: true), $"Goes to {other.Name} on the map."));
-        }
-        foreach (var from in map.Spots.Where(s => s.IsTown && s != town && Docks(s).Contains(town.Id) && !docks.Contains(s.Id)))
-        {
-            lines.Children.Add(ShellUi.Link($"Ships come from {from.Name}, but none sail there", () => page.Choose(from.Number, centre: true), $"Goes to {from.Name} on the map."));
-        }
-        foreach (var (_, home) in Crossings().Where(c => c.Town == town.Id))
-        {
-            lines.Children.Add(Words($"Ships to {home}, in the game's own lands, and back", 13));
-        }
-        return lines.Children.Count > 0 ? lines : Line("It has no docks: no ship sails from here.");
-    }
-
-    private static HashSet<string?> Docks(OwnSpot town) => [.. (town.Json["docks"] as JsonArray ?? []).Select(CardPhrases.Str)];
-
-    // the passages to the game's lands: a town's code, and the harbour at home by its name
-    private IEnumerable<(string? Town, string Home)> Crossings() => (map.Json?["crossings"] as JsonArray ?? []).OfType<JsonObject>()
-        .Select(c => (CardPhrases.Str(c["city"]), CardPhrases.Int(c["homeCity"]) is int home ? RecordsTry.CityName(_project.Game, home) : "a harbour that is not known"));
-
-    private void OfPlace(StackPanel body, OwnSpot place)
-    {
-        if (MapWords.HiddenUntil(place.Kind) is { } hidden)
-        {
-            body.Children.Add(Line(hidden));
-        }
-        body.Children.Add(Line(place.Id is null
-            ? "It has no code, so your stories cannot name it, and saved games know it by its kind and its square: keep both once players have the map."
-            : MapPlaceKind.Of(place.Kind) is null ? "Until its kind is one the game knows, the map cannot be played." : "It does what the game's own places of this kind do."));
-    }
-
     // ---- the map itself ----
 
     /// <summary>What the panel says of the map while nothing on it is chosen.</summary>
@@ -176,6 +92,12 @@ internal sealed class MapPanel(MapsPage page, OwnMap map, IReadOnlyList<MapFindi
         {
             body.Children.Add(Line($"The check has something to say about {Counted.Of(marked, "town or place", "towns and places")}: red or yellow on the map."));
         }
+
+        if (map.Draft.Fixed is { } why)
+        {
+            body.Children.Add(Words(why, 13, WorkshopTheme.Warn));
+        }
+        body.Children.Add(MapFields());
 
         body.Children.Add(Title("Who can come here"));
         WhoComes(body);
@@ -196,7 +118,8 @@ internal sealed class MapPanel(MapsPage page, OwnMap map, IReadOnlyList<MapFindi
         }
 
         body.Children.Add(Title("Its files"));
-        body.Children.Add(Words("The Workshop shows the map; it is changed in its two files. Save them, and come back to this window: they are read again.", 12.5, WorkshopTheme.Muted));
+        body.Children.Add(Words("The land is drawn in a text editor, one letter for each square. Save it there, and come back to this window: it is read again.",
+            12.5, WorkshopTheme.Muted));
         body.Children.Add(FileLink(map.File));
         if (map.LandFile is { } file)
         {
@@ -208,11 +131,11 @@ internal sealed class MapPanel(MapsPage page, OwnMap map, IReadOnlyList<MapFindi
     private void WhoComes(StackPanel body)
     {
         var ways = 0;
-        foreach (var group in Crossings().GroupBy(c => c.Town))
+        foreach (var group in MapEdits.CrossingsOf(map).GroupBy(c => c.Town))
         {
             ways++;
             var town = map.Spots.FirstOrDefault(s => s.IsTown && s.Id == group.Key);
-            body.Children.Add(Line($"Ships sail from {MapWords.List([.. group.Select(c => c.Home)])} to {town?.Name ?? $"\"{group.Key}\", a town the map does not have"} and back."));
+            body.Children.Add(Line($"Ships sail from {MapWords.List([.. group.Select(c => c.Home is int home ? page.HomeName(home) : "a harbour that is not known")])} to {town?.Name ?? $"\"{group.Key}\", a town the map does not have"} and back."));
         }
         var story = _project.MapStory;
         var full = $"{_project.Id}:{map.Id}";
@@ -225,13 +148,11 @@ internal sealed class MapPanel(MapsPage page, OwnMap map, IReadOnlyList<MapFindi
             ways++;
             body.Children.Add(Line("A card of the mod takes the party here."));
         }
-        var start = _project.MapEntry(map.Id)?["newGame"];
-        var where = start?.ToString() == "true" ? "in any of its towns" : CardPhrases.Str(start) is { } id ? $"in {map.Spots.FirstOrDefault(s => s.IsTown && s.Id == id)?.Name ?? id}" : null;
-        ways += where is null ? 0 : 1;
-        body.Children.Add(Line(where is null ? "No new game begins here." : $"A new game may begin {where}."));
+        ways += _project.MapEntry(map.Id)?["newGame"] is null ? 0 : 1;
+        body.Children.Add(NewGame());
         if (ways == 0)
         {
-            body.Children.Add(Line("So nobody can come here yet. In the files: give world.json a crossing (\"crossings\"), or mod.json a \"newGame\" for the map."));
+            body.Children.Add(Line("So nobody can come here yet. Choose a town and give it ships to the game's lands, or let a new game begin here."));
         }
     }
 
@@ -260,7 +181,8 @@ internal sealed class MapPanel(MapsPage page, OwnMap map, IReadOnlyList<MapFindi
         var shown = new Image { Source = own ?? MapThumb.Of(map), MaxHeight = 200, MaxWidth = 300, Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Left };
         RenderOptions.SetBitmapInterpolationMode(shown, BitmapInterpolationMode.HighQuality);
         body.Children.Add(shown);
-        body.Children.Add(Words(own is null ? "The game draws it from your land, with a dot for each town." : "Your own picture; the game puts the towns' dots on it.", 12.5, WorkshopTheme.Muted));
+        body.Children.Add(Words(own is null ? "The game draws it from your land, with a dot for each town."
+            : "Your own picture; the game puts the towns' dots on it.", 12.5, WorkshopTheme.Muted));
     }
 
     // ---- the Try ----
@@ -304,7 +226,8 @@ internal sealed class MapPanel(MapsPage page, OwnMap map, IReadOnlyList<MapFindi
         {
             body.Children.Add(Words("Click a town or place on the map and try it from its panel, or click any square with the right button to start the game there.", 13));
         }
-        body.Children.Add(Segmented([("day", "By day"), ("night", "At night")], page.Time.Night ? "night" : "day", key => page.Time = page.Time with { Night = key == "night" }, out _));
+        body.Children.Add(Segmented([("day", "By day"), ("night", "At night")], page.Time.Night ? "night" : "day",
+            key => page.Time = page.Time with { Night = key == "night" }, out _));
         body.Children.Add(Day());
         body.Children.Add(said);
         body.Children.Add(Words("A mod's map needs the Fixed or the Restored rules: with Original or Faithful the game has only its own lands.", 12.5, WorkshopTheme.Muted));

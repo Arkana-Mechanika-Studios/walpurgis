@@ -176,9 +176,16 @@ internal sealed class ModShell : UserControl
         return new Grid { Children = { root, _dialog } };
     }
 
+    /// <summary>What the header leaves out in a narrow window (the tests).</summary>
+    internal HeaderFit? HeaderFit { get; private set; }
+
+    // the words "Save" and "Check" beside their pictures
+    private readonly List<Control> _saveAndCheckWords = [];
+
     // the header: the emblem, the program's name and one Beta mark (WSUI-8); the breadcrumb, the unsaved pill; the toolbar at the right
     private Control Header()
     {
+        var name = new TextBlock { Text = Darklands.Platform.ProgramNames.Workshop, FontSize = 15, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
         var brand = new StackPanel
         {
             Orientation = Orientation.Horizontal,
@@ -187,7 +194,7 @@ internal sealed class ModShell : UserControl
             Children =
             {
                 new Border { Width = 24, Height = 24, CornerRadius = new CornerRadius(12), ClipToBounds = true, Child = new Image { Source = WorkshopTheme.Emblem, Stretch = Stretch.UniformToFill } },
-                new TextBlock { Text = Darklands.Platform.ProgramNames.Workshop, FontSize = 15, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center },
+                name,
                 WorkshopTheme.BetaBadge(),
             },
         };
@@ -200,15 +207,12 @@ internal sealed class ModShell : UserControl
         DockPanel.SetDock(_toolbar, Dock.Right);
         bar.Children.Add(_toolbar);
         bar.Children.Add(left);
-        void Fit()
-        {
-            var room = bar.Bounds.Width - _toolbar.Bounds.Width - brand.Bounds.Width - _unsaved.Bounds.Width - _unsaved.Margin.Left - _unsaved.Margin.Right - _crumb.Margin.Left;
-            _crumb.MaxWidth = Math.Max(60, room);
-            ToolTip.SetTip(_crumb, Breadcrumb);
-        }
-        bar.SizeChanged += (_, _) => Fit();
-        _toolbar.SizeChanged += (_, _) => Fit();
-        _unsaved.SizeChanged += (_, _) => Fit();
+        // in a narrow window first the path goes, then "Ctrl S", the program's name, and the words beside the buttons' pictures
+        static Control Words(object? content) => ((Panel)content!).Children[1];
+        HeaderFit = new HeaderFit(bar, _crumb, [brand, _unsaved, _toolbar],
+        [
+            [Words(_save.Content)], [name], [Words(_undo.Content), .. _saveAndCheckWords], [Words(((Panel)_try.Content!).Children[0]), Words(_pack.Content)],
+        ]);
         _crumb.SizeChanged += (_, _) => ToolTip.SetTip(_crumb, Breadcrumb);
         return new Border { Child = bar, Background = B(WorkshopTheme.Side), BorderBrush = B(WorkshopTheme.Line), BorderThickness = new Thickness(0, 0, 0, 1) };
     }
@@ -216,13 +220,20 @@ internal sealed class ModShell : UserControl
     // the toolbar in three groups, a thin line between them
     private Control Toolbar()
     {
+        var (save, check) = ((Panel)WorkshopTheme.IconText("save", "Save", 15), (Panel)WorkshopTheme.IconText("check-circle", "Check", 15));
+        _saveAndCheckWords.AddRange([save.Children[1], check.Children[1]]);
         _save.Content = new StackPanel
         {
             Orientation = Orientation.Horizontal,
             Spacing = 6,
-            Children = { WorkshopTheme.IconText("save", "Save", 15), new TextBlock { Text = "Ctrl S", FontSize = 12, Foreground = B(WorkshopTheme.Helper), VerticalAlignment = VerticalAlignment.Center } },
+            Children = { save, new TextBlock { Text = "Ctrl S", FontSize = 12, Foreground = B(WorkshopTheme.Helper), VerticalAlignment = VerticalAlignment.Center } },
         };
-        _check.Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { WorkshopTheme.IconText("check-circle", "Check", 15), _checkPill } };
+        _check.Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { check, _checkPill } };
+        // (the names stay for those who listen to them, also when a narrow window leaves the words out)
+        foreach (var (button, words) in new[] { (_save, "Save"), (_undo, "Undo"), (_check, "Check"), (_try, "Try in the game"), (_pack, "Pack to share"), (_more, "More") })
+        {
+            Avalonia.Automation.AutomationProperties.SetName(button, words);
+        }
         _save.Click += (_, _) => Save();
         _undo.Click += (_, _) => Undo();
         _check.Click += (_, _) => Check();
@@ -411,7 +422,11 @@ internal sealed class ModShell : UserControl
     {
         if (_maps is null || _maps.Project != Project)
         {
-            _maps = new MapsPage(Project!, Records.StartTry, said => _status.Text = said);
+            _maps = new MapsPage(Project!, scenario =>
+            {
+                KeepTyped();
+                return Records.StartTry(scenario);
+            }, said => _status.Text = said);
             _maps.Changed += ModChanged;
             _maps.Checked += Buttons;
         }
@@ -485,6 +500,7 @@ internal sealed class ModShell : UserControl
                 _page.Content = GameCards();
                 _crumb.Children.Add(WorkshopIcons.Make("chevron-right", 13, B(WorkshopTheme.Helper)));
                 _crumb.Children.Add(new TextBlock { Text = "The game's cards", FontSize = 14.5, Foreground = B(WorkshopTheme.Muted), VerticalAlignment = VerticalAlignment.Center });
+                HeaderFit?.Fit();
             };
         }
         return _editor;
@@ -522,8 +538,10 @@ internal sealed class ModShell : UserControl
             }
             Add("read only");
         }
+        ToolTip.SetTip(_crumb, Breadcrumb);
         // the unsaved pill (WSUI-6: the changes not saved, as Ctrl+Z counts them)
         _unsaved.Content = UnsavedWords.Length > 0 ? ShellUi.Pill(UnsavedWords, WorkshopTheme.Warn) : null;
+        HeaderFit?.Fit();
     }
 
     // the toolbar as the mod stands: a mod's buttons only with a mod; Undo names what it takes back; Check its count
@@ -723,6 +741,7 @@ internal sealed class ModShell : UserControl
             //   button made to leave the keyboard in a box, as the word buttons are, would take it out of the box)
             focus.ClearFocus();
         }
+        MapsPage.KeepNow();
     }
 
     /// <summary>Takes back the last change (Ctrl+Z, Undo); returns what was taken back, or null.</summary>
@@ -748,6 +767,7 @@ internal sealed class ModShell : UserControl
         {
             return [];
         }
+        KeepTyped();
         Records.Save();
         var found = Records.RunCheck();
         RefreshPage();
@@ -765,6 +785,7 @@ internal sealed class ModShell : UserControl
         {
             return null;
         }
+        KeepTyped();
         Records.Save();
         if (ask && project.PlaceholdersLeft() is { Count: > 0 } left)
         {

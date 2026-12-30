@@ -160,7 +160,7 @@ public sealed partial class ModFolder
     /// </summary>
     public static ModFolder From(ModManifest manifest, NewRecordNumber? newRecordNumber = null) =>
         manifest.Json is { } json
-            ? Parse(manifest.Folder, manifest.Id, json, newRecordNumber)
+            ? Parse(manifest.Folder, manifest.Id, json, newRecordNumber, manifest.Unsaved)
             : manifest.Pack is { } pack
                 ? FromPack(manifest.Folder, manifest.Id, pack)
                 : new ModFolder(manifest.Folder, new CardSource(manifest.Id, manifest.Id, ""), "", [], [manifest.Problem ?? $"{manifest.Id}: no {ManifestName}"]);
@@ -191,13 +191,16 @@ public sealed partial class ModFolder
     /// <summary>Whether the mod gives the game's text its fonts (a font pack, not a translation's own fonts).</summary>
     public bool IsFontPack => Pack is { Fonts: true, Language: null };
 
-    /// <summary>Reads a mod.json's text (the folder gives the mod's id).</summary>
+    /// <summary>
+    /// Reads a mod.json's text (the folder gives the mod's id); <paramref name="unsaved"/>: texts in place of the mod's files
+    /// (<see cref="ModManifest.Unsaved"/>).
+    /// </summary>
     /// <remarks>Never throws for a bad text: JSON that cannot be read, or a value of the wrong type, is a problem line naming the mod.</remarks>
-    public static ModFolder Parse(string folder, string id, string json, NewRecordNumber? newRecordNumber = null)
+    public static ModFolder Parse(string folder, string id, string json, NewRecordNumber? newRecordNumber = null, IReadOnlyDictionary<string, string>? unsaved = null)
     {
         try
         {
-            return ParseOrThrow(folder, id, json, newRecordNumber);
+            return ParseOrThrow(folder, id, json, newRecordNumber, unsaved);
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException or ArgumentException)
         {
@@ -205,7 +208,7 @@ public sealed partial class ModFolder
         }
     }
 
-    private static ModFolder ParseOrThrow(string folder, string id, string json, NewRecordNumber? newRecordNumber)
+    private static ModFolder ParseOrThrow(string folder, string id, string json, NewRecordNumber? newRecordNumber, IReadOnlyDictionary<string, string>? unsaved)
     {
         var problems = new List<string>();
         var newRecordsNamed = new HashSet<NewRecordId>();
@@ -224,7 +227,7 @@ public sealed partial class ModFolder
         var cityStateNames = DeclareCityStates(root, id, state, problems);
         var mapsNamed = new HashSet<string>(StringComparer.Ordinal);
         var mapFindings = new List<(string, Content.Maps.MapFinding)>();
-        var maps = ReadMaps(root, id, folder, mapsNamed, mapFindings, problems, warnings);
+        var maps = ReadMaps(root, id, folder, unsaved, mapsNamed, mapFindings, problems, warnings);
         var shared = new SharedReading { Companions = ReadCompanions(root, id, problems), Lands = new LandWords(id, maps, mapsNamed, newRecordsNamed) };
         var quests = ReadQuests(root, id, new CardReader(id, -1, folder, state, new Dictionary<string, QuestDeclaration>(), newRecordNumber, newRecordsNamed) { Shared = shared }, problems);
         var (askedEvents, eventsAskedFor) = (ReadAskedEvents(root), new HashSet<string>(StringComparer.Ordinal));

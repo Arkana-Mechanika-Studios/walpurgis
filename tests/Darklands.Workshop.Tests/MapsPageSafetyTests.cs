@@ -54,7 +54,7 @@ public sealed class MapsPageSafetyTests
         await Walked(page);
         Assert.Equal(land.Towns[0].Id, page.Project.MapEntry("northland")!["newGame"]!.GetValue<string>());
         Assert.False(page.Project.Dirty);
-        Assert.Contains(page.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text == $"A new game may begin in {land.Towns[0].Name}.");
+        Assert.Contains(page.GetLogicalDescendants().OfType<ComboBox>(), c => c.SelectedItem is string chosen && chosen == $"in {land.Towns[0].Name}");
 
         // a Save that writes something else keeps it, also when the page was not looked at before; the comment too
         ByHand(shell, "\"dragons\": false", "\"mines\": false");
