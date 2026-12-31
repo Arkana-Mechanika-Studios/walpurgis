@@ -494,11 +494,11 @@ Each is a core-logic divergence where the C# does something the original does no
 
 #### other (5)
 
-- **D-c7cfbb** `other` - `src/Darklands.Content/WorldData.cs:134` `WorldData.Load`  
+- **D-c7cfbb** `other` - `src/Darklands.Content/WorldData.cs:137` `WorldData.Load`  
   original: `R043+0x0100` (1462:0100, matched)  
   divergence: the original reads one city record and one description (those of location-now) and keeps them as city-record / city-description; here every city is decoded and the working copy comes from GameState.City; the events.tmp file is the saved game's event list (Persistence).  
   recommendation: **justify** - Representation difference: the original reads one city record and keeps the location records in its heap and in locs.tmp; this program decodes all cities up front and restores fields through Persistence. Equivalent as long as GameState.City and the save restore give the same bytes (covered by the persistence tests).
-- **D-22b44f** `other` - `src/Darklands.Content/WorldData.cs:150` `WorldData.CreateLocations`  
+- **D-22b44f** `other` - `src/Darklands.Content/WorldData.cs:153` `WorldData.CreateLocations`  
   original: `R043+0x0100` (1462:0100, matched), `R136+0xE9EE` (2E38:10BE, data)  
   divergence: the original keeps the records in its own heap and writes them to locs.tmp when the card engine shuts down (cards-teardown R043+0x054E); a new game starts from the file here, a saved game restores the fields through Persistence.  
   recommendation: **justify** - Representation difference: the original reads one city record and keeps the location records in its heap and in locs.tmp; this program decodes all cities up front and restores fields through Persistence. Equivalent as long as GameState.City and the save restore give the same bytes (covered by the persistence tests).
@@ -633,23 +633,23 @@ Where the original reads or writes outside its defined data, the outcome can sti
   original: `R029+0x4378` (0E76:4378, draft)  
   divergence: DOS copies the quest's Data3 word (+0x2E) to a destination selected by an uninitialised event index. Walpurgis skips that write.  
   deterministic: **no** (checked against the original); action: **keep** - Expiry handler 3 resolves quests at the expiring event's location. R029+0x4411 reads the quest's Data3 word. At R029+0x4419 the handler reads a destination index from [BP-2] without first setting it. The write at R029+0x4424 depends on prior stack contents and may fall outside the 300 event slots. The newly created event (kind 0x24) is not a guaranteed destination. Keep the write omitted.
-- **D-54d606** `undefined-memory` - `src/Darklands.Core/Rules/Quests.cs:172` `Quests.StartSabbat`  
+- **D-54d606** `undefined-memory` - `src/Darklands.Core/Rules/Quests.cs:176` `Quests.StartSabbat`  
   original: `R039+0x1B0C` (1462:1B0C, matched)  
   divergence: when the 300-slot log is full the original writes the quest's three data words through events[-1] (R039+0x1B61..0x1B81: the far pointer 2E38:1B28, null in play, so into the interrupt vectors at 0000:002A..002E); here nothing is written.  
   deterministic: **no** (checked against the original); action: **keep** - R039+0x1B41 creates the quest and R039+0x1B61..0x1B81 store data1..data3 through events[slot] without testing the slot: with all 300 slots in use the slot is -1 and the far pointer read is 2E38:1B28 (the tail of text-slot-named[4], 0 in play), so the words land in the interrupt vector table at 0000:002A..002E. Host memory, not game state or saved data; the C# writes nothing. Reached only with a full event log at the start card or a monthly update. local/batch/b24text
-- **D-185ea3** `undefined-memory` - `src/Darklands.Core/Rules/Quests.cs:216` `Quests.PlanSabbat`  
+- **D-185ea3** `undefined-memory` - `src/Darklands.Core/Rules/Quests.cs:220` `Quests.PlanSabbat`  
   original: `R039+0x1B0C` (1462:1B0C, matched), `R029+0x4534` (0E76:4534, draft)  
   divergence: when the log is full the original writes the site through events[-1] (R039+0x1BFD, R029+0x4592: into 0000:002A, the INT 0Ah vector's segment); here nothing is written. No sabbat is planned from then on (the quest still exists, so nothing starts it again): SabbatSite gives -1.  
   deterministic: **no** (checked against the original); action: **keep** - The planned-sabbat fact's site is stored through events[slot] unguarded (R039+0x1BF8/0x1BFD in the start, R029+0x458A/0x4592 at a sabbat's begin): a full log gives slot -1 and a write to 0000:002A (INT 0Ah vector segment, host memory). The C# writes nothing; in both programs no fact exists afterwards, so R039+0x1CFE returns -1 and $SabbatLocation reads locations[-1] (D-09b57b). local/batch/b24text
-- **D-5b0725** `undefined-memory` - `src/Darklands.Core/Rules/Quests.cs:462` `Quests.StartQuest10`  
+- **D-5b0725** `undefined-memory` - `src/Darklands.Core/Rules/Quests.cs:466` `Quests.StartQuest10`  
   original: `R039+0x1712` (1462:1712, matched)  
   divergence: region kinds 1, 2, 9 and others leave k and v uninitialised in the original; here sort 0 and item 0.  
   deterministic: **n/a** (checked against the original); action: **document** - thunk 09C0:21B1 (StartQuest10) callers push literal region kinds 0, 4, 5, 6, 7, 8 and 10 only (R049 seg 1893, R054 seg 19DF, R056 seg 19C4, R060 seg 1A36, R061 seg 18CF, R061 seg 1A5F), all of which have their own switch arm; kinds 1, 2, 9 and >10 are never passed, so k/v are never uninitialised in play.
-- **D-634961** `undefined-memory` - `src/Darklands.Core/Rules/Quests.cs:463` `Quests.StartQuest10`  
+- **D-634961** `undefined-memory` - `src/Darklands.Core/Rules/Quests.cs:467` `Quests.StartQuest10`  
   original: `R039+0x1712` (1462:1712, matched)  
   divergence: in the wilderness the original reads locations[-1]; here position 0, 0.  
   deterministic: **no** (checked against the original); action: **keep** - locations[-1] (location-now==-1) is the far pointer at 2e38:10BA (enemy item area tail, null in practice) so x,y would be the INT 1 vector words at 0000:0004/0006; machine dependent. The StartQuest10 callers (R049, R054, R056, R060, R061 cards) are location/city menu cards, so the wilderness case is not expected to occur. Keep (0,0).
-- **D-fd5dc6** `undefined-memory` - `src/Darklands.Core/Rules/Quests.cs:515` `Quests.FinishQuest10`  
+- **D-fd5dc6** `undefined-memory` - `src/Darklands.Core/Rules/Quests.cs:519` `Quests.FinishQuest10`  
   original: `R039+0x1AB0` (1462:1AB0, matched)  
   divergence: without a quest about the target the original gives events[-1]->f2e (undefined); here no item.  
   deterministic: **n/a** (checked against the original); action: **document** - FinishQuest10 first requires open-quest-at(10,location-now) (a started kind-8 event with f28==10 and f1c==location-now) and then event-search(8,-1,b,-1,10,-1) with b the caller's argument; every caller of thunk 09C0:214D (R106*, R107*, R108*) pushes DS:907E = location-now, so the find matches the same event and never returns -1. events[-1] is not reachable in play.

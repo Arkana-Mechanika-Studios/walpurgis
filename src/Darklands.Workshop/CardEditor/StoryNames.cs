@@ -63,6 +63,13 @@ internal static class StoryNames
     };
 
     /// <summary>
+    /// Whether a text under <paramref name="key"/> can be the id of a thing of this kind (<c>item</c>, <c>enemy</c>, <c>formula</c>,
+    /// <c>saint</c>, <c>place</c>): <c>"giveItem": "mill:token"</c> gives the item, and does not name the place with the same id.
+    /// </summary>
+    internal static bool CanName(string key, string kind) =>
+        !KindOfKey.TryGetValue(key, out var other) || other == kind || kind == "formula" && other == "item";
+
+    /// <summary>
     /// What names a new record of the mod, in words: the story (cards, a quest's reward, a condition, a feast), and among the mod's other new
     /// things the help of a saint that teaches it, <c>a new saint's help (St. Wayfarer)</c>. Nothing else among the records can name a new
     /// one: an enemy's gear, a potion's ingredients and what any of them is made from are the game's own, and a companion has no belongings
@@ -76,10 +83,9 @@ internal static class StoryNames
     /// <param name="saints">The saints the mod adds.</param>
     public static IReadOnlyList<string> OfRecord(string kind, string id, JsonObject story, IEnumerable<JsonObject> cards, IEnumerable<NewSaint> saints)
     {
-        bool Means(string key) => !KindOfKey.TryGetValue(key, out var other) || other == kind || kind == "formula" && other == "item";
         return
         [
-            .. Where(story, cards, (key, text) => text == id && Means(key)),
+            .. Where(story, cards, (key, text) => text == id && CanName(key, kind)),
             // (a saint's help may teach the saint itself: that goes with it)
             .. saints.Where(s => kind == "saint" && s.Id != id && s.Help is { } help && SaintHelpText.Taught(help).Contains(id)).Select(s => $"a new saint's help ({s.Name})"),
         ];

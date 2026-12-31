@@ -75,7 +75,7 @@ journal entry are needed; everything else may stay empty.
 * **Where given**: nothing to fill in. The game remembers the place the party is in when the quest starts.
 * **Where to**: nowhere special, one place you choose, or a random one. For a random place, tick the kinds you allow and say
   how far. **Near** is about 2 to 6 days of walking, **medium** 7 to 15 and **far** 15 to 30. The form says how many places
-  there are to choose from. The game never chooses a place that is destroyed, closed, or that the party cannot walk to.
+  there are to choose from. The game never chooses a place that is destroyed, closed, held by a dragon or a witch cult, or that the party cannot walk to.
   **Pick on the map…** opens the whole map: click the place you want. Your mod's own places ([chapter 7](07-new-things.md#places)) are first in
   the list, and **new place of this mod** lets the game choose among them.
 * **Where to, an empty spot**: a quest may also lead into the open country. Choose **this spot on the map** and click it on the map, or

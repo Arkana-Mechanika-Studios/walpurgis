@@ -262,6 +262,11 @@ public sealed class ModQuest
     public QuestStatus StatusAt(int hour) =>
         Status == QuestStatus.Active && DeadlineHour is { } deadline && hour >= deadline ? QuestStatus.Expired : Status;
 
+    /// <summary>
+    /// The reward still waits: something was promised, it was not paid, and the quest did not fail or run out at <paramref name="hour"/>.
+    /// </summary>
+    public bool RewardWaits(int hour) => Details is { Reward: not null, Paid: false } && StatusAt(hour) is (QuestStatus.Active or QuestStatus.Done);
+
     /// <summary>Moves the journal to <paramref name="entry"/> (nothing when it is already the one shown).</summary>
     public void Reach(string entry)
     {

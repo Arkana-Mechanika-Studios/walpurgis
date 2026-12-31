@@ -1300,7 +1300,7 @@ was given is remembered then too; on the road it is the nearest city. A quest fo
 walking, `medium` 7 to 15 and `far` 15 to 30. Give the player more days than that, and twice as many if the party must come back.
 On a [map of a mod](#a-map-of-your-own) a random place is one of that map; when it has none at the distance, one at the next distance that has.
 A quest may lead to **another land**: `{ "place": "northland:isle" }` from home, `{ "place": "city:12" }` from the map. While the party is not there, the texts and the quest screen name the land too: "Isleham (The Northland)".
-A random place is never the one the party is in, nor one that is destroyed, closed, or cannot be reached on foot. If there
+A random place is never the one the party is in, nor one that is destroyed, closed, held by a dragon or a witch cult, or cannot be reached on foot. If there
 is no such place, the quest leads nowhere (the Workshop's form counts the places, for the start you choose).
 
 #### A quest to a spot on the map
@@ -2072,6 +2072,9 @@ also names the places a lair will stand in the way of.
 
 They run on your map wherever they find their kind of place. A quest whose kind is missing does not start: without a
 `dragon-lair` no dragon comes, without a `mine` there is no trouble in one, without a `robber-castle` the robber knights stay away.
+
+**The dragon** burns the villages round its lair, but never one your story needs: one that any part of a played mod names (`northland:mill`, in `arrivals`,
+a quest's `destination`, a condition `at(...)` and so on), nor, while a quest of a mod runs, the one it leads to by chance or was given in, this one also until its reward is paid.
 
 `gameQuests` in `mod.json` switches one off although its places are there: `"gameQuests": { "dragons": false }`. Then it does not begin on your map. What the party brings along goes on, a Wild Hunt at its heels, say, and so
 does a quest that had begun before a new version of the mod switched it off. `errands` are the tasks of merchants, bankers, lords and others; without them these people have nothing to give.

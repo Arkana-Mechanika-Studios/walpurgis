@@ -117,12 +117,15 @@ internal static partial class PlaceEdits
         : named.Count > 0 ? StoryEdit.No($"The story still names this place, in {StoryNames.Listed(named)}. Change that first.")
         : Changed(story, $"Took out the place {CardPhrases.Str(place["name"])}", places => places.Remove(key));
 
-    /// <summary>What of the mod names the place <paramref name="id"/>, in words.</summary>
+    /// <summary>
+    /// What of the mod names the place <paramref name="id"/>, in words. An item, an enemy type or a saint may have the same id: what names
+    /// one of them does not name the place.
+    /// </summary>
     public static IReadOnlyList<string> Named(JsonObject story, IEnumerable<JsonObject> cards, string id)
     {
         // the id as a whole word: in a text of its own, or inside a condition written as a formula
         var word = new Regex($"(?<![\\w:-]){Regex.Escape(id)}(?![\\w-])", RegexOptions.CultureInvariant);
-        return StoryNames.Where(story, cards, (_, text) => word.IsMatch(text));
+        return StoryNames.Where(story, cards, (key, text) => StoryNames.CanName(key, "place") && word.IsMatch(text));
     }
 
     // why a name cannot be a place's, as the game reads it, or null

@@ -31,6 +31,12 @@ public sealed record ModMap(string FullName, string Id, int Number, string Name,
     /// <summary>The game's own quests that do not begin here (<c>gameQuests</c> in mod.json).</summary>
     public Core.World.GameQuests SwitchedOff { get; init; }
 
+    /// <summary>
+    /// The ids of its places that the stories of the played mods name (<see cref="Core.World.MapInfo.NamedInStories"/>). The map's own file
+    /// does not say it: the mod loader adds it once it knows which mods are played.
+    /// </summary>
+    public IReadOnlySet<string> NamedInStories { get; init; } = System.Collections.Frozen.FrozenSet<string>.Empty;
+
     /// <summary>Whether the game's main story can be played here (<see cref="Core.World.MapInfo.HasMainStory"/>).</summary>
     public bool HasMainStory => Core.World.MapInfo.TellsTheMainStory(SwitchedOff, Places.Select(p => p.Kind.Word));
 

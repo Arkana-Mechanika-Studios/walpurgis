@@ -304,7 +304,7 @@ public sealed partial class ModFolder
         var pack = cards.Count == 0 && (held.Contains("text") || held.Contains("fonts")) ? ModPacks.Read(folder, evenWithManifest: true) : null;
         return new ModFolder(folder, new CardSource(id, name, version), description, cards, problems, [.. state.Values], [.. quests.Values], newRecordsNamed,
             info, warnings, held, encounters, attachments) { Pack = pack is { Language: not null } or { Fonts: true } ? pack : null, MapEvents = mapEvents, Places = places, MapFindings = mapFindings, Maps = maps, Events = events, CityStates = cityStates,
-            Companions = [.. shared.Companions.Values], Arrivals = arrivals, Passages = passages };
+            Companions = [.. shared.Companions.Values], Arrivals = arrivals, Passages = passages, MapPlacesNamed = shared.Lands.PlacesNamed };
     }
 
     /// <summary>

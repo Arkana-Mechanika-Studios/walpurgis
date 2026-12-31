@@ -1,3 +1,5 @@
+using System.Collections.Frozen;
+
 namespace Darklands.Core.World;
 
 /// <summary>
@@ -21,6 +23,12 @@ public sealed record MapInfo(string FullName, string Name, int CityCount, int Co
 
     /// <summary>The game's own quests its author does not want there (<c>gameQuests</c> in mod.json): none of them begins on this map.</summary>
     public GameQuests SwitchedOff { get; init; }
+
+    /// <summary>
+    /// The places here that the story of a played mod names, by their ids: where a card is shown on coming, where a quest leads, where a line
+    /// on a menu or an event waits. The game's dragon leaves these villages alone (<see cref="Rules.MapQuests.PlacesOfTheStories"/>).
+    /// </summary>
+    public IReadOnlySet<string> NamedInStories { get; init; } = FrozenSet<string>.Empty;
 
     /// <summary>
     /// Whether the game's main story, the witches' sabbat and what follows it, can be played there: the map has a place for the sabbat, for the

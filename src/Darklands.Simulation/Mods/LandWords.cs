@@ -29,6 +29,13 @@ public sealed class LandWords(string mod, IReadOnlyList<ModMap> maps, IReadOnlyS
     public IReadOnlyList<ModMap> Maps => maps;
 
     /// <summary>
+    /// The cities and places on maps the mod has named so far, its own maps' and other mods', by their full names ("my-mod:northland:isle").
+    /// </summary>
+    public IReadOnlySet<string> PlacesNamed => _placesNamed;
+
+    private readonly HashSet<string> _placesNamed = new(StringComparer.Ordinal);
+
+    /// <summary>
     /// The full name of the map a word names, null for the game's own lands; <paramref name="problem"/> says why it names none.
     /// </summary>
     public string? MapNamed(string word, out string? problem)
@@ -77,6 +84,7 @@ public sealed class LandWords(string mod, IReadOnlyList<ModMap> maps, IReadOnlyS
         if (parts.Length == 3 && parts[0] != mod)
         {
             newRecordsNamed.Add(new(PlaceKind, word));
+            _placesNamed.Add(word);
             return CardPlace.On($"{parts[0]}:{parts[1]}", parts[2]);
         }
         var (map, id) = (parts[^2], parts[^1]);
@@ -90,6 +98,7 @@ public sealed class LandWords(string mod, IReadOnlyList<ModMap> maps, IReadOnlyS
             problem = $"the map \"{map}\" has no city or place with the id \"{id}\"{Nearest(id, Ids(own))}";
             return null;
         }
+        _placesNamed.Add($"{mod}:{map}:{id}");
         return CardPlace.On($"{mod}:{map}", id);
     }
 

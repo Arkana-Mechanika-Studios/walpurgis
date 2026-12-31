@@ -10,6 +10,12 @@ public sealed partial class ModFolder
     public IReadOnlyList<ModMap> Maps { get; private init; } = [];
 
     /// <summary>
+    /// The cities and places on maps, its own or another mod's, that any part of mod.json names, by their full names
+    /// (<see cref="LandWords.PlacesNamed"/>).
+    /// </summary>
+    public IReadOnlySet<string> MapPlacesNamed { get; private init; } = new HashSet<string>();
+
+    /// <summary>
     /// What the reading found of each map mod.json names, with what each sentence is about: the Workshop shows it on the map itself.
     /// </summary>
     public IReadOnlyList<(string Map, MapFinding Finding)> MapFindings { get; private init; } = [];

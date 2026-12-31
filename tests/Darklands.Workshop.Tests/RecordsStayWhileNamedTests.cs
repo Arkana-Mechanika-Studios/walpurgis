@@ -174,6 +174,71 @@ public sealed class RecordsStayWhileNamedTests
     }
 
     /// <summary>
+    /// The other way round: a new place, or a place of a map called like the mod itself, goes while a card only gives, takes or asks for the
+    /// item of the same id, teaches the saint or fights the enemy of that id. What names the place itself keeps it, also inside a formula.
+    /// </summary>
+    [Theory]
+    [InlineData(""" "do": { "giveItem": "mill:token" }, "ifNoRoom": 2 """, false)]
+    [InlineData(""" "do": { "takeItem": "mill:token" } """, false)]
+    [InlineData(""" "options": [{ "text": "...go.", "if": { "has": "mill:token" }, "next": 2 }] """, false)]
+    [InlineData(""" "do": { "teachSaint": "mill:token" } """, false)]
+    [InlineData(""" "battle": { "foes": [{ "enemy": "mill:token", "count": 3 }] } """, false)]
+    [InlineData(""" "do": { "reputation": [1, 3], "at": "mill:token" } """, true)]
+    [InlineData(""" "options": [{ "text": "...go.", "if": "at(mill:token) and florins > 5", "next": 2 }] """, true)]
+    [InlineData(""" "do": [{ "giveItem": "mill:token" }, { "reputation": [1, 3], "at": "mill:token" }] """, true)]
+    public void APlaceIsNotKeptByAnItemOfTheSameId(string words, bool named)
+    {
+        var card = (JsonObject)JsonNode.Parse($$"""{ "number": 366, "pages": [{ "id": "a", {{words}} }] }""")!;
+        string[] where = named ? ["card 366"] : [];
+        Assert.Equal(where, PlaceEdits.Named([], [card], "mill:token"));
+        // the same for the place "token" on the map "mill" of the mod "mill", and for the whole map
+        var manifest = new JsonObject { ["cards"] = new JsonArray(card.DeepClone()) };
+        Assert.Equal(where, Maps.MapEdits.Named(manifest, "mill", "mill", "token"));
+        Assert.Equal(where, Maps.MapEdits.Named(manifest, "mill", "mill", null));
+    }
+
+    /// <summary>
+    /// A value per place may be called like one of a formula's own questions: the place in its brackets is a place all the same. A new
+    /// place at home stays for it, a map's place by either of its names, and the whole map.
+    /// </summary>
+    [Theory]
+    [InlineData("count")]
+    [InlineData("has")]
+    [InlineData("knows")]
+    [InlineData("x2count")]
+    public void APlaceNamedThroughAValuePerPlaceStays(string value)
+    {
+        JsonObject Card(string id) => (JsonObject)JsonNode.Parse(
+            $$"""{ "number": 366, "pages": [{ "id": "a", "options": [{ "text": "...go.", "if": "state.{{value}}({{id}}) > 1", "next": 2 }] }] }""")!;
+        Assert.Equal(["card 366"], PlaceEdits.Named([], [Card("mill:token")], "mill:token"));
+        foreach (var id in new[] { "northland:isle", "mill:northland:isle" })
+        {
+            var manifest = new JsonObject { ["cards"] = new JsonArray(Card(id)) };
+            Assert.Equal(["card 366"], Maps.MapEdits.Named(manifest, "mill", "northland", "isle"));
+            Assert.Equal(["card 366"], Maps.MapEdits.Named(manifest, "mill", "northland", null));
+        }
+    }
+
+    /// <summary>The place's own button: it goes while a card gives the item, and stays while a quest leads to it.</summary>
+    [Fact]
+    public Task ThePlacesButtonTellsItFromTheItem() => With((folder, game) =>
+    {
+        var root = (JsonObject)JsonNode.Parse(Mill)!;
+        root["places"] = JsonNode.Parse("""{ "token": { "name": "Token Hill", "kind": "ruins", "at": [152, 410] } }""");
+        root["cards"] = JsonNode.Parse(Page(""" "do": { "giveItem": "mill:token" }, "ifNoRoom": 2, "next": 2 """));
+        var manifest = Path.Combine(folder, "mod.json");
+        File.WriteAllText(manifest, root.ToJsonString());
+        var project = RecordsProject.Open(folder, game);
+        Assert.Null(project.EditStory(s => PlaceEdits.Remove(s, "token", project.NamesPlace("mill:token"))));
+
+        root["quests"] = JsonNode.Parse("""{ "bell": { "title": "The bell", "destination": { "place": "mill:token" }, "journal": { "start": "Go." } } }""");
+        File.WriteAllText(manifest, root.ToJsonString());
+        project = RecordsProject.Open(folder, game);
+        Assert.Equal("The story still names this place, in a quest (The bell). Change that first.",
+            project.EditStory(s => PlaceEdits.Remove(s, "token", project.NamesPlace("mill:token"))));
+    });
+
+    /// <summary>
     /// Every way to name a map or a place, with the id of an item: the game's reader takes it for a map or a place, and so does the search.
     /// </summary>
     [Theory]

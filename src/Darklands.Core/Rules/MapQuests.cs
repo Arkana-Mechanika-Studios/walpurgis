@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using Darklands.Core.World;
 
 namespace Darklands.Core.Rules;
@@ -101,6 +102,42 @@ public static class MapQuests
         var found = LocationRules.NearestOfType(s, x, y, icon);
         // the search passes over a place on the very square it starts from: when the only one of its kind stands there, it is the one
         return found != -1 ? found : s.Locations.FindIndex(p => IsOne(p, icon));
+    }
+
+    // ---- the places the mods' stories need ----
+
+    /// <summary>
+    /// The numbers of the places on a mod's map that the game's dragon must leave as they are, or a mod's story could not go on: those a
+    /// played mod names (<see cref="MapInfo.NamedInStories"/>), and for each quest of a mod that runs now, the place it leads to, also one
+    /// drawn by chance, and the place where it was given; that one also after the quest is done, until its reward is fetched. None at home:
+    /// there the dragon takes what the game lets it take.
+    /// </summary>
+    internal static IReadOnlySet<int> PlacesOfTheStories(GameState s)
+    {
+        if (s.Data.Map is not { } map)
+        {
+            return FrozenSet<int>.Empty;
+        }
+        var needed = map.NamedInStories.Select(map.NumberOf).OfType<int>().ToHashSet();
+        var hour = ModStates.HourNumber(s.Date);
+        foreach (var quest in ModStates.All(s).Values.SelectMany(mod => mod.Quests.Values))
+        {
+            if (quest.Details is not { } details)
+            {
+                continue;
+            }
+            var runs = quest.StatusAt(hour) == QuestStatus.Active;
+            if (runs && details.Destination is ModQuestTarget.OnAMap goal && goal.Map == map.FullName && map.NumberOf(goal.Id) is { } there)
+            {
+                needed.Add(there);
+            }
+            // (given on the road, From is only the city nearest to it)
+            if ((runs || quest.RewardWaits(hour)) && details.Map == map.FullName && !details.OnRoad)
+            {
+                needed.Add(details.From);
+            }
+        }
+        return needed;
     }
 
     // ---- the places of the main story ----

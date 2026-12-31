@@ -39,7 +39,7 @@ public sealed partial class ModFolder
             [.. Encounters.Select(e => e with { Card = Own(e.LocalCard) })],
             [.. Attachments.Select(a => a with { Card = Own(a.Card) })])
         {
-            Pack = Pack, IsPackFolder = IsPackFolder, Maps = Maps, Companions = Companions,
+            Pack = Pack, IsPackFolder = IsPackFolder, Maps = Maps, MapPlacesNamed = MapPlacesNamed, Companions = Companions,
             MapEvents = [.. MapEvents.Select(e => e with { Card = Own(e.Card) })],
             Arrivals = [.. Arrivals.Select(a => a with { Card = Own(a.Card) })],
             Passages = Passages,

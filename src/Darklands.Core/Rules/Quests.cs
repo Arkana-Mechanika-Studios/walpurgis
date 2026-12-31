@@ -85,7 +85,8 @@ public static class Quests
     /// Starts the dragon quest unless one is under way (<c>thunk 09C0:1F09</c>): the dragon's lair
     /// nearest to here (anywhere when in the wilderness) gets one of four dragon cards, a
     /// quest for a year with the nearest city, its facts, and the villages within 40/80 map
-    /// units are ravaged (the first one shows the dragon when the quest is of the first sort).
+    /// units are ravaged (the first one shows the dragon when the quest is of the first sort). On a mod's map those the
+    /// mods' stories need are spared (<see cref="MapQuests.PlacesOfTheStories"/>).
     /// </summary>
     // orig: R039+0x11FC (1462:11FC) matched; tests: WorldRulesTests
     // C: closest-place-of-kind(roll-below(300), roll-below(900), 15): arguments right to left, y is drawn first.
@@ -114,11 +115,14 @@ public static class Quests
         {
             log.Create(-2, lair, 0, LocationFact, type, 0, 0, EventLog.OneYear, 0, Dragon);
         }
+        // Not in the original: on a mod's map the dragon passes over the villages the mods' stories need, as if they were not there. At home
+        // it passes over none.
+        var spared = MapQuests.PlacesOfTheStories(s);
         var n = 0;
         for (var i = Location.CityCount; i < s.GamePlaceCount; i++)
         {
             var v = s.Locations[i];
-            if (place.X - 40 <= v.X && place.X + 40 > v.X && place.Y - 80 <= v.Y && place.Y + 80 > v.Y && v.Icon == Icons.Village)
+            if (place.X - 40 <= v.X && place.X + 40 > v.X && place.Y - 80 <= v.Y && place.Y + 80 > v.Y && v.Icon == Icons.Village && !spared.Contains(i))
             {
                 if (n++ == 0 && sort == 0)
                 {

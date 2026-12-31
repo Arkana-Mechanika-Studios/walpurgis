@@ -169,10 +169,10 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 - **B-82a169** `bug`, flag `FixFameCost` - `src/Darklands.Core/Rules/Practice.cs:80` `Practice.ChargeFame`  
   original: `R039+0x1E90` (1462:1E90, matched)  
   why: v - fame is stored (FixFameCost).
-- **B-0aa03a** `bug`, no fix flag - `src/Darklands.Core/Rules/Quests.cs:396` `Quests.StartQuest3`  
+- **B-0aa03a** `bug`, no fix flag - `src/Darklands.Core/Rules/Quests.cs:400` `Quests.StartQuest3`  
   original: `R039+0x10B6` (1462:10B6, matched)  
   why: the givers pass the nearest castle not burnt (closest-place-of-kind R030+0x2842, icon 2, e.g. R050+0x2383..0x23C0); with every castle burnt it answers the party's own place (R030+0x28D4..0x28E9), so the task names a knight at the giver's own town, who cannot be found. The monthly rebuild (R029+0x281C, every third month one burnt castle) is the only way castles come back.
-- **B-2d0c3e** `bug`, no fix flag - `src/Darklands.Core/Rules/Quests.cs:406` `Quests.StartQuest3`  
+- **B-2d0c3e** `bug`, no fix flag - `src/Darklands.Core/Rules/Quests.cs:410` `Quests.StartQuest3`  
   original: `R039+0x10B6` (1462:10B6, matched)  
   why: a task already given about this castle (any giver: the find R039+0x10C7 passes -1 for owner and type) only raises that task's value and level; a second task is still created (R039+0x10E3..0x10FD), without value, level or detail, with its own 9998 hours: the same knight is asked for twice, with two deadlines.
 - **B-09130e** `bug`, flag `FixSaintWeaponSkillsForParty` - `src/Darklands.Core/Rules/SaintBook.cs:159` `SaintBook.EquippedWeaponSkills`  

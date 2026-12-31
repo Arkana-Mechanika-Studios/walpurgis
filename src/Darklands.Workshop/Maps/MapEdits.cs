@@ -527,6 +527,7 @@ internal static class MapEdits
     /// <summary>
     /// What of the mod names a town or place of a map: its cards, and the parts of <paramref name="manifest"/>, its mod.json with the changes
     /// not saved yet. Its code stands there as <c>northland:isle</c>, with the mod's own before it, or as the <c>to</c> of a <c>sail</c>.
+    /// Where only an item, an enemy type or a saint can stand, the same words name one of those (a map may be called like the mod itself).
     /// </summary>
     /// <param name="manifest">The mod's mod.json.</param>
     /// <param name="mod">The mod's id.</param>
@@ -542,6 +543,7 @@ internal static class MapEdits
         bool IsMap(JsonNode? node) => CardPhrases.Str(node) is { } named && (named == map || named == $"{mod}:{map}");
         bool Holds(JsonObject o) => o.Any(p => word.IsMatch(p.Key))
             || (id is null ? IsMap(o["sail"]) || IsMap(o["world"]) || !o.ContainsKey("sail") && IsMap(o["to"]) : CardPhrases.Str(o["to"]) == id && IsMap(o["sail"]));
-        return StoryNames.Where(manifest, (manifest["cards"] as JsonArray ?? []).OfType<JsonObject>(), (_, text) => word.IsMatch(text), Holds);
+        return StoryNames.Where(manifest, (manifest["cards"] as JsonArray ?? []).OfType<JsonObject>(),
+            (key, text) => StoryNames.CanName(key, "place") && word.IsMatch(text), Holds);
     }
 }

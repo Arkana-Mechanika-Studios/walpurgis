@@ -492,6 +492,12 @@ public sealed class ModSet
             set.Cards.Register(new QuietPlaceCard(quietCard), quiet.Source, savesAs: CardDispatcher.OverlandMap);
             set._texts.Add(QuietPlaceCard.Texts);
         }
+        // what the stories of all these mods name on the maps: the game's dragon spares it (MapInfo.NamedInStories)
+        var placesNamed = candidates.SelectMany(m => m.MapPlacesNamed).ToHashSet(StringComparer.Ordinal);
+        ModMap WithItsStories(ModMap map) => map with
+        {
+            NamedInStories = LandWords.Ids(map).Where(id => placesNamed.Contains($"{map.FullName}:{id}")).ToHashSet(StringComparer.Ordinal),
+        };
         foreach (var mod in candidates)
         {
             foreach (var read in mod.Cards)
@@ -510,7 +516,7 @@ public sealed class ModSet
                 NewSaints = changes[mod].NewSaints,
                 NewPotions = changes[mod].NewPotions,
                 NewPlaces = [.. mod.Places.Select(p => p.ArrivalCard == ModPlaceEntry.NoCard ? p with { ArrivalCard = quietCard } : p)],
-                Maps = mod.Maps,
+                Maps = [.. mod.Maps.Select(WithItsStories)],
             };
             if (records.ChangesRecords)
             {

@@ -204,7 +204,8 @@ public static class QuestDetails
 
     /// <summary>
     /// The places a random destination is drawn from now, by their numbers in order: of the kinds asked for, not destroyed, not
-    /// closed, not the place the party is in, and within a walk of it (<see cref="OnFoot"/>). Of these the ones at the distance
+    /// closed, not lost to the game's own story (<see cref="LostForGood"/>), not the place the party is in, and within a walk of it
+    /// (<see cref="OnFoot"/>). Of these the ones at the distance
     /// asked for; when there are none, the ones closest to it. Of the places mods add only those of <paramref name="mod"/>, the quest's
     /// own mod, are among them, by the kind it gives them: another mod's place never comes into a quest unasked.
     /// </summary>
@@ -220,11 +221,22 @@ public static class QuestDetails
         var (x, y) = here >= 0 ? (state.Locations[here].X, state.Locations[here].Y) : (state.MapPosition.X, state.MapPosition.Y);
         var places = state.Locations
             .Where(p => Wanted(p) && p.Index != here && (p.Flags & Location.DestroyedFlag) == 0
-                && p.ArrivalCard != CardDispatcher.EndOfCards && (walked is null || walked.Contains(p.Index)))
+                && p.ArrivalCard != CardDispatcher.EndOfCards && !LostForGood(p) && (walked is null || walked.Contains(p.Index)))
             .Select(p => (p.Index, LocationRules.Distance(x, y, p.X, p.Y)))
             .ToList();
         return AtTheDistance(places, destination.Distance);
     }
+
+    /// <summary>
+    /// Whether the game's own story keeps the party out of a place that still looks whole: the village whose maidens go to the dragon, and
+    /// one a witch cult has taken. Their cards stand there for good and never lead on to the village's square, where a mod's card could wait.
+    /// (A burnt or emptied village, a cleared mine and a ruined castle are known by their flags, their icon or their closed card. A mod's own
+    /// place gets its card back each time the party is on the road.)
+    /// </summary>
+    private static bool LostForGood(Location place) => place.ModPlace is null && place.ArrivalCard is DragonsVillage or CultsVillage;
+
+    /// <summary>The game's cards of the village that gives its maidens to the dragon, and of the village of a witch cult.</summary>
+    private const int DragonsVillage = 0x9D, CultsVillage = 0x8A;
 
     /// <summary>
     /// The squares a random spot is drawn from now, row by row: the empty land the party can walk to from where it stands
@@ -293,9 +305,8 @@ public static class QuestDetails
     // the party is in the land the quest's places are of: in another one their numbers are other places
     private static bool InItsLand(GameState state, ModQuestDetails details) => details.Map == state.Data?.Map?.FullName;
 
-    /// <summary>The reward still waits: something was promised, it was not paid, and the quest did not fail or run out at <paramref name="hour"/>.</summary>
-    public static bool CanBePaid(ModQuest? quest, int hour) =>
-        quest is { Details: { Reward: not null, Paid: false } } && quest.StatusAt(hour) is (QuestStatus.Active or QuestStatus.Done);
+    /// <summary>The reward of the quest still waits at <paramref name="hour"/> (<see cref="ModQuest.RewardWaits"/>).</summary>
+    public static bool CanBePaid(ModQuest? quest, int hour) => quest?.RewardWaits(hour) == true;
 }
 
 public abstract partial record CardAction
