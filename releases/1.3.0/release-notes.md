@@ -1,13 +1,16 @@
 Walpurgis 1.3 opens the game to mods. A mod can now add cards, change the game's items, cities, places, enemies,
-formulae and saints, add new places, items, enemy types, saints and potions, tell a whole storyline with quests, and
-redraw enemies for the battles; the launcher's new **Mods** tab ticks and orders them. Picture packs can redraw the travel
+formulae and saints, add new places, items, enemy types, saints and potions, tell a whole storyline with quests, bring
+a second map to sail to, and redraw enemies for the battles; the launcher's new **Mods** tab ticks and orders them. Picture packs can redraw the travel
 map, its tiles and the traveller. 1.3 fixes **28 more of the 1992 game's bugs**, almost all of them in battles: 21 in
-the **Fixed** rules, and 7 that damage a game or stop it in every rule set; eleven mistakes of our own program are mended
+the **Fixed** rules, and 7 that damage a game or stop it in every rule set; mistakes of our own program are mended
 too. And the program has a new name: **Walpurgis, a
 native engine for Darklands** (below, "A new name").
 
-**Your saved games and settings carry over.** On its first start 1.3 copies your settings and saves over from the old
-name and says so; nothing is moved or deleted (below). A game saved with 1.2 loads with the rules it was saved with.
+**Your saved games work at once.** They stay in the game's own `SAVES` folder (in your GOG or Steam Darklands folder),
+which every version shares, so 1.3 finds them wherever you unzip it, and a game saved with 1.2 loads with the rules it
+was saved with. **Your settings carry over** when you unzip 1.3 over your 1.2 folder; in a new folder 1.3 starts with
+its defaults. The only thing copied is the old program's folder in AppData, where it kept the settings when its own
+folder could not be written and the saves when the game folder could not be; nothing is moved or deleted (below).
 
 **Mods are new, and their format is in beta.** The mod format of 1.3 (the "spec 1") is provisional: a mod made now may
 need a change before the format is final. A game played with a gameplay mod is a *modded* game: its saved games are
@@ -83,8 +86,8 @@ the game is included.
   (hold F9) shows what drew the pixel under the pointer, `reload` in the console (F11) reads a cosmetic mod's files again
   without a restart, and `rule <switch> on|off` sets one rule by hand. A game with a rule set by hand plays as
   **Custom** ("Custom (Fixed, 1 switch set by hand)"), and its saves remember it.
-- **The new storyline parts are fresh.** Quest details, cards at a spot on the map or on a date, city states, new places
-  and dungeons were tested automatically, and hardly by hand yet. If you make or play a mod with them, please tell us how it went.
+- **The new storyline parts are fresh.** Quest details, cards at a spot on the map or on a date, city states, new places,
+  dungeons, companions and second maps were tested automatically, and hardly by hand yet. If you make or play a mod with them, please tell us how it went.
 - **Six example mods** come with the Workshop, in `Workshop/examples`: **the Grey Keep** (a small storyline from the first
   card to the last, begun by a clerk in the crafts quarter of Ulm: a letter to deliver, a forester to find, two cities under siege and a
   robber captain in his castle), **the wayside shrine** (an old pilgrim's shrine
@@ -149,14 +152,14 @@ to see it. Original keeps the 1992 behaviour for all of these.
 ### In every rule set: saved games and the program
 
 These mend bugs that damage a game, lose items or stop it, and our own mistakes. They are fixed in every rule set,
-Original included; only the testers' exact mode keeps them.
+Original included. The testers' exact mode keeps only the 1992 game's own bugs.
 
 - **A wave of reinforcements arrives on the party's level**, not on another member's floor, where an enemy could land
   inside a wall and the battle never end.
 - **More than 255 equal items in a loot pile** are kept: the count no longer wraps round and loses arrows or bolts.
 - **A castle attack that froze the game** now begins in the gate room.
 - **Greeting a robber knight's men** after losing a battle to the knight at his castle no longer ends the program.
-- **Spare armour** sharing a line with the piece being worn keeps its quality, and is no longer thrown away with it.
+- **Spare armour** sharing a line with the piece being worn keeps its quality, and is no longer thrown away with it (two bugs).
 - **A battle saved after its master fell** still ends with the victory when it is loaded.
 - **A window larger than the screen** opens at the largest scale that fits, whole and centred; the setting is kept.
 - **A mod's place with a picture of its own on the plain** showed the game's icon of its kind behind the picture wherever that was see-through.
@@ -171,9 +174,11 @@ Original included; only the testers' exact mode keeps them.
   breaking their altar, or a saint's lightning there, ended the program with an error. Now the game goes on. Wrong since 0.9.0.
 - **The date in the Comfort list of saved games** is whole: the last digit of a wide one was cut. Wrong since 1.1.0.
 - **The load screen opened in a battle** shows the pointer, as in the 1992 game. It had none since 0.9.0.
-- **With mods, a game saved in a battle** (the release candidates) lost what had happened at a mod's new places, and wrote a brew of a mod's
+- **With mods, a game saved in a battle** (the first two release candidates) lost what had happened at a mod's new places, and wrote a brew of a mod's
   potion with a number the 1992 game does not know. Both are kept now.
-- **With mods, a card met on the road that led into a town** ended the program when no town was near (the release candidates). Now the party
+- **With mods, a game saved on a later page of a card**, after a battle for example, opens at that page again, and what the card did before is not
+  done twice. The first two release candidates began the card anew.
+- **With mods, a card met on the road that led into a town** ended the program when no town was near (the first two release candidates). Now the party
   goes back to the map, and the check of the mod tells its author.
 
 ### Restored
@@ -242,7 +247,7 @@ research around the game: the FAQ, the file formats, Bugs & Oddities and the his
 |---|---|
 | `DarklandsRP.exe` and `DarklandsRP Launcher.exe` (Linux `DarklandsRP`, `DarklandsRP-Launcher`) | `Walpurgis.exe`, one program for both (Linux `Walpurgis`, `Walpurgis-Launcher`) |
 | `DarklandsWorkshop.exe` (in the `Workshop` folder) | `WalpurgisWorkshop.exe` |
-| the downloads `DarklandsRP-1.2.0-win-x64.zip`, `DarklandsWorkshop-…` | `Walpurgis-1.3.0-win-x64.zip`, `WalpurgisWorkshop-1.3.0-beta.2-win-x64.zip` (and the Linux `.tar.gz`) |
+| the downloads `DarklandsRP-1.2.0-win-x64.zip`, `DarklandsWorkshop-…` | `Walpurgis-1.3.0-win-x64.zip`, `WalpurgisWorkshop-1.3.0-beta.3-win-x64.zip` (and the Linux `.tar.gz`) |
 | the settings file `darklands.settings.json` | `walpurgis.settings.json` |
 | your folder `%APPDATA%\DarklandsRestoration` (Linux `~/.config/DarklandsRestoration`) | `%APPDATA%\Walpurgis` (Linux `~/.config/Walpurgis`) |
 | the Workshop's folder `DarklandsWorkshop` | `WalpurgisWorkshop` |
@@ -275,7 +280,8 @@ research around the game: the FAQ, the file formats, Bugs & Oddities and the his
 
 - If you unpack 1.3 over your 1.2 folder, the 1.2 program files (`DarklandsRP.exe`, `DarklandsRP Launcher.exe`, and in
   `Workshop` the old `DarklandsWorkshop.exe`) stay beside the new ones. Start `Walpurgis.exe`; you can delete the old
-  files. The same goes for the `Walpurgis Launcher.exe` of the 1.3.0 release candidates.
+  files. The same goes for the `Walpurgis Launcher.exe` of the first two release
+  candidates of 1.3.0.
 - **Going back to 1.2 in the same folder** starts 1.2 with its **default settings**: 1.2 looks only for
   `darklands.settings.json`, which 1.3 renamed. Your saved games are not affected. (A 1.2 that keeps its settings in
   `%APPDATA%\DarklandsRestoration` still finds them there, since that folder is left as it was.)
@@ -284,9 +290,10 @@ research around the game: the FAQ, the file formats, Bugs & Oddities and the his
 
 ## The Walpurgis Workshop (beta)
 
-Version **1.3.0-beta.2**, in this release's files (below). It stays in beta. It plays with the game 1.3.0 or later: its
+Version **1.3.0-beta.3**, in this release's files (below). It stays in beta. It plays with the game 1.3.0 or later: its
 **Try in the game** starts the game with options a 1.2 game does not know. With an older game beside it, it says so and
-why, and which release to download, instead of starting a game that would quit at once.
+why, and which release to download, instead of starting a game that would quit at once. It cannot tell
+the release candidates of 1.3.0 apart: take the Workshop and the game of the same release together.
 
 - **One window for a mod.** The start page has two doors, **Make a mod** and **Translate the game**. **New mod…** asks
   the mod's name and makes its folder in the game's `mods` folder; **About** edits its name, version, description, authors
@@ -309,12 +316,18 @@ why, and which release to download, instead of starting a game that would quit a
   travel map with a click. A new item
   has its kind, a new weapon or armour its own fighting numbers, and you choose the shops that sell it; a new saint's help
   is built block by block.
+- **What a number means**, beside an item's quality and rarity: the usual quality, and how often shops have an item of a given
+  rarity, from the game's own shop table.
 - **Maps**: *New in this mod › Maps* brings a second map into the mod and shows it, the whole land or close up as the player sees it. Towns, villages,
   castles and the rest are put down, dragged and taken out on it, ships are drawn from town to town, and a panel has their names and what they are like.
   What the check finds is marked at its place, and the game starts at any town, place or square of it.
   The cards name its places like the game's own: wherever the card editor asks for a place, you choose the land and then the name, or click it on that land's map.
   Its panel says who can come and which of the game's quests run there, and every *Try* can start on it.
-  The land itself is drawn in a text editor.
+  *Make a new map…* makes one from nothing, an island or a wide land with two towns and a road that the party can walk on at once; *Paint the land* puts sea,
+  woods, hills, rivers and roads on it with a brush, a line or a fill, and *Tiles…* gives it a look of its own from your pictures.
+- **Companions on a form**: who joins the party, the figure in battle, the age, the attributes and the skills.
+- **Your work is kept.** Changes made to the mod's files in a text editor are read again and never written over without asking; if the Workshop meets a
+  mistake of its own, it puts the mod aside with the changes not saved; and nothing is taken out of a mod while something still names it.
 - **Check** gives the game's own messages and marks them on the record, the card or the page; **Try in the game** starts
   the game with the mod at a shop, a card, a page, a battle or a saved game; **Pack to share…** makes the mod's zip, and
   asks first when a text is still a placeholder. The … menu copies the cards' text keys for the mod's translators.
@@ -328,8 +341,9 @@ why, and which release to download, instead of starting a game that would quit a
   next to it (or in `%LOCALAPPDATA%\WalpurgisWorkshop` when that cannot be written); a 1.2 Workshop's data is copied over
   once.
 - **An empty folder on the command line** no longer stops the Workshop at its start.
-- What changed, in full: the Workshop's notes of [1.3.0-beta.1](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/workshop-releases/1.3.0-beta.1.md)
-  and [1.3.0-beta.2](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/workshop-releases/1.3.0-beta.2.md).
+- What changed, in full: the Workshop's notes of [1.3.0-beta.1](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/workshop-releases/1.3.0-beta.1.md),
+  [1.3.0-beta.2](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/workshop-releases/1.3.0-beta.2.md)
+  and [1.3.0-beta.3](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/workshop-releases/1.3.0-beta.3.md).
 
 ## Faithfulness
 
@@ -353,7 +367,11 @@ credit them, nech_neb, Carl H Howard, cjarvis and Opher Lubzens (the dwarf king'
 and thsimons (St. Polycarp) and Mary-Lou Quick (the D key). Each entry in
 [the list of fixes](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/FIXED.md) links
 their messages. Thanks also to Luger-git, whose [GitHub issue 20](https://github.com/Arkana-Mechanika-Studios/walpurgis/issues/20)
-about a Russian translation brought the six translation changes above.
+about a Russian translation brought the eight changes above that name it, to senner007, whose
+[issue 21](https://github.com/Arkana-Mechanika-Studios/walpurgis/issues/21) let mods name a card by its name, and to TeacherDrake,
+whose wishes in [issue 22](https://github.com/Arkana-Mechanika-Studios/walpurgis/issues/22) and
+[issue 23](https://github.com/Arkana-Mechanika-Studios/walpurgis/issues/23) shaped the second maps, the companions, a saint's help by a card
+and the city states by the calendar.
 
 ## Getting started
 
@@ -364,7 +382,7 @@ about a Russian translation brought the six translation changes above.
 3. For MT-32 music, put your MT-32 or CM-32L ROM files in the `MT32_ROMS` folder.
 
 To play with mods: put them in the `mods` folder and tick them on the launcher's **Mods** tab. To translate or make mods:
-download the Workshop (`WalpurgisWorkshop-1.3.0-beta.2-win-x64.zip` or `WalpurgisWorkshop-1.3.0-beta.2-linux-x64.tar.gz`,
+download the Workshop (`WalpurgisWorkshop-1.3.0-beta.3-win-x64.zip` or `WalpurgisWorkshop-1.3.0-beta.3-linux-x64.tar.gz`,
 below) and unzip it into the same folder.
 
 ## Files
@@ -373,6 +391,6 @@ below) and unzip it into the same folder.
 |---|---|
 | `Walpurgis-1.3.0-win-x64.zip` | Windows x64: the game, the launcher, the guides (`docs/`), the HD fonts pack (`packs/fonts`), and empty `mods`, `packs/languages` and `packs/audio` folders |
 | `Walpurgis-1.3.0-linux-x64.tar.gz` | Linux x64: the same |
-| `WalpurgisWorkshop-1.3.0-beta.2-win-x64.zip` | the Walpurgis Workshop (beta), Windows x64, with six example mods, the guide for modders and the format guides: unzip it into the game's folder |
-| `WalpurgisWorkshop-1.3.0-beta.2-linux-x64.tar.gz` | the Workshop (beta), Linux x64 |
+| `WalpurgisWorkshop-1.3.0-beta.3-win-x64.zip` | the Walpurgis Workshop (beta), Windows x64, with six example mods, the guide for modders and the format guides: unzip it into the game's folder |
+| `WalpurgisWorkshop-1.3.0-beta.3-linux-x64.tar.gz` | the Workshop (beta), Linux x64 |
 | `*.sha256` | the SHA-256 checksum of each package |

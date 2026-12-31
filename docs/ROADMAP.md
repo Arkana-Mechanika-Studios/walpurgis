@@ -85,7 +85,9 @@ beta until the specification's review ends):
   explains every problem, packing, and one Mods row in the launcher; the **Custom** preset for a game whose switches
   differ from its preset;
 - **whole storylines in mods**: quests with a giver, a destination, a reward and a deadline, events at a spot on the map or on
-  a date, cities that change for a time, new places on the map, castles and mines of the mod's own;
+  a date, cities that change for a time, new places on the map, companions, castles and mines of the mod's own;
+- **a second map in a mod**: a land of its own to sail to or to begin in, with its own tiles if the mod wants them, painted in the
+  Workshop;
 - **Workshop editors** for each kind of mod, showing its change in the running game, with six example mods and a guide for modders;
 - a **developer mode** in the game (an inspector that names what is under the cursor, live reload);
 - the **quest screen** (Alt-J), the party's journal, and **volumes** for the music and the sound effects;
@@ -94,6 +96,9 @@ beta until the specification's review ends):
 ### Later
 What modders find missing; more of Restored as each item is researched; more platforms as they become ready
 (Linux is tested; the Steam Deck still needs testers).
+
+**DARK and the Workshop brought together.** DARK is our separate toolkit for the original game's files: it shows its
+pictures, battle sprites, sequences and sounds, and edits its saved games. How the two will meet is not decided yet.
 
 ## What you can do now
 

@@ -211,6 +211,7 @@ A **range** is `*` (any version) or comparisons joined by spaces, all of which m
 
 Name the version that knows the words you use. An older program does not know [companions](#companions), [`saintHelps`](#a-saints-help), a city state's `dates`, `otherLord` and `lord`, the words for [a map](#naming-a-land-and-a-place) (`world`, `arrivals`, `passages`, `sail`), or more than 64 values of
 [`state`](#mod-state): it would call them mistakes instead of saying that it is too old. With any of them write `"engine": ">=1.3.0 <2.0.0"`; the mod check says so when yours lets an older program in.
+The test versions 1.3.0-rc1 and 1.3.0-rc2 call themselves 1.3.0 too: they try such a mod and call the new words mistakes. Tell whoever tries your mod to take 1.3.0-rc3 or later.
 
 Keys a spec-1 mod.json does not know are reported by the mod check and not read. A mod's folder may also hold `README.md`,
 `LICENSE` and `tests/` for people; files the game does not know are reported as a warning and not read.

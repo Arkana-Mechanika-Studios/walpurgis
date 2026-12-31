@@ -65,7 +65,7 @@
     <None Include="..\..\docs\modding\*.md" Link="docs\modding\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <!-- The Workshop guide for modders (docs/workshop: the index, the 13 chapters and their pictures in images), in the download as
+  <!-- The Workshop guide for modders (docs/workshop: the index, the 14 chapters and their pictures in images), in the download as
        Workshop/docs/workshop, beside the modding references its chapters link to (DOCS-2, the user: "Both", in the download and on
        the site). Taken whole, so a new chapter or picture ships without a line here. ExcludeFromSingleFile keeps each file loose
        beside the program, as the examples are (a picture packed into WalpurgisWorkshop.exe could not be opened by a reader);

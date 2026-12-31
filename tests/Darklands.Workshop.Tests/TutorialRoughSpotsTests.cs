@@ -13,7 +13,7 @@ namespace Darklands.Workshop.Tests;
 
 /// <summary>
 /// The rough spots of the 1.3 modding tutorial (video\videos\workshop-130-mods\script\ROUGH-SPOTS.md) left after the new layout and
-/// the card editor, fixed for the final 1.3.0 (Workshop 1.3.0-beta.2). Each test names its spot: 7/A an item tried at a shop is
+/// the card editor, fixed for the final 1.3.0 (Workshop 1.3.0-beta.3). Each test names its spot: 7/A an item tried at a shop is
 /// carried; 8 two enemy types of one kind given different values are warned of; 9 the E screen is said as it is; 11 Change many
 /// opens on what it applied; 17 small words; D the READMEs name the launcher; S1 the card's line and encounter Trys carry the
 /// mod's state; S3 a picture imported names "pictures" in kinds; S4 an encounter's or a line's "if" reads the state; S5 a take

@@ -36,7 +36,7 @@ your own copy of the game.
 the game is included here: the program reads your installation.
 
 Up to 1.2 the program was the Darklands Restoration Project's `DarklandsRP`; since 1.3 it is called Walpurgis, and its
-first start copies your settings and saves over from the old name (the release notes say what moves). The name the
+saved games stay in the game's own `SAVES` folder, so it finds them at once (the release notes say what else carries over). The name the
 Darklands Restoration Project stays with the research around the game: the FAQ, the file formats, Bugs & Oddities and
 the history series.
 
@@ -54,8 +54,8 @@ and their own decorated capitals. Put a pack in `packs/languages` and choose it 
 </p>
 
 **The Walpurgis Workshop** is the translators' and modders' editor, a separate download:
-**[Workshop 1.3.0-beta.2](https://github.com/Arkana-Mechanika-Studios/walpurgis/releases/tag/v1.3.0-rc2)**,
-in the files of the 1.3.0-rc2 release candidate; it needs the game 1.3.0 or later (Windows; Linux experimental). Unzip it into the
+**[Workshop 1.3.0-beta.3](https://github.com/Arkana-Mechanika-Studios/walpurgis/releases/tag/v1.3.0-rc3)**,
+in the files of the 1.3.0-rc3 release candidate; it needs the game 1.3.0 or later (Windows; Linux experimental). Unzip it into the
 game's folder; it makes a `Workshop` folder there. It:
 
 - shows every text of the game, grouped by screen and by card, and draws your translation as the game will, in your
@@ -69,8 +69,8 @@ game's folder; it makes a `Workshop` folder there. It:
   computer;
 - (since 1.3, beta) makes mods in one window, without writing a file: a **story map** of the mod's cards, a
   **storyboard** to build each card by dragging, forms for quests, city states, new places, items, saints, enemy types and
-  potions, changes to the game's own records, and the mod's pictures and sounds, with the game's own check, **Try in the
-  game** and **Pack to share…**; [the guide for modders](docs/workshop/README.md) goes through it in 13 chapters;
+  potions, companions and a second map, changes to the game's own records, and the mod's pictures and sounds, with the game's own check, **Try in the
+  game** and **Pack to share…**; [the guide for modders](docs/workshop/README.md) goes through it in 14 chapters;
 - comes with short samples of the game's opening in French, Spanish, Polish, Russian, Greek, Japanese and Korean, to
   play or to start your own pack from, the guides for translators and modders, the example sound pack and six example mods.
 
@@ -193,11 +193,11 @@ Everything else is in `docs/SETTINGS.md`, which also lists the command-line form
 ## Status: version 1.3.0
 
 1.3 opens the game to mods: a mod can tell a whole storyline with cards, quests, encounters and places of its own, change the
-game's records and add new items, enemies, saints and potions, and the launcher's new **Mods** tab ticks and orders them. The quest
+game's records, add new items, enemies, saints and potions, and bring a second map to sail to, and the launcher's new **Mods** tab ticks and orders them. The quest
 screen (Alt-J) keeps the party's journal, and music and sound effects have volumes. Picture packs can redraw the
 travel map, its tiles and the traveller. The Fixed rules mend more of the battles, a few bugs that damage a saved game
-or stop the program are fixed in every rule set, and the program is now called Walpurgis (its first start copies your
-settings and saves over from the old name). 1.2 brought the rules presets: **Fixed**, the default for new games, mends
+or stop the program are fixed in every rule set, and the program is now called Walpurgis (your saved games stay in the
+game's `SAVES` folder and work at once). 1.2 brought the rules presets: **Fixed**, the default for new games, mends
 the 1992 game's gameplay bugs so that it does what its own texts and the manual say; **Original** keeps the 1992 rules;
 **Restored** adds things the 1992 game holds but never lets you reach. A game saved before 1.2 loads with the Original
 rules and can be switched in the settings screen (Alt+T). 1.1 made the game translatable (language packs, the Workshop

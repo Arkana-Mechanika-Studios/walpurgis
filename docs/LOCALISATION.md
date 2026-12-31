@@ -313,7 +313,7 @@ right), and starts on its pack list: every translation pack it finds in the game
 launcher lists: its `languages`, `fonts` and `audio` folders and packs put straight in it),
 in the game folder's `packs` folder and among the packs you opened, each with its language, name, author, progress and
 when it last changed, the last one you opened first (**Enter** continues with it). Under the project's banner are the
-versions ("Workshop 1.3.0-beta.2 · Walpurgis 1.3.0", and the game program's version when it differs) and the
+versions ("Workshop 1.3.0-beta.3 · Walpurgis 1.3.0", and the game program's version when it differs) and the
 project's website, GitHub and Discord. **Packs** at the top left leads back to the list from a pack.
 
 **An older game.** The Workshop plays your pack with the game beside it, which must be 1.3.0 or later (`WorkshopNeedsGame`
@@ -377,9 +377,9 @@ on with the copy; the folder opened stays as it was. **New pack** makes its pack
 **Keep a copy.** Deleting the game's folder deletes the packs in it: keep a zip of each (**… › Export texts…**, or zip the
 folder). Unpacking a new version of the game over the old one leaves `packs/languages` alone.
 
-**The Workshop's version.** The Workshop has a version of its own, apart from the game's "Walpurgis x": `1.3.0-beta.2`
+**The Workshop's version.** The Workshop has a version of its own, apart from the game's "Walpurgis x": `1.3.0-beta.3`
 now. Its one source is the build (`WorkshopVersion` in `Directory.Build.props`). A beta shows a **Beta** badge on the
-start page and beside the pack's name, and says so in the title bar ("Walpurgis Workshop 1.3.0-beta.2 (Beta)"). The
+start page and beside the pack's name, and says so in the title bar ("Walpurgis Workshop 1.3.0-beta.3 (Beta)"). The
 version is recorded:
 * in every pack the Workshop saves: `pack.json`'s `"workshop"` (an older Workshop's pack is stamped when saved again);
 * in every export: the JSON's `"workshop"` field, the CSV's first comment line (`# written by Walpurgis Workshop …`), the
