@@ -304,6 +304,8 @@ Darklands.Presentation.Graphics.ModPictures.ReadImage = path => { var image = Pn
 // the mods' battle figures: palette PNGs drawn by their indices, and the check's reading of them (release 1.3, battle seam Q2)
 Darklands.Presentation.Battles.BattleFigures.ReadIndexed = path => PngCodec.ReadIndexed(File.ReadAllBytes(path));
 Darklands.Simulation.Mods.ModFigures.ReadPng = PngCodec.ReadSizeAndIndices;
+// the pictures of a map's own tiles, opened by the mod check
+Darklands.Content.Maps.MapTileCheck.ReadPng = Darklands.Presentation.Graphics.ModPictures.ReadImage;
 var audioPackStep = TakeStep("audiopack:") ?? resolved.AudioPack;
 var soundFontStep = TakeStep("soundfont:") ?? resolved.SoundFont;
 if (audioPackStep is null && steps.Any(s => s.StartsWith("mod:", StringComparison.Ordinal)))

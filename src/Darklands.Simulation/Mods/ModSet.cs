@@ -1,5 +1,6 @@
 using Darklands.Cards;
 using Darklands.Content;
+using Darklands.Content.Maps;
 using Darklands.Content.Records;
 
 namespace Darklands.Simulation.Mods;
@@ -608,6 +609,11 @@ public sealed class ModSet
     // Not in the original: the 1.3 mods' second map.
     public IReadOnlyDictionary<string, string> SmallMaps => _played.SelectMany(m => m.Maps).Where(m => m.SmallMap is not null)
         .ToDictionary(m => m.FullName, m => m.SmallMap!, StringComparer.Ordinal);
+
+    /// <summary>The tiles of their own the played mods' maps bring, by the map's full name. Only seen: no rule reads them.</summary>
+    // Not in the original: the 1.3 maps' own tiles.
+    public IReadOnlyDictionary<string, MapTileFiles> MapTiles => _played.SelectMany(m => m.Maps).Where(m => m.Tiles is not null)
+        .ToDictionary(m => m.FullName, m => m.Tiles!, StringComparer.Ordinal);
 
     /// <summary>
     /// The played mods' own pictures on the travel map, the file of each by name: those of their new places and of their map events' marks

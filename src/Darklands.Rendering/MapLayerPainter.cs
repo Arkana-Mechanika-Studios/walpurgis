@@ -45,6 +45,8 @@ internal sealed class MapLayerPainter(HdPack pack)
     private int _scale;
     private MapLayer? _last;
     private uint[]? _lastPalette;
+    // the map and the season whose own tiles were shown last (MapLayer.Tiles)
+    private MapTilesShown? _tiles;
 
     // the travel art: the options in force, the traveller (made when first needed; null: none or not usable) and the figure shown last
     private TravelArtOptions _options = TravelArtOptions.Standard;
@@ -67,6 +69,20 @@ internal sealed class MapLayerPainter(HdPack pack)
     /// </summary>
     public DrawItem? Item(Screen screen, DisplayRectangle output)
     {
+        if (screen.MapLayer is { } now && !ReferenceEquals(now.Tiles, _tiles))
+        {
+            // another land or another season: the large pictures it does not show are let go, so that no more than one season's are held
+            _tiles = now.Tiles;
+            if (_tiles is { } shown)
+            {
+                pack.KeepMapTiles(shown.Names);
+            }
+            else
+            {
+                pack.LetMapTilesGo();
+            }
+            Forget(_tiles?.Names);
+        }
         // (a mod's own picture alone is laid over the frame as any other drawing: the map round it stays exactly as it is)
         if (screen.MapLayer is not { } layer || !layer.Items.Any(item => Picture(item.Owner, layer.Season) is not null && !MapIcons.IsOwn(item.Owner)))
         {
@@ -82,7 +98,7 @@ internal sealed class MapLayerPainter(HdPack pack)
         var optionsSame = Options == _options;
         _options = Options;
         var full = _texture is null || scale != _scale || _last is null || !paletteSame || layer.Background != _last.Background
-            || layer.Season != _last.Season || !SamePalette(layer.OwnPalette, _last.OwnPalette) || !optionsSame;
+            || layer.Season != _last.Season || !SamePalette(layer.OwnPalette, _last.OwnPalette) || !SamePalette(layer.TilesPalette, _last.TilesPalette) || !optionsSame;
         var terrainMoved = false;
         (int X, int Y, int Width, int Height)? changed = null;
         if (!full)
@@ -216,7 +232,8 @@ internal sealed class MapLayerPainter(HdPack pack)
             }
             else if (Picture(item.Owner, layer.Season) is { } picture)
             {
-                var effect = layer.OwnPalette is { } own ? Effect(item.Owner, own, palette) : null;
+                // (the tiles a map brings follow the seasons in their own way)
+                var effect = (MapIcons.IsOfMap(item.Owner) ? layer.TilesPalette : layer.OwnPalette) is { } own ? Effect(item.Owner, own, palette) : null;
                 var pixels = ScreenOwners.PixelsOf(item.Owner);
                 cover?.Picture(picture, null, left, top, width, height);
                 for (var y = first; y < last; y++)
@@ -430,6 +447,25 @@ internal sealed class MapLayerPainter(HdPack pack)
         return (left, top, Math.Max(p.X + p.Width, q.X + q.Width) - left, Math.Max(p.Y + p.Height, q.Y + q.Height) - top);
     }
 
+    // the pictures of a map's own tiles are the pack's to keep: those it let go are not held here either (all but these names)
+    private void Forget(IReadOnlySet<string>? but)
+    {
+        foreach (var key in _pictures.Keys.Where(k => MapIcons.IsOfMap(k.Owner) && but?.Contains(ScreenOwners.NameOf(k.Owner)!) != true).ToList())
+        {
+            _pictures.Remove(key);
+        }
+    }
+
+    /// <summary>
+    /// Holds no picture of a map's own tiles any longer: for the renderer of a screenshot, once it is written. The pack keeps what the window
+    /// shows.
+    /// </summary>
+    public void Rest()
+    {
+        _tiles = null;
+        Forget(null);
+    }
+
     /// <summary>A picture pixel over the texture by its alpha.</summary>
     private static void Blend(uint[] target, int at, uint argb)
     {
@@ -446,13 +482,17 @@ internal sealed class MapLayerPainter(HdPack pack)
         }
     }
 
-    /// <summary>The pack's picture of an icon for the season step (step, season, base: <see cref="MapSeasons.Candidates"/>); null for none.</summary>
+    /// <summary>
+    /// The pack's picture of an icon for the season step (step, season, base: <see cref="MapSeasons.Candidates"/>); null for none. A tile of
+    /// a map's own says its season in its name, and which one is seen was settled when the small picture was drawn: a winter tile left clear
+    /// has given way to the summer's, so its name with ".winter" must not be asked for again.
+    /// </summary>
     public RgbaImage? Picture(int owner, string? season)
     {
         if (!_pictures.TryGetValue((owner, season), out var picture))
         {
             picture = ScreenOwners.NameOf(owner) is { } name && name != MapIcons.Background
-                ? MapSeasons.Candidates(name, season).Select(pack.Find).FirstOrDefault(found => found is { Width: > 0, Height: > 0 })
+                ? (MapIcons.IsOfMap(owner) ? [name] : MapSeasons.Candidates(name, season)).Select(pack.Find).FirstOrDefault(found => found is { Width: > 0, Height: > 0 })
                 : null;
             _pictures[(owner, season)] = picture;
         }

@@ -20,7 +20,7 @@ public sealed class SmallMapPictures(IReadOnlyDictionary<string, string> files, 
     /// <summary>
     /// The pictures as large as they were made, by the names their drawings have on the screen: what a host lays over the small ones.
     /// </summary>
-    public IEnumerable<(string Asset, string Path)> Full => files.Select(f => (AssetOf(f.Key), f.Value));
+    public IEnumerable<LayerPicture> Full => files.Select(f => new LayerPicture(AssetOf(f.Key), f.Value));
 
     private static string AssetOf(string map) => "smallmap:" + map;
 

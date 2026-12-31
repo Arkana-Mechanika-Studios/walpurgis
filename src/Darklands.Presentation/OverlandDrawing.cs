@@ -79,7 +79,7 @@ public sealed class OverlandTiles
 
     /// <summary>The icon of terrain <paramref name="code"/> (1..31) with neighbour mask <paramref name="mask"/>.</summary>
     // orig: the icon strip is ICONS[r][c] = R136+0xF92C[r * 16 + c]: MAPICONS rows 1..15 are ICONS[0..14], MAPICON2 rows 0..15 are ICONS[15..30]
-    public IndexedImage Tile(int code, int mask) => _tiles[code * 16 + mask];
+    public IndexedImage Tile(int code, int mask) => (_ofMap is null ? null : OfMap(code, mask)) ?? (code == 0 ? Nothing : _tiles[code * 16 + mask]);
 
     /// <summary>The party sprite of a direction row (0 standing, 1 north .. 8 north-west, 9 waiting) and a frame 0..7.</summary>
     // orig: R136+0x100C8[direction][frame] (the table at 2798 of the segment DS:7E4A names)
@@ -87,7 +87,64 @@ public sealed class OverlandTiles
 
     /// <summary>The picture of a place icon (codes 50 and up).</summary>
     // orig: place icons (codes 50 and up) are R136+0xF92C[code + 382] = ICONS[27][code - 50]
-    public IndexedImage Icon(int code) => _tiles[28 * 16 + Math.Min(15, code - Core.World.Terrain.FirstPlaceIcon)];
+    public IndexedImage Icon(int code) => Tile(PlaceIcons, Math.Min(15, code - Core.World.Terrain.FirstPlaceIcon));
+
+    // the kind of land whose row the place icons are in
+    private const int PlaceIcons = 28;
+
+    // ---- a map's own tiles (Not in the original: the 1.3 maps' own tiles) ----
+    // The one place where the map's drawing learns of them: every tile and icon is asked for here. At home there are none, and all is as
+    // above.
+
+    private MapTileset? _ofMap;
+    private string? _step;
+    private uint[] _palette = [];
+    private readonly (IndexedImage? Picture, bool Asked)[] _own = new (IndexedImage?, bool)[32 * 16];
+
+    // a square of the plain that has no picture, where others of the plain have one
+    internal static readonly IndexedImage Nothing = new(1, 1, [0]);
+
+    /// <summary>
+    /// Draws the land from now on with <paramref name="tiles"/>, the map's own (null: the game's alone, as at home), as they look in
+    /// <paramref name="step"/> of the year (<see cref="MapSeasons.StepOf"/>), in colours of <paramref name="palette"/>, the map's before any
+    /// season. True when that is not what was drawn before.
+    /// </summary>
+    public bool UseMapTiles(MapTileset? tiles, string? step, uint[] palette)
+    {
+        // (without files for it, or with tiles that turn with the game's colours, a step of the year is no other picture)
+        step = tiles?.StepShown(step);
+        if (ReferenceEquals(tiles, _ofMap) && step == _step)
+        {
+            return false;
+        }
+        (_ofMap, _step, _palette) = (tiles, step, palette);
+        OfMapNow = tiles is null ? null : new MapTilesShown(tiles.Map, step, () => tiles.Shown(Geometry, step, palette));
+        Array.Clear(_own);
+        return true;
+    }
+
+    /// <summary>
+    /// The map whose own tiles are drawn now and the step of the year they are drawn for (<see cref="MapLayer.Tiles"/>); null for none. The
+    /// same object until one of the two changes.
+    /// </summary>
+    public MapTilesShown? OfMapNow { get; private set; }
+
+    /// <summary>
+    /// Whether anything is drawn on a square of terrain <paramref name="code"/>: not on the plain (0), where the ground's colour is seen,
+    /// unless the map has a picture for it.
+    /// </summary>
+    public bool Draws(int code) => code != 0 || _ofMap is { HasPlain: true };
+
+    // the map's own picture, asked for once
+    private IndexedImage? OfMap(int code, int mask)
+    {
+        ref var own = ref _own[code * 16 + mask];
+        if (!own.Asked)
+        {
+            own = (_ofMap!.Find(code, mask, Geometry, _step, _palette), true);
+        }
+        return own.Picture;
+    }
 
     /// <summary>
     /// The cut picture under its name (<see cref="MapIcons"/>), at <paramref name="width"/> by <paramref name="height"/> (whole source
@@ -251,6 +308,12 @@ public sealed class OverlandPage
     /// <summary>The map icons' own colours for a pack whose seasons follow the palette (<see cref="MapLayer.OwnPalette"/>); null otherwise.</summary>
     public uint[]? OwnPalette { get; set; }
 
+    /// <summary>
+    /// The same for the tiles a map brings, when they turn with the game's colours (<see cref="MapLayer.TilesPalette"/>); null otherwise.
+    /// </summary>
+    // Not in the original: the 1.3 maps' own tiles.
+    public uint[]? TilesPalette { get; set; }
+
     /// <summary>The map's pictures in the order the last <see cref="DrawParty"/> or <see cref="DrawScaled"/> drew them (null before).</summary>
     public MapLayer? Layer { get; private set; }
 
@@ -282,7 +345,8 @@ public sealed class OverlandPage
         _ground.Clear();
         foreach (var mark in marks)
         {
-            if (mark.Ground is > 0 and var ground)
+            // (0, the plain, as well: nothing of the game's is then drawn under the picture)
+            if (mark.Ground is { } ground)
             {
                 _ground[(mark.Column, mark.Row)] = ground;
             }
@@ -402,7 +466,7 @@ public sealed class OverlandPage
             var odd = (firstRow + y - 1) % 2;
             for (var x = 1; x <= 17; x++)
             {
-                if (DrawnAt(y, x) != 0)
+                if (tiles.Draws(SeenAt(y, x)))
                 {
                     DrawClipped(TileAt(tiles, y, x, odd), Left - BufferCrop + (x - 1) * 16 + odd * 8, AreaY - BufferCrop + (y - 1) * 4, y);
                 }
@@ -504,7 +568,7 @@ public sealed class OverlandPage
             var py = (r - row + 6) * 4;
             for (var c = column - 1; c <= column + 2; c++, px += 16)
             {
-                if (DrawnAt(r, c) != 0)
+                if (tiles.Draws(SeenAt(r, c)))
                 {
                     Patch(TileAt(tiles, r, c, odd), px, py);
                 }
@@ -559,7 +623,7 @@ public sealed class OverlandPage
         {
             items.Add(spriteItem);
         }
-        Layer = new MapLayer(background, items, Season, OwnPalette);
+        Layer = new MapLayer(background, items, Season, OwnPalette) { TilesPalette = TilesPalette, Tiles = tiles.OfMapNow };
 
         // the marks over the same cells as DrawCells puts them (Not in the original)
         void PatchMarks(int r)
@@ -677,7 +741,7 @@ public sealed class OverlandPage
             for (var column = _cameraColumn; column < _cameraColumn + g.Columns; column++)
             {
                 var cell = cells(column, row);
-                if (cell != 0)
+                if (tiles.Draws(Seen(cell, column, row)))
                 {
                     var image = Picture(cell, column, row);
                     DrawClipped(image, TileGeometry.AreaX - g.CropX + (column - _cameraColumn) * g.CellWidth + odd * g.OddShift, y, row);
@@ -706,16 +770,15 @@ public sealed class OverlandPage
             for (var column = _cameraColumn; column < _cameraColumn + g.Columns; column++)
             {
                 var cell = cells(column, row);
-                if (cell != 0)
+                if (tiles.Draws(Seen(cell, column, row)) && Picture(cell, column, row) is var image && !ReferenceEquals(image, OverlandTiles.Nothing))
                 {
-                    var image = Picture(cell, column, row);
                     _cellItems.Add((row, new MapLayerItem(ScreenOwners.IdOf(image.AssetName, image.Width, image.Height),
                         TileGeometry.AreaX - g.CropX + (column - _cameraColumn) * g.CellWidth + odd * g.OddShift, y, image.Width, image.Height)));
                 }
             }
         }
         items.AddRange(_cellItems.Select(c => c.Item));
-        Layer = new MapLayer(background, items, Season, OwnPalette);
+        Layer = new MapLayer(background, items, Season, OwnPalette) { TilesPalette = TilesPalette, Tiles = tiles.OfMapNow };
 
         // a cell's picture: a place's icon or the terrain's; the land under a mod's own picture
         IndexedImage Picture(int cell, int column, int row) => Seen(cell, column, row) is var seen && seen >= Core.World.Terrain.FirstPlaceIcon ? tiles.Icon(cell)
@@ -816,6 +879,10 @@ public sealed class OverlandPage
     //   for the map layer
     private void DrawClipped(IndexedImage image, int x, int y, int cellRow)
     {
+        if (ReferenceEquals(image, OverlandTiles.Nothing))
+        {
+            return;
+        }
         var owner = ScreenOwners.IdOf(image.AssetName, image.Width, image.Height);
         _cellItems.Add((cellRow, new MapLayerItem(owner, x, y, image.Width, image.Height)));
         for (var row = 0; row < image.Height; row++)

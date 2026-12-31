@@ -90,7 +90,7 @@ internal sealed partial class RecordsView
         parts.AddRange(DayParts(names, saints, from, until, first, day => Day("from", day)));
         // until a day, or for so many days: the one gone over to says the same days as far as it can
         // the day it is over, of whatever year that is
-        int? over = first is { } day1 && lasts is { } length ? (day1 + length - 1) % GameDate.DaysPerYear + 1 : null;
+        int? over = first is { } day1 && lasts is > 0 and <= CityStateSpan.MaxDays and var length ? (day1 + length - 1) % GameDate.DaysPerYear + 1 : null;
         var kinds = new List<(string, string)> { ("until", "until"), ("days", "for") };
         if (over is null)
         {
@@ -128,13 +128,23 @@ internal sealed partial class RecordsView
         return new StackPanel
         {
             Spacing = 1, Margin = new Thickness(0, 0, 0, 5), Tag = "state-days",
-            Children = { FormLine([.. parts]), Words(SpanInWords(span, first, lasts, year), 12.5, WorkshopTheme.Helper) },
+            Children = { FormLine([.. parts]), Words(SpanInWords(span, first, lasts, year, CitySpanDays.Wrong(span, saints)), 12.5, WorkshopTheme.Helper) },
         };
     }
 
     // what the days come to: the last one, since the day "until" is no longer part of them
-    private static string SpanInWords(JsonObject span, int? first, int? known, int? year)
+    private static string SpanInWords(JsonObject span, int? first, int? known, int? year, string? wrong)
     {
+        if (span["from"] is not JsonObject || span["until"] is not JsonObject && CardPhrases.Int(span["days"]) is null)
+        {
+            // (written by hand: the form makes none like it)
+            return $"The {(span["from"] is JsonObject ? "last" : "first")} day is not written, so the game does not play the mod: choose when these days "
+                + $"{(span["from"] is JsonObject ? "end" : "begin")}.";
+        }
+        if (wrong is not null)
+        {
+            return $"This {wrong}.";
+        }
         if (first is not { } start || known is not { } lasts)
         {
             return "Which days these are is not known here: the saint is neither the game's nor one of this mod's.";

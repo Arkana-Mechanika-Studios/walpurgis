@@ -124,8 +124,12 @@ numbers, so travel, encounters and saved games are the same with any pack.
 | clock | `PICS/MAPBRS00.PIC.png`, `03`, `06` .. `21` | one picture every three hours |
 
 The neighbour mask adds 1 (the diagonal neighbour up-left continues the tile), 2 (up-right), 4 (down-left), 8 (down-right).
-The whole sheets `PICS/MAPICONS.PIC.png` and `PICS/MAPICON2.PIC.png` are never drawn: a picture of a whole sheet does
-nothing.
+The whole sheets `PICS/MAPICONS.PIC.png` and `PICS/MAPICON2.PIC.png` are never drawn: in a pack a picture of a whole sheet
+does nothing. (A mod's map may bring its tiles as whole sheets: [Tiles of your own](MODS.md#tiles-of-your-own).)
+
+A mod's map may have tiles of its own, by the same names. There they are seen in place of a pack's, and the pack's where the map
+has none. A pack made for that very map can still replace one, by its full name: for the map `northland` of the mod `my-mod`
+`map_tiles_my-mod_northland/PICS/MAPICONS.PIC#r14c15.png`, with the season's ending where the map has a file for the season.
 
 The map's pictures are drawn in the original's order (row by row, the party between the rows the 1992 game draws it
 between), each with its own outline (its alpha), not cut to the original icon's pixels; an icon the pack does not

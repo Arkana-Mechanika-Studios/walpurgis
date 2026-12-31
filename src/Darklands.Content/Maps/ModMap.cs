@@ -23,6 +23,11 @@ public sealed record ModMap(string FullName, string Id, int Number, string Name,
     /// <summary>The file of the author's own picture for the small map on F6 (<c>smallMap</c>), or null: the program draws the land.</summary>
     public string? SmallMap { get; init; }
 
+    /// <summary>
+    /// The author's own pictures for the land and the place icons (<c>tiles</c>), or null: the game's own, from the player's copy.
+    /// </summary>
+    public MapTileFiles? Tiles { get; init; }
+
     /// <summary>The game's own quests that do not begin here (<c>gameQuests</c> in mod.json).</summary>
     public Core.World.GameQuests SwitchedOff { get; init; }
 

@@ -190,6 +190,22 @@ public static class ScreenOwners
         }
     }
 
+    /// <summary>
+    /// The same for a picture of a mod's, whose file its author may change while the program runs: always the last ones given, whatever was
+    /// recorded before.
+    /// </summary>
+    // Not in the original: the 1.3 maps' own tiles.
+    public static void ReplacePixels(int id, int width, int height, ReadOnlySpan<byte> pixels)
+    {
+        if (id != 0)
+        {
+            lock (Gate)
+            {
+                OwnPixels[id] = (width, height, pixels.ToArray());
+            }
+        }
+    }
+
     /// <summary>The asset's own palette indices (<see cref="SetPixels"/>, the largest given), null when none were recorded.</summary>
     public static (int Width, int Height, byte[] Pixels)? PixelsOf(int id)
     {

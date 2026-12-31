@@ -16,6 +16,7 @@ namespace Darklands.Battles.Tests;
 /// without mods, pixel for pixel; a mark changes its own cell and nothing else, however the party walks by, at the original's size and at a
 /// picture pack's; walking there leads to the event's card. With DARKLANDS_MAPMARK_SHOTS set to a folder the pictures are saved there.
 /// </summary>
+[Collection(MapPixels.Alone)]
 public sealed class ModMapEventScreenTests
 {
     /// <summary>Gives the map one key a frame and keeps every picture shown.</summary>

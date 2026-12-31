@@ -164,6 +164,18 @@ public sealed class CityDatesTests
         Assert.Contains("365 days, 1 May to 30 April", Said(), StringComparison.Ordinal);
         Choose("only in the year", "every year");
         Assert.Equal("""{"from":{"day":1,"month":5},"days":365}""", Span().ToJsonString());
+
+        // both years and a saint's day, the last before the first: the check's words and no number, also none to go over to
+        Show("""{ "day": 15, "month": 9, "year": 1410 }""", $$"""{ "feast": "{{saint.Id}}", "year": 1410 }""");
+        Assert.Contains("This ends before it begins.", Said(), StringComparison.Ordinal);
+        Assert.DoesNotContain("included", Said(), StringComparison.Ordinal);
+        Assert.Equal(["until"], List("until").ItemsSource!.Cast<string>());
+        Show("""{ "day": 15, "month": 5, "year": 1410 }""", $$"""{ "feast": "{{saint.Id}}", "year": 1411 }""");
+        Assert.Contains("This is longer than a year; write it as two spans", Said(), StringComparison.Ordinal);
+        // written by hand without a last day: no number is made up
+        Show("""{ "day": 1, "month": 2 }""", "null");
+        Assert.Contains("The last day is not written", Said(), StringComparison.Ordinal);
+        Assert.DoesNotContain("included", Said(), StringComparison.Ordinal);
     });
 
     [Theory]

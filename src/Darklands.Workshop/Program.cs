@@ -17,6 +17,12 @@ internal static class Program
         WorkshopSettings.Folder = WorkshopDataFolder.Decide(log: line => System.Diagnostics.Trace.WriteLine(line)).Folder;
         // the mod check opens the mods' battle figures (their size, and whether one is still the game's frames: release 1.3)
         Darklands.Simulation.Mods.ModFigures.ReadPng = Darklands.Rendering.PngCodec.ReadSizeAndIndices;
+        // and the pictures of a map's own tiles
+        Darklands.Content.Maps.MapTileCheck.ReadPng = path =>
+        {
+            var image = Darklands.Rendering.PngCodec.Read(path);
+            return (image.Width, image.Height, image.Argb);
+        };
         return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }
 

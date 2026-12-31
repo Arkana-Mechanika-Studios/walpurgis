@@ -135,6 +135,7 @@ public sealed partial class DarklandsGame
                 () => _ui.Assets.PictureExists(Graphics.ModPictures.SharedColorsPicture) ? _ui.Assets.Picture(Graphics.ModPictures.SharedColorsPicture).Palette : null);
             _ui.MapPictures = new Graphics.MapPictures(value.MapPictures, line => Log?.Invoke(line));
             _ui.SmallMaps = new Graphics.SmallMapPictures(value.SmallMaps, line => Log?.Invoke(line));
+            _ui.MapTilesets = new Graphics.MapTilesets(value.MapTiles, line => Log?.Invoke(line));
             var data = GameData.Use(_files, value.Records, line => Log?.Invoke(line));
             // the mods' battle figures, by the sheet they redraw (only seen: drawn over the game's animations, the fight the game's)
             _ui.Figures = new Battles.BattleFigures(ModFigures.Sheets(value.Played, data, (mod, line) => Log?.Invoke($"{mod}: {line}")),

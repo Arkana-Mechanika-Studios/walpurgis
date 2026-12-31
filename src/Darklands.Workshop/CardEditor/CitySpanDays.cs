@@ -13,30 +13,39 @@ internal static class CitySpanDays
 {
     /// <summary>
     /// The first day of a span that begins in <paramref name="year"/>, as a day of that year (1: 1 January), and how many days it lasts; each
-    /// null when it is not known here, for a saint of another mod.
+    /// null when it is not known here, for a saint of another mod, or not written.
     /// </summary>
     public static (int? First, int? Days) In(JsonObject span, int year, SaintsYear saints)
     {
-        var from = Day(span["from"] as JsonObject, saints);
-        var first = from?.Of(year, saints.Game.World);
+        var first = Day(span["from"] as JsonObject, saints)?.Of(year, saints.Game.World);
         if (CardPhrases.Int(span["days"]) is { } days)
         {
             return (first, days);
         }
-        var until = span["until"] as JsonObject;
-        if (from is null || Day(until, saints) is not { } last)
+        if (UntilADay(span, year, saints) is not { } whole)
         {
             return (first, null);
         }
-        var (start, end) = new CityStateSpan(from, year, last, CardPhrases.Int(until?["year"]), null).In(year, saints.Game.World);
+        var (start, end) = whole.In(year, saints.Game.World);
         return (first, (end - start) / GameDate.HoursPerDay);
     }
 
-    // a day as the game holds it, or null: a saint whose day is not known here
-    private static EventDay? Day(JsonObject? day, SaintsYear saints) => StoryWays.DayKind(day) switch
+    /// <summary>
+    /// What is wrong with a span that has both its years, in the check's words (<see cref="CityStateSpan.WrongYears"/>), or null.
+    /// </summary>
+    public static string? Wrong(JsonObject span, SaintsYear saints) =>
+        StoryWays.CitySpanYear(span) is { } year ? UntilADay(span, year, saints)?.WrongYears(saints.Game.World) : null;
+
+    // a span that ends on a day, as the game holds it; null while one of its days is not known or not written
+    private static CityStateSpan? UntilADay(JsonObject span, int year, SaintsYear saints) =>
+        span["until"] is JsonObject until && Day(span["from"] as JsonObject, saints) is { } first && Day(until, saints) is { } last
+            ? new CityStateSpan(first, year, last, CardPhrases.Int(until["year"]), null) : null;
+
+    // a day as the game holds it, or null: none is written, or a saint whose day is not known here
+    private static EventDay? Day(JsonObject? day, SaintsYear saints) => day is null ? null : StoryWays.DayKind(day) switch
     {
-        "feast" => saints.NumberOf(CardPhrases.Str(day!["feast"]) ?? "") is { } saint ? new EventDay.Feast(saint) : null,
-        "easter" => new EventDay.AroundEaster(CardPhrases.Int(day!["easter"]) ?? 0),
-        _ => new EventDay.Fixed(CardPhrases.Int(day?["day"]) ?? 1, Math.Clamp(CardPhrases.Int(day?["month"]) ?? 1, 1, 12)),
+        "feast" => saints.NumberOf(CardPhrases.Str(day["feast"]) ?? "") is { } saint ? new EventDay.Feast(saint) : null,
+        "easter" => new EventDay.AroundEaster(CardPhrases.Int(day["easter"]) ?? 0),
+        _ => new EventDay.Fixed(CardPhrases.Int(day["day"]) ?? 1, Math.Clamp(CardPhrases.Int(day["month"]) ?? 1, 1, 12)),
     };
 }

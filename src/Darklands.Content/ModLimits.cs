@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 
 namespace Darklands.Content;
 
@@ -27,6 +28,33 @@ public static class ModLimits
             return false;
         }
         return path.Replace('\\', '/').Split('/').All(part => part != "..");
+    }
+
+    /// <summary>
+    /// Whether a text can be the name of one file or folder on every system: Windows has none with a <c>*</c>, none has a zero in it, and
+    /// none is longer than 255 letters. Asking the system for such a file is not answered with "not there" but with an error. A dot or a
+    /// space at the end Windows leaves out without a word, and other systems do not: the file would be found on some computers only.
+    /// </summary>
+    public static bool IsName(string name) =>
+        name.Length is > 0 and <= LongestName && name[^1] is not ('.' or ' ') && !name.Any(c => c < ' ' || "<>:\"/\\|?*".Contains(c, StringComparison.Ordinal));
+
+    /// <summary>The longest name of a file or folder, in letters.</summary>
+    public const int LongestName = 255;
+
+    /// <summary>
+    /// A text of a mod's JSON file, or null when it is none. Half a letter ("\ud800" without its other half) is no text either: reading it is
+    /// an error, though the file as a whole is good JSON.
+    /// </summary>
+    public static string? TextOf(JsonElement e)
+    {
+        try
+        {
+            return e.ValueKind == JsonValueKind.String ? e.GetString() : null;
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
     }
 
     /// <summary>Why a text file of a mod (JSON, Fluent, a map's land) is not read (too large), or null.</summary>

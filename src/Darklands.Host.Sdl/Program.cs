@@ -99,6 +99,8 @@ Darklands.Presentation.Graphics.ModPictures.ReadImage = path => { var image = Da
 // the mods' battle figures: palette PNGs drawn by their indices, and the check's reading of them (release 1.3, battle seam Q2)
 Darklands.Presentation.Battles.BattleFigures.ReadIndexed = path => Darklands.Rendering.PngCodec.ReadIndexed(File.ReadAllBytes(path));
 Darklands.Simulation.Mods.ModFigures.ReadPng = Darklands.Rendering.PngCodec.ReadSizeAndIndices;
+// the pictures of a map's own tiles, opened by the mod check
+Darklands.Content.Maps.MapTileCheck.ReadPng = Darklands.Presentation.Graphics.ModPictures.ReadImage;
 Darklands.Presentation.FontPack.LoadScalable = json => (Darklands.Rendering.TtfFont.Load(json, out var why), why);
 // the translators' commands (docs/LOCALISATION.md): they write or check, then stop
 var translatorTemplate = Option("--translator-template");
@@ -588,6 +590,7 @@ static int Play(SdlHost host, ResolvedSettings settings, string folder, string v
             {
                 game.Ui.SaveFrame(path);
             }
+            shots.Rest();
         };
     }
     // developer mode's console "reload" (loader question 8): the packs and the played mods' pictures, sound, language and fonts read again

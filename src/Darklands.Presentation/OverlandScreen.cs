@@ -830,7 +830,12 @@ public sealed class OverlandScreen(GameUi ui, PartyPanel panel, WorldMap map)
         //   map's pictures are drawn anew (the cells the steps read are left as they are)
         var marksChanged = (ModMapEvents is not null || RefreshNewPlaces is not null) && MarksMayHaveChanged(state)
             && _page.Mark(OverlandMarks.Of(map, state.Locations, ModMapEvents, name => ui.MapPictures.Find(name, _page.Geometry, _unseasoned ?? ui.Canvas.Screen.Palette)));
-        if (!_mapDirty && marksChanged && _page.Geometry.IsOriginal)
+        // Not in the original: the tiles this map brings, if any, as they look now; a new step of the year is drawn at once in the same way
+        var step = MapSeasons.StepOf(state.Date.Month, state.Date.Day);
+        var own = ui.MapTilesets.Of(state.Data.Map?.FullName);
+        var tilesChanged = _pictures!.UseMapTiles(own, step, _unseasoned ?? canvas.Screen.Palette);
+        _page.TilesPalette = own is { FollowsPalette: true } ? _unseasoned : null;
+        if (!_mapDirty && (marksChanged || tilesChanged) && _page.Geometry.IsOriginal)
         {
             _page.DrawCells(map, _pictures!, _viewColumn, _viewTop, _viewRows, (byte)_background,
                 ui.Assets.PictureExists("mapheada") ? ui.Assets.Picture("mapheada").Image : null, Clock(state));
@@ -852,7 +857,7 @@ public sealed class OverlandScreen(GameUi ui, PartyPanel panel, WorldMap map)
             }
         }
         // Not in the original: the season of a picture pack's map pictures (its season files), or the own colours its palette seasons follow
-        _page.Season = ui.MapSeasons == MapSeasonMode.Files ? MapSeasons.StepOf(state.Date.Month, state.Date.Day) : null;
+        _page.Season = ui.MapSeasons == MapSeasonMode.Files ? step : null;
         _page.OwnPalette = ui.MapSeasons == MapSeasonMode.Palette ? _unseasoned : null;
         if (_page.Geometry.IsOriginal)
         {

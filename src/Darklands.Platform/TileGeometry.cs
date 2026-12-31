@@ -258,6 +258,19 @@ public static class MapIcons
     public static bool IsOwn(int owner) => owner != 0 && ScreenOwners.NameOf(owner) is { } name
         && (name.StartsWith(OwnPrefix, StringComparison.Ordinal) || name.StartsWith(OwnBiggerPrefix, StringComparison.Ordinal));
 
+    // the names of the tiles a map brings for itself
+    private const string OfMapPrefix = "map:tiles:";
+
+    /// <summary>
+    /// The name a tile of a map's own has on the screen: the map's full name, the name the game's tile there has, and the step of the year
+    /// its file is for ("" for none). So it is no name of the game's, and a picture pack's tile of the same land does not lie over it.
+    /// </summary>
+    // Not in the original: the 1.3 maps' own tiles.
+    public static string OfMap(string map, int code, int mask, string step) => $"{OfMapPrefix}{map}/{Tile(code, mask)}{(step.Length > 0 ? "." : "")}{step}";
+
+    /// <summary>Whether the <see cref="ScreenOwners"/> id is a tile of a map's own (<see cref="OfMap"/>).</summary>
+    public static bool IsOfMap(int owner) => owner != 0 && ScreenOwners.NameOf(owner) is { } name && name.StartsWith(OfMapPrefix, StringComparison.Ordinal);
+
     /// <summary>The icon of terrain code <paramref name="code"/> (1..31) with neighbour mask <paramref name="mask"/> (0..15).</summary>
     public static string Tile(int code, int mask) => code < 16 ? Cut(FirstSheet, code, mask) : Cut(SecondSheet, code - 16, mask);
 
@@ -287,7 +300,7 @@ public static class MapIcons
             if (!Known.TryGetValue(owner, out var known))
             {
                 var name = ScreenOwners.NameOf(owner) ?? "";
-                known = name is Background or EventMark || IsOwn(owner) || name.StartsWith(FirstSheet + "#", StringComparison.Ordinal)
+                known = name is Background or EventMark || IsOwn(owner) || IsOfMap(owner) || name.StartsWith(FirstSheet + "#", StringComparison.Ordinal)
                     || name.StartsWith(SecondSheet + "#", StringComparison.Ordinal) || name.StartsWith(PartySheet + "#", StringComparison.Ordinal);
                 Known[owner] = known;
             }

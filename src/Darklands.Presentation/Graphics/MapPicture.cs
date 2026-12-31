@@ -147,11 +147,11 @@ public sealed class MapPictures(IReadOnlyDictionary<string, string> files, Actio
     /// The pictures larger than the map shows them, for the window's layer of full pictures: each file under the name its drawing on the map
     /// has (<see cref="MapIcons.Own"/>). A picture drawn pixel for pixel needs none and stays as crisp as the map round it.
     /// </summary>
-    public IEnumerable<(string Asset, string Path)> Full =>
+    public IEnumerable<LayerPicture> Full =>
         from file in files
         where MapPicture.Check(file.Value, out _) is var (width, height) && (width > MapPicture.Width || height > MapPicture.Height)
         from bigger in new[] { false, true }
-        select (MapIcons.Own(file.Key, bigger), file.Value);
+        select new LayerPicture(MapIcons.Own(file.Key, bigger), file.Value);
 
     /// <summary>
     /// The picture of that name as the map draws it at <paramref name="geometry"/>, in <paramref name="palette"/>'s colours (the map's own,

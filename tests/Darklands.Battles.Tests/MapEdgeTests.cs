@@ -13,6 +13,7 @@ namespace Darklands.Battles.Tests;
 /// The edge of a mod's map: the land is drawn as if it went on (<see cref="OverlandPage.LandGoesOn"/>), so that a sea does not end in a strip
 /// of meadow. Only the drawing: what the steps and the camp read is the same with it and without. The land is made up here.
 /// </summary>
+[Collection(MapPixels.Alone)]
 public sealed class MapEdgeTests
 {
     private const int Columns = 40, Rows = 150;

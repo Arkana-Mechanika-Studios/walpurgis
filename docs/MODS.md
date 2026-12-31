@@ -1826,6 +1826,7 @@ the game begins in its own lands.
 | `about` | | a note for yourself |
 | `map` | required | the file with the land. At its edge the land is drawn as if the last squares went on; nobody walks there |
 | `smallMap` | drawn | a picture of your own for the small map of the party information, F6 ([below](#the-small-map)) |
+| `tiles` | the game's | a folder with pictures of your own for the land and the icons of places ([below](#tiles-of-your-own)) |
 | `cities` | required | 2 to 92 cities |
 | `places` | | at most 322 other places |
 | `crossings` | | the ships to the game's own lands and back, a list: `[{ "city": "harbour", "homeCity": 12 }]`, a city of your map and the number of one of the game's cities, which must have docks ([below](#ships-between-the-lands)) |
@@ -1986,6 +1987,67 @@ You have nothing to do for it. If you like, put a picture of your own in the map
 * Whatever is wrong with the picture, the mod is played: the check says what it is, and the program draws the land itself.
 * Draw it yourself; do not copy the game's map.
 
+#### Tiles of your own
+
+Your land may have a look of its own: a desert, a moor, a country under snow. Put your pictures in a folder beside `world.json` and name the folder:
+
+```json
+"tiles": "tiles"
+```
+
+They are seen on this map only. **Draw as many as you like and leave out the rest**: wherever you have no picture, the game's own is drawn, from the player's
+copy. Nothing about the land changes but its look, so your map plays the same with them and without.
+
+The files are named as in a [picture pack](PACKS.md#the-travel-map), and a pack's folder can be put here as it is.
+
+```text
+world/northland/tiles/PICS/MAPICONS.PIC#r14c15.png          woods, with woods on all four sides
+world/northland/tiles/PICS/MAPICONS.PIC#r14c15.winter.png   the same from December to March
+world/northland/tiles/PICS/MAPICON2.PIC#r12c5.png           a mine
+```
+
+After `r` comes the kind of land:
+
+| `MAPICONS.PIC` | | | | `MAPICON2.PIC` | | | |
+|---|---|---|---|---|---|---|---|
+| `r0` | plain `_` | `r8` | fields `.` | `r0` | other woods `w` | `r8` | road `+` |
+| `r1` | sea, lake `~` | `r9` | fields `;` | `r1` | other woods `W` | `r9` | ford `f` |
+| `r2` | great river `=` | `r10` | fields and woods `,` | `r2` | rock `r` | `r11` | bridge `H` |
+| `r3` | small river `-` | `r11` | fields and woods `:` | `r3` | rock `R` | `r12` | the icons of places |
+| `r4` | tidal marsh `m` | `r12` | light woods `s` | `r4` | rock `c` | `r13` | a city's ground `*`, a village |
+| `r5` | marsh `%` | `r13` | light woods `S` | `r5` | rock `C` | | |
+| `r6` | heath `g` | `r14` | woods `t` | `r6` | high mountains `a` | | |
+| `r7` | light heath `l` | `r15` | woods `T` | `r7` | high mountains `A` | | |
+
+After `c` comes how the land goes on around the square: add 1 when the square up and to the left is of the same kind, 2 for up and to the right, 4 for down and to
+the left, 8 for down and to the right. `c0` stands alone, `c15` is in the middle of its kind. (The sea, the rivers, fords and bridges go on in one another; so do the marshes and heaths; a road goes on in roads, fords, bridges,
+towns and places.) In the row of the icons the number is the place's:
+
+| | | | | | |
+|---|---|---|---|---|---|
+| `c0` | castle, robber castle | `c5` | mine | `c10` | pagan altar |
+| `c1` | monastery | `c6` | cave, hermit's cave, dragon's lair | `c11` | sabbat site |
+| `c3` | shrine | `c7` | devil's stone, tomb | `c13` | Templar fortress |
+| `c4` | spring | `c9` | lake | `c14` | the last castle |
+
+* **The size**: a tile is four wide to three high, 16 by 12 at the least and 512 a side at the most. 64 by 48 is good. The program makes the small picture for the 1992 look
+  itself. A tile larger than the square is not laid over its neighbours: it is shown in its square. How large the squares are is the player's choice.
+* **See-through** pixels show what is beneath, as at the ragged edge of a wood: the rows further down lie over those further up.
+* **A whole sheet** may be one picture, `PICS/MAPICONS.PIC.png` or `PICS/MAPICON2.PIC.png`: sixteen tiles across and sixteen down, 256 by 192 pixels, or two, three and up to sixteen
+  times as large. Leave a tile wholly see-through to have the game's there. A single picture comes before the same tile of the sheet. On a sheet for a season
+  (`PICS/MAPICONS.PIC.winter.png`) a see-through tile gives your own picture for all the year, and the game's only where you have none.
+* **The plain** has no picture in the game, only its colour, which turns with the seasons. Give one, and it is drawn: `r0c15` is enough and stands wherever another of its
+  sixteen is missing. No other kind of land has such a one: where one of its sixteen is missing, the game's own is drawn. Mind this when you put a
+  pack's folder here: a row 0 in its pictures, which the game never shows in a pack, is drawn as your plain.
+* **The seasons** have files of their own by the endings of a picture pack (`.winter`, `.spring`, `.autumn` and the steps of the autumn). Without them your picture is the same all year.
+  Or let your colours turn with the game's: a `pack.json` in the folder that says `{ "map": { "seasons": "palette" } }`. That suits tiles in the game's own colours.
+* **The names** know no capitals, but the files a `pack.json` names, the folder in `"tiles"` and `pack.json` itself do on Linux: write them as they are called.
+  A link to a file or folder elsewhere is passed over. The check says both.
+* **A player's picture pack** does not lie over your tiles. Where you have none, the pack's are seen.
+* **The party's figure** and the small map (F6) stay as they are.
+* **Whatever is wrong with a picture, the mod is played**: the check says what it is, and the game's own tile is drawn.
+* Draw them yourself; do not copy the game's tiles or another pack's without its maker's leave.
+
 **What travels and what stays.** The party takes along everything it carries, its money, its fame, its potions at work. What
 belongs to a land waits there: its towns' opinion of the party, its quests and errands, things and friends left behind. **Time passes in both.** A deadline at
 home runs out while the party is abroad. But nothing new begins in a land the party is not in: no dragon comes, no mine is lost. Only the robber
@@ -2044,6 +2106,8 @@ A [new place](#new-places) and the mark of a [map event](#map-events) may be dra
   Look at the preview in the Workshop: it is the real map. Draw it yourself; do not copy the game's pictures into a mod.
 * **It is always whole.** The game draws its own places row by row, so the land in front covers the foot of them. Your picture is drawn on top of the
   land. The party is drawn in front of it when it stands on its row or below, and behind it when above.
+* **On the plain** nothing is beneath it but the ground, not the game's icon of the kind. So a road beside it ends at its square and does not run into it, as
+  it does beside a place with an icon of the game's. If a road should lead up to it, draw the end of the road into your picture.
 * **Its colours.** The map has 256 colours, and some change with the season. Your picture takes the nearest of those that never change, so it
   looks the same all year; no colour of the map changes for it.
 * **The large picture.** With *Mod pictures: Full* ([SETTINGS.md](SETTINGS.md)) a picture larger than 16x12 is also drawn over the small one from its

@@ -148,10 +148,17 @@ public sealed class GameUi
     public Graphics.SmallMapPictures SmallMaps { get; set; } = Graphics.SmallMapPictures.None;
 
     /// <summary>
+    /// The tiles of their own the played mods' maps bring for their land; none without mods. DarklandsGame sets it with the mods.
+    /// </summary>
+    // Not in the original: the 1.3 maps' own tiles.
+    public Graphics.MapTilesets MapTilesets { get; set; } = Graphics.MapTilesets.None;
+
+    /// <summary>
     /// The mods' own pictures as large as they were made, by the names their drawings have on the screen: what a host lays over the small ones
     /// the game draws (display.modPictures "full"). Empty when no played mod has any.
     /// </summary>
-    public IReadOnlyList<(string Asset, string Path)> FullModPictures => [.. ModPictures.All.Values.Select(p => (p.Name, p.Path)), .. MapPictures.Full, .. SmallMaps.Full];
+    public IReadOnlyList<LayerPicture> FullModPictures =>
+        [.. ModPictures.All.Values.Select(p => new LayerPicture(p.Name, p.Path)), .. MapPictures.Full, .. SmallMaps.Full, .. MapTilesets.Full];
 
     /// <summary>The played mods' battle figures (release 1.3; only seen: the battles' rules never read them).</summary>
     public Battles.BattleFigures Figures { get; set; } = Battles.BattleFigures.None;

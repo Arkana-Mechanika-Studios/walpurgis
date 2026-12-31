@@ -25,6 +25,11 @@ public sealed class HdPack
     private static readonly JsonDocumentOptions ManifestOptions = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
 
     private readonly Dictionary<string, string> _files;
+    // which part of its file a key is, for the pictures that share one: the sheets of a map's own tiles (WithLayer), and those cut so far
+    private readonly Dictionary<string, SheetPart> _parts = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, RgbaImage?> _cut = new(StringComparer.Ordinal);
+    // the keys whose files wait until they are first shown (LayerPicture.WhenShown)
+    private readonly HashSet<string> _whenShown = new(StringComparer.Ordinal);
     // the pictures read, by file path (a key names one file in a pack; the travel art's pictures share this cache)
     private readonly Dictionary<string, RgbaImage?> _loaded = new(StringComparer.Ordinal);
     private readonly List<string> _problems;
@@ -298,12 +303,26 @@ public sealed class HdPack
     /// name too. The files are read when first asked for, as the pack's are. Without any, the pack itself.
     /// </summary>
     // New code (a mod's own pictures, no original): drawn over the 320x200 picture the game made from the same file.
-    public HdPack WithLayer(IEnumerable<(string Asset, string Path)> layer)
+    public HdPack WithLayer(IEnumerable<LayerPicture> layer)
     {
         var files = new Dictionary<string, string>(_files, StringComparer.Ordinal);
-        foreach (var (asset, path) in layer)
+        var parts = new Dictionary<string, SheetPart>(_parts, StringComparer.Ordinal);
+        var whenShown = new HashSet<string>(_whenShown, StringComparer.Ordinal);
+        foreach (var picture in layer)
         {
-            files.TryAdd(Key(asset), path);
+            var key = Key(picture.Asset);
+            if (!files.TryAdd(key, picture.Path))
+            {
+                continue;
+            }
+            if (picture.Part is { } part)
+            {
+                parts[key] = part;
+            }
+            if (picture.WhenShown)
+            {
+                whenShown.Add(key);
+            }
         }
         if (files.Count == _files.Count)
         {
@@ -313,10 +332,16 @@ public sealed class HdPack
         {
             // the added pictures come from no picture layer: they never take a layer's travel art
             // (the problems found later are told where this pack's were: the travel art and its masks are shared)
-            return new HdPack(Folder, files, [.. _problems], Map, _art, new Dictionary<string, int>(_origin, StringComparer.Ordinal))
+            var layered = new HdPack(Folder, files, [.. _problems], Map, _art, new Dictionary<string, int>(_origin, StringComparer.Ordinal))
             {
                 _declaresMap = _declaresMap, _later = _later,
             };
+            foreach (var (key, part) in parts)
+            {
+                layered._parts[key] = part;
+            }
+            layered._whenShown.UnionWith(whenShown);
+            return layered;
         }
     }
 
@@ -326,12 +351,115 @@ public sealed class HdPack
     /// <summary>The asset's replacement picture, null when it has none or its file cannot be read.</summary>
     public RgbaImage? Find(string assetName)
     {
-        return FileKey(assetName) is { } key ? Load(key, _files[key], assetName) : null;
+        return FileKey(assetName) is not { } key ? null : _parts.TryGetValue(key, out var part) ? Cut(key, part, assetName) : Load(key, _files[key], assetName);
+    }
+
+    // one place of a sheet. All its places are cut at once and the sheet is let go: it takes as much as they do together. A place where
+    // nothing is has no picture
+    private RgbaImage? Cut(string key, SheetPart part, string assetName)
+    {
+        lock (_gate)
+        {
+            if (_cut.TryGetValue(key, out var known))
+            {
+                return known;
+            }
+        }
+        var path = _files[key];
+        var sheet = Load(key, path, assetName);
+        var cut = _parts.Where(p => _files[p.Key] == path).Select(p => (p.Key, Picture: sheet is null ? null : Piece(sheet, p.Value))).ToList();
+        lock (_gate)
+        {
+            // (one that is not among those shown is asked for when a file could not be read: then all are kept, or the sheet would be read
+            //   for each of them)
+            var all = _shown is not { } shown || !shown.Contains(key);
+            foreach (var (place, picture) in cut.Where(c => all || _shown!.Contains(c.Key)))
+            {
+                _cut.TryAdd(place, picture);
+            }
+            if (sheet is not null)
+            {
+                _loaded.Remove(path);       // (one that cannot be read stays known, and is told once)
+            }
+            return _cut[key];
+        }
+    }
+
+    private static RgbaImage? Piece(RgbaImage sheet, SheetPart part)
+    {
+        var at = part.On(sheet.Width, sheet.Height);
+        if (at.Width <= 0 || at.Height <= 0
+            || Enumerable.Range(at.Y, at.Height).All(y => !sheet.Argb.AsSpan(y * sheet.Width + at.X, at.Width).ContainsAnyInRange(0x01000000u, uint.MaxValue)))
+        {
+            return null;
+        }
+        var piece = new RgbaImage(at.Width, at.Height);
+        for (var y = 0; y < at.Height; y++)
+        {
+            Array.Copy(sheet.Argb, (at.Y + y) * sheet.Width + at.X, piece.Argb, y * at.Width, at.Width);
+        }
+        return piece;
+    }
+
+    // the maps' own tiles that are shown now (KeepMapTiles), by their keys; null: not known
+    private HashSet<string>? _shown;
+
+    /// <summary>
+    /// Lets go of the pictures of the maps' own tiles read so far (<see cref="LayerPicture.WhenShown"/>); they are read again when they are
+    /// next shown. For when the party has left the land.
+    /// </summary>
+    public void LetMapTilesGo()
+    {
+        KeepMapTiles(new HashSet<string>());
+        lock (_gate)
+        {
+            _shown = null;
+        }
+    }
+
+    /// <summary>
+    /// Of the pictures of the maps' own tiles read so far keeps only those of these names: what the land and the season now show. The others
+    /// are let go, and of a sheet cut from now on only these are kept. Told the same again, by the window or by the renderer of a screenshot,
+    /// it changes nothing.
+    /// </summary>
+    public void KeepMapTiles(IReadOnlySet<string> names)
+    {
+        ArgumentNullException.ThrowIfNull(names);
+        var keys = names.Select(Key).ToHashSet(StringComparer.Ordinal);
+        lock (_gate)
+        {
+            _shown = keys;
+            foreach (var key in _cut.Keys.Where(k => !keys.Contains(k)).ToList())
+            {
+                _cut.Remove(key);
+            }
+            var needed = keys.Where(k => _whenShown.Contains(k) && !_parts.ContainsKey(k)).Select(k => _files[k]).ToHashSet(StringComparer.Ordinal);
+            foreach (var path in _whenShown.Select(k => _files[k]).Distinct().Where(p => !needed.Contains(p) && _loaded.GetValueOrDefault(p) is not null).ToList())
+            {
+                _loaded.Remove(path);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The memory the pictures of the maps' own tiles take now, in bytes (the mod check reckons it beforehand, Content's MapTileCheck).
+    /// </summary>
+    public long MapTileBytes
+    {
+        get
+        {
+            lock (_gate)
+            {
+                var files = _whenShown.Select(key => _files[key]).Distinct().Select(path => _loaded.GetValueOrDefault(path));
+                return _cut.Values.Concat(files).Sum(picture => picture is null ? 0 : 4L * picture.Argb.Length);
+            }
+        }
     }
 
     /// <summary>
     /// Reads every picture of the pack on worker threads, so that a picture's first appearance does not wait for its
-    /// file (a large PNG takes a tenth of a second). The pictures then stay in memory, as the ones read on demand do.
+    /// file (a large PNG takes a tenth of a second). The pictures then stay in memory, as the ones read on demand do. Those that wait
+    /// until they are shown (<see cref="LayerPicture.WhenShown"/>) are left out.
     /// </summary>
     /// <remarks>The travel art's pictures are read as the drawing reads them (<see cref="LoadSized"/>): one whose header gives another size
     /// than its sidecar's is refused before it is decoded and told once, whether the preload or a drawing meets it first.</remarks>
@@ -341,7 +469,7 @@ public sealed class HdPack
         // the travel art's pictures are read below with their size checked; the ones its sidecar refused are not read at all
         var known = new HashSet<string>(sized.Select(f => Path.GetFullPath(f.Path)).Concat(_art.SelectMany(a => a?.Refused ?? []).Select(Path.GetFullPath)),
             StringComparer.OrdinalIgnoreCase);
-        Parallel.ForEach(_files.Where(f => !known.Contains(Path.GetFullPath(f.Value))).OrderBy(f => f.Key, StringComparer.Ordinal),
+        Parallel.ForEach(_files.Where(f => !_whenShown.Contains(f.Key) && !known.Contains(Path.GetFullPath(f.Value))).OrderBy(f => f.Key, StringComparer.Ordinal),
             f => Load(f.Key, f.Value, f.Key));
         Parallel.ForEach(sized, f => LoadSized(f.Path, f.Width, f.Height, f.What));
     });

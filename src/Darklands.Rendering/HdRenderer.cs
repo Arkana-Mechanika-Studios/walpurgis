@@ -48,6 +48,12 @@ public sealed class HdRenderer(HdPack pack)
     }
 
     /// <summary>
+    /// Holds no large picture of a map's own tiles any longer, until the next is shown: for a renderer used now and then (a screenshot's), or
+    /// they would stay in memory after the window has let them go.
+    /// </summary>
+    public void Rest() => _map.Rest();
+
+    /// <summary>
     /// The player's options for a pack's travel art (docs/PACKS.md "Travel art"); presentation only. Default: everything the pack
     /// offers. A pack without travel art draws the same with any options.
     /// </summary>

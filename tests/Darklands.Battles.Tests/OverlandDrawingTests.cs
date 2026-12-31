@@ -15,6 +15,7 @@ namespace Darklands.Battles.Tests;
 /// output of tools/oracle/map_draw.py) the original's drawing calls replayed through a model of the graphics driver and compared pixel for
 /// pixel with <see cref="OverlandPage"/>.
 /// </summary>
+[Collection(MapPixels.Alone)]
 public sealed class OverlandDrawingTests
 {
     [Fact]

@@ -32,6 +32,42 @@ public sealed class HdPackTests
         Assert.Same(pack.Find(@"PICS\STARTSCR.PIC"), pack.Find("PICS/STARTSCR.PIC"));
     }
 
+    /// <summary>
+    /// A layer's pictures may be places of one sheet: each is found by its own name, the sheet is read once, and a pack's own file wins.
+    /// </summary>
+    [Fact]
+    public async Task PlacesOfASheetAreFoundByTheirNames()
+    {
+        using var scratch = new Scratch();
+        var sheet = new RgbaImage(8, 4, [.. Enumerable.Range(0, 32).Select(i => 0xFF000000u | (uint)i)]);
+        scratch.Png("layer/sheet.png", sheet);
+        scratch.Png("pack/map_tiles_m_a/one.png", Solid(1, 1, 0xFF123456));
+        var path = Path.Combine(scratch.Path, "layer", "sheet.png");
+        LayerPicture[] layer = [.. Enumerable.Range(0, 8).Select(i => new LayerPicture($"map:tiles:m:a/r{i / 4}c{i % 4}", path, new SheetPart(i % 4, i / 4, 4, 2)))];
+        var pack = HdPack.Empty.WithLayer(layer);
+        await pack.PreloadAsync();
+        for (var i = 0; i < 8; i++)
+        {
+            var (x, y) = (i % 4 * 2, i / 4 * 2);
+            var part = pack.Find(layer[i].Asset)!;
+            Assert.Equal((2, 2), (part.Width, part.Height));
+            Assert.Equal([sheet.Argb[y * 8 + x], sheet.Argb[y * 8 + x + 1], sheet.Argb[(y + 1) * 8 + x], sheet.Argb[(y + 1) * 8 + x + 1]], part.Argb);
+            Assert.Same(part, pack.Find(layer[i].Asset));
+        }
+        // one that waits until it is shown is not opened before: what is wrong with it is not known yet
+        File.WriteAllText(Path.Combine(scratch.Path, "layer", "broken.png"), "no picture");
+        var broken = Path.Combine(scratch.Path, "layer", "broken.png");
+        var waiting = HdPack.Empty.WithLayer([new LayerPicture("map:tiles:m:a/w", broken) { WhenShown = true }]).WithLayer([layer[0]]);
+        await waiting.PreloadAsync();
+        Assert.Empty(waiting.Problems);
+        Assert.Null(waiting.Find("map:tiles:m:a/w"));
+        Assert.Single(waiting.Problems);
+        // laid over a pack that has one of them by its full name, and laid over once more
+        var over = HdPack.Load(Path.Combine(scratch.Path, "pack")).WithLayer([new LayerPicture("map:tiles:m:a/one", path, new SheetPart(0, 0, 4, 2)), layer[1]]);
+        Assert.Equal(0xFF123456u, over.Find("map:tiles:m:a/one")!.Argb[0]);
+        Assert.Equal(sheet.Argb[2], over.WithLayer([layer[2]]).Find(layer[1].Asset)!.Argb[0]);
+    }
+
     [Fact]
     public void TheSoundPacksKeysOfTheSharedManifestAreNotProblems()
     {

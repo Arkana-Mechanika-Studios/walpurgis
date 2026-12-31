@@ -19,6 +19,7 @@ namespace Darklands.Battles.Tests;
 /// pack's; that no cell the steps read changes; and the game's icon where the file is missing. With DARKLANDS_PLACE_SHOTS set to a folder
 /// the pictures are saved there.
 /// </summary>
+[Collection(MapPixels.Alone)]
 public sealed class MapPictureTests
 {
     private const string Name = "mod:old-mill/pictures/town.png";
@@ -268,6 +269,54 @@ public sealed class MapPictureTests
 
             // the cells the steps, the camp and the arrival read hold the game's icon all the while
             Assert.Equal(Terrain.PlaceIconCode(8), with.Cell(at.Item1, at.Item2));
+        }
+    }
+
+    /// <summary>
+    /// On the plain, which the game draws nothing for: the author's picture with the ground's colour round it, and nothing of the game's icon
+    /// beneath; with a picture of the map's own for the plain, that one beneath.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OnThePlainNothingOfTheGamesIconIsBeneathIt(bool bigger)
+    {
+        if (Game() is not var (assets, _, palette))
+        {
+            return;
+        }
+        var problems = new List<string>();
+        var land = Content.Maps.MapTerrain.Parse(string.Join("\n", Enumerable.Repeat(new string('_', 40), 150)), problems)!;
+        var geometry = bigger ? Bigger : TileGeometry.Original;
+        using var files = new Files();
+        var own = new MapPictures(new Dictionary<string, string> { [Name] = files.Png(Town(4)) }).Find(Name, geometry, palette)!;
+        var map = new WorldMap(WorldMapData.Decode(land.ToMapFile()), [Place((18, 40), "cave")]);
+        var tiles = new OverlandTiles(assets.Picture("mapicons").Image, assets.Picture("mapicon2").Image, assets.Picture("charicon").Image, geometry);
+        var plain = new Content.Maps.MapTileFiles(files.Folder, false)
+        {
+            Singles = new Dictionary<(int, int, string), string> { [(0, 15, "")] = files.Png(new RgbaImage(16, 12, [.. Enumerable.Repeat(0xFF7F6F3Fu, 192)]), "plain.png") },
+        };
+        foreach (var withPlain in new[] { false, true })
+        {
+            tiles.UseMapTiles(withPlain ? new MapTilesets(new Dictionary<string, Content.Maps.MapTileFiles> { ["a:b"] = plain }).Of("a:b") : null, null, palette);
+            var page = new OverlandPage(geometry) { LandGoesOn = true };
+            page.Mark([new OverlandMark(18, 40, own, map.TerrainCell(18, 40))]);
+            var (x, y) = WorldMap.PixelOf(18, 46);
+            if (bigger)
+            {
+                page.DrawScaled(map, tiles, x, y, 0, 0, 0x68);
+            }
+            else
+            {
+                map.Rows.Open(20);
+                page.DrawMap(map, tiles, 10, 20, 1, 0x68, null, null);
+                // (the party just below, so that its rectangle covers the place's square too)
+                page.DrawParty(tiles, 21, x - 160, WorldMap.PixelOf(18, 41).Y - 21 * 4, 0, 0, 0x68);
+            }
+            var names = page.Screen.Owners.Distinct().Select(ScreenOwners.NameOf).OfType<string>().ToList();
+            Assert.Contains(names, n => n.Contains(Name, StringComparison.Ordinal));
+            Assert.DoesNotContain(names, n => n.StartsWith(@"PICS\MAPICON", StringComparison.Ordinal));
+            Assert.Equal(withPlain, names.Any(n => n.StartsWith("map:tiles:a:b/", StringComparison.Ordinal)));
         }
     }
 

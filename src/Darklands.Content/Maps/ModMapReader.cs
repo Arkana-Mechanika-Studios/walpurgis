@@ -38,7 +38,7 @@ public sealed partial class ModMapReader
     // and of any other place, up to the same
     private const int SmallestPlace = 1;
 
-    private static readonly string[] MapKeys = ["id", "number", "name", "about", "map", "smallMap", "crossings", "cities", "places"];
+    private static readonly string[] MapKeys = ["id", "number", "name", "about", "map", "smallMap", "tiles", "crossings", "cities", "places"];
     private static readonly string[] CityKeys =
         ["id", "name", "fullName", "like", "x", "y", "exit", "size", "docks", "description", "names", "changesHands"];
     private static readonly string[] PlaceKeys = ["id", "name", "kind", "x", "y", "size"];
@@ -224,7 +224,7 @@ public sealed partial class ModMapReader
             _found.Warning($"city \"{city.Id}\" has \"changesHands\", but its \"names\" have no {(city.Names[0] is null ? "\"leader\"" : "\"ruler\"")}: the texts then say "
                 + $"\"{CityNames.All[city.Names[0] is null ? 0 : 1].Plain}\"", i);
         }
-        return new ModMap($"{modId}:{id}", id, number, name!, terrain, readCities!, readPlaces!, crossings) { SmallMap = ReadSmallMap(root, terrain) };
+        return new ModMap($"{modId}:{id}", id, number, name!, terrain, readCities!, readPlaces!, crossings) { SmallMap = ReadSmallMap(root, terrain), Tiles = ReadTiles(root) };
     }
 
     // reads one city or place: what is found meanwhile is about it
@@ -280,6 +280,20 @@ public sealed partial class ModMapReader
         return (width, height);
     }
 
+    // "tiles": the author's own pictures for the land, seen on this map only. Whatever is wrong with them is a warning: the game's own stand
+    // in.
+    private MapTileFiles? ReadTiles(JsonElement root)
+    {
+        if (!root.TryGetProperty("tiles", out var named))
+        {
+            return null;
+        }
+        _found.Topic = MapTopic.Tiles;
+        var files = MapTileReader.Read(_modFolder, _folder, named, _found);
+        _found.Topic = MapTopic.None;
+        return files;
+    }
+
     // "smallMap": the author's own picture of the land for F6. Whatever is wrong with it is a warning: the program then draws the land itself.
     private string? ReadSmallMap(JsonElement root, MapTerrain terrain)
     {
@@ -301,7 +315,7 @@ public sealed partial class ModMapReader
             return null;
         }
         // one of the map's own folder, as the terrain file is
-        if (named.ValueKind != JsonValueKind.String || named.GetString() is not { Length: > 0 } file || file != Path.GetFileName(file) || file is "." or "..")
+        if (ModLimits.TextOf(named) is not { } file || !ModLimits.IsName(file))
         {
             return Drawn("\"smallMap\" must be the name of a PNG picture in the map's folder");
         }

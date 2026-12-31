@@ -36,6 +36,17 @@ public static class ModCheck
     {
         var assets = files is null ? null : new GameAssets(files);
         var set = ModSet.Load(manifests, null, assets is null ? null : assets.IsGameMessageFile, files is null ? null : GameData.For(files), program, packs);
+        foreach (var mod in set.Mods)
+        {
+            // what only the pictures of a map's own tiles tell, which the game does not open at its start
+            foreach (var map in mod.Maps.Where(m => m.Tiles is not null))
+            {
+                foreach (var finding in Content.Maps.MapTileCheck.Find(map.Tiles!))
+                {
+                    mod.Warn($"{mod.Source.Id}: map \"{map.Id}\": {finding.Words}");
+                }
+            }
+        }
         var results = new List<Result>();
         foreach (var mod in set.Mods)
         {

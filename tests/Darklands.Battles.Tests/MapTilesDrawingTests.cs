@@ -12,6 +12,7 @@ namespace Darklands.Battles.Tests;
 /// the original's geometry draws the same page as before, the scaled drawing reduces to the original's numbers, every cut icon has its
 /// documented name, and the drawn pixels carry their owners.
 /// </summary>
+[Collection(MapPixels.Alone)]
 public sealed class MapTilesDrawingTests
 {
     private static TileGeometry Big => TileGeometry.Create(32, 24, null, null, null, out _)!;

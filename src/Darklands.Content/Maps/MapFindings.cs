@@ -27,6 +27,9 @@ public enum MapTopic
 
     /// <summary>The author's own picture for the small map (F6).</summary>
     SmallMap,
+
+    /// <summary>The author's own tiles for the land.</summary>
+    Tiles,
 }
 
 /// <summary>What was found so far while a map is read (<see cref="ModMapReader"/>) or checked, in the order it was found.</summary>

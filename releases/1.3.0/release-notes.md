@@ -55,7 +55,8 @@ the game is included.
   - bring **a second map**: a land of its own with cities, villages, castles and a coast, to which the party sails from a harbour of the game, or where a
     new game begins. The game's quests and its main story can run there too, each land with a story of its own; the mod's cards name both lands,
     open a passage when their story wants it, take the party over the sea, and meet it as it comes ashore. F6 shows the land the party is in. At its edge the
-    land is drawn as if it went on, so that a sea does not end in a strip of meadow. The game's own lands stay as they are, and a saved game loaded without the mod has the party in the harbour it sailed from;
+    land is drawn as if it went on, so that a sea does not end in a strip of meadow. It may have a look of its own, with tiles by the mod for as many kinds of land
+    as its author draws, the seasons too; the rest is the game's. The game's own lands stay as they are, and a saved game loaded without the mod has the party in the harbour it sailed from;
   - remember **up to 256 values** of its own in a game;
   - send the party into **castles and mines of its own**, built by the game's own builders, with the mod's foes, leader, treasure
     and an object to find; what the party did there stays done, and the game can be saved inside whenever no fight is going on
@@ -155,6 +156,8 @@ Original included; only the testers' exact mode keeps them.
 - **Spare armour** sharing a line with the piece being worn keeps its quality, and is no longer thrown away with it.
 - **A battle saved after its master fell** still ends with the victory when it is loaded.
 - **A window larger than the screen** opens at the largest scale that fits, whole and centred; the setting is kept.
+- **A mod's place with a picture of its own on the plain** showed the game's icon of its kind behind the picture wherever that was see-through.
+  Now the ground shows there.
 - **A burnt village on the map:** the travel map shows a place as it is now each time the party comes back to it (a
   burnt village, a closed mine), as the 1992 game does. Our program laid the icons only once per start. Wrong since 0.9.0.
 - **Quests moved to Done by a battle** (rc2): saving in a battle, or opening the quest screen there, put every open quest
