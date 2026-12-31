@@ -324,7 +324,7 @@ public sealed class ChallengedByTheWatch : Card
         var count = Math.Clamp(c.Random(7) + 2, c.PresentCount(), 7);
         var result = c.RunBattle(battlefieldType, from + c.Here, 3, 1, count, 0, 2, 1, -1, 0, 0);
         c.AdjustReputation(c.Here, -15, -25);
-        var alerted = 2000 / c.HereQuery(2);
+        var alerted = 2000 / c.SizeToDivideBy;
         switch (result)
         {
             case 0:

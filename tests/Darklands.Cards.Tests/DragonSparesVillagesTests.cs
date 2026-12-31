@@ -2,10 +2,13 @@ using System.Globalization;
 using Darklands.Content;
 using Darklands.Core;
 using Darklands.Core.Events;
+using Darklands.Core.Lands;
 using Darklands.Core.Randomness;
 using Darklands.Core.Rules;
 using Darklands.Core.World;
+using Darklands.Persistence;
 using Darklands.Simulation;
+using Darklands.Simulation.Maps;
 using Darklands.Simulation.Mods;
 
 namespace Darklands.Cards.Tests;
@@ -61,6 +64,34 @@ public sealed class DragonSparesVillagesTests
         var set = ModSet.Load(folders.Select(f => ModFolders.Read(f)));
         Assert.True(set.Played.Count == folders.Length, string.Join("\n", set.Log));
         return MadeUpMap.Finished(set.Records.SelectMany(r => r.Maps).Single());
+    }
+
+    // a game that came over the sea to the map and stands in that village
+    internal static GameState AshoreIn(WorldData world, string village)
+    {
+        var s = MadeUpMap.Game(MadeUpMap.Home, 8);
+        s.Behaviour = OriginalBehaviour.Of(RulePreset.Fixed);
+        s.MapPosition = s.Here!.Position;
+        Assert.True(new CardContext(s, (WorldData)s.Data, new ScriptedScreen(0)).SailTo(new(Crossing.NoLine, MapStart.FilesOf(world), MadeUpMap.Harbour, "Harbour Town")));
+        s.CurrentLocation = Village(s, village).Index;
+        s.MapPosition = Village(s, village).Position;
+        return s;
+    }
+
+    // the game saved on its map and loaded with the map as "read" has it (a mod changed or taken out meanwhile)
+    internal static GameState SavedAndLoaded(GameState s, WorldData read)
+    {
+        static SaveMods Saves(WorldData world) => new()
+        {
+            Active = [new(MadeUpMap.Mod, "Test Land", "1.0.0")],
+            Maps = new Dictionary<string, Func<LandFiles>> { [MadeUpMap.FullName] = () => MapStart.FilesOf(world) },
+        };
+        var path = Path.Combine(TempCopies.Create("rw-village-"), "SAVES");
+        new SaveFolder(path) { Mods = Saves((WorldData)s.Data), RecordRules = true }.Save(s, "VILLAGE", true, true);
+        var loaded = new SaveFolder(path) { Mods = Saves(read), RecordRules = true }.Load("DKSAVE0.SAV", MadeUpMap.Home).State;
+        loaded.Behaviour = s.Behaviour;   // (the program sets the rules of a loaded game, the save folder only reads them)
+        Assert.Equal((MadeUpMap.FullName, s.CurrentLocation, s.Date), (loaded.Data.Map?.FullName, loaded.CurrentLocation, loaded.Date));
+        return loaded;
     }
 
     internal static Location Village(GameState s, string id) => s.Locations[s.Data.Map!.NumberOf(id)!.Value];

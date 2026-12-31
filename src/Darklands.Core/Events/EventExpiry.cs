@@ -102,6 +102,9 @@ public static class EventExpiry
         }
     }
 
+    /// <summary>How long the smaller accident is remembered at the place: 30 days. The explosion is for 0x870 hours (90 days) more.</summary>
+    public const int SmallAccidentHours = 0x2D0;
+
     /// <summary>
     /// A brew is done (Owner = the alchemist, Type = the formula, Value = the chance in %,
     /// Extra = potions, Data1 = the camp mode, Data2 = the formula's risk, as in <see cref="EventKinds.Brew"/>). Failure
@@ -140,7 +143,13 @@ public static class EventExpiry
             }
             if (s.Random.Below(2) != 0 && s.CurrentLocation != GameState.Wilderness && (!fixedRisk || e.Data2 > 0))
             {
-                s.Events.Create(-2, s.CurrentLocation, 0x32, EventKinds.AlchemyMishap, e.Data1, longer, 0, longer * 0x870 + 0x2D0, 0, 0);
+                s.Events.Create(-2, s.CurrentLocation, 0x32, EventKinds.AlchemyMishap, e.Data1, longer, 0, longer * 0x870 + SmallAccidentHours, 0, 0);
+                // Not in the original: a brew from a village's inn may fail while the party is elsewhere in the village, and its card comes
+                // at the next stay; that a mod's story needs the village now must count then
+                if (e.Data1 == (int)CampPlace.OtherLodging)
+                {
+                    MapQuests.SparesFromTheFire(s, s.CurrentLocation);
+                }
             }
             s.Messages.Post(GameMessage.Notice(GameMessageIds.AlchemyFailure));
             Practice.PracticeSkill(s, e.Owner, (int)Skill.Alchemy, 0, 3, 0);

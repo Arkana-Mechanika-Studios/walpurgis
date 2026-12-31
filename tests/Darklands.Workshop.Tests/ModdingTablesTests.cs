@@ -79,7 +79,7 @@ public sealed partial class ModdingTablesTests
 
     /// <summary>Whether a page or an option may lead there (ModSet: the map, the end, or a card a script defines).</summary>
     private static string LeadsTo(int number) =>
-        CardWords.IsGameCardToLeadTo(number) ? "yes" : "no (the game has no card there)";
+        CardWords.IsGameCardToLeadTo(number) ? Darklands.Cards.CardsThatNeedAPlace.Contains(number) ? "from a place" : "yes" : "no (the game has no card there)";
 
     /// <summary>Whether a mod may replace the game's card ("overrides": true; CardRegistry: only a card the game runs).</summary>
     private static string Overrides(int number) =>
@@ -112,7 +112,8 @@ public sealed partial class ModdingTablesTests
         sb.AppendLine();
         sb.AppendLine("The card editor offers these in its lists (*Saved games record it as*, *Out of the card*) and as boxes above the");
         sb.AppendLine("graph a way out is dropped on. The places are the ways in, where a mod's line may be added to the game's menu");
-        sb.AppendLine("(`\"at\"` of an attachment).");
+        sb.AppendLine("(`\"at\"` of an attachment). *Lead to* says *from a place* where the card needs the party to be in a city, a village or");
+        sb.AppendLine("another place: in the open country the game goes back to the map instead ([MODS.md](../MODS.md#encounters)).");
         sb.AppendLine();
         sb.AppendLine("| Card | Our name | What it is | Lead to | savesAs |");
         sb.AppendLine("|---|---|---|---|---|");
@@ -134,7 +135,7 @@ public sealed partial class ModdingTablesTests
         sb.AppendLine();
         sb.AppendLine("## Every card number");
         sb.AppendLine();
-        sb.AppendLine("*Lead to*: a page or an option may lead there. *savesAs*: a new card may name it for saved games. *Override*: a mod");
+        sb.AppendLine("*Lead to*: a page or an option may lead there (*from a place*: as above). *savesAs*: a new card may name it for saved games. *Override*: a mod");
         sb.AppendLine("may replace it (`\"overrides\": true`). A number the game has no card for is refused for all three (the mod check");
         sb.AppendLine("says so, and the mod is not played).");
         sb.AppendLine();

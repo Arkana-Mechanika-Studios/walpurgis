@@ -54,8 +54,8 @@ the game is included.
   - put a city under **its other lord**, as after a rising, or under one the mod names;
   - bring **a second map**: a land of its own with cities, villages, castles and a coast, to which the party sails from a harbour of the game, or where a
     new game begins. The game's quests and its main story can run there too, each land with a story of its own; the mod's cards name both lands,
-    open a passage when their story wants it, take the party over the sea, and meet it as it comes ashore. The game's dragon burns no village there that a mod's
-    story needs, and neither does a brew that explodes at its inn. F6 shows the land the party is in. At its edge the
+    open a passage when their story wants it, take the party over the sea, and meet it as it comes ashore. A village there that a mod's story
+    needs is not lost: the dragon does not burn it, nor does a brew that explodes at its inn, and no witch cult holds it. F6 shows the land the party is in. At its edge the
     land is drawn as if it went on, so that a sea does not end in a strip of meadow. It may have a look of its own, with tiles by the mod for as many kinds of land
     as its author draws, the seasons too; the rest is the game's. The game's own lands stay as they are, and a saved game loaded without the mod has the party in the harbour it sailed from.
     When the 1992 game has saved over a game played with mods, a notice says that what the mods remembered is lost;
@@ -172,6 +172,8 @@ Original included; only the testers' exact mode keeps them.
 - **The load screen opened in a battle** shows the pointer, as in the 1992 game. It had none since 0.9.0.
 - **With mods, a game saved in a battle** (the release candidates) lost what had happened at a mod's new places, and wrote a brew of a mod's
   potion with a number the 1992 game does not know. Both are kept now.
+- **With mods, a card met on the road that led into a town** ended the program when no town was near (the release candidates). Now the party
+  goes back to the map, and the check of the mod tells its author.
 
 ### Restored
 

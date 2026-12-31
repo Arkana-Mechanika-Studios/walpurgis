@@ -223,7 +223,7 @@ public sealed class ChasedByTheCityGuard : Card
         var first = c.Random(5) + 3;
         var result = c.RunBattle(0x1A, c.State.PreviousCard + c.Here, 3, 2, first, 0, 2, second, -1, 0, 0);
         c.AdjustReputation(c.Here, -1, -5);
-        var hours = 2000 / c.LocationQuery(c.Here, 2);
+        var hours = 2000 / c.SizeToDivideBy;
         switch (result)
         {
             case 0:

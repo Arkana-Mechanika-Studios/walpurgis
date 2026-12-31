@@ -1315,6 +1315,7 @@ public sealed partial class DarklandsGame
         context.ModText = ModTextShown;
         context.TakeEngineGlobals(_lastCards);
         _lastCards = context;
+        context.CardRefused = number => Log?.Invoke(CardsThatNeedAPlace.RefusalForTheLog(number));
         var land = state.Data.Map?.FullName;
         // a place of home is named on a map as at home, in the language played
         context.HomePlaceShown = _ui.PlaceName;

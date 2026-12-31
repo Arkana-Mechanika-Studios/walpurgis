@@ -20,7 +20,7 @@ id); this file is generated from it. Nothing here changes behaviour.
 ## Summary
 
 - Part A (not-modelled, deliberate-fix, other in core logic): 61 entries; recommendations: document: 2, justify: 42, keep: 17.
-- Part B (undefined-memory in core logic): 165 entries; determinism: deterministic: 1, n/a: 85, no: 62, partly: 12, yes: 5.
+- Part B (undefined-memory in core logic): 166 entries; determinism: deterministic: 1, n/a: 86, no: 62, partly: 12, yes: 5.
 - Entries without a recommendation yet: 0.
 
 ## Work list
@@ -292,19 +292,19 @@ Each is a core-logic divergence where the C# does something the original does no
   original: `R037+0x3B58` (1462:3B58, draft)  
   divergence: the shield picture is the party panel's (loaded on demand).  
   recommendation: **justify** (checked against the original) - party-leave (R037 3b58) frees the slot's shield picture handle; the C# party panel loads shield pictures on demand from Character.ShieldLetter, so no game state differs (presentation resource handling only).
-- **D-18a7b4** `other` - `src/Darklands.Simulation/Mods/DataCard.cs:315` `DataCard.RunPages`  
+- **D-18a7b4** `other` - `src/Darklands.Simulation/Mods/DataCard.cs:322` `DataCard.RunPages`  
   original: `root 03A1:000A` (03A1:000A, matched), `R136+0xD090` (2DAE:0000, data)  
   divergence: no original: a mod's card (docs/MODS.md, CardRegistry); the game's table holds none, Classic never runs one.  
   recommendation: **keep** (checked against the original) - New code for mods (1.0 pillar 3, docs/MODS.md): a data card runs only when a mod registered it in CardRegistry; Classic registers none, so no game of the game's own cards reaches it. Tests: ModCardTests.
-- **D-e27a0f** `other` - `src/Darklands.Simulation/Mods/DataCard.cs:432` `DataCard.RunPages`  
+- **D-e27a0f** `other` - `src/Darklands.Simulation/Mods/DataCard.cs:439` `DataCard.RunPages`  
   original: `root 03A1:000A` (03A1:000A, matched), `R136+0xD090` (2DAE:0000, data)  
   divergence: no original: a mod card whose pages lead round in a circle (chance pages only) is ended here.  
   recommendation: **keep** (checked against the original) - New code for mods (1.0 pillar 3): the guard of a mod's data card whose branch pages lead round in a circle; never reached by the game's own cards. Tests: ModCardTests.
-- **D-ba7d34** `other` - `src/Darklands.Simulation/Mods/DataCard.cs:442` `DataCard.BringBackTheAway`  
+- **D-ba7d34** `other` - `src/Darklands.Simulation/Mods/DataCard.cs:449` `DataCard.BringBackTheAway`  
   original: `root 03A1:000A` (03A1:000A, matched), `R136+0xD090` (2DAE:0000, data)  
   divergence: no original: a mod card's battle (docs/MODS.md "Battles"); the game's cards always call one of the two themselves.  
   recommendation: **keep** (checked against the original) - New code for mods (1.3 V5): a data card's battle ends with nobody left away, as the game's own cards end theirs with a rejoin or a drop; never reached by the game's own cards. Tests: ModBattleTests.
-- **D-3129cf** `other` - `src/Darklands.Simulation/Mods/DataCard.cs:461` `DataCard.NameTheItem`  
+- **D-3129cf** `other` - `src/Darklands.Simulation/Mods/DataCard.cs:468` `DataCard.NameTheItem`  
   original: `root 03A1:000A` (03A1:000A, matched), `R136+0xD090` (2DAE:0000, data)  
   divergence: no original: a mod's card (docs/MODS.md "Items and saints"); the game's own cards set their item names themselves.  
   recommendation: **keep** (checked against the original) - New code for mods (1.3, rough spot S2 of the modding tutorial): before a mod card page's text is drawn, $ItemName names the item the page's own do gives or takes; mod data cards only, the game's own cards set their item names themselves. Tests: ModItemNameTests.
@@ -333,17 +333,17 @@ Each is a core-logic divergence where the C# does something the original does no
   original: `R066+0x263E` (19EC:0AFE, matched)  
   divergence: the original sets the card before the previous one (DS:A88F) and earlier-screen (DS:A88D) to the street card (R066+0x271F, R066+0x2732); the main loop then sets DS:A88F = DS:A88D (the street card) and DS:A88D = this card (root 03A1:000A), and DS:A88F has no reader in the EXE (only these two stores), so it is not kept; FinishPass sets PreviousCard as the loop does.  
   recommendation: **justify** (checked against the original) - R066+0x271F / 0x2732 store the street card (9 by day, 10 at night) into DS:A88F and DS:A88D; the main loop (root +0x3E5F..0x3E68) then sets DS:A88F = DS:A88D and DS:A88D = DS:A772. DS:A88F has no reader anywhere in the EXE (absolute references in the root and the 136 overlays: only these two stores), so the 'two cards back' remark of the old note was wrong and nothing can observe it. CardDispatcher.FinishPass sets PreviousCard as the loop does; test NotModelledEvidenceTests.FinishPassMovesTheCardsDown.
-- **D-5dc345** `not-modelled` - `src/Darklands.Simulation/CardDispatcher.cs:95` `UnknownCard`  
+- **D-5dc345** `not-modelled` - `src/Darklands.Simulation/CardDispatcher.cs:112` `UnknownCard`  
   original: `root 03A1:000A` (03A1:000A, matched)  
   divergence: no original: the original calls whatever R136+0xD090[number] holds; every card of the table has a script, so only a number outside it gets here.  
   recommendation: **justify** (checked against the original) - A fallback for a card number outside R136+0xD090[]'s table: test NotModelledEvidenceTests.EveryCardOfTheTableHasAScript shows every card of the table has a script, so the original's call of whatever the slot holds is never reached with a valid number.
 
 #### deliberate-fix (7)
 
-- **D-7a90b2** `deliberate-fix` - `src/Darklands.Cards/Scripts/S059/NightWatch.cs:212` `NightWatch.FightTheWatch`  
-  original: `R059+0x02F2` (1838:02F2, matched)  
-  divergence: a size of 0 is treated as 1 (2000 hours) instead of crashing.  
-  recommendation: **justify** - A size of 0 divides by zero in the original (a crash); city sizes in DARKLAND.CTY are at least 1, so the guard is unreachable with the shipped data. A crash is not worth reproducing.
+- **D-1d73de** `deliberate-fix` - `src/Darklands.Cards/CardContext.World.cs:32` `CardContext.SizeToDivideBy`  
+  original: `R029+0x1A7E` (0E76:1A7E, draft)  
+  divergence: a size of 0 is treated as 1 instead of crashing (the original stops with a divide error). No city of the game has it; a mod's cities.json can give one.  
+  recommendation: **justify** (checked against the original) - A size of 0 divides by zero in the original (a crash). The cities of DARKLAND.CTY are 3 to 8 and every other place counts as 2 (1 in the open country), so only a mod's cities.json (sizes 0 to 65535) reaches the guard. A crash is not worth reproducing. All nine cards that divide by the size ask here (NoCardDividesByACityOfSizeNothing).
 - **D-5927bb** `deliberate-fix` - `src/Darklands.Cards/Scripts/S060/WildHunt.cs:287` `WildHunt.TornToPieces`  
   original: `R060+0x0BB4` (18CF:0244, matched)  
   divergence: a party with nobody able or unconscious would hang the original; the loop here ends after 5 * MaxMembers steps.  
@@ -519,7 +519,7 @@ Each is a core-logic divergence where the C# does something the original does no
 
 Where the original reads or writes outside its defined data, the outcome can still be a fixed function of the program state (a table that follows in the data image, a known stack leftover, a global the previous card left), in which case it can be reproduced exactly. `deterministic`: `yes` (a fixed value or a pure function of modelled state), `partly` (fixed in the shipped data or reachable states, unreproducible elsewhere), `no` (depends on unmodelled memory such as heap addresses or machine state), `n/a` (not reachable in play).
 
-### rules (42)
+### rules (43)
 
 - **D-92e987** `undefined-memory` - `src/Darklands.Core/Items/ItemStores.cs:103` `ItemStores.Open`  
   original: `R035+0x1350` (1462:1350, matched)  
@@ -641,15 +641,19 @@ Where the original reads or writes outside its defined data, the outcome can sti
   original: `R039+0x1B0C` (1462:1B0C, matched), `R029+0x4534` (0E76:4534, draft)  
   divergence: when the log is full the original writes the site through events[-1] (R039+0x1BFD, R029+0x4592: into 0000:002A, the INT 0Ah vector's segment); here nothing is written. No sabbat is planned from then on (the quest still exists, so nothing starts it again): SabbatSite gives -1.  
   deterministic: **no** (checked against the original); action: **keep** - The planned-sabbat fact's site is stored through events[slot] unguarded (R039+0x1BF8/0x1BFD in the start, R029+0x458A/0x4592 at a sabbat's begin): a full log gives slot -1 and a write to 0000:002A (INT 0Ah vector segment, host memory). The C# writes nothing; in both programs no fact exists afterwards, so R039+0x1CFE returns -1 and $SabbatLocation reads locations[-1] (D-09b57b). local/batch/b24text
-- **D-5b0725** `undefined-memory` - `src/Darklands.Core/Rules/Quests.cs:466` `Quests.StartQuest10`  
+- **D-d02238** `undefined-memory` - `src/Darklands.Core/Rules/Quests.cs:332` `Quests.DragonSlain`  
+  original: `R039+0x159A` (1462:159A, matched)  
+  divergence: without a dragon quest (lair -1; only a mod's card leads to the lair's card then) the original writes through index -1; skipped here.  
+  deterministic: **n/a** (checked against the original); action: **document** - The lair's card (0x99) comes with the dragon's quest only; at home nothing else leads to it, so the guard is never asked (as D-7f0f45, MaidenAtTheStake). A mod's card may lead there without the quest: the original would write 0x62 to 0000:000C (IVT, INT 3 offset), with no effect a player sees. Tests: CardsInNoPlaceTests.
+- **D-5b0725** `undefined-memory` - `src/Darklands.Core/Rules/Quests.cs:470` `Quests.StartQuest10`  
   original: `R039+0x1712` (1462:1712, matched)  
   divergence: region kinds 1, 2, 9 and others leave k and v uninitialised in the original; here sort 0 and item 0.  
   deterministic: **n/a** (checked against the original); action: **document** - thunk 09C0:21B1 (StartQuest10) callers push literal region kinds 0, 4, 5, 6, 7, 8 and 10 only (R049 seg 1893, R054 seg 19DF, R056 seg 19C4, R060 seg 1A36, R061 seg 18CF, R061 seg 1A5F), all of which have their own switch arm; kinds 1, 2, 9 and >10 are never passed, so k/v are never uninitialised in play.
-- **D-634961** `undefined-memory` - `src/Darklands.Core/Rules/Quests.cs:467` `Quests.StartQuest10`  
+- **D-634961** `undefined-memory` - `src/Darklands.Core/Rules/Quests.cs:471` `Quests.StartQuest10`  
   original: `R039+0x1712` (1462:1712, matched)  
   divergence: in the wilderness the original reads locations[-1]; here position 0, 0.  
   deterministic: **no** (checked against the original); action: **keep** - locations[-1] (location-now==-1) is the far pointer at 2e38:10BA (enemy item area tail, null in practice) so x,y would be the INT 1 vector words at 0000:0004/0006; machine dependent. The StartQuest10 callers (R049, R054, R056, R060, R061 cards) are location/city menu cards, so the wilderness case is not expected to occur. Keep (0,0).
-- **D-fd5dc6** `undefined-memory` - `src/Darklands.Core/Rules/Quests.cs:519` `Quests.FinishQuest10`  
+- **D-fd5dc6** `undefined-memory` - `src/Darklands.Core/Rules/Quests.cs:523` `Quests.FinishQuest10`  
   original: `R039+0x1AB0` (1462:1AB0, matched)  
   divergence: without a quest about the target the original gives events[-1]->f2e (undefined); here no item.  
   deterministic: **n/a** (checked against the original); action: **document** - FinishQuest10 first requires open-quest-at(10,location-now) (a started kind-8 event with f28==10 and f1c==location-now) and then event-search(8,-1,b,-1,10,-1) with b the caller's argument; every caller of thunk 09C0:214D (R106*, R107*, R108*) pushes DS:907E = location-now, so the find matches the same event and never returns -1. events[-1] is not reachable in play.
@@ -700,7 +704,7 @@ Where the original reads or writes outside its defined data, the outcome can sti
   original: `R029+0x1FB8` (0E76:1FB8, draft)  
   divergence: for kinds 0..2 an index past its table (or a kind-2 index below 0x5F, which reads the unwritten bytes before virtue-label-table) keeps the slot's text; kinds 6..8 read the static pointers next to their tables as the original does (TablePersonalNames.Name); without the EXE's tables kinds 6..8 keep the slot's text.  
   deterministic: **partly** (checked against the original); action: **document** - Checked with the card oracle: label-to-slot kinds 6..8 now read the far pointers next to their tables as the original does (one contiguous block of pointers in 290E); kinds 0..2 past their tables keep the slot's text, a case no card reaches with a valid quest.
-- **D-2ea5e5** `undefined-memory` - `src/Darklands.Cards/CardContext.Events.cs:45` `CardContext.EventLocation`  
+- **D-2ea5e5** `undefined-memory` - `src/Darklands.Cards/CardContext.Events.cs:49` `CardContext.EventLocation`  
   original: `R039+0x1A68` (1462:1A68, matched)  
   divergence: an empty slot is read through a null far pointer in the original; here 0 (the same for the four accessors below).  
   deterministic: **no** (checked against the original); action: **keep** - An empty slot is a null far pointer (event-release and event-slot-vacant set/test events[i]==0), so the accessors (asm 1462:1A68: les bx,events[slot]; mov ax,es:[bx+1Ch]) read real-mode linear 0000:00xx = the interrupt vector table (INT 7 offset for +1C, INT 0 offset for +00, INT 0B for +2E, INT 6/7 segments for +1A/+1E); the values depend on DOS/BIOS/TSRs, not on game state. Slot -1 is the last 4 bytes of $NamedFive (2E38:1B28; the events table starts at 1B2C right after text-slot-named), normally 0 as well. Callers pass slots from event-search, so this only happens when the event vanished; keep 0 (or, if ever wanted, a fixed snapshot of the reference DOSBox IVT as a shared 'null page').

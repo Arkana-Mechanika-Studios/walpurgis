@@ -216,8 +216,10 @@ These stand in the panel of the Maps page, beside the map itself.
 
 * **On coming here**, in the panel of a town or place, lists the cards shown when the party comes there. **+ Show a card of mine…** takes one you have, **+ A new
   card** makes one and opens it. It is the same list as in the card's settings, and **Only if…** gives each its condition.
-  The game's dragon burns villages, but never one that your story names or that a running quest leads to.
-  A brew that explodes at the inn does not burn such a village down either; it only leaves a bad smell.
+  The game itself never takes away a village that your story names or that a running quest leads to:
+  * the dragon does not burn it;
+  * a brew that explodes at its inn only leaves a bad smell;
+  * no witch cult holds it.
 * **Who can come here** says from which harbours ships sail. **Only once…** keeps them away until a condition holds, such as a quest done: until then the docks
   at home have no line for your map. A second condition is another way to open the passage: one that holds is enough. A crossing is like any voyage of the
   game, with the game's own fare, days and dangers. **Try the crossing** starts the game at the docks at home, with the passage open.

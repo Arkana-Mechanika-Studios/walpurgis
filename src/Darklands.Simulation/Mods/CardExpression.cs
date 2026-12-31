@@ -81,6 +81,13 @@ public sealed partial class CardExpression
     /// <summary>Whether it asks for a map and nothing else, so that it only fails in another land: <c>world(northland)</c>.</summary>
     public bool OnlyAsksForAMap => AsksForTheLand && !NeedHome().IsMatch(Text) && OnlyALand().IsMatch(Text);
 
+    /// <summary>
+    /// What it says wherever the party is in no place, or null when that depends on more than the place: <c>inCity</c> is no there,
+    /// <c>not inCity</c> yes, <c>inCity and fame > 5</c> no, <c>inCity or fame > 5</c> one or the other. For the mod check, which needs no
+    /// game.
+    /// </summary>
+    public bool? HoldsInTheOpenCountry => _root.InTheOpenCountry is { } value ? value != 0 : null;
+
     [GeneratedRegex(@"\bworld\s*\(\s*home\s*\)")]
     private static partial Regex NeedHome();
 
@@ -159,27 +166,43 @@ public sealed partial class CardExpression
         public ValueType Type { get; } = type;
 
         public abstract int Evaluate(CardContext c);
+
+        /// <summary>
+        /// Its value wherever the party is in no place, or null when that is not always the same (<see cref="HoldsInTheOpenCountry"/>).
+        /// </summary>
+        public abstract int? InTheOpenCountry { get; }
     }
 
     private sealed class Constant(int value) : Node(ValueType.Int)
     {
         public override int Evaluate(CardContext c) => value;
+
+        public override int? InTheOpenCountry => value;
     }
 
-    /// <summary>A value computed from the game (a name or a call): the reader is chosen when parsed.</summary>
-    private sealed class Reader(ValueType type, Func<CardContext, int> read) : Node(type)
+    /// <summary>
+    /// A value computed from the game (a name or a call): the reader is chosen when parsed. <paramref name="inTheOpenCountry"/> is the value
+    /// of one that asks for the place, where there is none.
+    /// </summary>
+    private sealed class Reader(ValueType type, Func<CardContext, int> read, int? inTheOpenCountry) : Node(type)
     {
         public override int Evaluate(CardContext c) => read(c);
+
+        public override int? InTheOpenCountry => inTheOpenCountry;
     }
 
     private sealed class Negate(Node operand) : Node(ValueType.Int)
     {
         public override int Evaluate(CardContext c) => unchecked(-operand.Evaluate(c));
+
+        public override int? InTheOpenCountry => unchecked(-operand.InTheOpenCountry);
     }
 
     private sealed class Not(Node operand) : Node(ValueType.Bool)
     {
         public override int Evaluate(CardContext c) => operand.Evaluate(c) == 0 ? 1 : 0;
+
+        public override int? InTheOpenCountry => operand.InTheOpenCountry is { } value ? value == 0 ? 1 : 0 : null;
     }
 
     private sealed class Binary(string op, Node left, Node right, ValueType type) : Node(type)
@@ -195,9 +218,30 @@ public sealed partial class CardExpression
             {
                 return left.Evaluate(c) != 0 || right.Evaluate(c) != 0 ? 1 : 0;
             }
-            var a = left.Evaluate(c);
-            var b = right.Evaluate(c);
-            return unchecked(op switch
+            return Of(left.Evaluate(c), right.Evaluate(c));
+        }
+
+        /// <summary>One side can settle an <c>and</c> (no) or an <c>or</c> (yes) whatever the other says; all else needs both.</summary>
+        public override int? InTheOpenCountry
+        {
+            get
+            {
+                var (a, b) = (left.InTheOpenCountry, right.InTheOpenCountry);
+                return op switch
+                {
+                    "and" when a == 0 || b == 0 => 0,
+                    "or" when a is not (null or 0) || b is not (null or 0) => 1,
+                    _ when a is null || b is null => null,
+                    "and" => 1,
+                    "or" => 0,
+                    _ => Of(a.Value, b.Value),
+                };
+            }
+        }
+
+        // a sum, a product or a comparison of two numbers
+        private int Of(int a, int b) =>
+            unchecked(op switch
             {
                 "+" => a + b,
                 "-" => a - b,
@@ -211,7 +255,6 @@ public sealed partial class CardExpression
                 "==" => a == b ? 1 : 0,
                 _ => a != b ? 1 : 0,
             });
-        }
     }
 
     // ---- the parser ----------------------------------------------------------------------------------------------------------
@@ -470,10 +513,10 @@ public sealed partial class CardExpression
                 "daysLeft" => Int(quest.DaysLeft),
                 "atDestination" => quest.Destination is null
                     ? throw Error($"\"quest.{id}.atDestination\" needs a \"destination\" in the quest \"{id}\"", column)
-                    : Bool(c => QuestDetails.AtDestination(c.State, quest.Progress(c))),
+                    : Bool(c => QuestDetails.AtDestination(c.State, quest.Progress(c)), inTheOpenCountry: 0),
                 "atGiver" => !quest.HasDetails
                     ? throw Error($"\"quest.{id}.atGiver\" needs a \"giver\", a \"destination\" or a \"reward\" in the quest \"{id}\": only then is the place remembered", column)
-                    : Bool(c => QuestDetails.AtGiver(c.State, quest.Progress(c))),
+                    : Bool(c => QuestDetails.AtGiver(c.State, quest.Progress(c)), inTheOpenCountry: 0),
                 _ => throw Error($"\"quest.{id}\" is followed by a dot and one of {string.Join(", ", QuestWords)}, e.g. quest.{id}.active", column),
             };
         }
@@ -498,13 +541,13 @@ public sealed partial class CardExpression
             // the party's lore level, 1..10, as the game's cards size their bands with it (party-lore-rating; release 1.3 V5)
             "lore" => Int(c => c.PartyLoreLevel()),
             // the game's own place values, read-only (the user's choice, 2026-12-12): only in a city, else 0 or no
-            "inCity" => Bool(c => c.State.InCity),
-            "citySize" => Int(c => c.State.InCity ? LocationRules.Query(c.State, c.State.CurrentLocation, PlaceQuery.CitySize) : 0),
-            "festival" => Bool(c => c.State.InCity && LocationRules.Query(c.State, c.State.CurrentLocation, PlaceQuery.Festival) != 0),
+            "inCity" => Bool(c => c.State.InCity, inTheOpenCountry: 0),
+            "citySize" => Int(c => c.State.InCity ? LocationRules.Query(c.State, c.State.CurrentLocation, PlaceQuery.CitySize) : 0, inTheOpenCountry: 0),
+            "festival" => Bool(c => c.State.InCity && LocationRules.Query(c.State, c.State.CurrentLocation, PlaceQuery.Festival) != 0, inTheOpenCountry: 0),
             // anybody a card of the mod let join is alive and with the party (docs/MODS.md "Companions")
             "companion" => CompanionHere(null, column),
-            "true" => Bool(_ => true),
-            "false" => Bool(_ => false),
+            "true" => Bool(_ => true, inTheOpenCountry: 1),
+            "false" => Bool(_ => false, inTheOpenCountry: 0),
             "state" => throw Error("\"state\" is followed by a dot and a declared name, e.g. state.visits", column),
             "quest" => throw Error("\"quest\" is followed by a dot, a declared quest and what to read, e.g. quest.pilgrimage.active", column),
             _ when Functions.Contains(name) => throw Error($"\"{name}\" needs its values in brackets, e.g. {Example(name)}", column),
@@ -661,8 +704,9 @@ public sealed partial class CardExpression
                 {
                     // whether "here" (what $PlaceName, reputation and a value per place read) is that place: the city, village or
                     // other place the party is in, and on the road the nearest city
+                    // (for the mod check a no in the open country: on the road near that place a card may mean to lead the party in)
                     var place = Place();
-                    result = Bool(c => !place.IsElsewhere(c) && place.Location(c) == CardPlace.Here.Location(c));
+                    result = Bool(c => !place.IsElsewhere(c) && place.Location(c) == CardPlace.Here.Location(c), inTheOpenCountry: 0);
                     break;
                 }
                 case "world":
@@ -689,7 +733,7 @@ public sealed partial class CardExpression
                         throw Error($"one of the buildings is needed here: {string.Join(", ", Buildings.Keys)}", at);
                     }
                     // the city the party is in; elsewhere no building (the game's city record is then another city's)
-                    result = Bool(c => c.State.InCity && LocationRules.Query(c.State, c.State.CurrentLocation, code) != 0);
+                    result = Bool(c => c.State.InCity && LocationRules.Query(c.State, c.State.CurrentLocation, code) != 0, inTheOpenCountry: 0);
                     break;
                 }
                 case "companion":
@@ -707,20 +751,25 @@ public sealed partial class CardExpression
                 case "abs":
                 {
                     var v = Number();
-                    result = Int(c => (int)Math.Min(Math.Abs((long)v.Evaluate(c)), int.MaxValue));
+                    static int Size(int value) => (int)Math.Min(Math.Abs((long)value), int.MaxValue);
+                    result = Int(c => Size(v.Evaluate(c)), v.InTheOpenCountry is { } outside ? Size(outside) : null);
                     break;
                 }
                 case "min":
                 case "max":
                 {
                     var (a, b) = (Number(), Comma(Number));
-                    result = name == "min" ? Int(c => Math.Min(a.Evaluate(c), b.Evaluate(c))) : Int(c => Math.Max(a.Evaluate(c), b.Evaluate(c)));
+                    Func<int, int, int> choose = name == "min" ? Math.Min : Math.Max;
+                    result = Int(c => choose(a.Evaluate(c), b.Evaluate(c)),
+                        a.InTheOpenCountry is { } first && b.InTheOpenCountry is { } second ? choose(first, second) : null);
                     break;
                 }
                 case "clamp":
                 {
                     var (low, high, v) = (Number(), Comma(Number), Comma(Number));
-                    result = Int(c => Math.Max(low.Evaluate(c), Math.Min(high.Evaluate(c), v.Evaluate(c))));
+                    static int Within(int low, int high, int value) => Math.Max(low, Math.Min(high, value));
+                    result = Int(c => Within(low.Evaluate(c), high.Evaluate(c), v.Evaluate(c)),
+                        (low.InTheOpenCountry, high.InTheOpenCountry, v.InTheOpenCountry) is ({ } least, { } most, { } outside) ? Within(least, most, outside) : null);
                     break;
                 }
                 default:
@@ -914,16 +963,16 @@ public sealed partial class CardExpression
 
         // ---- the small pieces ------------------------------------------------------------------------------------------------
 
-        private Reader Int(Func<CardContext, int> read)
+        private Reader Int(Func<CardContext, int> read, int? inTheOpenCountry = null)
         {
             ReadsTheGame = true;
-            return new(ValueType.Int, read);
+            return new(ValueType.Int, read, inTheOpenCountry);
         }
 
-        private Reader Bool(Func<CardContext, bool> read)
+        private Reader Bool(Func<CardContext, bool> read, int? inTheOpenCountry = null)
         {
             ReadsTheGame = true;
-            return new(ValueType.Bool, c => read(c) ? 1 : 0);
+            return new(ValueType.Bool, c => read(c) ? 1 : 0, inTheOpenCountry);
         }
 
         private Node Arithmetic(string op, Node left, Node right, int column)

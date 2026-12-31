@@ -26,6 +26,13 @@ public sealed partial class CardContext
     // C: declared without a return; place-query's AX comes back.
     public int HereQuery(int what) => LocationRules.Query(State, Here, what);
 
+    /// <summary>
+    /// The size of the place the party is in (3 to 8 for the game's cities, 2 for its other places) for a card that divides by it.
+    /// </summary>
+    // DIVERGENCE: a size of 0 is treated as 1 instead of crashing (the original stops with a divide error). No city of the game has it; a
+    //   mod's cities.json can give one.
+    public int SizeToDivideBy => HereQuery(2) is var size and not 0 ? size : 1;
+
     /// <summary><c>place-assign</c> (6 and 11 swapped, 37 overwrite: original quirks).</summary>
     // orig: place-assign R029+0x1DFE (0E76:1DFE) matched
     public void LocationSet(int loc, int what, int value) => LocationRules.Set(State, loc, what, value);

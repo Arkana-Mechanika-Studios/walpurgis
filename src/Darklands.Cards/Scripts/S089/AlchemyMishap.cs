@@ -61,8 +61,8 @@ public sealed class AlchemyMishap : Card
                 return SettleWithTheInnkeeper(c);
             case VillageInn:
                 // Not in the original: on a mod's map a village that a mod's story needs does not burn down, or the story could not go on:
-                // there the smaller accident happens. It is asked here, not when the brew fails: the event and its draws stay as they were.
-                if (blewUp && !MapQuests.IsNeededByAStory(c.State, c.Here))
+                // there the smaller accident happens, and it stays the smaller one at every later stay.
+                if (blewUp && !MapQuests.SparesFromTheFire(c.State, c.Here))
                 {
                     // The village burns down.
                     if (c.State.Here is { } village)

@@ -1,4 +1,5 @@
 using Darklands.Core.Events;
+using Darklands.Core.Rules;
 
 namespace Darklands.Cards;
 
@@ -31,6 +32,9 @@ public sealed partial class CardContext
     /// <summary><c>event-at-place</c>(kind, location-now).</summary>
     // orig: event-at-place R029+0x3878 (0E76:3878) matched
     public bool EventAtHere(int kind) => State.Events.At(kind, Here);
+
+    /// <summary>Whether the witch cult's evil lies over the village the party is in (<see cref="MapQuests.IsUnderTheEvil"/>).</summary>
+    public bool VillageUnderEvil() => MapQuests.IsUnderTheEvil(State, Here);
 
     /// <summary><c>event-kind-at</c>(kind, type, location-now).</summary>
     // orig: event-kind-at R029+0x392C (0E76:392C) matched

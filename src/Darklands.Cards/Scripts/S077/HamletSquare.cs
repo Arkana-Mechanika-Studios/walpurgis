@@ -1,3 +1,6 @@
+using Darklands.Core.Events;
+using Darklands.Core.Rules;
+
 namespace Darklands.Cards.Scripts;
 
 /// <summary>
@@ -14,9 +17,6 @@ public sealed class HamletSquare : Card
 
     private const int Picture = 27;
 
-    /// <summary>The village lies under an evil (event 0x3D).</summary>
-    private const int VillageEvil = 0x3D;
-
     private static readonly int[] Saints = [0x25, 0x42, 0x43, 0x5D];
 
     public override int Number => CardNumber;
@@ -28,6 +28,8 @@ public sealed class HamletSquare : Card
         c.Next = CardNumber;
         // C: the script keeps place-query(location-now, 0) in reputation-now; no line of this card reads it.
         MaybeTheVillageFallsUnderEvil(c);
+        // Not in the original: a village that a mod's story needs now stays spared of it
+        MapQuests.SpareFromTheEvil(c.State, c.Here);
         c.SetCardItems();
         c.SetCardSaints(Saints);
         var menu = Menu(c);
@@ -56,7 +58,8 @@ public sealed class HamletSquare : Card
     /// </summary>
     private static void MaybeTheVillageFallsUnderEvil(CardContext c)
     {
-        if (c.EventAtHere(VillageEvil))
+        // (the event itself, also one that does not count for a mod's story: it is noted once in three years)
+        if (c.EventAtHere(EventKinds.VillageEvil))
         {
             return;
         }
@@ -68,7 +71,7 @@ public sealed class HamletSquare : Card
         // C: the sum is taken as unsigned (16 bits) before the remainder.
         if ((ushort)(village.X + village.Y + c.State.Party.Seed) % divisor == 0)
         {
-            c.EventHere(VillageEvil, 26280);
+            c.EventHere(EventKinds.VillageEvil, 26280);
         }
     }
 
@@ -92,7 +95,7 @@ public sealed class HamletSquare : Card
             {
                 c.NameToSlot(1, Saints[c.MenuSlot], 0);
             }
-            if (c.EventAtHere(VillageEvil))
+            if (c.VillageUnderEvil())
             {
                 ShowPicture(c, 127);
                 c.Screen.Text(1);

@@ -278,8 +278,9 @@ public sealed partial class CardContext
     private const int PiratesOneIn = 5;
 
     /// <summary>
-    /// The party has sailed on from the wharf to the next town, <paramref name="city"/>: a mod's arrival there is the next card, and leads back
-    /// to the wharf, where the ship lies by then. As on every way sailed on, no river pirates come. Without an arrival the next card stays.
+    /// The party has sailed on from the wharf to the next town, <paramref name="city"/>: a mod's arrival there is the next card, and leads
+    /// back to the wharf, where the ship lies by then. As on every way sailed on, no river pirates come. Without an arrival the next card
+    /// stays.
     /// </summary>
     // Not in the original: the 1.3 mods' arrivals.
     internal void SailedOnTo(int city)
@@ -325,6 +326,13 @@ public sealed partial class CardContext
         var card = State.CityStates?.ArrivalCard(State.CurrentLocation) ?? here.ArrivalCard;
         return card == Core.World.NewPlace.Closed ? TravelMap : card;
     }
+
+    /// <summary>
+    /// Hears, for the log, which of the game's cards did not run because it needs a place and the party is in none
+    /// (<see cref="CardsThatNeedAPlace"/>).
+    /// </summary>
+    // Not in the original: only a mod's card leads to one so.
+    public Action<int>? CardRefused { get; set; }
 
     /// <summary>Hears why a passage to another land failed, for the log.</summary>
     // Not in the original: the 1.3 mods' second map.

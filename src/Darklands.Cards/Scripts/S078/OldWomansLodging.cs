@@ -18,7 +18,6 @@ public sealed class OldWomansLodging : Card
     public const int CardNumber = 0x89;
 
     private const int Picture = 27;
-    private const int VillageEvil = 0x3D;
 
     public override int Number => CardNumber;
 
@@ -59,7 +58,7 @@ public sealed class OldWomansLodging : Card
             new MenuLine(() =>
             {
                 // C: && short-circuits: hours-remaining-until(0) is only asked in a village under evil.
-                if (c.EventAtHere(VillageEvil) && Core.Time.TimeOfDay.HoursUntil(c.State.Date.Hour, 0) <= 9)
+                if (c.VillageUnderEvil() && Core.Time.TimeOfDay.HoursUntil(c.State.Date.Hour, 0) <= 9)
                 {
                     picture = TheCultistsAttack(c);
                 }
@@ -79,7 +78,7 @@ public sealed class OldWomansLodging : Card
             new MenuLine(() =>
             {
                 c.Screens.Camp(2);
-                if (c.EventAtHere(VillageEvil))
+                if (c.VillageUnderEvil())
                 {
                     c.WaitUntilHour(0);
                     picture = TheCultistsAttack(c);

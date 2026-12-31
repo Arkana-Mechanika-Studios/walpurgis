@@ -19,7 +19,6 @@ public sealed class VillageChapel : Card
     private const int Picture = 27;
     private const int ChapelPicture = 290;
     private const int PriestPicture = 298;
-    private const int VillageEvil = 0x3D;
 
     public override int Number => CardNumber;
 
@@ -67,7 +66,7 @@ public sealed class VillageChapel : Card
         // C: the original asks time-band-now() twice; the first answer is discarded.
         if (TimeOfDay.Band(c.State.Date.Hour) == 1)
         {
-            if (c.EventAtHere(VillageEvil))
+            if (c.VillageUnderEvil())
             {
                 var favour = c.Skill(Who.Leader, 0x0B) / 40 + c.Skill(Who.Leader, 8) / 60 + 1;
                 c.AddAttribute(Who.Everybody, 6, favour);
@@ -79,7 +78,7 @@ public sealed class VillageChapel : Card
             c.WaitUntilHour(9);
             ShowPicture(c, ChapelPicture);
             // C: && short-circuits: the coin is tossed only in a cursed village.
-            if (c.EventAtHere(VillageEvil) && c.Random(2) != 0)
+            if (c.VillageUnderEvil() && c.Random(2) != 0)
             {
                 c.Screen.Text(4);
             }
@@ -101,7 +100,7 @@ public sealed class VillageChapel : Card
     private static void Confess(CardContext c)
     {
         ShowPicture(c, ChapelPicture);
-        if (c.EventAtHere(VillageEvil))
+        if (c.VillageUnderEvil())
         {
             c.PassHours(1);
             c.Variables.Chosen[0] = c.Leader;
@@ -121,7 +120,7 @@ public sealed class VillageChapel : Card
     // orig: R078+0x126C (191C:042C) matched; R078+0x1340 (191C:0500) matched; tests: CardSmokeTests
     private static void TalkToThePriest(CardContext c)
     {
-        if (c.EventAtHere(VillageEvil))
+        if (c.VillageUnderEvil())
         {
             ShowPicture(c, PriestPicture);
             c.Screen.Text(0x0B);

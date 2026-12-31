@@ -33,8 +33,11 @@ public static class EventKinds
     /// <summary>A teacher in a town (Type = the skill taught, Value = the daily fee in pfennigs, Extra = the teacher's level).</summary>
     public const int Teacher = 0x28;
 
-    /// <summary>Lodgers here are turned out: "spend a day" at other lodging ends the stay (?).</summary>
-    public const int TurnedOut = 0x3D;
+    /// <summary>
+    /// A hidden evil lies over this village (its people are of a witch cult): noted for three years when the party comes to its square
+    /// (card 0x85). Whether it counts is asked by <see cref="Rules.MapQuests.IsUnderTheEvil"/>.
+    /// </summary>
+    public const int VillageEvil = 0x3D;
 
     /// <summary>Started for two hours when the watch rousts the party sleeping rough in town.</summary>
     public const int RoustedSleepingRough = 0x52;

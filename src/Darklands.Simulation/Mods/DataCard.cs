@@ -83,6 +83,13 @@ public sealed record CardCondition(int Pfennigs, IReadOnlyList<CardTest> Tests)
     /// <summary>Asks nothing.</summary>
     public bool IsNone => Pfennigs <= 0 && Tests.Count == 0;
 
+    /// <summary>
+    /// Whether it holds wherever the party is in no place: no when one of its tests cannot hold there, yes when all of them do and no money
+    /// is asked, else null (it depends on more than the place).
+    /// </summary>
+    public bool? HoldsInTheOpenCountry =>
+        Tests.Any(t => t.HoldsInTheOpenCountry == false) ? false : Pfennigs <= 0 && Tests.All(t => t.HoldsInTheOpenCountry == true) ? true : null;
+
     /// <summary>The party has the money.</summary>
     public bool HasMoney(CardContext c) => Pfennigs <= 0 || c.State.Party.Purse.TotalPfennigs >= Pfennigs;
 
@@ -265,7 +272,7 @@ public sealed class DataCard(int number, string name, string picture, IReadOnlyL
             return card.Run(c, handedOn: true);
         }
         ModStates.SetPageShown(c.State, new CardPage("", number, "", Fought: false, Chosen: 0, Item: 0));
-        return under.Run(c);
+        return CardDispatcher.RunGameCard(under, c);
     }
 
     /// <summary>The page of this card that sent the party into the dungeon it comes back from, or null (another card's, or the page is gone).</summary>

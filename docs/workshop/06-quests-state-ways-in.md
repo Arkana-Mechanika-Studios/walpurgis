@@ -160,7 +160,8 @@ leading to it.
 
 ![On the road, at gates](images/06-road-gates.png)
 
-* **Encounters on the road**: cards met while travelling. Each is one sentence (*card 366 on road, woods, by day, weight 2,
+* **Encounters on the road**: cards met while travelling. If one leads to a card of the game that needs a town, a village or a castle and none is
+  near, the party goes back to the map; the check tells you of such a way. Each is one sentence (*card 366 on road, woods, by day, weight 2,
   not again for 7 days*) and a line saying its share of the roll on each terrain. The **weight** (1 to 30) is how often it is
   chosen against the game's other meetings. **Try it, by day** (or **by night**) starts the game as if the party had just
   met it near the city in the **Try near** box.

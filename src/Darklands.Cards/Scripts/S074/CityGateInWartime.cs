@@ -269,7 +269,7 @@ public sealed class CityGateInWartime : Card
         }
         c.SetReputation(c.Here, reputation);
         c.Events.Renew(-2, c.Here, 0, 0x13, 1, 0x63, 0, 24, 0, 0);
-        var hours = 2000 / c.LocationQuery(c.Here, 2);
+        var hours = 2000 / c.SizeToDivideBy;
         switch (result)
         {
             case 0:

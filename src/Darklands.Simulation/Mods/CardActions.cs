@@ -547,6 +547,12 @@ public abstract record CardTest
     public virtual bool AsksForTheLand => false;
 
     /// <summary>
+    /// Whether it holds wherever the party is in no place, or null when that depends on more
+    /// (<see cref="CardExpression.HoldsInTheOpenCountry"/>).
+    /// </summary>
+    public virtual bool? HoldsInTheOpenCountry => null;
+
+    /// <summary>
     /// <c>has</c>: a member carries at least <paramref name="Count"/> of item <paramref name="Code"/> (all stacks together), the best of
     /// them at least <paramref name="Quality"/> (0: any). Carried only: the game's "carries" also answers for a known potion formula,
     /// which a mod's test does not. With <c>anyone</c>, one present member must have them all. <c>$ItemName</c> then names the item.
@@ -581,6 +587,8 @@ public abstract record CardTest
         public override bool Holds(CardContext c) => Condition.Holds(c);
 
         public override bool AsksForTheLand => Condition.AsksForTheLand;
+
+        public override bool? HoldsInTheOpenCountry => Condition.HoldsInTheOpenCountry;
     }
 
     /// <summary><c>not</c>: the opposite of one test.</summary>

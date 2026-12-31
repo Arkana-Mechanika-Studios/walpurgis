@@ -229,7 +229,7 @@ public sealed class PublicExecution : Card
         var result = c.RunBattle(0x1B, -1, 3, first, second, 0x17, third, 1, -1, 0, 0);
         standing -= c.Random(15) + 5;
         c.LocationSet(c.Here, 0, standing);
-        var hours = 2000 / c.LocationQuery(c.Here, 2);
+        var hours = 2000 / c.SizeToDivideBy;
         switch (result)
         {
             case >= 0 and <= 2:

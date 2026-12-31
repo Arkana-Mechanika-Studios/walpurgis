@@ -207,10 +207,8 @@ public sealed class NightWatch : Card
         var watchmen = c.Random(5) + 3;
         var result = c.RunBattle(battlefield, c.PreviousCard + c.Here, 3, 1, watchmen, 0, 2, 1, -1, 0, 0);
         c.AdjustReputation(c.Here, -15, -25);
-        // C: 0x7d0 / place-query(location-now, 2) is computed after the battle for every outcome. The city size is 0 outside
-        // cities and the original then raises a divide error.
-        // DIVERGENCE: a size of 0 is treated as 1 (2000 hours) instead of crashing.
-        var expensiveHours = 2000 / Math.Max(c.LocationQuery(c.Here, 2), 1);
+        // C: 0x7d0 / place-query(location-now, 2) is computed after the battle for every outcome.
+        var expensiveHours = 2000 / c.SizeToDivideBy;
         switch (result)
         {
             case 0:

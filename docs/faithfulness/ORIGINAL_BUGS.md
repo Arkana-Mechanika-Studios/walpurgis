@@ -169,10 +169,10 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 - **B-82a169** `bug`, flag `FixFameCost` - `src/Darklands.Core/Rules/Practice.cs:80` `Practice.ChargeFame`  
   original: `R039+0x1E90` (1462:1E90, matched)  
   why: v - fame is stored (FixFameCost).
-- **B-0aa03a** `bug`, no fix flag - `src/Darklands.Core/Rules/Quests.cs:400` `Quests.StartQuest3`  
+- **B-0aa03a** `bug`, no fix flag - `src/Darklands.Core/Rules/Quests.cs:404` `Quests.StartQuest3`  
   original: `R039+0x10B6` (1462:10B6, matched)  
   why: the givers pass the nearest castle not burnt (closest-place-of-kind R030+0x2842, icon 2, e.g. R050+0x2383..0x23C0); with every castle burnt it answers the party's own place (R030+0x28D4..0x28E9), so the task names a knight at the giver's own town, who cannot be found. The monthly rebuild (R029+0x281C, every third month one burnt castle) is the only way castles come back.
-- **B-2d0c3e** `bug`, no fix flag - `src/Darklands.Core/Rules/Quests.cs:410` `Quests.StartQuest3`  
+- **B-2d0c3e** `bug`, no fix flag - `src/Darklands.Core/Rules/Quests.cs:414` `Quests.StartQuest3`  
   original: `R039+0x10B6` (1462:10B6, matched)  
   why: a task already given about this castle (any giver: the find R039+0x10C7 passes -1 for owner and type) only raises that task's value and level; a second task is still created (R039+0x10E3..0x10FD), without value, level or detail, with its own 9998 hours: the same knight is asked for twice, with two deadlines.
 - **B-09130e** `bug`, flag `FixSaintWeaponSkillsForParty` - `src/Darklands.Core/Rules/SaintBook.cs:159` `SaintBook.EquippedWeaponSkills`  
@@ -555,10 +555,10 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 - **B-097711** `bug`, no fix flag - `src/Darklands.Cards/Scripts/S073/SallyPortInTheCityWall.cs:38` `SallyPortInTheCityWall.Run`  
   original: `R073+0x2CB0` (1A7E:0850, matched)  
   why: the text's lines 1, 3 and 5 are "abandon the horses and ..." variants the script has no options for (MSGFILES): the lines are numbered in order, so from the second line on each runs another option (the second line climbs without ropes, the sewer-grate line prays, the alchemy line sneaks back), and the last three (pray, bribe, sneak back) do nothing.
-- **B-a36b44** `bug`, flag `FixVillageSchulzReward` - `src/Darklands.Cards/Scripts/S077/VillageSchulz.cs:58` `VillageSchulz.AskForInformation`  
+- **B-a36b44** `bug`, flag `FixVillageSchulzReward` - `src/Darklands.Cards/Scripts/S077/VillageSchulz.cs:57` `VillageSchulz.AskForInformation`  
   original: `R077+0x178E` (1996:01AE, matched), `R077+0x1920` (1996:0340, matched)  
   why: OriginalBehaviour.FixVillageSchulzReward - the Schulz's robber-knight task (quest 3, owner 9) is never paid: the reward card ($Raubi01, R080) has this card among its patrons with its own text, but no card tests for the finished task and sends the party there (R077, $Villa02). Not in the original: the Fixed rules pay a finished task here first (the five florins a size of the village he promised).
-- **B-23f155** `bug`, no fix flag - `src/Darklands.Cards/Scripts/S077/VillageSchulz.cs:133` `VillageSchulz.AskForHelp`  
+- **B-23f155** `bug`, no fix flag - `src/Darklands.Cards/Scripts/S077/VillageSchulz.cs:132` `VillageSchulz.AskForHelp`  
   original: `R077+0x1958` (1996:0378, matched), `R077+0x1A64` (1996:0484, matched)  
   why: a full party gets text 6 ("Please accept this florin") but no florin; the low-standing branch adds it.
 - **B-132edf** `bug`, no fix flag - `src/Darklands.Cards/Scripts/S080/RobberKnightTaskRewarded.cs:50` `RobberKnightTaskRewarded.Run`  
@@ -672,17 +672,17 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 
 ### events (9)
 
-- **B-ace31b** `bug`, flag `FixBrewMishapRisk` - `src/Darklands.Core/Events/EventExpiry.cs:120` `EventExpiry.AlchemyResult`  
+- **B-ace31b** `bug`, flag `FixBrewMishapRisk` - `src/Darklands.Core/Events/EventExpiry.cs:123` `EventExpiry.AlchemyResult`  
   original: `R029+0x3FB2` (0E76:3FB2, draft)  
   why: the formula's risk works backwards: the explosion (longer = 1, the inn barred 120 days) comes when roll-below(4 - risk) is not 0, so a low-risk formula (0) explodes three times in four and a high-risk one (2) half the time. Fixed (FixBrewMishapRisk): a low-risk formula never makes a mishap; a moderate one half the time, an explosion in 1 of 3 mishaps (roll-below(3) is 0); a high-risk one half the time, an explosion in 3 of 4 (roll-below(4) is not 0), as the manual has the risk. Two draws in the original's order, one generator step each, so everything drawn afterwards is the original's. Decision: fix, in Fixed (the user's choice, 2026-11-27, F-1 set 3).
   decision: fix: in Fixed (the user's choice, 2026-11-27, F-1 set 3)
-- **B-024865** `bug`, flag `FixEverybodyBoostsUndone` - `src/Darklands.Core/Events/EventExpiry.cs:169` `EventExpiry.UndoBoost`  
+- **B-024865** `bug`, flag `FixEverybodyBoostsUndone` - `src/Darklands.Core/Events/EventExpiry.cs:178` `EventExpiry.UndoBoost`  
   original: `R029+0x448A` (0E76:448A, draft)  
   why: boosts given to the whole party are never taken back (FixEverybodyBoostsUndone).
-- **B-2c6441** `bug`, flag `FixEverybodyBoostsUndone` - `src/Darklands.Core/Events/EventExpiry.cs:170` `EventExpiry.UndoBoost`  
+- **B-2c6441** `bug`, flag `FixEverybodyBoostsUndone` - `src/Darklands.Core/Events/EventExpiry.cs:179` `EventExpiry.UndoBoost`  
   original: `R029+0x448A` (0E76:448A, draft)  
   why: the weapon potions' kind 0x4A events (Deadly Blade, Strongedge, Great Power: PotionEffects.Drink) run out here and nothing is undone: only kinds 0x48 and 0x49 are, so the bonus byte (+0x34) keeps them for good.
-- **B-dcf1be** `bug`, flag `FixEverybodyBoostsUndone` - `src/Darklands.Core/Events/EventExpiry.cs:172` `EventExpiry.UndoBoost`  
+- **B-dcf1be** `bug`, flag `FixEverybodyBoostsUndone` - `src/Darklands.Core/Events/EventExpiry.cs:181` `EventExpiry.UndoBoost`  
   original: `R029+0x448A` (0E76:448A, draft)  
   why: the recorded amount is taken off whatever the attribute is by then (raise-attribute-by(owner, type, -value)): a boost that a night's rest (Endurance back to its maximum) or wounds (Strength) have already used up is taken off again and leaves the attribute below where it was; a saint's lowering (a negative value) is given back the same way.
 - **B-e1b48f** `bug`, flag `FixBattleEventsKept` - `src/Darklands.Core/Events/EventLog.cs:140` `EventLog.Reload`  
@@ -1013,7 +1013,7 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 - **B-f7799c** `bug`, no fix flag - `src/Darklands.Presentation/DarklandsGame.cs:1239` `DarklandsGame.FightTheBattle`  
   original: `root 03A1:000A` (03A1:000A, matched)  
   why: party-member-erase-overlay-entry runs while the events are in events.tmp, so a member who died in the battle keeps the term and "has left" events (kinds 0x43/0x47) it would cancel: they come back with the table.
-- **B-7c20ca** `bug`, flag `FixLoadTwoSlotsOneRecord` - `src/Darklands.Presentation/DarklandsGame.cs:1530` `DarklandsGame.LoadShieldPictures`  
+- **B-7c20ca** `bug`, flag `FixLoadTwoSlotsOneRecord` - `src/Darklands.Presentation/DarklandsGame.cs:1531` `DarklandsGame.LoadShieldPictures`  
   original: `root 03A1:000A` (03A1:000A, matched)  
   why: OriginalBehaviour.FixLoadTwoSlotsOneRecord - after the read the load screen loads the party's shield pictures (R037+0x86DA..0x8754, every slot whose id is not -1): a slot the reader left without its record has the letter 0, "pics\shield.pic" does not open and the program ends (exit 99; lockstep session carry-dup-resave, R037+0x84BA+0x29F). Fixed (DataSafe): the game goes on with the slot empty.
 - **B-587744** `bug`, flag `FixPartyInfoBattleCycles` - `src/Darklands.Presentation/GameScreens2.cs:83` `GameScreens2.WithoutBattleCycles`  

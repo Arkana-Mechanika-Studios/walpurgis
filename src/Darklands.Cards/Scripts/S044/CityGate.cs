@@ -321,7 +321,7 @@ public sealed class CityGate : Card
         var result = c.EventAtHere(GateStormed)
             ? c.RunBattle(0x53, seed, 3, 5, 7, 0, 5, 1, -1, 0, 0)
             : c.RunBattle(0x53, seed, 3, c.PartyLoreLevel() / 4 + guards + 1, archers + 4, 0, sergeants + 1, 1, -1, 0, 0);
-        var size = c.HereQuery(2);
+        var size = c.SizeToDivideBy;
         var standing = c.HereQuery(0);
         if (standing <= -40)
         {

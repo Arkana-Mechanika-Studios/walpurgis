@@ -59,10 +59,21 @@ public sealed class MishapSparesVillagesTests
         return new Outcome(next, string.Join("; ", screen.Log), Places(s), Strengths(s), Events(s), s.CurrentLocation, Drawn(s));
     }
 
-    // the smaller accident: its text, the travel map, and nothing else is changed or drawn
+    // the event as the smaller accident leaves it: value 0, over 30 days after the brew failed
+    private static TimedEvent Small(TimedEvent accident)
+    {
+        var small = accident.Copy();
+        (small.Value, small.End) = (0, small.Start.AddHours(ShortHours));
+        return small;
+    }
+
+    private static string EventsWithSmallAccidents(GameState s) => string.Join("\n",
+        s.Events.All().Select(e => JsonSerializer.Serialize(e.Event.Kind == EventKinds.AlchemyMishap ? Small(e.Event) : e.Event)));
+
+    // the smaller accident: its text, the travel map, and nothing else is changed or drawn; an explosion that was spared is a small one now
     private static void OnlyAStink(GameState s, int before = VillageInn)
     {
-        var (places, strengths, events, here, draws) = (Places(s), Strengths(s), Events(s), s.CurrentLocation, Drawn(s));
+        var (places, strengths, events, here, draws) = (Places(s), Strengths(s), EventsWithSmallAccidents(s), s.CurrentLocation, Drawn(s));
         var after = Run(s, before);
         Assert.Contains(TheStink, after.Shown);
         Assert.DoesNotContain(TheFire, after.Shown);
@@ -107,8 +118,8 @@ public sealed class MishapSparesVillagesTests
     }
 
     /// <summary>
-    /// The failed brew itself knows nothing of the stories: with and without one it leaves the same event after the same draws, a long one
-    /// too, and only the card is another.
+    /// The failed brew draws the same with and without a story. A story's village has the smaller accident's event at once: the party may be
+    /// elsewhere in the village when the brew fails, and stay at the inn only when nothing needs the village any more.
     /// </summary>
     [Fact]
     public void TheFailedBrewIsTheSameWithAndWithoutAStory()
@@ -130,12 +141,12 @@ public sealed class MishapSparesVillagesTests
                     return s;
                 }
                 var (with, without) = (AfterTheBrew(needed), AfterTheBrew(free));
-                Assert.Equal((Events(without), Drawn(without)), (Events(with), Drawn(with)));
+                Assert.Equal((EventsWithSmallAccidents(without), Drawn(without)), (Events(with), Drawn(with)));
                 if (!with.Events.At(EventKinds.AlchemyMishap, with.CurrentLocation))
                 {
                     continue;
                 }
-                if (with.Events.ValueOfTypeAt(EventKinds.AlchemyMishap, 2, with.CurrentLocation) != 0)
+                if (without.Events.ValueOfTypeAt(EventKinds.AlchemyMishap, 2, without.CurrentLocation) != 0)
                 {
                     longer++;
                     AFire(without);
@@ -146,7 +157,7 @@ public sealed class MishapSparesVillagesTests
                     OnlyAStink(without);
                 }
                 OnlyAStink(with);
-                Assert.Equal((Events(without), Drawn(without)), (Events(with), Drawn(with)));
+                Assert.Equal((EventsWithSmallAccidents(without), Drawn(without)), (Events(with), Drawn(with)));
             }
         }
         Assert.True(longer > 10 && shorter > 10, $"{longer} long, {shorter} short");
@@ -228,6 +239,106 @@ public sealed class MishapSparesVillagesTests
                 }
             }
         }
+    }
+
+    // ---- the stays after it ----
+
+    /// <summary>
+    /// What ends the need of a village: its quest is paid, or it has failed, or the mod that named the village is taken out.
+    /// </summary>
+    public enum Ending
+    {
+        Paid,
+        Failed,
+        ModTakenOut,
+    }
+
+    /// <summary>
+    /// A village that was spared does not burn at a later stay either, once the story needs it no more: nobody has brewed anything since. The
+    /// inn smells for 30 days from the failed brew, not for 120, then a stay is as any other. The game saved and loaded in between, or not.
+    /// </summary>
+    [Theory]
+    [InlineData(Ending.Paid, false)]
+    [InlineData(Ending.Failed, false)]
+    [InlineData(Ending.ModTakenOut, true)]
+    public void ASparedVillageDoesNotBurnLater(Ending ending, bool saved)
+    {
+        const string AHunt = """
+            "quests": { "hunt": { "title": "The hunt", "destination": { "random": ["village"] }, "reward": { "florins": 5 }, "journal": { "asked": "Go." } } },
+            """;
+        var bare = Played(Folder(Villages));
+        var world = ending == Ending.ModTakenOut ? Played(Folder(Villages, AStoryOfEelwick)) : bare;
+        // (a game with the Original rules is never saved on a map: they know one world)
+        foreach (var preset in Presets.Where(p => !saved || p != RulePreset.Original))
+        {
+            var s = AshoreIn(world, "eelwick");
+            s.Behaviour = OriginalBehaviour.Of(preset);
+            var village = s.CurrentLocation;
+            ModQuestDetails? details = null;
+            void Quest(QuestStatus status) =>
+                ModStates.Of(s, MadeUpMap.Mod).Quests["hunt"] = new ModQuest { StartHour = ModStates.HourNumber(s.Date), Details = details, Status = status };
+            if (ending != Ending.ModTakenOut)
+            {
+                details = QuestDetails.Draw(s, s.Random.Below, ModSet.Load([ModFolders.Read(Folder(Villages, AHunt))]).Played.Single().Quests.Single());
+                Quest(QuestStatus.Active);
+            }
+            Assert.True(MapQuests.IsNeededByAStory(s, village));
+            Mishap(s, village, longer: true);
+            var failedAt = s.Date;
+            OnlyAStink(s);
+
+            switch (ending)
+            {
+                case Ending.Paid:
+                    Quest(QuestStatus.Done);
+                    details!.Paid = true;
+                    break;
+                case Ending.Failed:
+                    Quest(QuestStatus.Failed);
+                    break;
+            }
+            if (saved)
+            {
+                s = SavedAndLoaded(s, bare);
+            }
+            Assert.False(MapQuests.IsNeededByAStory(s, village));
+
+            // the next stay, within the 30 days: the inn still smells, and the village stands
+            s.CurrentLocation = village;
+            Assert.True(s.Events.At(EventKinds.AlchemyMishap, village));
+            OnlyAStink(s);
+            Assert.NotEqual(Burnt, s.Locations[village].ArrivalCard);
+
+            // on the thirtieth day it is over
+            var accident = s.Events.All().Single(e => e.Event.Kind == EventKinds.AlchemyMishap).Event;
+            Assert.Equal((0, failedAt.AddHours(ShortHours)), (accident.Value, accident.End));
+        }
+    }
+
+    /// <summary>
+    /// Two explosions in one village: both become small, not only the one the card reads. A new brew that explodes once the village is free
+    /// burns it as ever.
+    /// </summary>
+    [Fact]
+    public void EveryExplosionOfASparedVillageIsSmallAndANewOneIsNot()
+    {
+        var world = Played(Folder(Villages, AStoryOfEelwick));
+        var s = MadeUpMap.Game(world);
+        var village = Village(s, "eelwick").Index;
+        Mishap(s, village, longer: true);
+        Mishap(s, village, longer: true);
+        Mishap(s, Village(s, "holt").Index, longer: true);
+        s.CurrentLocation = village;
+        Run(s);
+        Assert.Equal([0, 0, 1], s.Events.All().Where(e => e.Event.Kind == EventKinds.AlchemyMishap).Select(e => e.Event.Value));
+
+        s.Data = Played(Folder(Villages));
+        foreach (var (slot, _) in s.Events.All().Where(e => e.Event.Location == village).ToList())
+        {
+            s.Events.Put(slot, null);
+        }
+        Mishap(s, village, longer: true);
+        AFire(s);
     }
 
     // ---- at home ----

@@ -18,7 +18,6 @@ public sealed class VillageSchulz : Card
 
     private const int Picture = 246;
     private const int SchulzPicture = 247;
-    private const int VillageEvil = 0x3D;
     private const int AskedForHelp = 0x26;
 
     /// <summary>The owner of the Schulz's robber-knight task (quest 3) and its reward card ($Raubi01).</summary>
@@ -70,7 +69,7 @@ public sealed class VillageSchulz : Card
             return;
         }
         c.PassHours(1);
-        if (c.EventAtHere(VillageEvil))
+        if (c.VillageUnderEvil())
         {
             c.Screen.Text(1);
         }
@@ -162,7 +161,7 @@ public sealed class VillageSchulz : Card
             ShowPicture(c, 16);
             c.Screen.Text(7);
         }
-        else if (c.EventAtHere(VillageEvil))
+        else if (c.VillageUnderEvil())
         {
             ShowPicture(c, 113);
             c.Screen.Text(8);
@@ -180,7 +179,7 @@ public sealed class VillageSchulz : Card
     // orig: R077+0x1BC2 (1996:05E2) matched; R077+0x1DDC (1996:07FC) matched; tests: CardSmokeTests
     private static void AccuseTheHamlet(CardContext c)
     {
-        if (c.EventAtHere(VillageEvil))
+        if (c.VillageUnderEvil())
         {
             ShowPicture(c, 160);
             c.Screen.Text(0x0A);

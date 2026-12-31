@@ -357,7 +357,7 @@ public sealed class CampStay
     // C: the rough-sleeping test is roll-below(100) >= limit-to-range(0x19, 0x5F, best Streetwise + 0x19); the wild test draws roll-below(0x32) twice (the order does not matter for a sum).
     // C: Days (DS:3ABE) is counted even when the day could not be paid.
     /// <summary>
-    /// "Spend a day": first the checks that can end the stay (turned out of other lodging; the
+    /// "Spend a day": first the checks that can end the stay (a village under the evil, where the night brings its cultists; the
     /// watch rousting the party in town, chance 100 − clamp(best Streetwise + 25, 25, 95) %;
     /// the camp discovered when rnd 50 + rnd 50 ≤ the risk, which remembers the first guard
     /// as the saved card), then the day itself, then a mishap here ends the stay.
@@ -365,7 +365,7 @@ public sealed class CampStay
     public StayEnd SpendDay()
     {
         var here = _s.CurrentLocation;
-        if (Place == CampPlace.OtherLodging && _s.Events.At(EventKinds.TurnedOut, here))
+        if (Place == CampPlace.OtherLodging && MapQuests.IsUnderTheEvil(_s, here))
         {
             return StayEnd.Over;
         }

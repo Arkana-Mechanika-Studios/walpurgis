@@ -1406,6 +1406,12 @@ the nearby city's gate, say) is left alone: the party goes there. The encounter'
 (`"savesAs": 12`, as it does without a `savesAs`): a game saved in it and loaded without the mod then wakes on the map where the party
 stood; the mod check warns about any other.
 
+**Into a city, a village or a castle.** The game's cards of a place need one: the streets, the houses, the village square, a lord's hall
+([modding/CARD-NUMBERS.md](modding/CARD-NUMBERS.md) marks them *from a place*). Where no place is near, the party is in none, and the game does
+not start such a card: it goes back to the map and says so in the log. The mod check warns of a way there from an encounter, a map event, an
+event on the road or a card laid over one of the game's road cards. Ask for the city first (`"if": "inCity"`), or lead to a card of your own.
+On a page that asks so, the `"otherwise"` is the way taken in the open country: it must not lead to a card of a place either.
+
 **Where it is kept.** When an encounter with `notAgainDays` was last met, in the saved game's companion file under the
 mod's id (`"encountersMet"`), and whether a game was saved in an encounter's cards (`"encounterUnderWay"`); nothing in the
 `.SAV`. River trips, the streets at night and the camp have no mod encounters yet.
@@ -2073,9 +2079,13 @@ also names the places a lair will stand in the way of.
 They run on your map wherever they find their kind of place. A quest whose kind is missing does not start: without a
 `dragon-lair` no dragon comes, without a `mine` there is no trouble in one, without a `robber-castle` the robber knights stay away.
 
-**The dragon** burns the villages round its lair, but never one your story needs: one that any part of a played mod names (`northland:mill`, in `arrivals`,
-a quest's `destination`, a condition `at(...)` and so on), nor, while a quest of a mod runs, the one it leads to by chance or was given in, this one also until its reward is paid.
-A brew that explodes at a village inn does not burn such a village down either: there it is always the game's smaller accident, a stink, and the party has to be gone by dawn.
+**The villages your story needs** are not lost to the game's own dangers. Those are the villages any part of a played mod names (`northland:mill`, in `arrivals`,
+a quest's `destination`, a condition `at(...)` and so on), and, while a quest of a mod runs, the one it leads to by chance and the one it was given in, this one also until
+its reward is paid. All others can be lost as in the game's own lands.
+
+* **The dragon** burns other villages round its lair, never one of these.
+* **A brew that explodes** at the inn does not burn one down: there it is always the game's smaller accident, a stink, and the party has to be gone by dawn.
+* **The witch cult** never holds one: its people are honest folk for as long as your story needs it, and for years after if the party was there meanwhile. A village the cult had taken before stays lost.
 
 `gameQuests` in `mod.json` switches one off although its places are there: `"gameQuests": { "dragons": false }`. Then it does not begin on your map. What the party brings along goes on, a Wild Hunt at its heels, say, and so
 does a quest that had begun before a new version of the mod switched it off. `errands` are the tasks of merchants, bankers, lords and others; without them these people have nothing to give.

@@ -1,4 +1,5 @@
 using System.Collections.Frozen;
+using Darklands.Core.Events;
 using Darklands.Core.World;
 
 namespace Darklands.Core.Rules;
@@ -111,7 +112,7 @@ public static class MapQuests
     /// played mod names (<see cref="MapInfo.NamedInStories"/>), and for each quest of a mod that runs now, the place it leads to, also one
     /// drawn by chance, and the place where it was given; that one also after the quest is done, until its reward is fetched. None at home:
     /// there every village can be lost, as in 1992. The game's dragon passes over them (<see cref="Quests.StartDragon"/>), and an alchemist's
-    /// accident does not burn them down (<see cref="IsNeededByAStory"/>).
+    /// accident does not burn them down (<see cref="IsNeededByAStory"/>), and no witch cult holds them (<see cref="IsUnderTheEvil"/>).
     /// </summary>
     internal static IReadOnlySet<int> PlacesOfTheStories(GameState s)
     {
@@ -150,6 +151,62 @@ public static class MapQuests
         ArgumentNullException.ThrowIfNull(s);
         return PlacesOfTheStories(s).Contains(place);
     }
+
+    /// <summary>
+    /// Whether a brew that exploded at that village's inn must not burn the village down, because a mod's story needs it. The explosion then
+    /// becomes the game's smaller accident for good (value 0, over 30 days after the brew failed), however long the story still needs the
+    /// village: at a later stay the event would else burn down a village where nobody has brewed anything since. Never at home; it draws
+    /// nothing.
+    /// </summary>
+    public static bool SparesFromTheFire(GameState s, int village)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        if (!IsNeededByAStory(s, village))
+        {
+            return false;
+        }
+        foreach (var (_, accident) in s.Events.All().Where(e => e.Event is { Kind: EventKinds.AlchemyMishap, Type: (int)CampPlace.OtherLodging }
+            && e.Event.Value != 0 && e.Event.Location == village))
+        {
+            accident.Value = 0;
+            accident.End = accident.Start.AddHours(EventExpiry.SmallAccidentHours);
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// Whether the evil lies over that village now (<see cref="EventKinds.VillageEvil"/>): its Schulz and priest are of the witch cult, and
+    /// its people attack whoever sleeps there or accuses them. Every reader of the evil asks here. The village is lost for good after such an
+    /// attack, so one that a mod's story needs counts as one without the evil, for as long as it is needed (<see cref="IsNeededByAStory"/>).
+    /// One where the party came to the square meanwhile stays spared after that (<see cref="SpareFromTheEvil"/>). It draws nothing.
+    /// </summary>
+    // C: the original asks the event alone (event-at 0x3D, location-now); at home nothing else is asked here.
+    public static bool IsUnderTheEvil(GameState s, int place)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        return s.Events.At(EventKinds.VillageEvil, place) && !s.Events.TypeAt(EventKinds.VillageEvil, SparedOfTheEvil, place) && !IsNeededByAStory(s, place);
+    }
+
+    /// <summary>
+    /// The party comes to the square of a village: when a mod's story needs it now, the evil noted over it is spared for the rest of its
+    /// three years, also once the story needs the village no more. Its people have been honest folk to the party, and the saints have said
+    /// so; they must not fall upon it the night its quest is paid. Nothing at home, and nothing is drawn.
+    /// </summary>
+    public static void SpareFromTheEvil(GameState s, int place)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        if (!IsNeededByAStory(s, place))
+        {
+            return;
+        }
+        foreach (var (_, evil) in s.Events.All().Where(e => e.Event.Kind == EventKinds.VillageEvil && e.Event.Location == place))
+        {
+            evil.Type = SparedOfTheEvil;
+        }
+    }
+
+    /// <summary>The type of an evil that was spared (<see cref="EventKinds.VillageEvil"/>); the game's own has type 0.</summary>
+    private const int SparedOfTheEvil = 1;
 
     // ---- the places of the main story ----
 

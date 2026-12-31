@@ -84,9 +84,9 @@ public sealed class AlchemistFormulaSeller : Card
     private static string FormulaName(CardContext c, int formula) => formula < c.World.Items.Formulae.Count ? c.FormulaNameShown(formula) : "";
 
     /// <summary>10 florins for the first grade of a potion, 20 and 30 for the others, divided by the city's size.</summary>
-    // C: unsigned 16-bit division, as location-now-query returns unsigned (a size of 0 would trap in the original).
+    // C: unsigned 16-bit division, as location-now-query returns unsigned.
     private static Money FormulaPrice(CardContext c, int formula) =>
-        Money.From((ushort)((formula % 3 + 1) * 10) / (ushort)c.HereQuery(2), 0, 0);
+        Money.From((ushort)((formula % 3 + 1) * 10) / (ushort)c.SizeToDivideBy, 0, 0);
 
     /// <summary>The chosen member buys the formula of the potion in the chosen slot, if rich enough and not knowing it yet.</summary>
     // orig: R064+0x31DC

@@ -20,153 +20,154 @@ number.
 
 The card editor offers these in its lists (*Saved games record it as*, *Out of the card*) and as boxes above the
 graph a way out is dropped on. The places are the ways in, where a mod's line may be added to the game's menu
-(`"at"` of an attachment).
+(`"at"` of an attachment). *Lead to* says *from a place* where the card needs the party to be in a city, a village or
+another place: in the open country the game goes back to the map instead ([MODS.md](../MODS.md#encounters)).
 
 | Card | Our name | What it is | Lead to | savesAs |
 |---|---|---|---|---|
 | 12 | the travel map | not a card: the map the game goes back to between cards; the party goes on its way | yes | yes: a card met on the road; loaded without the mod, the party stands on the map where it was |
 | 98 | the end of the game | not a card: the game ends | yes | no (the end of the game) |
-| 2 | the city gate by day | the game's menu of the city gate by day; a way in (`"at": "cityGate"`) | yes | yes: a card reached from its menu by day |
-| 3 | the city gate by night | the game's menu of the city gate by night; a way in (`"at": "cityGate"`) | yes | yes: a card reached from its menu by night |
-| 18 | the city square by day | the game's menu of the city square by day; a way in (`"at": "citySquare"`) | yes | yes: a card reached from its menu by day |
-| 25 | the city square by night | the game's menu of the city square by night; a way in (`"at": "citySquare"`) | yes | yes: a card reached from its menu by night |
-| 6 | the main street by day | the game's menu of the main street by day; a way in (`"at": "mainStreet"`) | yes | yes: a card reached from its menu by day |
-| 8 | the main street by night | the game's menu of the main street by night; a way in (`"at": "mainStreet"`) | yes | yes: a card reached from its menu by night |
-| 29 | the inn by day | the game's menu of the inn by day; a way in (`"at": "inn"`) | yes | yes: a card reached from its menu by day |
-| 30 | the inn by night | the game's menu of the inn by night; a way in (`"at": "inn"`) | yes | yes: a card reached from its menu by night |
-| 52 | the church by day | the game's menu of the church by day; a way in (`"at": "church"`) | yes | yes: a card reached from its menu by day |
-| 53 | the church by night | the game's menu of the church by night; a way in (`"at": "church"`) | yes | yes: a card reached from its menu by night |
-| 133 | the village square | the game's menu of the village square, by day and by night; a way in (`"at": "villageSquare"`) | yes | yes: a card reached from its menu |
-| 21 | the market by day | the game's menu of the market by day; a way in (`"at": "marketplace"`) | yes | yes: a card reached from its menu by day |
-| 22 | the market by night | the game's menu of the market by night; a way in (`"at": "marketplace"`) | yes | yes: a card reached from its menu by night |
-| 9 | the side street by day | the game's menu of the side street by day; a way in (`"at": "sideStreet"`) | yes | yes: a card reached from its menu by day |
-| 10 | the side street by night | the game's menu of the side street by night; a way in (`"at": "sideStreet"`) | yes | yes: a card reached from its menu by night |
-| 19 | the church district | the game's menu of the church district, by day and by night; a way in (`"at": "churchDistrict"`) | yes | yes: a card reached from its menu |
+| 2 | the city gate by day | the game's menu of the city gate by day; a way in (`"at": "cityGate"`) | from a place | yes: a card reached from its menu by day |
+| 3 | the city gate by night | the game's menu of the city gate by night; a way in (`"at": "cityGate"`) | from a place | yes: a card reached from its menu by night |
+| 18 | the city square by day | the game's menu of the city square by day; a way in (`"at": "citySquare"`) | from a place | yes: a card reached from its menu by day |
+| 25 | the city square by night | the game's menu of the city square by night; a way in (`"at": "citySquare"`) | from a place | yes: a card reached from its menu by night |
+| 6 | the main street by day | the game's menu of the main street by day; a way in (`"at": "mainStreet"`) | from a place | yes: a card reached from its menu by day |
+| 8 | the main street by night | the game's menu of the main street by night; a way in (`"at": "mainStreet"`) | from a place | yes: a card reached from its menu by night |
+| 29 | the inn by day | the game's menu of the inn by day; a way in (`"at": "inn"`) | from a place | yes: a card reached from its menu by day |
+| 30 | the inn by night | the game's menu of the inn by night; a way in (`"at": "inn"`) | from a place | yes: a card reached from its menu by night |
+| 52 | the church by day | the game's menu of the church by day; a way in (`"at": "church"`) | from a place | yes: a card reached from its menu by day |
+| 53 | the church by night | the game's menu of the church by night; a way in (`"at": "church"`) | from a place | yes: a card reached from its menu by night |
+| 133 | the village square | the game's menu of the village square, by day and by night; a way in (`"at": "villageSquare"`) | from a place | yes: a card reached from its menu |
+| 21 | the market by day | the game's menu of the market by day; a way in (`"at": "marketplace"`) | from a place | yes: a card reached from its menu by day |
+| 22 | the market by night | the game's menu of the market by night; a way in (`"at": "marketplace"`) | from a place | yes: a card reached from its menu by night |
+| 9 | the side street by day | the game's menu of the side street by day; a way in (`"at": "sideStreet"`) | from a place | yes: a card reached from its menu by day |
+| 10 | the side street by night | the game's menu of the side street by night; a way in (`"at": "sideStreet"`) | from a place | yes: a card reached from its menu by night |
+| 19 | the church district | the game's menu of the church district, by day and by night; a way in (`"at": "churchDistrict"`) | from a place | yes: a card reached from its menu |
 | 20 | the business district | the game's menu of the business district, by day and by night; a way in (`"at": "businessDistrict"`) | yes | yes: a card reached from its menu |
-| 23 | the arms makers' quarter | the game's menu of the arms makers' quarter, by day and by night; a way in (`"at": "militaryQuarter"`) | yes | yes: a card reached from its menu |
-| 26 | the crafts quarter | the game's menu of the crafts quarter, by day and by night; a way in (`"at": "craftsQuarter"`) | yes | yes: a card reached from its menu |
-| 31 | the docks by day | the game's menu of the docks by day; a way in (`"at": "docks"`) | yes | yes: a card reached from its menu by day |
+| 23 | the arms makers' quarter | the game's menu of the arms makers' quarter, by day and by night; a way in (`"at": "militaryQuarter"`) | from a place | yes: a card reached from its menu |
+| 26 | the crafts quarter | the game's menu of the crafts quarter, by day and by night; a way in (`"at": "craftsQuarter"`) | from a place | yes: a card reached from its menu |
+| 31 | the docks by day | the game's menu of the docks by day; a way in (`"at": "docks"`) | from a place | yes: a card reached from its menu by day |
 | 32 | the docks by night | the game's menu of the docks by night; a way in (`"at": "docks"`) | yes | yes: a card reached from its menu by night |
 | 35 | the slums | the game's menu of the slums, by day and by night; a way in (`"at": "slums"`) | yes | yes: a card reached from its menu |
 | 33 | the city's grove by day | the game's menu of the city's grove by day; a way in (`"at": "grove"`) | yes | yes: a card reached from its menu by day |
 | 34 | the city's grove by night | the game's menu of the city's grove by night; a way in (`"at": "grove"`) | yes | yes: a card reached from its menu by night |
-| 27 | the city's fortress by day | the game's menu of the city's fortress by day; a way in (`"at": "fortress"`) | yes | yes: a card reached from its menu by day |
+| 27 | the city's fortress by day | the game's menu of the city's fortress by day; a way in (`"at": "fortress"`) | from a place | yes: a card reached from its menu by day |
 | 28 | the city's fortress by night | the game's menu of the city's fortress by night; a way in (`"at": "fortress"`) | yes | yes: a card reached from its menu by night |
-| 43 | the town hall by day | the game's menu of the town hall by day; a way in (`"at": "townHall"`) | yes | yes: a card reached from its menu |
+| 43 | the town hall by day | the game's menu of the town hall by day; a way in (`"at": "townHall"`) | from a place | yes: a card reached from its menu |
 | 49 | the university | the game's menu of the university, by day and by night; a way in (`"at": "university"`) | yes | yes: a card reached from its menu |
-| 54 | the city's monastery by day | the game's menu of the city's monastery by day; a way in (`"at": "cityMonastery"`) | yes | yes: a card reached from its menu by day |
-| 56 | the city's monastery by night | the game's menu of the city's monastery by night; a way in (`"at": "cityMonastery"`) | yes | yes: a card reached from its menu by night |
+| 54 | the city's monastery by day | the game's menu of the city's monastery by day; a way in (`"at": "cityMonastery"`) | from a place | yes: a card reached from its menu by day |
+| 56 | the city's monastery by night | the game's menu of the city's monastery by night; a way in (`"at": "cityMonastery"`) | from a place | yes: a card reached from its menu by night |
 | 242 | a castle's gate | the game's menu of a castle's gate, by day and by night; a way in (`"at": "castle"`) | yes | yes: a card reached from its menu |
-| 245 | a country monastery's gate | the game's menu of a country monastery's gate, by day and by night; a way in (`"at": "countryMonastery"`) | yes | yes: a card reached from its menu |
+| 245 | a country monastery's gate | the game's menu of a country monastery's gate, by day and by night; a way in (`"at": "countryMonastery"`) | from a place | yes: a card reached from its menu |
 
 A page may also lead `"previous"` (back where the party came from) and, in an override, `"original"` (the game's own
 card under it); a battle's results lead on by `won`, `fled`, `beaten` and `surrendered` ([MODS.md](../MODS.md#battles)).
 
 ## Every card number
 
-*Lead to*: a page or an option may lead there. *savesAs*: a new card may name it for saved games. *Override*: a mod
+*Lead to*: a page or an option may lead there (*from a place*: as above). *savesAs*: a new card may name it for saved games. *Override*: a mod
 may replace it (`"overrides": true`). A number the game has no card for is refused for all three (the mod check
 says so, and the mod is not played).
 
 | Card | Hex | Our name | Lead to | savesAs | Override |
 |---|---|---|---|---|---|
-| 0 | 0x00 | Initial test card | yes | yes | yes |
-| 1 | 0x01 | Challenged by the watch | yes | yes | yes |
-| 2 | 0x02 | the city gate by day | yes | yes | yes |
-| 3 | 0x03 | the city gate by night | yes | yes | yes |
-| 4 | 0x04 | City outskirts | yes | yes | yes |
-| 5 | 0x05 | Battle stand in | yes | yes | yes |
-| 6 | 0x06 | the main street by day | yes | yes | yes |
+| 0 | 0x00 | Initial test card | from a place | yes | yes |
+| 1 | 0x01 | Challenged by the watch | from a place | yes | yes |
+| 2 | 0x02 | the city gate by day | from a place | yes | yes |
+| 3 | 0x03 | the city gate by night | from a place | yes | yes |
+| 4 | 0x04 | City outskirts | from a place | yes | yes |
+| 5 | 0x05 | Battle stand in | from a place | yes | yes |
+| 6 | 0x06 | the main street by day | from a place | yes | yes |
 | 7 | 0x07 | Show the last card text | yes | yes | yes |
-| 8 | 0x08 | the main street by night | yes | yes | yes |
-| 9 | 0x09 | the side street by day | yes | yes | yes |
-| 10 | 0x0A | the side street by night | yes | yes | yes |
-| 11 | 0x0B | Recovery camp | yes | yes | yes |
+| 8 | 0x08 | the main street by night | from a place | yes | yes |
+| 9 | 0x09 | the side street by day | from a place | yes | yes |
+| 10 | 0x0A | the side street by night | from a place | yes | yes |
+| 11 | 0x0B | Recovery camp | from a place | yes | yes |
 | 12 | 0x0C | the travel map | yes | yes | no (not a card the game runs) |
-| 13 | 0x0D | City dungeon | yes | yes | yes |
-| 14 | 0x0E | City walls by day | yes | yes | yes |
-| 15 | 0x0F | City walls by night | yes | yes | yes |
-| 16 | 0x10 | Revolution house by day | yes | yes | yes |
-| 17 | 0x11 | Revolution house at night | yes | yes | yes |
-| 18 | 0x12 | the city square by day | yes | yes | yes |
-| 19 | 0x13 | the church district | yes | yes | yes |
+| 13 | 0x0D | City dungeon | from a place | yes | yes |
+| 14 | 0x0E | City walls by day | from a place | yes | yes |
+| 15 | 0x0F | City walls by night | from a place | yes | yes |
+| 16 | 0x10 | Revolution house by day | from a place | yes | yes |
+| 17 | 0x11 | Revolution house at night | from a place | yes | yes |
+| 18 | 0x12 | the city square by day | from a place | yes | yes |
+| 19 | 0x13 | the church district | from a place | yes | yes |
 | 20 | 0x14 | the business district | yes | yes | yes |
-| 21 | 0x15 | the market by day | yes | yes | yes |
-| 22 | 0x16 | the market by night | yes | yes | yes |
-| 23 | 0x17 | the arms makers' quarter | yes | yes | yes |
-| 24 | 0x18 | Physicians house | yes | yes | yes |
-| 25 | 0x19 | the city square by night | yes | yes | yes |
-| 26 | 0x1A | the crafts quarter | yes | yes | yes |
-| 27 | 0x1B | the city's fortress by day | yes | yes | yes |
+| 21 | 0x15 | the market by day | from a place | yes | yes |
+| 22 | 0x16 | the market by night | from a place | yes | yes |
+| 23 | 0x17 | the arms makers' quarter | from a place | yes | yes |
+| 24 | 0x18 | Physicians house | from a place | yes | yes |
+| 25 | 0x19 | the city square by night | from a place | yes | yes |
+| 26 | 0x1A | the crafts quarter | from a place | yes | yes |
+| 27 | 0x1B | the city's fortress by day | from a place | yes | yes |
 | 28 | 0x1C | the city's fortress by night | yes | yes | yes |
-| 29 | 0x1D | the inn by day | yes | yes | yes |
-| 30 | 0x1E | the inn by night | yes | yes | yes |
-| 31 | 0x1F | the docks by day | yes | yes | yes |
+| 29 | 0x1D | the inn by day | from a place | yes | yes |
+| 30 | 0x1E | the inn by night | from a place | yes | yes |
+| 31 | 0x1F | the docks by day | from a place | yes | yes |
 | 32 | 0x20 | the docks by night | yes | yes | yes |
 | 33 | 0x21 | the city's grove by day | yes | yes | yes |
 | 34 | 0x22 | the city's grove by night | yes | yes | yes |
 | 35 | 0x23 | the slums | yes | yes | yes |
 | 36 | 0x24 | Footpads | yes | yes | yes |
-| 37 | 0x25 | Clothmakers street | yes | yes | yes |
-| 38 | 0x26 | Clothmakers street at night | yes | yes | yes |
+| 37 | 0x25 | Clothmakers street | from a place | yes | yes |
+| 38 | 0x26 | Clothmakers street at night | from a place | yes | yes |
 | 39 | 0x27 | Merchants proposal | yes | yes | yes |
 | 40 | 0x28 | Foreign merchant offer | yes | yes | yes |
 | 41 | 0x29 | Party at the inn | yes | yes | yes |
 | 42 | 0x2A | Village graveyard | yes | yes | yes |
-| 43 | 0x2B | the town hall by day | yes | yes | yes |
+| 43 | 0x2B | the town hall by day | from a place | yes | yes |
 | 44 | 0x2C | Locked council hall | yes | yes | yes |
 | 45 | 0x2D | Mine village | yes | yes | yes |
 | 46 | 0x2E | Mine cleared | yes | yes | yes |
-| 47 | 0x2F | City wall sally port | yes | yes | yes |
+| 47 | 0x2F | City wall sally port | from a place | yes | yes |
 | 48 | 0x30 | Mine pit trap | yes | yes | yes |
 | 49 | 0x31 | the university | yes | yes | yes |
-| 50 | 0x32 | Cathedral by day | yes | yes | yes |
-| 51 | 0x33 | Cathedral at night | yes | yes | yes |
-| 52 | 0x34 | the church by day | yes | yes | yes |
-| 53 | 0x35 | the church by night | yes | yes | yes |
-| 54 | 0x36 | the city's monastery by day | yes | yes | yes |
-| 55 | 0x37 | Handbill thugs | yes | yes | yes |
-| 56 | 0x38 | the city's monastery by night | yes | yes | yes |
+| 50 | 0x32 | Cathedral by day | from a place | yes | yes |
+| 51 | 0x33 | Cathedral at night | from a place | yes | yes |
+| 52 | 0x34 | the church by day | from a place | yes | yes |
+| 53 | 0x35 | the church by night | from a place | yes | yes |
+| 54 | 0x36 | the city's monastery by day | from a place | yes | yes |
+| 55 | 0x37 | Handbill thugs | from a place | yes | yes |
+| 56 | 0x38 | the city's monastery by night | from a place | yes | yes |
 | 57 | 0x39 | Library of saints | yes | yes | yes |
-| 58 | 0x3A | Leaving by the gate | yes | yes | yes |
-| 59 | 0x3B | Leaving by the wall | yes | yes | yes |
-| 60 | 0x3C | Night watch | yes | yes | yes |
+| 58 | 0x3A | Leaving by the gate | from a place | yes | yes |
+| 59 | 0x3B | Leaving by the wall | from a place | yes | yes |
+| 60 | 0x3C | Night watch | from a place | yes | yes |
 | 61 | 0x3D | Gargoyles attack | yes | yes | yes |
 | 62 | 0x3E | Merchant placeholder | yes | yes | yes |
 | 63 | 0x3F | Trading house placeholder | yes | yes | yes |
 | 64 | 0x40 | Trading house placeholder | yes | yes | yes |
 | 65 | 0x41 | Wild hunt | yes | yes | yes |
 | 66 | 0x42 | Apothecary placeholder | yes | yes | yes |
-| 67 | 0x43 | Fugger bank | yes | yes | yes |
+| 67 | 0x43 | Fugger bank | from a place | yes | yes |
 | 68 | 0x44 | Fugger house placeholder | yes | yes | yes |
-| 69 | 0x45 | Medici bank | yes | yes | yes |
+| 69 | 0x45 | Medici bank | from a place | yes | yes |
 | 70 | 0x46 | Medici house placeholder | yes | yes | yes |
-| 71 | 0x47 | Hanseatic league | yes | yes | yes |
+| 71 | 0x47 | Hanseatic league | from a place | yes | yes |
 | 72 | 0x48 | Hanse house placeholder | yes | yes | yes |
 | 73 | 0x49 | Pawnshop placeholder | yes | yes | yes |
 | 74 | 0x4A | Pawnshop placeholder | yes | yes | yes |
-| 75 | 0x4B | Blacksmiths guild | yes | yes | yes |
-| 76 | 0x4C | Blacksmiths guild at night | yes | yes | yes |
+| 75 | 0x4B | Blacksmiths guild | from a place | yes | yes |
+| 76 | 0x4C | Blacksmiths guild at night | from a place | yes | yes |
 | 77 | 0x4D | Soldiers street | yes | yes | yes |
 | 78 | 0x4E | Soldiers placeholder | yes | yes | yes |
-| 79 | 0x4F | Swordsmiths guild | yes | yes | yes |
-| 80 | 0x50 | Swordsmiths guild at night | yes | yes | yes |
-| 81 | 0x51 | Armorers guild | yes | yes | yes |
-| 82 | 0x52 | Armorers guild at night | yes | yes | yes |
+| 79 | 0x4F | Swordsmiths guild | from a place | yes | yes |
+| 80 | 0x50 | Swordsmiths guild at night | from a place | yes | yes |
+| 81 | 0x51 | Armorers guild | from a place | yes | yes |
+| 82 | 0x52 | Armorers guild at night | from a place | yes | yes |
 | 83 | 0x53 | Alchemist formula seller | yes | yes | yes |
-| 84 | 0x54 | Escorting the rebel leaders | yes | yes | yes |
-| 85 | 0x55 | Bowyers guild | yes | yes | yes |
-| 86 | 0x56 | Bowyers guild at night | yes | yes | yes |
-| 87 | 0x57 | Artificers guild | yes | yes | yes |
-| 88 | 0x58 | Artificers guild at night | yes | yes | yes |
-| 89 | 0x59 | Alchemists shop | yes | yes | yes |
-| 90 | 0x5A | Arrival by boat | yes | yes | yes |
+| 84 | 0x54 | Escorting the rebel leaders | from a place | yes | yes |
+| 85 | 0x55 | Bowyers guild | from a place | yes | yes |
+| 86 | 0x56 | Bowyers guild at night | from a place | yes | yes |
+| 87 | 0x57 | Artificers guild | from a place | yes | yes |
+| 88 | 0x58 | Artificers guild at night | from a place | yes | yes |
+| 89 | 0x59 | Alchemists shop | from a place | yes | yes |
+| 90 | 0x5A | Arrival by boat | from a place | yes | yes |
 | 91 | 0x5B | Dwarfs pit traps | yes | yes | yes |
 | 92 | 0x5C | Riddle door | yes | yes | yes |
-| 93 | 0x5D | Jewelers guild | yes | yes | yes |
-| 94 | 0x5E | Jewelers guild at night | yes | yes | yes |
+| 93 | 0x5D | Jewelers guild | from a place | yes | yes |
+| 94 | 0x5E | Jewelers guild at night | from a place | yes | yes |
 | 95 | 0x5F | Sneaking through the hall | yes | yes | yes |
-| 96 | 0x60 | Victory celebration | yes | yes | yes |
+| 96 | 0x60 | Victory celebration | from a place | yes | yes |
 | 97 | 0x61 | Choose where to sneak | yes | yes | yes |
 | 98 | 0x62 | the end of the game | yes | no (the end of the game) | no (not a card the game runs) |
 | 99 | 0x63 | Climbing the wall past the guards | yes | yes | yes |
@@ -176,51 +177,51 @@ says so, and the mod is not played).
 | 103 | 0x67 | Special job rumors | yes | yes | yes |
 | 104 | 0x68 | Angry bailiff | yes | yes | yes |
 | 105 | 0x69 | Assassins ambush | yes | yes | yes |
-| 106 | 0x6A | Guild masters audience | yes | yes | yes |
-| 107 | 0x6B | Thugs at the guildhouse | yes | yes | yes |
-| 108 | 0x6C | Night in the guild leaders house | yes | yes | yes |
-| 109 | 0x6D | Official notices | yes | yes | yes |
+| 106 | 0x6A | Guild masters audience | from a place | yes | yes |
+| 107 | 0x6B | Thugs at the guildhouse | from a place | yes | yes |
+| 108 | 0x6C | Night in the guild leaders house | from a place | yes | yes |
+| 109 | 0x6D | Official notices | from a place | yes | yes |
 | 110 | 0x6E | Affairs elsewhere | yes | yes | yes |
-| 111 | 0x6F | Convincing the cleric | yes | yes | yes |
+| 111 | 0x6F | Convincing the cleric | from a place | yes | yes |
 | 112 | 0x70 | Consider the rebel plan | yes | yes | yes |
 | 113 | 0x71 | Riddle door | yes | yes | yes |
 | 114 | 0x72 | Renewing acquaintances | yes | yes | yes |
-| 115 | 0x73 | Before the city walls | yes | yes | yes |
-| 116 | 0x74 | Faction leaders recruitment | yes | yes | yes |
+| 115 | 0x73 | Before the city walls | from a place | yes | yes |
+| 116 | 0x74 | Faction leaders recruitment | from a place | yes | yes |
 | 117 | 0x75 | City barracks | yes | yes | yes |
-| 118 | 0x76 | Soldiers closing in at the wall | yes | yes | yes |
-| 119 | 0x77 | Sally port in the city wall | yes | yes | yes |
-| 120 | 0x78 | City gate in wartime | yes | yes | yes |
-| 121 | 0x79 | Faction planning session | yes | yes | yes |
-| 122 | 0x7A | Chased by the city guard | yes | yes | yes |
-| 123 | 0x7B | Rebel mob in the streets | yes | yes | yes |
+| 118 | 0x76 | Soldiers closing in at the wall | from a place | yes | yes |
+| 119 | 0x77 | Sally port in the city wall | from a place | yes | yes |
+| 120 | 0x78 | City gate in wartime | from a place | yes | yes |
+| 121 | 0x79 | Faction planning session | from a place | yes | yes |
+| 122 | 0x7A | Chased by the city guard | from a place | yes | yes |
+| 123 | 0x7B | Rebel mob in the streets | from a place | yes | yes |
 | 124 | 0x7C | Faction leaders homes | yes | yes | yes |
 | 125 | 0x7D | Cloaked kidnapper on the road | yes | yes | yes |
 | 126 | 0x7E | Kidnappers camp at night | yes | yes | yes |
 | 127 | 0x7F | Friar selling pardons | yes | yes | yes |
-| 128 | 0x80 | Guards arrest the rebel leader | yes | yes | yes |
-| 129 | 0x81 | Church sanctuary | yes | yes | yes |
+| 128 | 0x80 | Guards arrest the rebel leader | from a place | yes | yes |
+| 129 | 0x81 | Church sanctuary | from a place | yes | yes |
 | 130 | 0x82 | Panicked flight from the city | yes | yes | yes |
-| 131 | 0x83 | Priest visits the cell | yes | yes | yes |
-| 132 | 0x84 | Prove your worth to the lord | yes | yes | yes |
-| 133 | 0x85 | the village square | yes | yes | yes |
-| 134 | 0x86 | Village schulz | yes | yes | yes |
+| 131 | 0x83 | Priest visits the cell | from a place | yes | yes |
+| 132 | 0x84 | Prove your worth to the lord | from a place | yes | yes |
+| 133 | 0x85 | the village square | from a place | yes | yes |
+| 134 | 0x86 | Village schulz | from a place | yes | yes |
 | 135 | 0x87 | Village smithy | yes | yes | yes |
 | 136 | 0x88 | Abandoned hamlet | yes | yes | yes |
-| 137 | 0x89 | Old womans lodging | yes | yes | yes |
+| 137 | 0x89 | Old womans lodging | from a place | yes | yes |
 | 138 | 0x8A | Witch cult village | yes | yes | yes |
 | 139 | 0x8B | Village chapel | yes | yes | yes |
-| 140 | 0x8C | Before the magistrate | yes | yes | yes |
-| 141 | 0x8D | Public execution | yes | yes | yes |
+| 140 | 0x8C | Before the magistrate | from a place | yes | yes |
+| 141 | 0x8D | Public execution | from a place | yes | yes |
 | 142 | 0x8E | Cult altar on the hill | yes | yes | yes |
 | 143 | 0x8F | Cultist sacrifice | yes | yes | yes |
 | 144 | 0x90 | Robber knight task offered | yes | yes | yes |
 | 145 | 0x91 | Robber knight task rewarded | yes | yes | yes |
 | 146 | 0x92 | Robber knights men | yes | yes | yes |
-| 147 | 0x93 | Robber knights tower | yes | yes | yes |
-| 148 | 0x94 | Inside the robber knights tower | yes | yes | yes |
-| 149 | 0x95 | Robber knights audience | yes | yes | yes |
-| 150 | 0x96 | Dragon tidings | yes | yes | yes |
+| 147 | 0x93 | Robber knights tower | from a place | yes | yes |
+| 148 | 0x94 | Inside the robber knights tower | from a place | yes | yes |
+| 149 | 0x95 | Robber knights audience | from a place | yes | yes |
+| 150 | 0x96 | Dragon tidings | from a place | yes | yes |
 | 151 | 0x97 | Dragon blighted land | yes | yes | yes |
 | 152 | 0x98 | Blasted land | yes | yes | yes |
 | 153 | 0x99 | Dragons lair | yes | yes | yes |
@@ -244,27 +245,27 @@ says so, and the mod is not played).
 | 171 | 0xAB | City leaving direction | yes | yes | yes |
 | 172 | 0xAC | Random monster from the slime | yes | yes | yes |
 | 173 | 0xAD | Merchants special reward | yes | yes | yes |
-| 174 | 0xAE | City news and gossip | yes | yes | yes |
+| 174 | 0xAE | City news and gossip | from a place | yes | yes |
 | 175 | 0xAF | Schrats magic fruit | yes | yes | yes |
 | 176 | 0xB0 | Devils bridge village | yes | yes | yes |
-| 177 | 0xB1 | Devils bridge crossing | yes | yes | yes |
+| 177 | 0xB1 | Devils bridge crossing | from a place | yes | yes |
 | 178 | 0xB2 | Shell game swindler | yes | yes | yes |
 | 179 | 0xB3 | Imperial messenger on the road | yes | yes | yes |
 | 180 | 0xB4 | Convent infirmary | yes | yes | yes |
 | 181 | 0xB5 | Alchemy mishap | yes | yes | yes |
-| 182 | 0xB6 | City lords reward | yes | yes | yes |
-| 183 | 0xB7 | Arresting the rebels | yes | yes | yes |
-| 184 | 0xB8 | Rebels rally the crowd | yes | yes | yes |
-| 185 | 0xB9 | Rebel march | yes | yes | yes |
-| 186 | 0xBA | Rebels before the fortress | yes | yes | yes |
-| 187 | 0xBB | Rebels before the council hall | yes | yes | yes |
-| 188 | 0xBC | Siege of the city lord | yes | yes | yes |
+| 182 | 0xB6 | City lords reward | from a place | yes | yes |
+| 183 | 0xB7 | Arresting the rebels | from a place | yes | yes |
+| 184 | 0xB8 | Rebels rally the crowd | from a place | yes | yes |
+| 185 | 0xB9 | Rebel march | from a place | yes | yes |
+| 186 | 0xBA | Rebels before the fortress | from a place | yes | yes |
+| 187 | 0xBB | Rebels before the council hall | from a place | yes | yes |
+| 188 | 0xBC | Siege of the city lord | from a place | yes | yes |
 | 189 | 0xBD | Rebel leaders arrested | yes | yes | yes |
 | 190 | 0xBE | Revolution starts | yes | yes | yes |
-| 191 | 0xBF | City politics gossip | yes | yes | yes |
+| 191 | 0xBF | City politics gossip | from a place | yes | yes |
 | 192 | 0xC0 | Swaying a merchant leader | yes | yes | yes |
-| 193 | 0xC1 | Merchants of the city | yes | yes | yes |
-| 194 | 0xC2 | Foreign traders | yes | yes | yes |
+| 193 | 0xC1 | Merchants of the city | from a place | yes | yes |
+| 194 | 0xC2 | Foreign traders | from a place | yes | yes |
 | 195 | 0xC3 | Knight on the road | yes | yes | yes |
 | 196 | 0xC4 | Unfinished city gate | yes | yes | yes |
 | 197 | 0xC5 | Riddle door | yes | yes | yes |
@@ -313,9 +314,9 @@ says so, and the mod is not played).
 | 240 | 0xF0 | Bear cave | yes | yes | yes |
 | 241 | 0xF1 | Member takes leave | yes | yes | yes |
 | 242 | 0xF2 | a castle's gate | yes | yes | yes |
-| 243 | 0xF3 | Guest of the castle lord | yes | yes | yes |
-| 244 | 0xF4 | Night assault on the keep | yes | yes | yes |
-| 245 | 0xF5 | a country monastery's gate | yes | yes | yes |
+| 243 | 0xF3 | Guest of the castle lord | from a place | yes | yes |
+| 244 | 0xF4 | Night assault on the keep | from a place | yes | yes |
+| 245 | 0xF5 | a country monastery's gate | from a place | yes | yes |
 | 246 | 0xF6 | Abbots clerk | yes | yes | yes |
 | 247 | 0xF7 | Night visitor in the cell | yes | yes | yes |
 | 248 | 0xF8 | Hermits glade | yes | yes | yes |
@@ -356,8 +357,8 @@ says so, and the mod is not played).
 | 283 | 0x11B | Tidal flood in the marshes | yes | yes | yes |
 | 284 | 0x11C | Flood saints second list | yes | yes | yes |
 | 285 | 0x11D | Flood saints third list | yes | yes | yes |
-| 286 | 0x11E | Prison cells rescue | yes | yes | yes |
-| 287 | 0x11F | Outside the prison | yes | yes | yes |
+| 286 | 0x11E | Prison cells rescue | from a place | yes | yes |
+| 287 | 0x11F | Outside the prison | from a place | yes | yes |
 | 288 | 0x120 | Companion released | yes | yes | yes |
 | 289 | 0x121 | Rescue at the execution | yes | yes | yes |
 | 290 | 0x122 | Hut of the blonde woman | yes | yes | yes |

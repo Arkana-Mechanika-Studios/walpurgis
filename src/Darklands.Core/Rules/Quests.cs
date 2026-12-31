@@ -329,9 +329,13 @@ public static class Quests
 
     /// <summary>The dragon is slain (<c>thunk 09C0:216B</c>): its lair's card becomes 0x62 (closed), the dragon quest here is resolved.</summary>
     // orig: R039+0x159A (1462:159A) matched
+    // DIVERGENCE: without a dragon quest (lair -1; only a mod's card leads to the lair's card then) the original writes through index -1; skipped here.
     public static void DragonSlain(GameState s)
     {
-        s.Locations[DragonLair(s)].ArrivalCard = 0x62;
+        if (DragonLair(s) is var lair && lair >= 0 && lair < s.Locations.Count)
+        {
+            s.Locations[lair].ArrivalCard = 0x62;
+        }
         Resolve(s, Dragon, s.CurrentLocation);
     }
 

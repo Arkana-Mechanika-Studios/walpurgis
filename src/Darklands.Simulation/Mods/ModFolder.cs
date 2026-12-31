@@ -291,6 +291,7 @@ public sealed partial class ModFolder
             .. encounters.Where(e => CountsOnAMap(e.If)).Select(e => e.Card), .. events.Where(e => CountsOnAMap(e.If)).Select(e => e.Card),
             .. mapEvents.Where(e => IsOnAMap(e.At, quests) && !NeedsHome(e.If)).Select(e => e.Card),
             .. arrivals.Where(a => !NeedsHome(a.If)).Select(a => a.Card)], mapEvents, cityStates, maps.Count > 0));
+        warnings.AddRange(WaysToAPlace(id, cards, encounters, mapEvents, events));
         CheckCompanions(id, shared, cards, problems, warnings);
         if (state.Count > StateValuesOfOlderPrograms)
         {

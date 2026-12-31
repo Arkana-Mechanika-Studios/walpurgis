@@ -1197,7 +1197,7 @@ release 1.3 step R6 (the test `AVillageBurntSinceTheLastVisitShowsItsNewIconAtTh
 
 ### The witches' altar in the dragon's land
 
-While a dragon lives, the witches in the blighted land round its lair can carry the party off to be sacrificed at midnight. The
+While a dragon lives, the witches in the blighted land round its lair can carry the party off to be sacrificed. The
 party can win free there and break the cult's altar, or a saint's lightning breaks it. The 1992 game goes on as it does at a
 village. Our program ended with an error, because it looked for the village the altar belongs to, and here there is none. This was
 a mistake of our program, there since 0.9.0, and it is fixed in 1.3.0.

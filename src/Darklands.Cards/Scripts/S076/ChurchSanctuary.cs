@@ -83,8 +83,8 @@ public sealed class ChurchSanctuary : Card
         var first = c.Random(3) + c.PartyLoreLevel() / 4 + 1;
         var result = c.RunBattle(0x18, c.Here + 0x6F, 3, first, second, 0, third, 1, -1, 3, 0);
         c.AdjustReputation(c.Here, -1, -5);
-        // C: int division; a place of size 0 would divide by zero as in the original.
-        var hours = 2000 / c.LocationQuery(c.Here, 2);
+        // C: int division.
+        var hours = 2000 / c.SizeToDivideBy;
         switch (result)
         {
             case 0:

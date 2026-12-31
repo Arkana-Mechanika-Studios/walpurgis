@@ -54,7 +54,7 @@ public sealed class CardDispatcher
         var state = c.State;
         var number = state.CurrentCard;
         var card = _cards.Find(number) ?? new UnknownCard(number);
-        var next = card.Run(c);
+        var next = card is Mods.DataCard ? card.Run(c) : RunGameCard(card, c);
         // Not in the original: a mod's encounter on the road that leads back to the map leaves the party in the wilderness (release 1.3
         //   V7); nothing without one under way
         Mods.ModEncounters.AfterCard(state, next);
@@ -65,6 +65,23 @@ public sealed class CardDispatcher
             Mods.ModEvents.AfterCard(state, next);
         }
         return next;
+    }
+
+    /// <summary>
+    /// Runs one of the game's own cards, unless it needs a place and the party is in none (<see cref="CardsThatNeedAPlace"/>): then nothing
+    /// of it runs, no random number is drawn, the log says why, and the party goes on its way on the map. Every way to a game's card comes
+    /// by here: the main loop, and a mod's card that hands on to the game's under it (<see cref="Mods.DataCard"/>).
+    /// </summary>
+    // Not in the original, and so not in the faithful game of the testers and oracles: only a mod's card leads to such a card from the open
+    //   country (CardsInNoPlaceTests follows the game's own ways), or a saved game cut short, which a player's game does not load.
+    internal static int RunGameCard(Card card, CardContext c)
+    {
+        if (CardsThatNeedAPlace.CannotRun(c.State, card.Number))
+        {
+            c.CardRefused?.Invoke(card.Number);
+            return OverlandMap;
+        }
+        return card.Run(c);
     }
 
     /// <summary>The end of a pass of the main loop: the card before is remembered and the next one (a card's or a battle's) becomes current.</summary>

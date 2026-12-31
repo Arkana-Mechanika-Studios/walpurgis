@@ -196,11 +196,11 @@ public sealed class SoldiersClosingInAtTheWall : Card
 
     /// <summary>The result of the fight: unrest, the guards' attitude, the cards that follow.</summary>
     // orig: the second half of R073+0x1830 (afterThePotion) and of R073+0x1E0E
-    // C: 0x7D0 / city size is a signed division; a city of size 0 would stop the original with a divide error.
+    // C: 0x7D0 / city size is a signed division.
     private static void AfterTheFight(CardContext c, int standing, int result, bool afterThePotion, int roll, int best)
     {
         c.Events.Renew(-2, c.Here, 0, EventKinds.Unrest, 1, 0x63, 0, 0x18, 0, 0);
-        var hours = 0x7D0 / c.LocationQuery(c.Here, 2);
+        var hours = 0x7D0 / c.SizeToDivideBy;
         switch (result)
         {
             case 0:
