@@ -694,6 +694,18 @@ public sealed class OriginalBehaviour
     public bool FixGhostPartySlot { get => _on[RuleTable.FixGhostPartySlot]; set => _on[RuleTable.FixGhostPartySlot] = value; }
 
     /// <summary>
+    /// The robber knight's men (card 0x92) let a party that greets them pass with a chance divided by the raids counted against the knight
+    /// plus 1. Battles lost to him at his castle lower that count below 0; at -1 the division is by 0 and ends the program. Fixed: at -1 the
+    /// chance is that of a party with no raids; every other count is as in the original.
+    /// </summary>
+    // orig: R080+0x0D56 (the hint, asked for a chosen line too) and R080+0x0C78 (the greeting), data safety, a crash; B-3aed80
+    public bool FixRobberKnightsRaidsDivision
+    {
+        get => _on[RuleTable.FixRobberKnightsRaidsDivision];
+        set => _on[RuleTable.FixRobberKnightsRaidsDivision] = value;
+    }
+
+    /// <summary>
     /// The Dissolve key (D) outside order mode, where the leader dissolves the lock, uses up the pack entry at member 0's slot byte
     /// (DS:C7CD) of the selected member (DS:A6B2): the party member under the pointer, else nobody (−1). With the pointer on another
     /// member that member's stack at member 0's slot is used up, whatever it is (or the stale entry past his last one: the last stack is

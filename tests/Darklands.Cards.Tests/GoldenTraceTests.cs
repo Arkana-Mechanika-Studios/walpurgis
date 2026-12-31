@@ -322,6 +322,9 @@ public sealed class GoldenTraceTests
             nameof(OriginalBehaviour.FixSheetPanelLeftovers), nameof(OriginalBehaviour.FixSheetDragHighlight),
             // GEAR-1 (2026-12-19): no gives on the creation menu's sheet, no card reads it
             nameof(OriginalBehaviour.FixNoGivesAtCreation),
+            // the robber knight's men (2026-12-31): differs only with the raids at -1, where no trace could be taken (the original ends
+            // there)
+            nameof(OriginalBehaviour.FixRobberKnightsRaidsDivision),
         };
 
         private static PropertyInfo[] PropertiesOf(Type type)

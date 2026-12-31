@@ -1,8 +1,8 @@
 Walpurgis 1.3 opens the game to mods. A mod can now add cards, change the game's items, cities, places, enemies,
 formulae and saints, add new places, items, enemy types, saints and potions, tell a whole storyline with quests, and
 redraw enemies for the battles; the launcher's new **Mods** tab ticks and orders them. Picture packs can redraw the travel
-map, its tiles and the traveller. 1.3 fixes **27 more of the 1992 game's bugs**, almost all of them in battles: 21 in
-the **Fixed** rules, and 6 that damage a game or stop it in every rule set; eleven mistakes of our own program are mended
+map, its tiles and the traveller. 1.3 fixes **28 more of the 1992 game's bugs**, almost all of them in battles: 21 in
+the **Fixed** rules, and 7 that damage a game or stop it in every rule set; eleven mistakes of our own program are mended
 too. And the program has a new name: **Walpurgis, a
 native engine for Darklands** (below, "A new name").
 
@@ -155,6 +155,7 @@ Original included; only the testers' exact mode keeps them.
   inside a wall and the battle never end.
 - **More than 255 equal items in a loot pile** are kept: the count no longer wraps round and loses arrows or bolts.
 - **A castle attack that froze the game** now begins in the gate room.
+- **Greeting a robber knight's men** after losing a battle to the knight at his castle no longer ends the program.
 - **Spare armour** sharing a line with the piece being worn keeps its quality, and is no longer thrown away with it.
 - **A battle saved after its master fell** still ends with the victory when it is loaded.
 - **A window larger than the screen** opens at the largest scale that fits, whole and centred; the setting is kept.

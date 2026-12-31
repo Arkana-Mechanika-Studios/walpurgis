@@ -12,15 +12,15 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 | area | bugs | with a fix flag | without |
 |---|---|---|---|
 | rules | 106 | 51 | 55 |
-| cards | 90 | 28 | 62 |
+| cards | 91 | 29 | 62 |
 | events | 9 | 7 | 2 |
 | travel | 4 | 0 | 4 |
 | battles | 69 | 60 | 9 |
 | persistence | 2 | 2 | 0 |
 | screens/presentation | 21 | 16 | 5 |
-| total | 301 | 164 | 137 |
+| total | 302 | 165 | 137 |
 
-## Core logic (280)
+## Core logic (281)
 
 ### rules (106)
 
@@ -370,7 +370,7 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
   original: `R031+0x0124` (1462:0124, draft), `R031+0x10AE` (1462:10AE, draft), `R031+0x1E42` (1462:1E42, draft)  
   why: OriginalBehaviour.FixNoGivesAtCreation - the "Create a new party" menu's sheet (R037+0x01C0, member-sheet-screen R031+0x0124) gives as in a game, but its gives change only the slots' copies: "Add to the Party" (R037+0x0444 case A) reads the character's record from charactr.tmp again, so a made character whose kit was given away, deleted from the party (D) and added again (A) has its kit back, every round (CreationRoster.AddToParty). Fixed (gameplay, the user's choice, GEAR-1 and GEAR-2, 2026-12-19): no gives on the creation menu's sheet; after Begin the Adventure the sheet gives as always. Original keeps the trick.
 
-### cards (90)
+### cards (91)
 
 - **B-ad9d9e** `bug`, flag `FixGhostPartySlot` - `src/Darklands.Cards/CardContext.Party.cs:29` `CardContext.SetStatusAbleStale`  
   original: `R088+0x0440` (1859:0230, matched)  
@@ -567,6 +567,9 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 - **B-166488** `bug`, no fix flag - `src/Darklands.Cards/Scripts/S080/RobberKnightTaskRewarded.cs:59` `RobberKnightTaskRewarded.Run`  
   original: `R080+0x066C` (1870:02EC, matched), `R080+0x06A4` (1870:0324, matched)  
   why: text 1 says the Schulz departs from the party whether or not he joined it (RobberKnightTaskOffered); no member is removed here: one who joined stays until his 90 days are up.
+- **B-3aed80** `bug`, flag `FixRobberKnightsRaidsDivision` - `src/Darklands.Cards/Scripts/S080/RobberKnightsMen.cs:180` `RobberKnightsMen.GreetingDivisor`  
+  original: `R080+0x0D56` (18A5:0686, matched)  
+  why: OriginalBehaviour.FixRobberKnightsRaidsDivision - a battle lost to the knight at his castle lowers the raids by 1 (TheFinalBattle of RobberKnightsTower and its two likes), below 0 when there were none. At -1 the divisor is 0 and the program ends with the C library's "integer divide by 0" (R6003), at the hint or when the line is chosen, since the menu rates a chosen line first. Seen in the 1992 EXE (tools/oracle, card 0x92 with the raids at -1: INT 0 at R080+0x0D82). The most ordinary way there is a task against this knight: it makes the count at 0 (Quests.StartQuest3), so one defeat leaves -1 in every rule set (the EXE agrees). Without a task there is no count yet: in Fixed and Restored one defeat again leaves -1, in the original -2 (a new event counts its first addition twice, B-8d31a1), and -1 then needs a won fight with his men after it, or a won fight first (it counts 2) and three defeats. Decision: fix as data safety (it ends the program): at -1 the party is rated as with no raids. Below -1 nothing is changed: the quotient is negative and the chance its least, 1, as in the original. No draw is added or left out.
 - **B-083b8c** `bug`, no fix flag - `src/Darklands.Cards/Scripts/S080/RobberKnightsTower.cs:74` `RobberKnightsTower.Run`  
   original: `R029+0x2930` (0E76:2930, draft)  
   why: each such approach makes a new 270-day note (the event creator R029+0x2930 takes the first free slot and looks for no earlier note of the kind, R029+0x3144) although the first already says the party is known: a party that tries again and again at one tower leaves one note per try, and enough of them fill the 300 slots of the event table, after which every new event fails with "EVENT Failure" (see EventLog.Create). Reproduced as the original; the card's own repeat (the tower card comes round again after a kill) is another row. Decision: later, an optional fixed rule after 1.0.

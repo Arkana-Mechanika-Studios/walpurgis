@@ -10,7 +10,7 @@ fix below is in it too. The choice is for new
 games only: a saved game keeps the rules it was started with, and a game saved before 1.2 loads as Original. Saved
 games stay in the original's format either way, and the 1992 game loads them.
 
-**Fixed is work in progress.** It does not fix everything yet. The register of the original's differences has 301 rows; the gameplay fixes in this list mend 92 places, 72 of them since 1.2 and 20 more since 1.3, and most of the rest are not decided yet. More fixes will come in later versions, one set at a time, each researched, decided and tested. What is planned: [the roadmap](ROADMAP.md) and [the register](faithfulness/ORIGINAL_BUGS.md).
+**Fixed is work in progress.** It does not fix everything yet. The register of the original's differences has 302 rows; the gameplay fixes in this list mend 92 places, 72 of them since 1.2 and 20 more since 1.3, and most of the rest are not decided yet. More fixes will come in later versions, one set at a time, each researched, decided and tested. What is planned: [the roadmap](ROADMAP.md) and [the register](faithfulness/ORIGINAL_BUGS.md).
 
 Each fix is a switch of its own, with the original's behaviour kept beside it and tested both ways (the register:
 [faithfulness/SWITCHES.md](faithfulness/SWITCHES.md)). Every entry says what the 1992 game does and why that is wrong, then **Now:** what happens now and **To see it:** where to look in play (how you notice it, or that it works behind the scenes, where no screen shows it). It ends with the rules it is in, the version it arrived in (*Since*) and its row in the register, and has before / after pictures where it shows on the screen. Where a player reported the problem, the entry names them and links the issue. The pictures and the registers are not in the download: [this page on GitHub](https://github.com/Arkana-Mechanika-Studios/walpurgis/blob/master/docs/FIXED.md) shows them. What Fixed changes:
@@ -1744,6 +1744,21 @@ failed in its own way as well, and those say so. All of them are fixed in every 
   **To see it:** save on a battlefield after its master fell, load the game: the battle ends as a victory.
 
   *Rules:* Original, Fixed, Restored. *Since:* 1.3.0. *Register:* [B-61f351](faithfulness/ORIGINAL_BUGS.md).
+
+- **Greeting a robber knight's men could end the program.** Near a robber knight's castle the party can meet his armed men and
+  greet them. The more raids the party has won against the knight, the less likely they are to let it pass. Losing a battle to
+  the knight at his castle takes one raid off again, and the count can fall below none. When it stands at one below none, the
+  1992 game divides by zero and ends, and everything since the last save is lost. With a task against this
+  knight, the usual reason to go to his castle, a single defeat there is enough, whatever the rules. Without a task it is
+  also enough with the Fixed and Restored rules; the 1992 game then counts the first defeat twice, and it takes a won fight
+  with his men after it, or a longer run of the kind.
+
+  **Now:** at that count the men judge the party as if it had won no raids yet, and the game goes on. Every other count works as
+  in the 1992 game.
+
+  **To see it:** with a task against a robber knight, lose a battle to him at his castle, stay near it until you meet his men, and greet them.
+
+  *Rules:* Original, Fixed, Restored. *Since:* 1.3.0. *Register:* [B-3aed80](faithfulness/ORIGINAL_BUGS.md).
 
 ## In every rule set: the window and the keyboard
 

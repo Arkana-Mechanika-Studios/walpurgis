@@ -173,16 +173,32 @@ public sealed class RobberKnightsMen : Card
     // C: the hint shows (charisma × 2) / (raids + 1), at most 69; the roll uses × 3, at most 99.
     private static OptionHint GreetingHint(CardContext c)
     {
-        var raids = c.Events.FactValue(3, 2, c.Here);
-        return OptionHint.ChanceOf(Math.Clamp((c.Attribute(c.Leader, 5) << 1) / (raids + 1), 1, 0x45), OptionHint.WholeParty);
+        return OptionHint.ChanceOf(Math.Clamp((c.Attribute(c.Leader, 5) << 1) / GreetingDivisor(c), 1, 0x45), OptionHint.WholeParty);
+    }
+
+    /// <summary>What the greeting's two chances are divided by: the raids counted against the knight, plus 1.</summary>
+    // BUG: OriginalBehaviour.FixRobberKnightsRaidsDivision - a battle lost to the knight at his castle lowers the raids by 1 (TheFinalBattle
+    //   of RobberKnightsTower and its two likes), below 0 when there were none. At -1 the divisor is 0 and the program ends with the C
+    //   library's "integer divide by 0" (R6003), at the hint or when the line is chosen, since the menu rates a chosen line first. Seen in
+    //   the 1992 EXE (tools/oracle, card 0x92 with the raids at -1: INT 0 at R080+0x0D82). The most ordinary way
+    //   there is a task against this knight: it makes the count at 0 (Quests.StartQuest3), so one defeat leaves -1 in every rule set (the
+    //   EXE agrees). Without a task there is no count yet: in Fixed and Restored one defeat again leaves -1, in the original -2 (a new
+    //   event counts its first addition twice, B-8d31a1), and -1 then needs a won fight with his men after it, or a won fight first (it
+    //   counts 2) and three defeats.
+    //   Decision: fix as data safety (it ends the program): at -1 the party is rated as with no raids. Below -1 nothing is changed: the
+    //   quotient is negative and the chance its least, 1, as in the original. No draw is added or left out.
+    // orig: R080+0x0D56 (18A5:0686) and R080+0x0C78 (18A5:05A8), the same division in both
+    private static int GreetingDivisor(CardContext c)
+    {
+        var divisor = c.Events.FactValue(3, 2, c.Here) + 1;
+        return divisor == 0 && c.State.Behaviour.FixRobberKnightsRaidsDivision ? 1 : divisor;
     }
 
     /// <summary>The men may let a charming party go: the fewer raids, the likelier.</summary>
     // orig: R080+0x0C78 (18A5:05A8) matched; tests: CardSmokeTests
     private static void GreetThem(CardContext c, int block)
     {
-        var raids = c.Events.FactValue(3, 2, c.Here);
-        var chance = Math.Clamp(c.Attribute(c.Leader, 5) * 3 / (raids + 1), 1, 99);
+        var chance = Math.Clamp(c.Attribute(c.Leader, 5) * 3 / GreetingDivisor(c), 1, 99);
         if (c.Random(100) <= chance)
         {
             ShowPicture(c, 287);
