@@ -1180,6 +1180,10 @@ internal sealed partial class RecordsView : UserControl
             there += $" What came back stands beside another version that was written into the files by hand: {RecordsProject.InWords(twice)}. "
                 + "Both count now; take out the one you do not want.";
         }
+        if (Project?.UnmadeByStep is { Length: > 0 } aside)
+        {
+            there += " " + aside;
+        }
         Say([($"{done}: {label}.{there}", WorkshopTheme.Muted)]);
         ModHasChanged();
         Refresh();

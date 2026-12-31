@@ -151,10 +151,10 @@ internal static partial class PlaceEdits
         : name.Contains('$', StringComparison.Ordinal) || Core.GameTextCodec.Decode(Core.GameTextCodec.Encode(name)) != name ? "The game's fonts cannot show one of these letters."
         : null;
 
-    // "Old Mill" → "old-mill", "old-mill-2" when there is one, or was
+    // "Old Mill" → "old-mill", "old-mill-2" when there is one, or was; "Köln" → "koeln"
     internal static string KeyOf(string name, Func<string, bool> taken)
     {
-        var plain = NotPlain().Replace(name.ToLowerInvariant().Replace("'", "", StringComparison.Ordinal), "-").Trim('-');
+        var plain = NotPlain().Replace(RecordsPage.PlainLetters.Of(name).Replace("'", "", StringComparison.Ordinal), "-").Trim('-');
         plain = plain.Length == 0 || !char.IsAsciiLetterLower(plain[0]) ? ("place-" + plain).TrimEnd('-') : plain;
         var key = plain;
         for (var n = 2; taken(key); n++)

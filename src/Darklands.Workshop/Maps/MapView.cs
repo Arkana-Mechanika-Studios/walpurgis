@@ -35,7 +35,7 @@ internal sealed record MapHold(MapHoldKind What, string Kind, int? Number);
 /// </para>
 /// </summary>
 // Not in the original: the Workshop's page of maps.
-internal sealed class MapView : WorldMapView
+internal sealed partial class MapView : WorldMapView
 {
     /// <summary>The zoom from which the land is drawn in the game's tiles (1: the game's own size).</summary>
     public const double TilesFrom = 0.75;
@@ -54,6 +54,7 @@ internal sealed class MapView : WorldMapView
         _map = map;
         _tiles = MapTiles.Of(map.Ground!, files);
         _tiles?.UseTiles(map.Id, map.Tiles);
+        UseLand(TerrainNow);
     }
 
     /// <summary>The land in the game's tiles, or null: the player's files cannot be read (the tests).</summary>
@@ -100,14 +101,14 @@ internal sealed class MapView : WorldMapView
         static HashSet<(int Column, int Row, int Icon)> Icons(OwnMap of) => [.. of.Places.Where(p => of.Land!.Has(p.X, p.Y)).Select(p => (p.X, p.Y, p.Icon))];
         var changed = Icons(_map);
         changed.SymmetricExceptWith(Icons(map));
+        // what was just painted is on the view already: only what became of it otherwise is drawn again
+        var seen = _stroke is not { } stroke ? null : letters.Union(stroke.Squares).Select(s => (Square: s, Code: TerrainNow(s.Column, s.Row))).ToList();
+        ForgetStroke();
         _map = map;
         _tiles?.Use(map.Ground!);
         _tiles?.UseTiles(map.Id, map.Tiles);
-        UseLand(map.Ground!.TerrainAt);
-        foreach (var (column, row) in letters.Concat(changed.Select(c => (c.Column, c.Row))).Distinct())
-        {
-            LandChanged(column, row);
-        }
+        LandChanged(seen is null ? letters : [.. seen.Where(s => TerrainNow(s.Square.Column, s.Square.Row) != s.Code).Select(s => s.Square)]);
+        LandChanged([.. changed.Select(c => (c.Column, c.Row)).Distinct()]);
         InvalidateVisual();
         return true;
     }
@@ -231,8 +232,12 @@ internal sealed class MapView : WorldMapView
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
+        if (PaintPressed(e))
+        {
+            return;
+        }
         var at = e.GetPosition(this);
-        if (_held is null && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed && HoldAt(at) is { } hold)
+        if (_hand is null && _held is null && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed && HoldAt(at) is { } hold)
         {
             Focus();
             _grab = (hold, at);
@@ -247,9 +252,17 @@ internal sealed class MapView : WorldMapView
     {
         var at = e.GetPosition(this);
         _pointer = at;
+        if (PaintMoved(e))
+        {
+            return;
+        }
         if (_grab is not var (what, from))
         {
             base.OnPointerMoved(e);
+            if (_hand is not null)
+            {
+                return;
+            }
             if (_held is null)
             {
                 Cursor = new Cursor(HoldAt(at) is not null ? StandardCursorType.Hand : StandardCursorType.Cross);
@@ -279,6 +292,10 @@ internal sealed class MapView : WorldMapView
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
+        if (PaintReleased(e))
+        {
+            return;
+        }
         if (_grab is null)
         {
             base.OnPointerReleased(e);
@@ -309,10 +326,24 @@ internal sealed class MapView : WorldMapView
             _grab = null;
             Held = null;
         }
+        if (_pressedAt is not null)
+        {
+            // what was painted so far is a stroke
+            _pressedAt = null;
+            EndStroke();
+        }
     }
 
-    /// <summary>Another square is looked at: what is held is over it now.</summary>
-    protected override void OnLooked() => LookedOver();
+    /// <summary>Another square is looked at: what is held is over it now, or the brush.</summary>
+    protected override void OnLooked()
+    {
+        if (_hand is not null)
+        {
+            BrushChanged();
+            return;
+        }
+        LookedOver();
+    }
 
     /// <summary>
     /// Takes hold of what is chosen, its gate, or a line for its ships, where it stands now; false: there is no such thing.
@@ -359,6 +390,19 @@ internal sealed class MapView : WorldMapView
 
     protected override void Clicked(Point at, (int Column, int Row) square, MouseButton button)
     {
+        if (_hand is not null)
+        {
+            if (button == MouseButton.Right && _lineFrom is not null)
+            {
+                _lineFrom = null;
+                BrushChanged();
+            }
+            else if (button == MouseButton.Right)
+            {
+                PickedUp?.Invoke(_map.Draft.Land![square.Column, square.Row]);
+            }
+            return;
+        }
         if (_held is { } held)
         {
             if (button == MouseButton.Right)
@@ -383,6 +427,17 @@ internal sealed class MapView : WorldMapView
     {
         var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
         const double Push = 80;
+        if (_hand is not null)
+        {
+            if (PaintKey(e))
+            {
+                e.Handled = true;
+                return;
+            }
+            // (nearer and further, the whole map)
+            base.OnKeyDown(e);
+            return;
+        }
         if (_held is { } held)
         {
             // the arrows go on moving the square looked at, ten at a time with Shift
@@ -476,10 +531,10 @@ internal sealed class MapView : WorldMapView
     // ---- drawing ----
 
     /// <inheritdoc/>
-    public override void LandChanged(int column, int row)
+    public override void LandChanged(IReadOnlyCollection<(int Column, int Row)> squares)
     {
-        _tiles?.Changed(column, row);
-        base.LandChanged(column, row);
+        _tiles?.Changed(squares);
+        base.LandChanged(squares);
     }
 
     protected override void DrawLand(DrawingContext context, Rect view)
@@ -567,6 +622,7 @@ internal sealed class MapView : WorldMapView
             DrawAnchor(context, anchor);
         }
         DrawHeld(context);
+        DrawBrush(context, view);
     }
 
     // the ways of the ships: between two towns, with an arrow when they sail one way only, and from a town to the edge of the map when they

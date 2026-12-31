@@ -134,8 +134,14 @@ internal sealed partial class MapsPage
         (_walked, _notWalked, _tryWaits) = (false, null, null);
         _findings = [.. map.Findings, .. kept];
         view.ChosenSpot = view.ChosenSpot is { } chosen ? map.Spot(chosen)?.Number : null;
+        if (Painting && WhyNoChange is not null)
+        {
+            Paint(false);
+        }
         ShowChanged();
         ShowTop();
+        (_cut, _judged, view.LeftOut) = (null, null, []);
+        KeepBrush();
         ShowTrouble();
         SayLooked();
         ShowPanel();
@@ -245,6 +251,7 @@ internal sealed partial class MapsPage
             _say(why);
             return;
         }
+        Paint(false);
         Choose(null, centre: false);
         if (View is { } view)
         {

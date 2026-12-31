@@ -123,11 +123,13 @@ internal sealed class NewModDialog : Window
 
     /// <summary>
     /// The id proposed for a mod named <paramref name="name"/>: lower case, every run of other characters a single '-', no '-' at
-    /// either end, 40 characters at most ("My First Mod!" → my-first-mod). It may still be too short to be an id (<see cref="Refusal"/>).
+    /// either end, 40 characters at most ("My First Mod!" → my-first-mod, "Köln" → koeln). It may still be too short to be an id
+    /// (<see cref="Refusal"/>).
     /// </summary>
     public static string IdFrom(string name)
     {
-        var plain = new string([.. name.Trim().ToLowerInvariant().Where(ch => ch is not ('\'' or '’')).Select(ch => char.IsAsciiLetterLower(ch) || char.IsAsciiDigit(ch) ? ch : '-')]);
+        var plain = new string([.. PlainLetters.Of(name.Trim()).Where(ch => ch is not ('\'' or '’'))
+            .Select(ch => char.IsAsciiLetterLower(ch) || char.IsAsciiDigit(ch) ? ch : '-')]);
         plain = string.Join('-', plain.Split('-', StringSplitOptions.RemoveEmptyEntries));
         return plain.Length <= 40 ? plain : plain[..40].TrimEnd('-');
     }

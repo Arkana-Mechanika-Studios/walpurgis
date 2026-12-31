@@ -113,13 +113,23 @@ internal class WorldMapView : Control
     protected void UseLand(Func<int, int, int> terrainAt) => _terrainAt = terrainAt;
 
     /// <summary>Draws one square of the land anew: its terrain has changed.</summary>
-    public virtual void LandChanged(int column, int row)
+    public void LandChanged(int column, int row) => LandChanged([(column, row)]);
+
+    /// <summary>Draws squares of the land anew: their terrain has changed.</summary>
+    public virtual void LandChanged(IReadOnlyCollection<(int Column, int Row)> squares)
     {
+        if (squares.Count == 0)
+        {
+            return;
+        }
         using (var frame = _land.Lock())
         {
             var run = new int[SquarePixels];
-            Array.Fill(run, unchecked((int)Colour(_terrainAt(column, row))));
-            Marshal.Copy(run, 0, frame.Address + row * frame.RowBytes + (column * SquarePixels + row % 2 * (SquarePixels / 2)) * sizeof(int), SquarePixels);
+            foreach (var (column, row) in squares)
+            {
+                Array.Fill(run, unchecked((int)Colour(_terrainAt(column, row))));
+                Marshal.Copy(run, 0, frame.Address + row * frame.RowBytes + (column * SquarePixels + row % 2 * (SquarePixels / 2)) * sizeof(int), SquarePixels);
+            }
         }
         InvalidateVisual();
     }
@@ -334,6 +344,13 @@ internal class WorldMapView : Control
     {
         base.OnKeyDown(e);
         var far = e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? 10 : 1;
+        // + and - by what was typed: on a French keyboard - is the key of the 6
+        if (Nearer(e.KeySymbol) is { } times)
+        {
+            ZoomBy(times);
+            e.Handled = true;
+            return;
+        }
         switch (e.Key)
         {
             case Key.Left:
@@ -352,10 +369,10 @@ internal class WorldMapView : Control
                 Chosen?.Invoke(square.Column, square.Row);
                 break;
             case Key.Add or Key.OemPlus:
-                ZoomBy(1.4);
+                ZoomBy(Closer);
                 break;
             case Key.Subtract or Key.OemMinus:
-                ZoomBy(1 / 1.4);
+                ZoomBy(1 / Closer);
                 break;
             case Key.D0 or Key.NumPad0:
                 ShowWhole();
@@ -369,8 +386,14 @@ internal class WorldMapView : Control
         e.Handled = true;
     }
 
+    // how much nearer a key brings the map
+    private const double Closer = 1.4;
+
+    /// <summary>How much larger the map is shown for the character typed, + or -; null: it is another one.</summary>
+    internal static double? Nearer(string? typed) => typed switch { "+" => Closer, "-" => 1 / Closer, _ => null };
+
     // moves the square looked at, from the picked one or the middle of the view, and keeps it in sight
-    private void Step(int columns, int rows)
+    protected void Step(int columns, int rows)
     {
         var from = Looked ?? Picked ?? SquareAt(new Point(Bounds.Width / 2, Bounds.Height / 2));
         var to = (Column: Math.Clamp(from.Column + columns, 0, _columns - 1), Row: Math.Clamp(from.Row + rows, 0, _rows - 1));

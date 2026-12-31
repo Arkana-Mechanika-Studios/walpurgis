@@ -800,11 +800,18 @@ internal sealed partial class ModShell : UserControl
             focus.ClearFocus();
         }
         MapsPage.KeepNow();
+        // (so is a stroke of the brush whose button is still down)
+        _maps?.KeepStroke();
     }
 
     /// <summary>Takes back the last change (Ctrl+Z, Undo); returns what was taken back, or null.</summary>
     internal string? Undo()
     {
+        // a stroke of the brush that is still held is no step yet: it goes, and the step before it stays
+        if (_maps?.TakeBackStroke() == true)
+        {
+            return null;
+        }
         var label = Records.Undo();
         RefreshPage();
         return label;
@@ -813,6 +820,7 @@ internal sealed partial class ModShell : UserControl
     /// <summary>Makes again the change last undone (Ctrl+Y); returns what was made again, or null.</summary>
     internal string? Redo()
     {
+        _maps?.KeepStroke();
         var label = Records.Redo();
         RefreshPage();
         return label;
@@ -946,6 +954,7 @@ internal sealed partial class ModShell : UserControl
             DialogButton("Don't save", "Goes on without the changes: they are lost.", () =>
             {
                 CloseDialog();
+                project.LeaveUnsaved();
                 go();
             }),
             DialogButton("Cancel", "Stays in the mod, nothing saved and nothing lost (Esc).", CloseDialog)));

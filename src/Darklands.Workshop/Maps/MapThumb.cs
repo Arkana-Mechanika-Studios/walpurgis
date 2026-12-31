@@ -1,4 +1,5 @@
 using Avalonia.Media.Imaging;
+using Darklands.Content.Maps;
 using Darklands.Core.World;
 using Darklands.Simulation.Overland;
 using Darklands.Workshop.Cards;
@@ -15,9 +16,12 @@ internal static class MapThumb
     private const uint Dot = 0xFFC83A30, Edge = 0xFFFFFFFF;
 
     /// <summary>The picture of <paramref name="map"/>, whose land could be read.</summary>
-    public static Bitmap Of(OwnMap map)
+    public static Bitmap Of(OwnMap map) => Of(map.Land!, map.Spots.Where(s => s.IsTown).Select(s => s.At).OfType<(int Column, int Row)>());
+
+    /// <summary>The picture of <paramref name="land"/> with towns on these squares.</summary>
+    public static Bitmap Of(MapTerrain land, IEnumerable<(int Column, int Row)> towns)
     {
-        var (columns, rows) = (map.Land!.Columns, map.Land.Rows);
+        var (columns, rows) = (land.Columns, land.Rows);
         // a square is four times as wide as it is high
         var (wide, high) = ((double)columns * WorldMap.TileWidth, (double)rows * WorldMap.RowHeight);
         var scale = Longest / Math.Max(wide, high);
@@ -27,12 +31,12 @@ internal static class MapThumb
         {
             for (var x = 0; x < width; x++)
             {
-                pixels[y * width + x] = WorldMapView.Colour(map.Land[Math.Min(columns - 1, x * columns / width), Math.Min(rows - 1, y * rows / height)]);
+                pixels[y * width + x] = WorldMapView.Colour(land[Math.Min(columns - 1, x * columns / width), Math.Min(rows - 1, y * rows / height)]);
             }
         }
-        foreach (var town in map.Spots.Where(s => s.IsTown && s.At is var (column, row) && map.Land.Has(column, row)))
+        foreach (var town in towns.Where(t => land.Has(t.Column, t.Row)))
         {
-            var (cx, cy) = (town.At!.Value.Column * width / columns, town.At.Value.Row * height / rows);
+            var (cx, cy) = (town.Column * width / columns, town.Row * height / rows);
             for (var y = Math.Max(0, cy - 2); y <= Math.Min(height - 1, cy + 2); y++)
             {
                 for (var x = Math.Max(0, cx - 2); x <= Math.Min(width - 1, cx + 2); x++)

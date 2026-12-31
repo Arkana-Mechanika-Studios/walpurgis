@@ -120,9 +120,11 @@ internal sealed class MapSource
         {
             return Refused;
         }
-        if (!ModMapReader.IsValidId(code) || code is "home" or "city" or "place")
+        if (!ModMapReader.IsValidId(code) || code is "home" or "city" or "place" || PlainLetters.IsDevice(code))
         {
-            return $"\"{code}\" cannot be a map's code: small letters, digits and -, and not \"home\", \"city\" or \"place\"."
+            return $"\"{code}\" cannot be a map's code: "
+                + (PlainLetters.IsDevice(code) ? "Windows lets no folder have that name."
+                    : "small letters, digits and -, and not \"home\", \"city\" or \"place\".")
                 + (OwnCode is null ? "" : $" Its {ModMapReader.FileName} gives it: change \"id\" there first.");
         }
         if (project.MapIds.Contains(code))
@@ -145,10 +147,11 @@ internal sealed class MapSource
     /// <summary>
     /// Copies the files into the mod and names the map in mod.json, with where a new game may begin on it. That the mod holds a map
     /// (<c>kinds</c>) is written at once, as for a picture or a sound brought in: the game refuses a mod that does not say so, and the files are
-    /// there from now on, also after an Undo. The copies come together in a folder beside it that gets its name last, so that nothing of a map
-    /// stays behind when one fails. Returns why it could not be done, or null.
+    /// there from now on, also after an Undo (but for a map made here, RecordsProject.MapsOut.cs). The copies come together in a folder
+    /// beside it that gets its name last, so that nothing of a map stays behind when one fails. Returns why it could not be done, or null.
+    /// <paramref name="made"/>: the map was made here just now, and the words say so.
     /// </summary>
-    public string? Bring(RecordsProject project, string code, JsonNode? newGame)
+    public string? Bring(RecordsProject project, string code, JsonNode? newGame, bool made = false)
     {
         if (RefusedAs(project, code) is { } refused)
         {
@@ -201,10 +204,10 @@ internal sealed class MapSource
                 }
             }
             var copied = Files.Contains(at) || Tiles is not null && at.StartsWith(Tiles + "/", StringComparison.Ordinal);
-            return $"The map was not brought in, and the mod is as it was: {at} {(copied ? "cannot be read or copied" : "cannot be written")} just now. "
+            return $"The map was not {(made ? "made" : "brought in")}, and the mod is as it was: {at} {(copied ? "cannot be read or copied" : "cannot be written")} just now. "
                 + "Another program may have it open, or you may not write in that folder. Close that program, and try again.";
         }
-        return project.NameMap(code, Map.Name, newGame);
+        return project.NameMap(code, Map.Name, newGame, made);
     }
 
     // a folder this program made, with what is in it; one that cannot go now is left

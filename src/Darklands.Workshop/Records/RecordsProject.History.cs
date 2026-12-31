@@ -167,7 +167,7 @@ internal sealed partial class RecordsProject
     // the last step of one list put back into the records, its other side kept in the other list
     private string? Move(List<Step> from, List<Step> to)
     {
-        (TakenByStep, TwiceByStep) = ([], []);
+        (TakenByStep, TwiceByStep, UnmadeByStep) = ([], [], "");
         if (from.Count == 0)
         {
             return null;
@@ -179,6 +179,7 @@ internal sealed partial class RecordsProject
         Restore(step.Before);
         // (now, and not when a page looks at the maps: the steps left are of the map as it was changed here)
         BringBackMaps();
+        PutUnmadeAside();
         _recorded = Current();
         StepsMade++;
         if (_asked.Count > 0)

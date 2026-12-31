@@ -107,12 +107,13 @@ internal sealed class TileLook
         return _made[(code, mask)] = (pixels, step);
     }
 
-    // a picture at a tile's size, the colours under each pixel averaged as their opacity weighs them
+    // a picture at a tile's size, the nearest of its points for each pixel: as the game's window draws it (MapLayerPainter), so that the
+    // edges of the tiles look here as they do there
     private static void Fit(RgbaImage picture, uint[] pixels)
     {
         for (var i = 0; i < pixels.Length; i++)
         {
-            pixels[i] = SmallMapPreview.Average(picture, i % Width, i / Width, Width, Height);
+            pixels[i] = picture.Argb[i / Width * picture.Height / Height * picture.Width + i % Width * picture.Width / Width];
         }
     }
 

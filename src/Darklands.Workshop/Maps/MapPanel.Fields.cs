@@ -138,8 +138,8 @@ internal sealed partial class MapPanel
 
         // like which town of the game
         var like = CardPhrases.Int(json["like"]);
-        var names = HomeTowns();
-        var pick = new SearchPick([.. names.Select(c => new HelpOption(N(c.Number), Has(c.Number) is { Length: > 0 } has ? $"{c.Name}: {has}" : c.Name))],
+        var names = TownsAtHome();
+        var pick = new SearchPick([.. names.Select(c => new HelpOption(N(c.Number), HomeTowns.Words(_project, c.Number, c.Name)))],
             like is int number ? N(number) : "", "Choose a town…",
             value => Set(town, "like", JsonValue.Create(I(value)), "Shops and buildings")) { IsEnabled = CanChange };
         fields.Children.Add(Field("Its shops, buildings and prices are those of",
@@ -175,17 +175,7 @@ internal sealed partial class MapPanel
     }
 
     // the game's own towns by name
-    private IEnumerable<(string Name, int Number)> HomeTowns() => Enumerable.Range(0, Location.CityCount).Select(c => (Name: page.HomeName(c), Number: c))
-        .OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase);
-
-    // what a town of the game has that not all have, for the choice of one
-    private string Has(int city)
-    {
-        var contents = (CityContents)(CityFile.Read(_project.Game.World, city, null)?.Contents ?? 0);
-        return string.Join(", ", new[] { (CityContents.Docks, "harbour"), (CityContents.University, "university"), (CityContents.Cathedral, "cathedral"),
-            (CityContents.Mint, "mint") }
-            .Where(c => contents.HasFlag(c.Item1)).Select(c => c.Item2));
-    }
+    private IEnumerable<(string Name, int Number)> TownsAtHome() => HomeTowns.Of(_project);
 
     private ComboBox Choice(IReadOnlyList<string> words, int chosen, Action<int> choose, string tip)
     {
@@ -273,7 +263,7 @@ internal sealed partial class MapPanel
             var there = new SearchPick([.. towns.Select(t => new HelpOption(N(t.Number), t.Name))], "", "+ Ships to…",
                 value => Edit(town, m => MapEdits.Ships(m, town.Number, I(value), there: true, back: true)), optional: true) { MinWidth = 0, IsEnabled = CanChange };
             more.Children.Add(Tips.Set(there, "Another town of this map ships sail to, and back. On the map: drag from the anchor beside the town to the other one. (S)"));
-            var harbours = HomeTowns().Where(c => IsHarbour(c.Number) && !MapEdits.CrossingsOf(map).Contains((town.Id, c.Number)));
+            var harbours = HomeTowns.Harbours(_project).Where(c => !MapEdits.CrossingsOf(map).Contains((town.Id, c.Number)));
             var homewards = new SearchPick([.. harbours.Select(c => new HelpOption(N(c.Number), c.Name))], "", "+ Ships to the game's lands…",
                 value => Edit(town, m => MapEdits.HomeShips(m, town.Number, I(value), page.HomeName(I(value)), sail: true)), optional: true)
             { MinWidth = 0, IsEnabled = CanChange };
@@ -286,8 +276,6 @@ internal sealed partial class MapPanel
         lines.Children.Add(more);
         return Field("Ships", lines);
     }
-
-    private bool IsHarbour(int city) => ((CityContents)(CityFile.Read(_project.Game.World, city, null)?.Contents ?? 0)).HasFlag(CityContents.Docks);
 
     private DockPanel ShipLine(Control words, Control? ways, Action stop, string tip)
     {

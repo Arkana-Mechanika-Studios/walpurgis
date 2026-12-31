@@ -112,10 +112,10 @@ public sealed class MapsPageTests
 
         shell.Show(ShellPart.MapsKey);
         var page = shell.Maps!;
-        // without a map: the one way in there is now, and what the land is drawn with
-        Assert.Equal(["Bring in a map I have…"], page.GetLogicalDescendants().OfType<Button>().Where(b => b.Classes.Contains("accent") || b.Content is StackPanel)
+        // without a map: the two ways to have one, and what the land is drawn with
+        Assert.Equal(["Make a new map…", "Bring in a map I have…"], page.GetLogicalDescendants().OfType<Button>().Where(b => b.Classes.Contains("accent") || b.Content is StackPanel)
             .Select(b => b.GetLogicalDescendants().OfType<TextBlock>().First().Text));
-        Assert.Contains(page.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text?.Contains("drawn in a text editor for now", StringComparison.Ordinal) == true);
+        Assert.Contains(page.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text?.Contains("painted here with a brush",StringComparison.Ordinal) == true);
 
         page.BringIn(file);
         var form = page.BringingIn!;

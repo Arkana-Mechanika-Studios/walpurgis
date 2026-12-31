@@ -15,7 +15,7 @@ internal sealed partial class MapsPage
     /// <summary>Opens the tiles of the map shown in its place.</summary>
     public void OpenTiles()
     {
-        if (_drawn is not { } map || BringingIn is not null)
+        if (_drawn is not { } map || InForm)
         {
             return;
         }

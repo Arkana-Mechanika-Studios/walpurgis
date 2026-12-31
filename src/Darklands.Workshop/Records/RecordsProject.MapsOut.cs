@@ -12,6 +12,8 @@ namespace Darklands.Workshop.RecordsPage;
 /// Taking a map out of the mod. In mod.json it is a step of the undo as any other change of the story. The map's files stay where they are
 /// until the next Save, which moves them out of the mod, after mod.json, to the put-aside folder (<see cref="PutAsideCopy.ForMap"/>): the mod
 /// on the disk is whole at every moment, and nothing is deleted. An Undo after that Save copies them back.
+/// A map made here goes the same way when its making is undone, and at once when no Save has named it in mod.json: a map one tried and did
+/// not like leaves nothing in the mod.
 /// </content>
 // Not in the original: the Workshop's page of maps.
 internal sealed partial class RecordsProject
@@ -43,6 +45,101 @@ internal sealed partial class RecordsProject
     /// What the last Save says of the files of maps taken out: where they are now, or why they are in the mod's folder still.
     /// </summary>
     public IReadOnlyList<string> MapsOutWords { get; private set; } = [];
+
+    /// <summary>Whether a map of this code was taken out, and an Undo can bring it back.</summary>
+    public bool IsTakenOut(string id) => MapsTakenOut.Contains(id) || _mapsAside.ContainsKey(id) && !_unmade.Contains(id);
+
+    // ---- a map made here, and undone ----
+
+    // the maps made here since the mod was opened, with their files as they were made; and those of them whose making is undone now
+    private readonly Dictionary<string, IReadOnlyList<string>> _made = [];
+    private readonly HashSet<string> _unmade = [];
+
+    /// <summary>What the last Undo did with the files of a map made here, in words, or "".</summary>
+    public string UnmadeByStep { get; private set; } = "";
+
+    /// <summary>A map made here was undone after a Save: the next Save moves its files away, and Redo brings it back.</summary>
+    public bool IsUnmade(string id) => _unmade.Contains(id);
+
+    /// <summary>A number no map has that is in the mod, lies in its folder, or that an Undo can bring back.</summary>
+    public int FreeMapNumber()
+    {
+        var drafts = Maps.Select(m => m.Json).Concat(MapsNotNamed().Concat(MapsTakenOut).Select(id => MapDraft.Read(Folder, MapFolder(id), id).Json))
+            .Concat(_mapsAside.Where(m => !_unmade.Contains(m.Key)).Select(m => m.Value.Texts?.Json));
+        var used = drafts.Select(json => CardPhrases.Int(json?["number"]) ?? 0).ToHashSet();
+        var most = used.DefaultIfEmpty(0).Max();
+        // (one taken out long ago may have a number between them, so the next is behind them all)
+        return most < int.MaxValue ? Math.Max(most, 0) + 1 : Enumerable.Range(1, int.MaxValue).First(n => !used.Contains(n));
+    }
+
+    // a map was just made here: nothing that was known of another with its code, whose making was undone, counts for this one
+    private void NoteMade(string id)
+    {
+        _unmade.Remove(id);
+        _mapsAside.Remove(id);
+        _onDisk.Remove(id);
+        _codesRead.Remove(id);
+        _draftStamps.Remove(id);
+        _drafts = _drafts.Where(d => d.Key != id).ToDictionary();
+        _made[id] = FilesOf(id);
+    }
+
+    // the files in a map's folder by their names and what is in them, and the folders by their names
+    private List<string> FilesOf(string id) => [.. new DirectoryInfo(MapFolder(id)).EnumerateFileSystemInfos().OrderBy(f => f.Name, StringComparer.Ordinal)
+        .Select(f => f is FileInfo ? $"{f.Name}|{Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(f.FullName)))}" : f.Name + "/")];
+
+    // the files of maps made here whose making is undone now: moved to the put-aside folder. Once a Save has named the map in mod.json they
+    // stay until the next one, as those of a map taken out. Files that were changed or added by another program stay too: the page offers
+    // them
+    private void PutUnmadeAside()
+    {
+        _unmade.ExceptWith(MapIds);
+        var named = new Lazy<HashSet<string>>(() => DiskManifest() is { } disk ? [.. MapsOf(StoryWays.Of(disk))] : [.. _made.Keys]);
+        foreach (var (id, files) in _made.Where(m => !MapIds.Contains(m.Key) && !_mapsOut.Contains(m.Key) && !_mapsAside.ContainsKey(m.Key)).ToList())
+        {
+            if (!Directory.Exists(MapFolder(id)))
+            {
+                continue;
+            }
+            if (named.Value.Contains(id))
+            {
+                _mapsOut = _mapsOut.Add(id);
+                _unmade.Add(id);
+                continue;
+            }
+            try
+            {
+                if (FilesOf(id).SequenceEqual(files))
+                {
+                    _mapsAside[id] = PutAside(id, DateTime.Now).Aside;
+                    _unmade.Add(id);
+                    UnmadeByStep = $"The map's files are in {_mapsAside[id].Folder}.";
+                    var world = Path.Combine(Folder, ModMapReader.Folder);
+                    if (!Directory.EnumerateFileSystemEntries(world).Any())
+                    {
+                        Directory.Delete(world);
+                    }
+                }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // (another program has one of them open: they stay, and the page offers them)
+            }
+        }
+    }
+
+    /// <summary>
+    /// The mod is left and its changes are not saved: maps made here that no Save has named go to the put-aside folder. Should the mod stay
+    /// open after all, they come back when they are looked at next.
+    /// </summary>
+    public void LeaveUnsaved()
+    {
+        var (story, saved) = (_story, StoryWays.Of(DiskManifest()));
+        _story = saved;
+        PutUnmadeAside();
+        _story = story;
+        _unmade.ExceptWith(MapIds);
+    }
 
     /// <summary>What of the mod names a map or something on it, in words (<see cref="MapEdits.Named"/>).</summary>
     public IReadOnlyList<string> NamesOfMap(string map) => MapEdits.Named(UnsavedManifest() ?? _story, Id, map, null);

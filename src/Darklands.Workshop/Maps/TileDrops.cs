@@ -118,14 +118,26 @@ internal static partial class TileDrops
             return true;
         }
         var (width, height) = (picture.Width / across, picture.Height / across);
-        // how much pinker than grey a pixel is; one that is clear is not at all
-        int Pink(int x, int y) => picture.Argb[y * picture.Width + x] is var c && c >> 24 == 0 ? 0 : (int)Math.Min(c >> 16 & 255, c & 255) - (int)(c >> 8 & 255);
+        // whether a pixel of the edge is the one inside it with a pink line drawn over that, half see-through or more: then it is nearer to
+        // the line's colour by the same part in red, green and blue. (An edge that is only less green than the inside, black, white or clear,
+        // is not)
+        bool Drawn(uint edge, uint inside)
+        {
+            static (int Red, int Green, int Blue) Of(uint c) => c >> 24 == 0 ? (0, 0, 0) : ((int)(c >> 16 & 255), (int)(c >> 8 & 255), (int)(c & 255));
+            var (at, under) = (Of(edge), Of(inside));
+            static int Pink((int Red, int Green, int Blue) c) => Math.Min(c.Red, c.Blue) - c.Green;
+            var pinker = Pink(at) - Pink(under);
+            var part = pinker / (double)Math.Max(1, 254 - Pink(under));
+            return edge >> 24 != 0 && pinker >= 48 && at.Red - under.Red >= part * (255 - under.Red) / 2 - 8 && at.Blue - under.Blue >= part * (255 - under.Blue) / 2 - 8
+                && under.Green - at.Green >= part * under.Green / 2 - 8;
+        }
         var step = Math.Max(1, width * 3 / 64);
         bool Edge(int left, int top)
         {
             // (the corners of the edge have no inside beside them; and in a few places a line of the diamond is beside it)
             var (pinker, all) = (0, 0);
-            void Beside(int x, int y, int inX, int inY) => (pinker, all) = (pinker + (Pink(left + x, top + y) >= Pink(left + inX, top + inY) + 48 ? 1 : 0), all + 1);
+            uint At(int x, int y) => picture.Argb[(top + y) * picture.Width + left + x];
+            void Beside(int x, int y, int inX, int inY) => (pinker, all) = (pinker + (Drawn(At(x, y), At(inX, inY)) ? 1 : 0), all + 1);
             for (var x = step; x < width - step; x++)
             {
                 Beside(x, 0, x, step);

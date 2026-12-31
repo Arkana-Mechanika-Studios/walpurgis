@@ -1874,10 +1874,10 @@ the game begins in its own lands.
 * **A row may change from one land to another at most about 210 times.** The game has no room for more. A stretch of the same land counts once for
   every 7 squares, so even a row of open sea ends at 1470. Only a very wide map comes near it.
 
-**In the Workshop.** The sidebar's **New in this mod › Maps** brings a map you have into the mod and shows it whole and close up with what the
-check finds at each place. Towns, places, gates and ships are put down, dragged and taken out on it, with their names and the rest in a panel; the page writes
+**In the Workshop.** The sidebar's **New in this mod › Maps** makes a new map, with a coast, two towns and a road, or brings one
+you have into the mod, and shows it whole and close up with what the check finds at each place. Towns, places, gates and ships are put down, dragged and taken out on it, with their names and the rest in a panel; the page writes
 only what you change into `world.json` and the land's file. It starts the game on the map too ([the guide's chapter](workshop/14-maps.md)). The land itself
-is drawn in a text editor.
+is painted there with brushes, or drawn in a text editor: the brushes change nothing in its file but the letters they paint.
 
 #### Ships between the lands
 

@@ -2,7 +2,8 @@ namespace Darklands.Workshop.Maps;
 
 /// <summary>
 /// A map's land as its author's file has it, a letter a square: the rows as they are written, each with its own line end. It is never
-/// changed; <see cref="With"/> gives another that shares every row that stayed the same, so a long undo history takes little room.
+/// changed; <see cref="With"/> gives another that shares every row that stayed the same, so a long undo history takes little room: the
+/// steps hold rows only, never the whole text.
 /// </summary>
 // Not in the original: the Workshop's page of maps.
 internal sealed class LandText
@@ -28,8 +29,38 @@ internal sealed class LandText
         return new LandText([.. rows]);
     }
 
-    /// <summary>The whole file's text.</summary>
-    public string Text => string.Concat(_rows);
+    // the text while somebody reads it: it is as large as the file, and every step of the undo has a land
+    private readonly WeakReference<string?> _text = new(null);
+
+    /// <summary>The whole file's text; put together again when nobody has held it for a while.</summary>
+    public string Text
+    {
+        get
+        {
+            if (!_text.TryGetTarget(out var text))
+            {
+                _text.SetTarget(text = string.Concat(_rows));
+            }
+            return text;
+        }
+    }
+
+    /// <summary>How many squares a row has: as many letters as the first line.</summary>
+    public int Columns => _rows.Length == 0 ? 0 : _rows[0].AsSpan().IndexOfAny(LineEnds) is >= 0 and var end ? end : _rows[0].Length;
+
+    /// <summary>A row's letters, with its line end.</summary>
+    public string Row(int row) => _rows[row];
+
+    /// <summary>The land with other letters in some rows; each must be as long as it was, line end and all.</summary>
+    public LandText WithRows(IReadOnlyDictionary<int, char[]> letters)
+    {
+        string[]? rows = null;
+        foreach (var (row, line) in letters.Where(l => !l.Value.AsSpan().SequenceEqual(_rows[l.Key])))
+        {
+            (rows ??= [.. _rows])[row] = new string(line);
+        }
+        return rows is null ? this : new LandText(rows);
+    }
 
     /// <summary>The letter of a square, which must be one of the map's.</summary>
     public char this[int column, int row] => _rows[row][column];

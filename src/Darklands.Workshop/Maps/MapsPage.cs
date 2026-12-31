@@ -102,6 +102,12 @@ internal sealed partial class MapsPage : UserControl
     /// <summary>The form that brings a map in, while it is open.</summary>
     public BringInMap? BringingIn { get; private set; }
 
+    /// <summary>The form that makes a new map, while it is open.</summary>
+    public NewMapForm? Making { get; private set; }
+
+    // one of the two forms stands in the place of the map
+    private bool InForm => BringingIn is not null || Making is not null;
+
     /// <summary>When a Try begins.</summary>
     public MapTryTime Time { get; set; } = new();
 
@@ -129,7 +135,7 @@ internal sealed partial class MapsPage : UserControl
     /// <summary>The page again as the mod and the maps' files stand; the view and the choice stay when the map is still the same.</summary>
     public void Refresh()
     {
-        if (BringingIn is not null)
+        if (InForm)
         {
             return;
         }
@@ -154,17 +160,23 @@ internal sealed partial class MapsPage : UserControl
             // what stands above the map: the maps not used, and a choice between two versions of this one
             var offered = string.Join('\n', _project.MapsNotNamed()) + "\n-" + string.Join('\n', _project.MapsTakenOut)
                 + "\n!" + string.Join('\n', _project.MapsChangedElsewhere) + "\n?" + string.Join('\n', _project.MapsNotRead);
+            // a stroke that is held is of the map as it was: it is not painted on another, and that is said
+            var lost = !_taking && !ReferenceEquals(map, _drawn) && View?.TakeBackStroke() == true;
             if (_offered != offered || View is null && map.Land is not null || !ReferenceEquals(map, _drawn) && !Follow(map))
             {
                 _offered = offered;
                 Draw(maps, map);
+            }
+            if (lost)
+            {
+                _say(LandStroke.Elsewhere);
             }
         }
     }
 
     private void CameBack(object? sender, EventArgs e)
     {
-        if (BringingIn is null && _drawn is { } drawn && !ReferenceEquals(_project.Maps.FirstOrDefault(m => m.Id == drawn.Id), drawn))
+        if (!InForm && _drawn is { } drawn && !ReferenceEquals(_project.Maps.FirstOrDefault(m => m.Id == drawn.Id), drawn))
         {
             // the files are others now, and the panel is made anew: a word being typed in it is kept first
             TopLevel.GetTopLevel(this)?.FocusManager?.ClearFocus();
@@ -178,14 +190,15 @@ internal sealed partial class MapsPage : UserControl
     {
         if (id is not null && _project.MapIds.Contains(id))
         {
-            if (BringingIn is not null)
+            if (InForm)
             {
                 // the form stands where the map is to be: it goes, and the map is drawn anew
-                (BringingIn, _drawn, View) = (null, null, null);
+                (BringingIn, Making, _drawn, View) = (null, null, null, null);
             }
             _shown = id;
         }
         CloseTiles();
+        Paint(false);
         Refresh();
         if (number is { } n && _drawn?.Spot(n) is { } spot)
         {
@@ -201,6 +214,8 @@ internal sealed partial class MapsPage : UserControl
 
     private void Draw(IReadOnlyList<OwnMap> maps, OwnMap map)
     {
+        // another map, or this one needs a choice first: the brush is laid down
+        Painting &= _drawn?.Id == map.Id && map.Land is not null && WhyNoChange is null;
         // the same map read again: looked at where it was, the same thing chosen
         var (looking, chosen) = _drawn?.Id == map.Id && View is { } old ? (old.Looking, old.ChosenSpot) : (null, null);
         (_shown, _drawn, _squares, _findings) = (map.Id, map, null, map.Findings);
@@ -217,6 +232,7 @@ internal sealed partial class MapsPage : UserControl
             view.PanelAsked += ToPanel;
             Listen(view);
             ShowChanged();
+            ListenToBrush(view);
             view.MenuAsked += at => SquareMenu(at).ShowAt(view, showAtPointer: true);
             AutomationProperties.SetName(view,
                 $"The map {map.Name}. Arrows look at a square, Enter chooses what stands there, and pressed again goes to its panel; Tab goes to the next town or place, F finds one by name, M moves the chosen one.");
@@ -308,13 +324,21 @@ internal sealed partial class MapsPage : UserControl
             }
             return;
         }
-        if (!ReferenceEquals(map, _drawn))
+        // (after a stroke of the brush it may have been waited for, and be shown already)
+        if (ReferenceEquals(map, _drawn) && !_walked)
         {
-            return;
+            Found(map, [.. found.Where(f => f.Map == map.Id).Select(f => f.Finding)]);
         }
+    }
+
+    // the check of the map shown is done
+    private void Found(OwnMap map, IReadOnlyList<MapFinding> found)
+    {
         _walked = true;
-        _findings = [.. map.Findings, .. found.Where(f => f.Map == map.Id).Select(f => f.Finding)];
+        _findings = [.. map.Findings, .. found];
         ShowTrouble();
+        _known = (map, found);
+        _ = Judge(found);
         Tiles?.Show(map, _findings);
         // a word half typed is not taken away, nor a list just opened: the panel is made again once that is done
         _panelWaits = true;
@@ -343,16 +367,18 @@ internal sealed partial class MapsPage : UserControl
     private Control Empty()
     {
         var bring = WorkshopTheme.Primary(WorkshopTheme.IconText("folder", "Bring in a map I have…", 15));
-        bring.HorizontalAlignment = HorizontalAlignment.Left;
         Tips.Set(bring, "Asks for a map's world.json, shows the map, and copies it into the mod when you say so. You can also drop the map's folder on this page.");
         bring.Click += async (_, _) => await AskForMap().ConfigureAwait(true);
+        var make = WorkshopTheme.Primary(WorkshopTheme.IconText("plus", "Make a new map…", 15));
+        Tips.Set(make, "Makes a land with a coast, two towns and a road, of the size you choose. You can walk on it at once, and paint it as you like.");
+        make.Click += (_, _) => MakeNew();
         var page = new StackPanel { Spacing = 14, Margin = new Thickness(28, 22), MaxWidth = 720, HorizontalAlignment = HorizontalAlignment.Left };
         page.Children.Add(new TextBlock { Text = "Maps", FontSize = 22, FontWeight = FontWeight.SemiBold });
         page.Children.Add(Words("A map of your own is a new land beside the game's: its towns, villages and castles, its roads and seas. "
             + "Ships sail there from the game's harbours, or a new game begins there.", 14));
-        page.Children.Add(bring);
+        page.Children.Add(new WrapPanel { ItemSpacing = 10, LineSpacing = 8, Children = { make, bring } });
         var words = new WrapPanel { Orientation = Orientation.Horizontal };
-        words.Children.Add(Words("The land itself is drawn in a text editor for now, one letter for each square.", 13, WorkshopTheme.Muted, wrap: false));
+        words.Children.Add(Words("Its land is painted here with a brush, or drawn in a text editor, one letter for each square.", 13, WorkshopTheme.Muted, wrap: false));
         words.Children.Add(ShellUi.Link("How the files are written", () => _ = TopLevel.GetTopLevel(this)?.Launcher.LaunchUriAsync(new Uri(WorkshopLinks.MapsReference)),
             "Opens the format of a map's files (docs/MODS.md, \"A map of your own\") in your web browser."));
         page.Children.Add(words);
@@ -362,12 +388,12 @@ internal sealed partial class MapsPage : UserControl
         return new ScrollViewer { Content = page };
     }
 
-    // a map just taken out: where its files are
-    private static Control TakenOut(string id) => new Border
+    // a map just taken out, or made here and undone after a Save: where its files are
+    private Control TakenOut(string id) => new Border
     {
         Background = B(WorkshopTheme.Surface), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 8),
-        Child = Words($"The map \"{id}\" was taken out of the mod. The next Save moves its files from world/{id} to the Workshop's put-aside folder; "
-            + "Undo (Ctrl+Z) brings it back, before the Save and after it.", 13),
+        Child = Words($"The map \"{id}\" {(_project.IsUnmade(id) ? "is" : "was taken")} out of the mod. The next Save moves its files from world/{id} to the Workshop's put-aside folder; "
+            + $"{(_project.IsUnmade(id) ? "Redo (Ctrl+Y)" : "Undo (Ctrl+Z)")} brings it back, before the Save and after it.", 13),
     };
 
     // a map in the world folder that mod.json does not name: put there by hand, or its bringing in was undone
@@ -401,21 +427,37 @@ internal sealed partial class MapsPage : UserControl
     /// </summary>
     public void BringIn(string path)
     {
-        void Close(string? taken)
-        {
-            BringingIn = null;
-            (_drawn, View) = (null, null);
-            _shown = taken ?? _shown;
-            Refresh();
-        }
         Tiles = null;
+        Making = null;
         BringingIn = new BringInMap(_project, path, done: id =>
         {
-            Close(id);
+            CloseForm(id);
             _say($"Brought in the map {_project.Maps.FirstOrDefault(m => m.Id == id)?.Name ?? id}. Save writes it into mod.json.");
             Changed?.Invoke();
-        }, cancel: () => Close(null));
+        }, cancel: () => CloseForm(null));
         Content = BringingIn;
+    }
+
+    // the form goes, and the map is shown that came of it, or the one from before
+    private void CloseForm(string? taken)
+    {
+        (BringingIn, Making, _drawn, View) = (null, null, null, null);
+        _shown = taken ?? _shown;
+        Refresh();
+    }
+
+    /// <summary>Opens the form that makes a new map (the buttons, the tests).</summary>
+    public void MakeNew()
+    {
+        Tiles = null;
+        BringingIn = null;
+        Making = new NewMapForm(_project, done: id =>
+        {
+            CloseForm(id);
+            _say($"Made the map {_project.Maps.FirstOrDefault(m => m.Id == id)?.Name ?? id}. Try starts the game on it; Paint the land changes it. Save writes it into mod.json.");
+            Changed?.Invoke();
+        }, cancel: () => CloseForm(null));
+        Content = Making;
     }
 
     /// <summary>Raised when the mod changed: a map was brought in.</summary>
@@ -468,14 +510,21 @@ internal sealed partial class MapsPage : UserControl
             Tool("−", "Shows more of the map. (the wheel, or −)", () => view.ZoomBy(1 / 1.4));
             Tool("+", "Shows the middle of the map larger; close up, the land is drawn as the player sees it. (the wheel, or +)", () => view.ZoomBy(1.4));
             Tool("Whole map", "Shows the whole map. (0)", view.ShowWhole);
-            if (WhyNoChange is null)
+            if (WhyNoChange is null && Painting)
+            {
+                tools.Children.Add(PaintButton());
+            }
+            else if (WhyNoChange is null)
             {
                 tools.Children.Add(NewTown());
                 tools.Children.Add(NewPlace());
+                tools.Children.Add(PaintButton());
             }
         }
         _aboutMap = WorkshopTheme.Outline(new TextBlock { Text = "About the map", FontSize = 13 });
         _aboutMap.Padding = new Thickness(10, 4);
+        // while the land is painted the map has the room: what is no use then is put away
+        _aboutMap.IsVisible = !Painting;
         Tips.Set(_aboutMap, "Who can come here, the ships, the game's quests, the small map and the map's files.");
         _aboutMap.Click += (_, _) =>
         {
@@ -485,9 +534,14 @@ internal sealed partial class MapsPage : UserControl
         };
         tools.Children.Add(_aboutMap);
         _tools = tools;
-        var another = WorkshopTheme.Ghost(WorkshopTheme.IconText("plus", "Another map…", 14), "Brings in another map you have; a mod may have several.");
+        var another = WorkshopTheme.Ghost(WorkshopTheme.IconText("plus", "Another map…", 14), "Makes another map, or brings in one you have; a mod may have several.");
         another.VerticalAlignment = VerticalAlignment.Top;
-        another.Click += async (_, _) => await AskForMap().ConfigureAwait(true);
+        another.IsVisible = !Painting;
+        var make = new MenuItem { Header = "Make a new map…" };
+        make.Click += (_, _) => MakeNew();
+        var bring = new MenuItem { Header = "Bring in a map I have…" };
+        bring.Click += async (_, _) => await AskForMap().ConfigureAwait(true);
+        another.Flyout = new MenuFlyout { Items = { make, bring } };
         DockPanel.SetDock(another, Dock.Right);
         _another = another;
         _first = new DockPanel { Children = { tools } };
@@ -524,6 +578,7 @@ internal sealed partial class MapsPage : UserControl
             _rows.Children.Add(_kinds);
             _first.Children.Insert(0, another);
         }
+        PlaceBrushes(_rows);
     }
 
     /// <summary>The search by name on the row of tools, or null without a land.</summary>
@@ -635,7 +690,7 @@ internal sealed partial class MapsPage : UserControl
     {
         if (View is { } view)
         {
-            view.Covered = IsNarrow && _panelOpen ? PanelWidth : 0;
+            view.Covered = IsNarrow && _panelOpen && !Painting ? PanelWidth : 0;
         }
     }
 
@@ -679,7 +734,7 @@ internal sealed partial class MapsPage : UserControl
             _looked.Text = "";
             return;
         }
-        _looked.Text = view.Held is { } held ? HeldWords(held, view) : view.Looked is var (column, row)
+        _looked.Text = Painting ? BrushWords(view) : view.Held is { } held ? HeldWords(held, view) : view.Looked is var (column, row)
             ? $"{SpotWords.Of(ground, map.Places, column, row)} {MapWords.Square((column, row))}"
             : Chosen is { } spot && view.CanChange ? $"Drag {spot.Name} to move it. Beside the marks a drag moves the map; the right button tells what can be done on a square."
             : "Click a mark to read about it; drag to move, wheel to zoom, right button to start the game there.";
@@ -696,6 +751,15 @@ internal sealed partial class MapsPage : UserControl
         if (_pressed)
         {
             _panelWaits = true;
+            return;
+        }
+        if (Painting)
+        {
+            // it is made again when the brush is laid down
+            _panelWaits = false;
+            ShowOrHidePanel();
+            CoverMap();
+            SayLooked();
             return;
         }
         var panel = new MapPanel(this, map, _findings);
@@ -730,7 +794,7 @@ internal sealed partial class MapsPage : UserControl
     }
 
     // on a narrow page the panel lies over the map: only with something chosen, and not while a square of the map is looked for
-    private void ShowOrHidePanel() => _panel.IsVisible = !IsNarrow || View is null || _panelOpen && View.Held is null;
+    private void ShowOrHidePanel() => _panel.IsVisible = !Painting && (!IsNarrow || View is null || _panelOpen && View.Held is null);
 
     // the map and the town or place the panel was made for
     private (string Map, int? Number)? _panelOf;
@@ -754,16 +818,24 @@ internal sealed partial class MapsPage : UserControl
             return;
         }
         _wasNarrow = IsNarrow;
-        // (the longest words take two lines on a narrow page: room for them is kept, so that the map does not move with the words)
-        _looked.MinHeight = IsNarrow ? 34 : 0;
+        KeepRoom();
         PlaceKinds();
         ShowKinds();
         ShowPanel();
     }
 
+    // the longest words under the map take two lines on a narrow page, and while the land is painted: room for them is kept, so that the map
+    // does not move with the words
+    private void KeepRoom() => _looked.MinHeight = IsNarrow || Painting ? 34 : 0;
+
     private void OnKey(object? sender, KeyEventArgs e)
     {
-        if (e.Handled || e.KeyModifiers != KeyModifiers.None || _drawn is null || BringingIn is not null || e.Source is TextBox)
+        if (Painting && !e.Handled && !InForm && e.Source is not TextBox && TypedKey(e.KeySymbol, e.KeyModifiers))
+        {
+            e.Handled = true;
+            return;
+        }
+        if (e.Handled || e.KeyModifiers != KeyModifiers.None || _drawn is null || InForm || e.Source is TextBox)
         {
             return;
         }
@@ -777,8 +849,16 @@ internal sealed partial class MapsPage : UserControl
             }
             return;
         }
+        if (Painting)
+        {
+            e.Handled = BrushKey(e.Key);
+            return;
+        }
         switch (e.Key)
         {
+            case Key.P when WhyNoChange is null && View is not null:
+                Paint(true);
+                break;
             case Key.F when Find is { } find:
                 find.Flyout?.ShowAt(find);
                 break;
@@ -807,7 +887,7 @@ internal sealed partial class MapsPage : UserControl
     // ---- trying ----
 
     /// <summary>Why no Try can begin on the map shown, or null: it can.</summary>
-    public string? TryWhyNot => _drawn is null ? "Bring in a map first: Try then starts the game on it."
+    public string? TryWhyNot => _drawn is null ? "Make or bring in a map first: Try then starts the game on it."
         : HasMistakes
             ? "The map has mistakes the game would refuse: mend them first, then Try starts the game on it."
         : !_walked ? "The map is being checked: a moment, then Try starts the game on it." : _notWalked;

@@ -102,6 +102,21 @@ public sealed class MapTilesPageTests
     }
 
     /// <summary>
+    /// A picture larger than the page shows it has the nearest of its points there, as in the game's window, not a mixture of several.
+    /// </summary>
+    [Fact]
+    public Task ALargePictureIsScaledAsTheGameDoes() => OnNewMod("dl-tiles-large", async (shell, _, author) =>
+    {
+        var (page, tiles) = await Open(shell, author);
+        var file = Tile(author, "large.png", 0x205020, scale: 8);
+        Assert.Null(tiles.Bring(file, 15));
+        var picture = PngCodec.Read(file);
+        Assert.Equal((2 * TileLook.Width, 2 * TileLook.Height), (picture.Width, picture.Height));
+        var shown = TileLook.Of(page.Project.Game.Files, $"{page.Project.Id}:{Map}", page.Map!.Tiles, "", small: false)!.Tile(MapTerrain.CodeOf('t'), 15);
+        Assert.Equal(Enumerable.Range(0, shown.Length).Select(i => picture.Argb[i / TileLook.Width * 2 * picture.Width + i % TileLook.Width * 2]), shown);
+    });
+
+    /// <summary>
     /// A picture dropped on one of the sixteen: held, seen, undone and made again, and written byte for byte only by the Save; an Undo after
     /// it writes back what was there.
     /// </summary>
@@ -702,7 +717,7 @@ public sealed class MapTilesPageTests
     // a whole sheet in plain colours for each kind of land, for the guide's picture, which shows no tile of the game's. Where the land does
     // not go on at a corner it ends in an edge there, so that one sees why there are sixteen. Only one place is clear, or the check would ask
     // whether that is meant: the first of the great river, or one that no land uses. Neither is in the picture
-    private static string GuideSheet(string folder, int sheet)
+    internal static string GuideSheet(string folder, int sheet)
     {
         // (the ground, and what stands on it: 0 nothing, 1 trees, 2 hills, 3 a house, 4 a band to the corners where it goes on; 5: the ground
         // ends nowhere)

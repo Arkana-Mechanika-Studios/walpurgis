@@ -583,6 +583,11 @@ public sealed class MapSquares
         return Math.Max(here, east);
     }
 
+    /// <summary>
+    /// Whether ground (<c>*</c>) on a square lets the party into a town that stands on <paramref name="town"/>: further off it leads nowhere.
+    /// </summary>
+    public static bool GroundLeads((int Column, int Row) town, int column, int row) => Reaches(new Location { X = town.Column, Y = town.Row }, column, row, 4);
+
     private static bool Reaches(Location place, int column, int row, int reach) =>
         place.X >= column - reach && place.X <= column + reach + 1 && place.Y >= row - reach && place.Y <= row + reach + 1;
 }

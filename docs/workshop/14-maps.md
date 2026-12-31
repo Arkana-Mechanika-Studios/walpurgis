@@ -1,18 +1,52 @@
 # A map of your own
 
 A mod can bring a whole land beside the game's: its own coast, roads, towns, villages and castles. The party sails there from a
-harbour of the game, or a new game begins there. The part **New in this mod › Maps** shows such a map, lets you put towns, places and ships on it,
-tells you what is wrong with it, and starts the game on it.
+harbour of the game, or a new game begins there. The part **New in this mod › Maps** makes such a map or brings in one you have, lets you paint its land and put towns, places and
+ships on it, tells you what is wrong with it, and starts the game on it.
 
-The **land** itself is still drawn in a text editor, one letter for each square. [MODS.md](../MODS.md#a-map-of-your-own) says how, with a small example to
-begin from. All the rest you do on the page.
+You need no other program for it. If you like to know: the **land** is a text file, one letter for each square, and [MODS.md](../MODS.md#a-map-of-your-own)
+says how it is written.
 
 ![A made-up map on the Maps page, with a town chosen](images/14-map.png)
+
+## From nothing to a land you can walk on, in ten minutes
+
+1. **Make it.** Press **Make a new map…**. Every question has an answer already. Type a name for the map, leave it at **Small**, and press **Another shape** until you like
+   the picture. Then press **Make the map**. You have a land with a harbour, a town inland, and a road between them.
+2. **Walk on it.** Click the mark of the harbour, then press `T`. (That is the button **Try at its gate**, further down in the panel: turn the wheel over it.) The game starts
+   there: follow the road to the other town. Then come back to the Workshop.
+3. **Paint a wood.** Press **Paint the land** and turn the wheel over the map until you see the squares well. Choose **Woods**, make the brush **5** wide, and drag beside the
+   road. If you do not like it, **Undo** (Ctrl+Z) takes the whole stroke back.
+4. **Let a river flow.** Choose **Small river** and drag from the hills to the sea, across the road. Where they meet there is a **bridge** by itself. Press **Done painting**.
+5. **Put a village there.** Press **+ Place…**, choose the village, and click its square. Give it a name in the panel.
+6. **Lay a road to it.** Press **Paint the land** again, choose **Road** and then **Line**, and drag from the village to the road. Press **Done painting**.
+7. **See it all.** Click the mark of the village and press `T` (or **Try beside it** in its panel). It saves the mod and starts the game a few steps from the village.
+
+That is a land. From here on it only grows: more towns, [ships](#putting-down-moving-taking-out), [stories](#stories-on-your-map), and
+[tiles of your own](#tiles-of-your-own) if you like to draw.
+
+## Making a map
+
+![The page that makes a new map, with the land it made](images/14-new.png)
+
+* **What is it called?** The name the player reads, 31 letters at most. The map's **code** is made from it (Köln gives `koeln`). Your stories and saved games know the map by its code, so the code stays when you change
+  the name later.
+* **How large is it?** Beside each size stands how many days a party walks across it, and how freely you can paint it. **Small** and **Medium** take anything. A wider map
+  can change its land less often along a row: [more on that below](#a-land-has-room-for-so-much). The size is the one thing you cannot change later, so begin rather small: a small
+  map is still nine days wide. **My own numbers** go from 24 by 60 to 1200 by 2000 squares.
+* **What is the land to begin with?** An island with much sea round it, or wide land with a coast around. **Another shape** gives the next one, with other bays, woods and
+  hills, as often as you like. The edges of the map are always sea, so the party never comes to its end. The Workshop makes up each of these lands by itself. None is taken from
+  the game's own map.
+* **Its two towns.** A map has two towns at least. One is a harbour, and the other lies about a day inland. Each has the shops and prices of the town of the game it is **like**.
+* **How does the party come there?** By ship from one of the game's harbours, in a new game that begins in your harbour, or both.
+
+**Make the map** writes it into the mod, and you can try it at once. **Undo** takes it out of the mod again, with its files: they go to the Workshop's own folder, under
+`put-aside`, and **Redo** brings them back. Once you have saved the mod with the map, its files go there with the next **Save** after the Undo. For a second map press **Another map…**, then **Make a new map…**.
 
 ## Bringing a map in
 
 1. Press **Bring in a map I have…** and choose the map's `world.json`. You can also drop the map's folder on the page.
-2. The next page shows the map as it is, how many towns and places it has, which files are copied, and what the check has to say. Nothing is
+2. The page that opens shows the map as it is, how many towns and places it has, which files are copied, and what the check has to say. Nothing is
    copied yet.
 3. It may ask two things. **Its code** is the name of the map's folder in your mod. Stories and saved games know the map by it, so choose it
    well: it stays for good. When no ship sails to the map, it also asks **where a new game may begin**.
@@ -21,8 +55,8 @@ begin from. All the rest you do on the page.
 
 Bring in only a map that is yours, or that you may use. A map with mistakes can come in too: the page shows each mistake at its place, and you mend it from there.
 
-**Undo** takes the map out of the mod and leaves its files in the mod's folder, under `world`, with all you changed in them. The page then offers them
-with **Use it**. A mod may have several maps: **Another map…** brings in the next, and the list at the top changes from one to the other.
+**Undo** takes a map you brought in out of the mod and leaves its files in the mod's folder, under `world`, with all you changed in them. The page then offers them
+with **Use it**. A mod may have several maps: **Another map…** makes or brings in the next, and the list at the top changes from one to the other.
 
 What the page has no field for you write into the map's files or into `mod.json` in your text editor. You may do that while the mod is open
 here: the page reads it when you come back, and **Save** keeps it. That goes for everything in `mod.json`, and for the files in `records`.
@@ -94,7 +128,7 @@ square.
 
 A town brings its ground and its gate with it. The line under the map tells when it would lie on a road or a small river. Set it down there for a moment and
 move it on, and what it lay on comes back; the page knows that until you close the Workshop. Where a town stood from the beginning, the land around closes the
-gap. Roads you draw yourself, in the land's file: a town you have moved needs one to its new gate.
+gap. Roads you [paint yourself](#painting-the-land): a town you have moved needs one to its new gate.
 
 **Ships** between two towns sail both ways; the list in the panel says so, and there you can have them sail one way only. The map shows them as dashed lines,
 with an arrow when there is no way back. **Ships to the game's lands…** gives a town a passage to one of the game's harbours, and that is how the party comes
@@ -113,6 +147,47 @@ again**. Until you choose, Save leaves the files alone.
 
 When a file cannot be read for a moment, because another program has it open or moved it, the page says so and goes on showing the map as it was. When a file
 cannot be written, Save says which one, and leaves the map's files as they were: close the other program and save again.
+
+## Painting the land
+
+Press **Paint the land** (`P`). The brushes stand above the map, each with a picture of its land: your own tiles where the map has them. Choose one and drag. You see the
+land as the player will, joined to what lies around it. **Done painting** or Esc ends it.
+
+![Painting the coast of a made-up map with the sea, made-up tiles](images/14-paint.png)
+
+| To do this | Mouse | Keys (click the map first) |
+|---|---|---|
+| Choose a brush | click its picture | `1` to `9` for the first nine, `R` for the road; Page Down and Page Up go through them all |
+| Paint | drag | the arrows, then Enter; or Shift and the arrows, until you let go of Shift |
+| A wider or narrower brush | **1** to **7** | `W` and `N`; or `]` and `[` |
+| Take up the land under the pointer, the very kind | right click | `I` |
+| A line from one end to the other | **Line**, then drag; or click from bend to bend | `L`, then Enter at each bend; Esc ends it, `B` takes the brush again |
+| Fill a whole stretch of one land | **Fill**, then click in it | `F`, then Enter |
+| Move the map | drag with the right or the middle button | the arrows, to its edge |
+
+White lines on the map show the very squares the brush will paint. Everything you paint before you let go of the button is one step of **Undo**, and so is each line and each
+fill.
+
+* **Natural edge** gives a coast or a wood bays and points of its own. It is on for brushes of three squares and more. Without it the brush is round.
+* **Roads** and **small rivers** are one square wide and have no gaps. Where a road crosses a river there is a **bridge** by itself, also where a ford was; the
+  page says how many it made. A road drawn along a river goes a little beside it, so that it does not become a row of bridges. For a **ford**, click that brush on the
+  river. The sea has no fords and bridges, and a road ends there.
+* **Leave roads and rivers** lets a wide brush go round them, great rivers too, so you can put a wood on both sides of a road at once.
+* Some lands come in several kinds, two sorts of light woods for one. Only squares of the same kind join, so the brush goes on with the kind it begins on or beside. The small
+  arrow on its picture keeps it to one kind, and says how slow the party is there.
+* **Town ground** makes a town larger, or smaller with **Take away**. It must touch the town, and reaches four squares and four rows from the town's own square: from
+  further off it would lead nowhere.
+
+The brush never spoils what stands on the land. It goes round the ground of a town. With the sea or a great river it also goes round every town and place, the square where the party
+comes out of a gate, and the spots of your stories; and the spot of a quest stays free land, without a river or town ground. Those squares turn **red**, and the line under
+the map names them. When your water cuts a town or place off, or leaves a harbour dry, the page says so at once and marks it: it asks the same check as the panel, which starts
+where the party arrives and knows the ships. On a very large map that takes a second.
+
+On a wide map each row has [room for so many changes](#a-land-has-room-for-so-much) from one land to another. When you begin to paint, the line under the brushes says how many more
+its fullest row can take. Rows with room for only a few more have a **yellow** mark at the left edge of the map, and rows with room for none a **red** one. The line under the map
+says it too while the brush is on such a row. The brush leaves a full row as it is and marks the squares it left **red**: paint long stretches of one land there.
+
+Only the letters you paint change in the land's file. Its other letters and its line ends stay as you wrote them, and `world.json` is not touched.
 
 ## Stories on your map
 
@@ -168,7 +243,8 @@ out of the diamond.
 * **One picture**: drop a PNG on one of the sixteen, or choose it and press **Choose a picture…**. It has 16 by 12 pixels at the least; 64 by 48 is a good size.
 * **Several at once**: drop them anywhere on the page. A picture that has the name of a tile goes to its place by itself.
 * **A whole sheet**: drop it on the page, or press **Choose a whole sheet…**. The folder of a [picture pack](../PACKS.md#the-travel-map) can be dropped as well.
-  A place you leave clear (see-through) on a sheet stays the game's own; one with anything on it is yours, the ground as well.
+  A place you leave clear (see-through) on a sheet stays the game's own; one with anything on it is yours, the ground as well. On a sheet for one season a clear
+  place shows your own picture for all the year, and the game's only where you have none.
 * **A sheet to draw on…** saves an empty sheet with a thin line round every tile, and round its diamond. It has none of the game's pictures on it. In your drawing
   program, draw on a new layer **under** the lines, then hide the layer with the lines and save: a sheet that still has them is not taken.
 * **Summer**, **Autumn**, **Winter** and **Spring** show the land in that season. A picture dropped while one of them is chosen counts for that season only; those
@@ -194,8 +270,8 @@ while a file cannot be read at all, it says nothing of the rest: mend the mistak
 
 **Check** in the toolbar lists the same lines in the problems panel. Click one and the page goes there.
 
-Mend it here on the map. What is wrong in the land itself you mend in your text editor: save the file and come back to the Workshop, and the page reads it
-again by itself. After each change the page checks the map anew, a moment later.
+Mend it here on the map, the land with [the brushes](#painting-the-land). When the land cannot be read at all, mend its file in your text editor: save it and come back
+to the Workshop, and the page reads it again by itself. After each change the page checks the map anew, a moment later.
 
 ## Trying it
 
@@ -212,7 +288,18 @@ only its own lands. What every Try does is in [chapter 10](10-trying.md).
 
 ## A land has room for so much
 
-A land has at least 24 columns and 60 rows, and at most 2000 rows. A row may change from one land to another about 210 times, which leaves a map
-room for at most 1470 columns, fewer when the land changes often. The game's own map has 327 columns and 931 rows.
+The game has only so much room for each row of a map. A long row of one land takes some of it, and so does every change from one land to another, such as the edge of a wood. What lies
+across the row takes two of them, one where it begins and one where it ends: a river, a road, a wood. So the wider the map, the fewer changes fit in a row:
+
+| Squares wide | What a row can take |
+|---|---|
+| up to 210 | anything: it is never full |
+| 320, about the game's own map | about 160 changes of land |
+| 600 | about 120 |
+| 900 | about 80 |
+| 1200, the widest the Workshop makes | about 30 |
+
+How many rows a map has makes no difference. A land has at least 24 squares across and 60 rows, and at most 2000 rows. A map made elsewhere can be up to 1470 squares wide, but then
+hardly a coast fits on it.
 
 The format reference: [MODS.md](../MODS.md#a-map-of-your-own).

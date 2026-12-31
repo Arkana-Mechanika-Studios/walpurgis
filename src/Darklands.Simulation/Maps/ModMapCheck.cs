@@ -19,7 +19,7 @@ namespace Darklands.Simulation.Maps;
 public sealed class ModMapCheck
 {
     /// <summary>Up to this column the view cannot follow the party to the west, and the game puts it out a few squares further east.</summary>
-    private const int WestEdge = 8;
+    public const int WestEdge = 8;
 
     private readonly ModMap _map;
     private readonly MapSquares _squares;

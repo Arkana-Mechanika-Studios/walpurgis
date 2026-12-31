@@ -43,6 +43,9 @@ internal sealed class MapTiles
     private readonly uint _background;
     private string _own = "";
     private readonly Dictionary<(int Column, int Row), (WriteableBitmap Picture, long Seen)> _blocks = [];
+
+    // the blocks to be drawn again: their old picture is shown until that is done, or the land would flicker under the brush
+    private readonly HashSet<(int Column, int Row)> _old = [];
     private long _frame;
 
     private MapTiles(WorldMap map, GameAssets assets)
@@ -89,6 +92,26 @@ internal sealed class MapTiles
         var sets = files is null ? MapTilesets.None : new MapTilesets(new Dictionary<string, MapTileFiles> { [map] = files });
         _tiles.UseMapTiles(sets.Of(map), MapSeasons.StepOf(June, 1), _unseasoned);
         _blocks.Clear();
+        _old.Clear();
+    }
+
+    /// <summary>
+    /// The land painted and not put in place yet: a square's code, or null where the map says it. The icons of the places stay over it.
+    /// </summary>
+    public Func<int, int, int?>? Painted { get; set; }
+
+    // what stands on a square; past the edge the land goes on, as the game draws a mod's map
+    private int CellAt(int column, int row)
+    {
+        if (Painted is { } painted)
+        {
+            var (c, r) = (Math.Clamp(column, 0, _map.Width - 1), Math.Clamp(row, 0, _map.Height - 1));
+            if (painted(c, r) is { } code && ((c, r) != (column, row) || !_map.HasIcon(c, r)))
+            {
+                return code;
+            }
+        }
+        return _map.CellGoingOn(column, row);
     }
 
     /// <summary>
@@ -116,18 +139,35 @@ internal sealed class MapTiles
     public bool Unfinished { get; private set; }
 
     /// <summary>
-    /// Forgets the blocks that show square (<paramref name="column"/>, <paramref name="row"/>) or one that takes its shape from it.
+    /// The same for many squares; more than there are in a few blocks, and all blocks are drawn again as they come in sight.
+    /// </summary>
+    public void Changed(IReadOnlyCollection<(int Column, int Row)> squares)
+    {
+        const int Many = 20 * BlockColumns * BlockRows;
+        if (squares.Count > Many)
+        {
+            _old.UnionWith(_blocks.Keys);
+            return;
+        }
+        foreach (var (column, row) in squares)
+        {
+            Changed(column, row);
+        }
+    }
+
+    /// <summary>
+    /// The blocks that show square (<paramref name="column"/>, <paramref name="row"/>), or one that takes its shape from it, are drawn again.
     /// </summary>
     public void Changed(int column, int row)
     {
         // the squares beside it choose their tile by it, and each tile reaches a row above and below its own
-        for (var r = row - 2; r <= row + 2; r++)
+        for (var r = Math.Max(0, row - 2) / BlockRows; r <= (row + 2) / BlockRows; r++)
         {
-            for (var c = column - 2; c <= column + 2; c++)
+            for (var c = Math.Max(0, column - 2) / BlockColumns; c <= (column + 2) / BlockColumns; c++)
             {
-                if (c >= 0 && r >= 0)
+                if (_blocks.ContainsKey((c, r)))
                 {
-                    _blocks.Remove((c / BlockColumns, r / BlockRows));
+                    _old.Add((c, r));
                 }
             }
         }
@@ -149,15 +189,23 @@ internal sealed class MapTiles
         {
             for (var column = Block(land.Left - offset.X); column <= Block(land.Right - offset.X - 0.01); column++)
             {
-                if (!_blocks.TryGetValue((column, row), out var block))
+                var there = _blocks.TryGetValue((column, row), out var block);
+                if (!there || _old.Contains((column, row)))
                 {
                     // (one at least in every frame, or a busy machine would never come to an end)
-                    if (Drawn > before && time.Elapsed.TotalMilliseconds > FrameMilliseconds)
+                    if (Drawn == before || time.Elapsed.TotalMilliseconds <= FrameMilliseconds)
+                    {
+                        block.Picture = Make(column, row);
+                        _old.Remove((column, row));
+                    }
+                    else
                     {
                         Unfinished = true;
-                        continue;
+                        if (!there)
+                        {
+                            continue;
+                        }
                     }
-                    block.Picture = Make(column, row);
                 }
                 _blocks[(column, row)] = (block.Picture, _frame);
                 // whole pixels of the view, or thin lines of the ground would show between the blocks
@@ -168,6 +216,7 @@ internal sealed class MapTiles
         foreach (var old in _blocks.Where(b => b.Value.Seen < _frame).OrderByDescending(b => b.Value.Seen).Skip(Kept).Select(b => b.Key).ToList())
         {
             _blocks.Remove(old);
+            _old.Remove(old);
         }
 
         int Block(double at) => Math.Max(0, (int)Math.Floor(at / side));
@@ -192,17 +241,17 @@ internal sealed class MapTiles
         var pixels = new uint[BlockSide * BlockSide];
         Array.Fill(pixels, _background);
         var (firstColumn, firstRow) = (blockColumn * BlockColumns, blockRow * BlockRows);
+        Func<int, int, int> cell = CellAt;
         for (var row = firstRow - 2; row < firstRow + BlockRows + 2; row++)
         {
             for (var column = firstColumn - 1; column <= firstColumn + BlockColumns; column++)
             {
-                // past the edge the land goes on, as the game draws a mod's map
-                var code = _map.CellGoingOn(column, row);
+                var code = CellAt(column, row);
                 if (!_tiles.Draws(code))
                 {
                     continue;
                 }
-                var tile = code >= Terrain.FirstPlaceIcon ? _tiles.Icon(code) : _tiles.Tile(code, WorldMap.NeighbourMask(column, row, _map.CellGoingOn));
+                var tile = code >= Terrain.FirstPlaceIcon ? _tiles.Icon(code) : _tiles.Tile(code, WorldMap.NeighbourMask(column, row, cell));
                 // (counted from the block's first row, which is even: the rows above the land are odd and even like the others)
                 var (x, y) = WorldMap.PixelOf(column - firstColumn, row - firstRow + BlockRows);
                 Put(pixels, tile, x, y - BlockRows * WorldMap.RowHeight - TileAbove);

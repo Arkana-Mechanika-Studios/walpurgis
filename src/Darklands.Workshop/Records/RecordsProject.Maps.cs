@@ -215,17 +215,27 @@ internal sealed partial class RecordsProject
     /// <summary>
     /// Names a map that lies in the world folder in mod.json, with where a new game may begin on it (null: nowhere; <c>true</c>: any town; a
     /// town's code). One step of the undo, which leaves the map's files where they are. Returns why it was refused, or null.
+    /// <paramref name="made"/>: the step says that the map was made here, not brought in, and its Undo puts the files aside.
     /// </summary>
-    public string? NameMap(string id, string name, JsonNode? newGame)
+    public string? NameMap(string id, string name, JsonNode? newGame, bool made = false)
     {
         var before = _mapsOut;
         _mapsOut = _mapsOut.Remove(id);
-        var refused = EditStory(story => Naming(story, id, name, newGame));
+        if (made)
+        {
+            // (an earlier one of its code was undone: this one's Undo is no step back to a map taken out)
+            _recorded = _recorded with { MapsOut = _recorded.MapsOut.Remove(id) };
+        }
+        var refused = EditStory(story => Naming(story, id, name, newGame, made));
         _mapsOut = refused is null ? _mapsOut : before;
+        if (refused is null && made)
+        {
+            NoteMade(id);
+        }
         return refused;
     }
 
-    private static StoryEdit Naming(JsonObject story, string id, string name, JsonNode? newGame)
+    private static StoryEdit Naming(JsonObject story, string id, string name, JsonNode? newGame, bool made)
     {
         if (!ModMapReader.IsValidId(id))
         {
@@ -241,6 +251,6 @@ internal sealed partial class RecordsProject
             return StoryEdit.No($"The mod has a map \"{id}\" already.");
         }
         maps[id] = newGame is null ? new JsonObject() : new JsonObject { ["newGame"] = newGame.DeepClone() };
-        return new StoryEdit(changed, null, $"Brought in the map {name}");
+        return new StoryEdit(changed, null, $"{(made ? "Made" : "Brought in")} the map {name}");
     }
 }

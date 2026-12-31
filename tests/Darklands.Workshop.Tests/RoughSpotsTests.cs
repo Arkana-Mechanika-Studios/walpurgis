@@ -22,7 +22,7 @@ public sealed class RoughSpotsTests
     [Theory]
     [InlineData("My first mod", "my-first-mod")]
     [InlineData("  Traveller's Charm!! ", "travellers-charm")]
-    [InlineData("Über-Mod 2", "ber-mod-2")]
+    [InlineData("Über-Mod 2", "ueber-mod-2")]
     [InlineData("ab", "ab")]
     public void TheIdIsProposedFromTheName(string name, string id) => Assert.Equal(id, NewModDialog.IdFrom(name));
 
