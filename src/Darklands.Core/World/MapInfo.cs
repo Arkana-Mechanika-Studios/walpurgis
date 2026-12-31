@@ -26,7 +26,8 @@ public sealed record MapInfo(string FullName, string Name, int CityCount, int Co
 
     /// <summary>
     /// The places here that the story of a played mod names, by their ids: where a card is shown on coming, where a quest leads, where a line
-    /// on a menu or an event waits. The game's dragon leaves these villages alone (<see cref="Rules.MapQuests.PlacesOfTheStories"/>).
+    /// on a menu or an event waits. The game's dragon and an alchemist's accident destroy none of these villages
+    /// (<see cref="Rules.MapQuests.PlacesOfTheStories"/>).
     /// </summary>
     public IReadOnlySet<string> NamedInStories { get; init; } = FrozenSet<string>.Empty;
 

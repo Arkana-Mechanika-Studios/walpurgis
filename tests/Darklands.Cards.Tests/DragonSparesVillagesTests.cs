@@ -29,7 +29,7 @@ public sealed class DragonSparesVillagesTests
     private static readonly GameFiles? Files =
         Darklands.Platform.LocalPaths.Get("game", "DARKLANDS_DIR") is { } folder && GameFiles.IsGameFolder(folder) ? new GameFiles(folder) : null;
 
-    private static readonly RulePreset[] Presets = [RulePreset.Original, RulePreset.Fixed, RulePreset.Restored];
+    internal static readonly RulePreset[] Presets = [RulePreset.Original, RulePreset.Fixed, RulePreset.Restored];
 
     // ---- a map with villages, and a mod with a story on it ----
 
@@ -51,26 +51,26 @@ public sealed class DragonSparesVillagesTests
         """;
 
     // the folder of the map's mod, with these parts of mod.json and the cards 366 (another when given) and 367
-    private static string Folder(string[] villages, string parts = "", string? card = null) => MadeUpMap.Write(World(villages),
+    internal static string Folder(string[] villages, string parts = "", string? card = null) => MadeUpMap.Write(World(villages),
         manifest: MadeUpMap.Manifest(more: $$""" {{parts}} "cards": [ { "number": 366, {{card ?? Page}} }, { "number": 367, {{Page}} } ], """)
             .Replace("\"kinds\": [\"world\"]", "\"kinds\": [\"cards\", \"world\"]", StringComparison.Ordinal));
 
     // the finished map as a game with these mods has it
-    private static WorldData Played(params string[] folders)
+    internal static WorldData Played(params string[] folders)
     {
         var set = ModSet.Load(folders.Select(f => ModFolders.Read(f)));
         Assert.True(set.Played.Count == folders.Length, string.Join("\n", set.Log));
         return MadeUpMap.Finished(set.Records.SelectMany(r => r.Maps).Single());
     }
 
-    private static Location Village(GameState s, string id) => s.Locations[s.Data.Map!.NumberOf(id)!.Value];
+    internal static Location Village(GameState s, string id) => s.Locations[s.Data.Map!.NumberOf(id)!.Value];
 
-    // what the dragon changes of a place
-    private static (int, int, int) Look(Location place) => (place.ArrivalCard, place.Icon, place.Flags);
+    // what the dragon, or a fire, changes of a place
+    internal static (int, int, int) Look(Location place) => (place.ArrivalCard, place.Icon, place.Flags);
 
     private static readonly (int, int, int) Whole = Look(Village(MadeUpMap.Game(Played(Folder(["ashby"]))), "ashby"));
 
-    private static int Drawn(GameState s) => (int)((MscRandom)s.Random).State;
+    internal static int Drawn(GameState s) => (int)((MscRandom)s.Random).State;
 
     private static bool IsTaken(Location place) => place.ArrivalCard == Chosen || place is { ArrivalCard: Burnt, Icon: Icons.RuinedVillage } && (place.Flags & 0x20) != 0;
 

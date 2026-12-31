@@ -2075,6 +2075,7 @@ They run on your map wherever they find their kind of place. A quest whose kind 
 
 **The dragon** burns the villages round its lair, but never one your story needs: one that any part of a played mod names (`northland:mill`, in `arrivals`,
 a quest's `destination`, a condition `at(...)` and so on), nor, while a quest of a mod runs, the one it leads to by chance or was given in, this one also until its reward is paid.
+A brew that explodes at a village inn does not burn such a village down either: there it is always the game's smaller accident, a stink, and the party has to be gone by dawn.
 
 `gameQuests` in `mod.json` switches one off although its places are there: `"gameQuests": { "dragons": false }`. Then it does not begin on your map. What the party brings along goes on, a Wild Hunt at its heels, say, and so
 does a quest that had begun before a new version of the mod switched it off. `errands` are the tasks of merchants, bankers, lords and others; without them these people have nothing to give.

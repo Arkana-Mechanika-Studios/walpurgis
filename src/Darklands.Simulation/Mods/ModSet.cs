@@ -492,7 +492,8 @@ public sealed class ModSet
             set.Cards.Register(new QuietPlaceCard(quietCard), quiet.Source, savesAs: CardDispatcher.OverlandMap);
             set._texts.Add(QuietPlaceCard.Texts);
         }
-        // what the stories of all these mods name on the maps: the game's dragon spares it (MapInfo.NamedInStories)
+        // what the stories of all these mods name on the maps: the game's dragon and an alchemist's accident spare it
+        // (MapInfo.NamedInStories)
         var placesNamed = candidates.SelectMany(m => m.MapPlacesNamed).ToHashSet(StringComparer.Ordinal);
         ModMap WithItsStories(ModMap map) => map with
         {

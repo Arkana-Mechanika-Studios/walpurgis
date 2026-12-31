@@ -1,6 +1,7 @@
 using Darklands.Core.Characters;
 using Darklands.Core.Economy;
 using Darklands.Core.Events;
+using Darklands.Core.Rules;
 using Attribute = Darklands.Core.Characters.Attribute;
 
 namespace Darklands.Cards.Scripts;
@@ -10,6 +11,7 @@ namespace Darklands.Cards.Scripts;
 /// an inn room (0x1D, 0x1E), lodgings in the slums (0x23), a village inn (0x89) or the camp
 /// (any other). If the mishap event says the work blew up, everybody loses three points of
 /// Strength. In a city the innkeeper wants damages, or the party refuses and its virtue suffers.
+/// A village burns down, but on a mod's map never one that a mod's story needs.
 /// </summary>
 // orig: R089+0x04F8 (1887:0008) matched; tests: CardSmokeTests
 public sealed class AlchemyMishap : Card
@@ -58,7 +60,9 @@ public sealed class AlchemyMishap : Card
                 // the values the last cards left (stale globals), as here.
                 return SettleWithTheInnkeeper(c);
             case VillageInn:
-                if (blewUp)
+                // Not in the original: on a mod's map a village that a mod's story needs does not burn down, or the story could not go on:
+                // there the smaller accident happens. It is asked here, not when the brew fails: the event and its draws stay as they were.
+                if (blewUp && !MapQuests.IsNeededByAStory(c.State, c.Here))
                 {
                     // The village burns down.
                     if (c.State.Here is { } village)

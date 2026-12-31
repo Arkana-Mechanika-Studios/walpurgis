@@ -107,10 +107,11 @@ public static class MapQuests
     // ---- the places the mods' stories need ----
 
     /// <summary>
-    /// The numbers of the places on a mod's map that the game's dragon must leave as they are, or a mod's story could not go on: those a
+    /// The numbers of the places on a mod's map that the game must leave as they are, or a mod's story could not go on: those a
     /// played mod names (<see cref="MapInfo.NamedInStories"/>), and for each quest of a mod that runs now, the place it leads to, also one
     /// drawn by chance, and the place where it was given; that one also after the quest is done, until its reward is fetched. None at home:
-    /// there the dragon takes what the game lets it take.
+    /// there every village can be lost, as in 1992. The game's dragon passes over them (<see cref="Quests.StartDragon"/>), and an alchemist's
+    /// accident does not burn them down (<see cref="IsNeededByAStory"/>).
     /// </summary>
     internal static IReadOnlySet<int> PlacesOfTheStories(GameState s)
     {
@@ -138,6 +139,16 @@ public static class MapQuests
             }
         }
         return needed;
+    }
+
+    /// <summary>
+    /// Whether a mod's story needs that place of the land the party is in, by the rule of <see cref="PlacesOfTheStories"/>: for the cards
+    /// that would destroy it. Never at home, nor in the open country (-1). It draws nothing.
+    /// </summary>
+    public static bool IsNeededByAStory(GameState s, int place)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        return PlacesOfTheStories(s).Contains(place);
     }
 
     // ---- the places of the main story ----
