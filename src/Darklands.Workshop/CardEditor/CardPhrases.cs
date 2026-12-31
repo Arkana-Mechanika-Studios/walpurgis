@@ -186,11 +186,11 @@ internal static class CardPhrases
         ("Saints and formulas", "teachSaint", "Teach a saint"),
         ("The members", "joinParty", "Somebody joins the party for a time"),
         ("The members", "leaveParty", "Somebody a card let join leaves the party"),
-        ("The members", "sail", "The party sails to another land"),
         ("Saints and formulas", "teachFormula", "Teach a formula"),
         ("Saints and formulas", "saintHelps", "A saint helps, without a prayer"),
         ("Standing and fame", "reputation", "Standing at a place rises or falls"),
         ("Standing and fame", "fame", "Fame: a prize or a cost"),
+        ("Travel", "sail", "The party sails to another land"),
         ("The mod's state", "set", "Set a value of the mod's state"),
         ("The mod's state", "clear", "Clear a value of the mod's state"),
         ("Quests", "startQuest", "Start a quest"),
@@ -219,6 +219,7 @@ internal static class CardPhrases
         ("cityState", "A state of a city or village lasts, or does not"),
         ("quest", "A quest of the mod stands as …"),
         ("questPlace", "The party is at a quest's destination, or where it was given"),
+        ("companion", "A companion is with the party (somebody a card let join)"),
         ("is", "It is night, the party is in a city, a festival is near"),
         ("expression", "A formula of your own (an expression)"),
     ];
@@ -1220,6 +1221,8 @@ internal static class CardPhrases
             case LandClause:
                 var lands = LandsOf(c).Select(l => $"world({l})").ToList();
                 return not + (lands.Count == 1 ? lands[0] : $"({string.Join(" or ", lands)})");
+            case "companion":
+                return not + (Str(c["who"]) is { Length: > 0 } who && who != Everybody ? $"companion({who})" : "companion");
             case "is":
                 var what = Str(c["what"]) ?? "night";
                 return what.StartsWith('!') ? "not " + what[1..] : what;
@@ -1356,7 +1359,11 @@ internal static class CardPhrases
         {
             return new JsonObject { ["kind"] = "place", ["at"] = place.Groups[1].Value, ["negate"] = negate };
         }
-        if (M("(night|inCity|festival|companion)") is { Success: true } state)
+        if (M(@"companion(?:\(\s*([a-zA-Z]\w*)\s*\))?") is { Success: true } companion)
+        {
+            return new JsonObject { ["kind"] = "companion", ["who"] = companion.Groups[1].Success ? companion.Groups[1].Value : Everybody, ["negate"] = negate };
+        }
+        if (M("(night|inCity|festival)") is { Success: true } state)
         {
             return new JsonObject { ["kind"] = "is", ["what"] = (negate ? "!" : "") + state.Groups[1].Value };
         }
@@ -1510,6 +1517,15 @@ internal static class CardPhrases
                 return [lead, new HelpWords("the party"), Yes("is at", "is not at"), Place("at", names.StatePlaces, Str(c["at"]) ?? "", names)];
             case LandClause:
                 return [lead, new HelpWords("the party"), Yes("is in", "is not in"), Choice("lands", LandChoices(names, Str(c["lands"]) ?? ""), Str(c["lands"]) ?? "")];
+            case "companion":
+                // the mod's companions by name, one by one; those joined under a typed name only count among "somebody"
+                var asked = Str(c["who"]) ?? Everybody;
+                List<HelpOption> people = [new(Everybody, "somebody the mod let join"), .. names.Companions];
+                if (people.All(p => p.Value != asked))
+                {
+                    people.Add(new(asked, $"“{asked}”, whom the mod does not describe"));
+                }
+                return [lead, Choice("who", people, asked), Yes("is with the party", "is not with the party")];
             case "is":
                 return [lead, Choice("what", IsWords, Str(c["what"]) ?? "night")];
             case "compare":
@@ -1569,8 +1585,13 @@ internal static class CardPhrases
     [
         new("night", "it is night"), new("!night", "it is day"), new("inCity", "the party is in a city"), new("!inCity", "the party is not in a city"),
         new("festival", "the city's festival is within 14 days"), new("!festival", "no festival is near"),
-        new("companion", "somebody the mod let join is with the party"), new("!companion", "nobody the mod let join is with the party"),
     ];
+
+    /// <summary>
+    /// What a new "formula of your own" begins with, to be written over: it always holds, so it changes nothing yet, and no phrase says it,
+    /// so it stays a formula (what a phrase says is shown as that phrase when it is read again: "fame >= 0" became "the party's fame").
+    /// </summary>
+    internal const string FirstFormula = "size + 1 > 1";
 
     /// <summary>A new clause of kind <paramref name="kind"/> made so the game reads it; null with why when the mod has nothing to name.</summary>
     public static JsonObject? NewClause(string kind, PhraseNames names, out string? refused)
@@ -1593,9 +1614,10 @@ internal static class CardPhrases
             "questPlace" when names.Quests.FirstOrDefault(q => q.HasDetails) is { } given => new JsonObject { ["quest"] = given.Id, ["where"] = "atGiver", ["negate"] = false },
             "place" when names.Cities.Count > 0 => new JsonObject { ["at"] = names.Cities[0].Value, ["negate"] = false },
             LandClause when names.Maps.Count > 0 => new JsonObject { ["lands"] = names.Maps[0].Id, ["negate"] = false },
+            "companion" => new JsonObject { ["who"] = Everybody, ["negate"] = false },
             "is" => new JsonObject { ["what"] = "night" },
             "compare" => new JsonObject { ["subject"] = "fame", ["op"] = ">=", ["value"] = 10 },
-            "expression" => new JsonObject { ["text"] = "fame >= 0" },
+            "expression" => new JsonObject { ["text"] = FirstFormula },
             _ => null,
         };
         if (clause is null)

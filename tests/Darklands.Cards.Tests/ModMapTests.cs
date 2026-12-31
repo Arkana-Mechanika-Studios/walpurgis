@@ -450,8 +450,8 @@ public sealed class ModMapTests
         }
         var (harbour, hill, isle) = (world.LoadCity(0).ToArray(), world.LoadCity(1).ToArray(), world.LoadCity(2).ToArray());
         static string Name(byte[] city, int field) => System.Text.Encoding.ASCII.GetString(city, 0x6E + 0x20 * field, 0x20).TrimEnd('\0');
-        Assert.Equal(("Fish Market", "Blue Whale", "town hall"), (Name(harbour, 8), Name(harbour, 14), Name(harbour, 4)));
-        Assert.Equal(("market", "inn"), (Name(hill, 8), Name(hill, 14)));
+        Assert.Equal(("Fish Market", "Blue Whale", "council house"), (Name(harbour, 8), Name(harbour, 14), Name(harbour, 4)));
+        Assert.Equal(("market place", "hostelry"), (Name(hill, 8), Name(hill, 14)));
         // the ports, and the docks where there are ports: Hill Town is like a harbour city and has none
         Assert.Equal([2, -1, -1, -1, -1], Enumerable.Range(0, 5).Select(i => (int)BitConverter.ToInt16(harbour, 0x4A + 2 * i)));
         Assert.Equal([-1, -1, -1, -1, -1], Enumerable.Range(0, 5).Select(i => (int)BitConverter.ToInt16(hill, 0x4A + 2 * i)));

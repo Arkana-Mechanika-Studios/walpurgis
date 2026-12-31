@@ -31,10 +31,17 @@ public sealed class ArrivalByBoat : Card
         {
             return c.IsDaylight ? 9 : 10;
         }
-        // C: && evaluates left to right: the 1-in-5 roll is always made.
-        if (c.Random(5) == 0 && c.PreviousCard != 0x11A)
+        // Not in the original: a mod's card on coming to a town of its map. The river pirates have come before it (CardContext.ComesByShip):
+        // their card leads here, and from here to the arrival still to come; the arrival's cards lead here again, and the ship lies at the
+        // quay by then
+        if (c.ArrivalAfterThePirates() is { } arrival)
         {
-            return 0x11A;
+            return arrival;
+        }
+        // C: && evaluates left to right: the 1-in-5 roll is always made.
+        if (!Core.ModStates.CameByShip(c.State) && c.Random(5) == 0 && c.PreviousCard != 0x11A)
+        {
+            return CardContext.RiverPirates;
         }
         Show(c, WharfPicture);
         c.Next = Number;
@@ -275,6 +282,8 @@ public sealed class ArrivalByBoat : Card
         c.PassHours(c.Random(12));
         var city = c.City.Word(PortWords[port]);
         c.State.CurrentLocation = city;
+        // Not in the original: a mod's arrival was the last town's
+        Core.ModStates.SetCameByShip(c.State, false);
         // C: the original reads that city's DARKLAND.CTY record into city-record and its DARKLAND.DSC description.
         c.LoadCity(city);
         LookAtThePort(c, menu);

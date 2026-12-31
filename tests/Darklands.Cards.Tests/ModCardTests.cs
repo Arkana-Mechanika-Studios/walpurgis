@@ -916,6 +916,8 @@ public sealed class ModCardTests
         File.WriteAllBytes(Path.Combine(path, name.ToUpperInvariant()), sav);
         var loaded = new SaveFolder(path) { Mods = ModsOf(set) }.Load(name, CardHarness.World!);
         Assert.Contains("earlier game", loaded.Mods.Problem);
+        // the mod remembered nothing that is lost with it: there is nothing to tell
+        Assert.Empty(loaded.Mods.SavedOver);
         Assert.Empty(loaded.Mods.MissingMods);
         Assert.Empty(ModdedSaves.ModsUsed(loaded.State));
         Assert.Equal(other.CurrentCard, loaded.State.CurrentCard);

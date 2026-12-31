@@ -105,7 +105,7 @@ public sealed class CompanionPlayTests
         }
     }
 
-    private static void Shot(RcPlayTests.RcHost host, string name)
+    internal static void Shot(RcPlayTests.RcHost host, string name)
     {
         if (Environment.GetEnvironmentVariable("DARKLANDS_COMPANION_SHOTS") is not { Length: > 0 } folder || host.Shown is not var (pixels, palette))
         {

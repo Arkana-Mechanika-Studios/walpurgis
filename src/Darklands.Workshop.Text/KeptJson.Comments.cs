@@ -24,10 +24,14 @@ internal sealed partial class KeptJson
     {
         private readonly Dictionary<string, List<(JsonNode? Value, Taken Text)>> _byPath = new(StringComparer.Ordinal);
 
-        // (one without a comment is written as any new value)
+        // the values that stood at a path before they were changed: one of them that comes back is the record that was there, and no other of
+        // its name
+        private readonly Dictionary<string, List<JsonNode>> _before = new(StringComparer.Ordinal);
+
+        // (one without a comment is written as any new value, unless something in it had one that was taken out before)
         internal void Add(string path, JsonNode? value, Taken text)
         {
-            if (!HasComment(text.Lead) && !HasComment(text.Trail) && !HasComment(text.Text))
+            if (!HasComment(text.Lead) && !HasComment(text.Trail) && !HasComment(text.Text) && !FromInside(path))
             {
                 return;
             }
@@ -45,6 +49,49 @@ internal sealed partial class KeptJson
         /// <summary>What stood at the path and said the same; null when it never did, or had no comment.</summary>
         internal Taken? Find(string path, JsonNode? value) =>
             _byPath.TryGetValue(path, out var there) ? there.Where(t => JsonNode.DeepEquals(t.Value, value)).Select(t => t.Text).FirstOrDefault() : null;
+
+        /// <summary>The value at the path is changed.</summary>
+        internal void Changed(string path, JsonNode? before)
+        {
+            // (a list's elements are told apart by their own names)
+            if (before is JsonArray or null || path.Length == 0)
+            {
+                return;
+            }
+            if (!_before.TryGetValue(path, out var there))
+            {
+                _before[path] = there = [];
+            }
+            if (!there.Exists(b => JsonNode.DeepEquals(b, before)))
+            {
+                there.Add(before.DeepClone());
+            }
+        }
+
+        /// <summary>
+        /// What was taken out at the path last, when <paramref name="value"/> is what the same record said before it was changed: an Undo
+        /// over both, the change and the taking out, brings that back. Null: it never stood there, or had no comment.
+        /// </summary>
+        internal (JsonNode? Value, Taken Text)? FindChanged(string path, JsonNode? value) =>
+            _before.TryGetValue(path, out var were) && were.Exists(b => JsonNode.DeepEquals(b, value)) && _byPath.TryGetValue(path, out var there) ? there[^1] : null;
+    }
+
+    // The text of a member that comes back, as it stood when it was taken out; one that had been changed before that is its text with the
+    // values it has now. Null: it is new. <paramref name="inList"/>: it is an element, and has no key
+    private Taken? Back(string path, JsonNode? value, bool inList)
+    {
+        if (_taken?.Find(path, value) is { } same)
+        {
+            return same;
+        }
+        if (_taken?.FindChanged(path, value) is not { } last)
+        {
+            return null;
+        }
+        var text = inList ? $"[{last.Text.Text}]" : $"{{{last.Text.Text}}}";
+        var kept = Read(text, null, _taken, _newline);
+        var span = inList ? kept._root.Items[0] : kept._root.Properties[0].Value;
+        return last.Text with { Text = text[1..span.Start] + kept.Value(span, last.Value, value, path) };
     }
 
     /// <summary>A member taken out: its text, and the comments above it and behind it.</summary>

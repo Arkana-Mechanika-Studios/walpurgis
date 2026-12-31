@@ -146,7 +146,8 @@ internal static class CompanionShape
         ("lastDungeon", With(("at", Word), ("levels", Whole))), ("lastCastle", Whole), ("field", Field));
 
     private static readonly Shape Maps = With(
-        ("on", With(("map", Word), ("name", Word), ("place", Word), ("card", NumberOrId), ("homeLeftOn", Date), ("encounterUnderWay", Flag), ("byShip", Flag), ("interrupted", Menu),
+        ("on", With(("map", Word), ("name", Word), ("place", Word), ("card", NumberOrId), ("homeLeftOn", Date), ("encounterUnderWay", Flag),
+            ("byShip", Flag), ("arrivalToCome", Flag), ("interrupted", Menu),
             ("battle", With(("leader", Whole), ("members", ListOf(Fighter)), ("dungeon", Visit))))),
         ("lands", Each(Land)), ("moreEvents", ListOf(EventRecord)), ("moreBrews", Brews));
 
@@ -158,6 +159,7 @@ internal static class CompanionShape
         ("state", Each(ModState)),
         ("newPlaces", With(("party", Word), ("atArrival", Flag), ("battle", Word), ("places", Each(Place)))),
         ("encounterUnderWay", Flag), ("interrupted", Menu), ("dungeon", Visit), ("maps", Maps),
+        ("cardPage", With(("mod", Word), ("card", NumberOrId), ("page", Word), ("fought", Flag), ("chosen", Whole), ("item", Either(Whole, Word)))),
         ("placesFrom", ListOf(Word)), ("placeCards", Each(Each(NumberOrId))),
         ("names", ListOf(With(("savedAs", Word), ("shortSavedAs", Word), ("name", Word), ("short", Word)))), ("journal", Journal));
 }

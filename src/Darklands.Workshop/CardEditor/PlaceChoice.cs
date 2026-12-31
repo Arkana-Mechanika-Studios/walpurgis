@@ -149,12 +149,32 @@ internal sealed class PlaceChoice : Button
             _panel.Children.Add(none);
             return;
         }
-        Names = new NameList(GroupsOf(Land), Choose);
+        Names = new NameList(GroupsOf(Land), Choose, InOtherLands);
         _panel.Children.Add(Names);
         var toMap = Small("On the map…", "Shows this land's map, to click the place on.", ShowMap);
         toMap.HorizontalAlignment = HorizontalAlignment.Left;
         _panel.Children.Add(toMap);
         AddNote();
+    }
+
+    // For each other land with places of the name typed, a line that says so and goes there. A few names are written out, more are counted.
+    private IEnumerable<(string Words, Action Go)> InOtherLands(string typed)
+    {
+        foreach (var (id, name) in Lands.Where(l => l.Id != Land))
+        {
+            var options = id == PlaceLand.Home ? _spot.Home.Where(o => o.Value.Contains(':', StringComparison.Ordinal)) : _spot.Maps.First(m => m.Id == id).Places;
+            var found = options.Where(o => o.Words.Contains(typed, StringComparison.OrdinalIgnoreCase))
+                .Select(o => o.Words.Replace(SearchPick.ThisModSuffix, "", StringComparison.Ordinal)).ToList();
+            if (found.Count > 0)
+            {
+                var what = found.Count <= 2 ? string.Join(" and ", found) : $"{found.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)} places of that name";
+                yield return ($"In {name}: {what} ›", () => Dispatch(() =>
+                {
+                    ShowLand(id);
+                    Names?.Search(typed);
+                }));
+            }
+        }
     }
 
     private void AddLands()

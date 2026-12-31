@@ -130,6 +130,30 @@ public sealed class CardPhrasesTests
         Assert.True(count > 20, $"only {count} effects");
     }
 
+    /// <summary>
+    /// "A formula of your own" is a box to write in, also when the card is read again: what it begins with is none of the other phrases, and
+    /// holds.
+    /// </summary>
+    [Fact]
+    public void AFormulaOfYourOwnStaysABoxToWriteIn()
+    {
+        var clause = CardPhrases.NewClause("expression", Names, out _)!;
+        var written = CardPhrases.WriteCondition([clause]).Value;
+        var again = Assert.Single(CardPhrases.Clauses(written));
+        Assert.Equal("expression", (string?)again["kind"]);
+        Assert.Equal(CardPhrases.FirstFormula, (string?)again["text"]);
+        Assert.Contains(CardPhrases.ClausePieces(again, true, Names), p => p is not HelpChoice);
+        Assert.NotNull(Darklands.Simulation.Mods.CardExpression.Parse(CardPhrases.FirstFormula, condition: true, out var problem));
+        Assert.Null(problem);
+        // beside another condition too
+        var two = CardPhrases.Clauses(CardPhrases.WriteCondition([CardPhrases.NewClause("money", Names, out _)!, clause]).Value);
+        Assert.Contains(two, c => (string?)c["kind"] == "expression");
+    }
+
+    /// <summary>The voyage stands with what takes the party elsewhere, not among the members.</summary>
+    [Fact]
+    public void TheVoyageStandsUnderTravel() => Assert.Equal("Travel", CardPhrases.EffectKinds.Single(e => e.Key == "sail").Group);
+
     [Fact]
     public void PhrasesChangedAddedMovedAndTakenOutKeepTheCardsOnesTheGameReads()
     {

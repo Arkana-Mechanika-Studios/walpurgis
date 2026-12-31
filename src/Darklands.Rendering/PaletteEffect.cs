@@ -225,6 +225,38 @@ public sealed class PaletteEffect(ColorLines lines, int[] lineOf)
     /// <summary>Per asset pixel, the index of its line; -1 where the replacement keeps its colours.</summary>
     public int[] LineOf => lineOf;
 
+    /// <summary>
+    /// The colour fit of a map icon's palette change (pictures whose seasons follow the palette): its own <paramref name="pixels"/> (palette
+    /// indices, 0 transparent) in the map's <paramref name="own"/> colours against the <paramref name="shown"/> ones, fitted to lines as the
+    /// renderer does for any picture whose own colours are known. Null when none of its colours changed.
+    /// </summary>
+    public static PaletteEffect? Of(ReadOnlySpan<byte> pixels, uint[] own, uint[] shown)
+    {
+        var counts = new SortedDictionary<ulong, int>();
+        foreach (var index in pixels)
+        {
+            if (index != 0 && ((own[index] ^ shown[index]) & 0xFFFFFF) != 0)
+            {
+                var pair = (ulong)(own[index] | 0xFF000000u) << 32 | (shown[index] | 0xFF000000u);
+                counts[pair] = counts.GetValueOrDefault(pair) + 1;
+            }
+        }
+        if (counts.Count == 0)
+        {
+            return null;
+        }
+        var lines = ColorLines.Fit([.. counts.Select(p => (((uint)(p.Key >> 32), (uint)p.Key), p.Value))], pixels.Length);
+        var lineOf = new int[pixels.Length];
+        for (var t = 0; t < lineOf.Length; t++)
+        {
+            var index = pixels[t];
+            lineOf[t] = ((own[index] ^ shown[index]) & 0xFFFFFF) != 0
+                ? lines.LineOf(own[index] | 0xFF000000u, shown[index] | 0xFF000000u)
+                : lines.Unchanged;
+        }
+        return new PaletteEffect(lines, lineOf);
+    }
+
     /// <summary>The colour a replacement pixel over asset pixel <paramref name="texel"/> shows.</summary>
     public uint Apply(int texel, uint argb) => Apply(lines.Tables, lineOf[texel], argb);
 

@@ -736,6 +736,14 @@ public sealed partial class DarklandsGame
             Log?.Invoke($"{name}: {refreshed} pack stack(s) took the type and weight the mods give their items");
         }
         var box = new MessageBox(_ui);
+        // Not in the original: a load given on the command line has drawn nothing yet: the first thing told is told over the load screen's
+        // picture and colours, not in dark blue over black
+        MessageBox Telling()
+        {
+            beforeNotice?.Invoke();
+            beforeNotice = null;
+            return box;
+        }
         box.Show(HotKeys.DifficultyText(_ui, loaded.State.Difficulty));
         var shown = box.Open(_ui.Words("exe:DS:479E"));
         loaded.State.ClockSeed = Seed;
@@ -745,7 +753,7 @@ public sealed partial class DarklandsGame
         LoadShieldPictures(loaded);
         if (RecordedRules)
         {
-            KeepRecordedRules(name, loaded);
+            KeepRecordedRules(name, loaded, Telling);
         }
         // Not in the original: a Fixed game's bank standings come back from its file (F-1 set 1b, B-047d71), with the rules the loaded game
         //   plays (its recorded ones, or with RecordedRules off this program's: the headless host's rules: step); other rules keep the
@@ -779,7 +787,7 @@ public sealed partial class DarklandsGame
                 : [.. updated.Take(2).Select(c => c.NoticeLine), _ui.Words(Core.GameText.Of("id:rw.save.mods-missing.more", ("count", updated.Count - 2)))]);
             lines.Add(_ui.Words(one ? "id:rw.save.mods-changed.one-end.1" : "id:rw.save.mods-changed.many-end.1"));
             lines.Add(_ui.Words(one ? "id:rw.save.mods-changed.one-end.2" : "id:rw.save.mods-changed.many-end.2"));
-            box.Notice(lines);
+            Telling().Notice(lines);
         }
         // a mod that changes places, loaded now, that the game was not started with (release 1.3 R6): the game keeps its own places;
         //   the log has said so (the notes above), and the player is told once
@@ -793,12 +801,19 @@ public sealed partial class DarklandsGame
                 : [.. placesLater.Take(2), _ui.Words(Core.GameText.Of("id:rw.save.mods-missing.more", ("count", placesLater.Count - 2)))]);
             lines.Add(_ui.Words(one ? "id:rw.save.mods-places.one-end.1" : "id:rw.save.mods-places.many-end.1"));
             lines.Add(_ui.Words("id:rw.save.mods-places.end.2"));
-            box.Notice(lines);
+            Telling().Notice(lines);
         }
         // Not in the original: a game saved on a mod's map that cannot be taken up there (the 1.3 mods' second map)
         if (loaded.Mods.Map is { } onMap)
         {
-            TellOfTheMap(name, loaded.State, onMap);
+            TellOfTheMap(name, loaded.State, onMap, Telling);
+        }
+        // Not in the original: the 1992 game, which knows no mods, has saved over the game since: what its mods remembered is lost to it, and
+        // the player should hear of it before playing on (the notice about the map says so itself)
+        else if (loaded.Mods.SavedOver is { Count: > 0 } forgotten)
+        {
+            var mods = string.Join(", ", forgotten.Take(3)) + (forgotten.Count > 3 ? ", ..." : "");
+            Telling().Notice(_ui.Words(Core.GameText.Of("id:rw.save.saved-over", ("mods", mods))));
         }
         // (the notice about the map has said already that its mod is missing)
         if (loaded.Mods.MissingMods.Where(m => loaded.Mods.Map?.Why != LeftAbroad.ModNotPlayed || m.Id != loaded.Mods.Map.Mod?.Id).ToList() is { Count: > 0 } missing)
@@ -811,13 +826,13 @@ public sealed partial class DarklandsGame
                 : [.. missing.Take(2).Select(m => m.ToString()), _ui.Words(Core.GameText.Of("id:rw.save.mods-missing.more", ("count", missing.Count - 2)))]);
             lines.Add(_ui.Words(one ? "id:rw.save.mods-missing.one-end.1" : "id:rw.save.mods-missing.many-end.1"));
             lines.Add(_ui.Words(one ? "id:rw.save.mods-missing.one-end.2" : "id:rw.save.mods-missing.many-end.2"));
-            box.Notice(lines);
+            Telling().Notice(lines);
         }
         return loaded;
     }
 
     // Not in the original: why the party is not where the game was saved, on a mod's map: in full sentences, as it is news of its whereabouts
-    private void TellOfTheMap(string name, GameState state, MapLoaded map)
+    private void TellOfTheMap(string name, GameState state, MapLoaded map, Func<MessageBox> telling)
     {
         if (map.Why is null && map.MovedTo is null)
         {
@@ -826,7 +841,7 @@ public sealed partial class DarklandsGame
         var land = map.Map is { } fullName ? ModTextShown(Core.World.MapInfo.KeyOf(fullName)) ?? map.Name ?? fullName : "";
         var reason = WhyNotThere(map, _mods);
         Log?.Invoke($"{name}: saved on the map {map.Map ?? "of a mod"}; " + (reason is not null ? $"not taken up there: {reason}" : $"the place the party was in is gone: it is in {map.MovedTo!.Name}"));
-        new MessageBox(_ui).Notice(_ui.Words(Core.GameText.Of(reason is { } why ? NoticeOf(why) : "id:rw.save.map.moved",
+        telling().Notice(_ui.Words(Core.GameText.Of(reason is { } why ? NoticeOf(why) : "id:rw.save.map.moved",
             ("file", ModdedSaves.CompanionOf(name)), ("city", state.Here is { } here ? _ui.PlaceName(here) : ""), ("land", land), ("mod", map.Mod?.ToString() ?? ""))));
     }
 
@@ -861,7 +876,7 @@ public sealed partial class DarklandsGame
     //   without a record (the original's, one written before 1.2, a slot the original game saved over, an Original game's) loads as
     //   Original quietly. A record there but unreadable (damaged, or of a newer version) loads as Original, and the player is told; so
     //   is a whole record that turns on switches this version does not have (a newer version's): the game goes on without them.
-    private void KeepRecordedRules(string name, LoadedGame loaded)
+    private void KeepRecordedRules(string name, LoadedGame loaded, Func<MessageBox> telling)
     {
         var saved = loaded.Rules;
         foreach (var problem in saved.Problems)
@@ -874,7 +889,7 @@ public sealed partial class DarklandsGame
         if (saved.Unreadable is { } why)
         {
             Log?.Invoke($"{name}: {why}; the game plays Original");
-            new MessageBox(_ui).Notice([
+            telling().Notice([
                 _ui.Words("id:rw.save.rules-unreadable.1"),
                 _ui.Words(Core.GameText.Of("id:rw.save.rules-unreadable.2", ("rules", PresetWords(Core.RulePreset.Original)))),
                 _ui.Words("id:rw.notice.press-a-key"),
@@ -882,7 +897,7 @@ public sealed partial class DarklandsGame
         }
         if (saved.Problems.Count > 0)
         {
-            new MessageBox(_ui).Notice([
+            telling().Notice([
                 _ui.Words("id:rw.save.rules-unknown.1"),
                 _ui.Words("id:rw.save.rules-unknown.2"),
                 _ui.Words("id:rw.save.rules-unknown.3"),
@@ -898,7 +913,7 @@ public sealed partial class DarklandsGame
         if (_ui.OpenSettings is not null && rules.Preset != Behaviour.Preset && Core.RulePresets.Offered.Contains(Behaviour.Preset))
         {
             Log?.Invoke($"{name}: plays {rules.Title}; it can be switched to {Core.RulePresets.Title(Behaviour.Preset)} in the settings screen (Alt+T), Rules for this game");
-            new MessageBox(_ui).Notice([
+            telling().Notice([
                 _ui.Words(Core.GameText.Of("id:rw.save.rules-switch.1", ("rules", RulesWords(rules)))),
                 _ui.Words(Core.GameText.Of("id:rw.save.rules-switch.2", ("chosen", PresetWords(Behaviour.Preset)))),
                 _ui.Words("id:rw.save.rules-switch.3"),
@@ -908,7 +923,7 @@ public sealed partial class DarklandsGame
         else if (saved.Rules is not null)
         {
             Log?.Invoke($"{name} keeps the rules it was started with ({rules.Title}{(!rules.IsCustom && rules.Differences().Count > 0 ? ", changed" : "")}), not those chosen now ({Core.RulePresets.Title(Behaviour.Preset)})");
-            new MessageBox(_ui).Notice([
+            telling().Notice([
                 _ui.Words("id:rw.save.rules-kept.1"),
                 _ui.Words(Core.GameText.Of("id:rw.save.rules-kept.2", ("rules", RulesWords(rules)))),
                 _ui.Words("id:rw.notice.press-a-key"),

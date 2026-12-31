@@ -244,17 +244,54 @@ public sealed partial class CardContext
     public const int Wharf = 0x5A;
 
     /// <summary>
+    /// The game's card of the night before the ship comes in, when the river pirates find it (<see cref="Scripts.RiverPiratesAtNight"/>).
+    /// </summary>
+    public const int RiverPirates = 0x11A;
+
+    /// <summary>
     /// The card the party sees as its ship comes in where it is now: a mod's arrival, or the wharf, which the game shows and to which the
     /// arrival's cards lead on. A voyage a mod's card orders (<paramref name="byStory"/>) may end in a town without docks: it shows its gate.
     /// </summary>
+    /// <remarks>
+    /// The wharf's own card begins with the game's roll of one in five for the river pirates, who come while the boat is still on its way.
+    /// Before a mod's arrival that roll is made here, so that the night with the pirates comes first and the arrival after it
+    /// (<see cref="ArrivalAfterThePirates"/>); the wharf then makes none. Without an arrival nothing is rolled here.
+    /// </remarks>
     // Not in the original: the 1.3 mods' arrivals.
     public int ComesByShip(bool byStory = false)
     {
         const int HasDocks = 18;
         var instead = ArrivalInstead?.Invoke(State.CurrentLocation);
         var wharf = !byStory || HereQuery(HasDocks) != 0;
+        Core.ModStates.SetArrivalToCome(State, false);
         Core.ModStates.SetCameByShip(State, instead is not null && wharf);
+        if (instead is not null && wharf && Random(PiratesOneIn) == 0)
+        {
+            Core.ModStates.SetCameByShip(State, false);
+            Core.ModStates.SetArrivalToCome(State, true);
+            return RiverPirates;
+        }
         return instead ?? (wharf ? Wharf : PlacesOwnCard());
+    }
+
+    // how often the pirates come: one time in five, as the wharf's card rolls (ArrivalByBoat)
+    private const int PiratesOneIn = 5;
+
+    /// <summary>
+    /// Once, when the river pirates came between the ship's voyage and a mod's arrival (<see cref="ComesByShip"/>): the arrival's card, which
+    /// the wharf shows now in its own place. Null at any other time, and where no arrival holds any more.
+    /// </summary>
+    // Not in the original: the 1.3 mods' arrivals.
+    internal int? ArrivalAfterThePirates()
+    {
+        if (!Core.ModStates.ArrivalToCome(State))
+        {
+            return null;
+        }
+        Core.ModStates.SetArrivalToCome(State, false);
+        var arrival = ArrivalInstead?.Invoke(State.CurrentLocation);
+        Core.ModStates.SetCameByShip(State, arrival is not null);
+        return arrival;
     }
 
     /// <summary>

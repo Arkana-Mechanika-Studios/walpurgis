@@ -729,10 +729,10 @@ internal static class ModCardCheck
                 yield return chance;
             }
         }
-        // an encounter's, a map event's and a line's own "if" read the state too (rough spot S4 of the 1.3 tutorial: "not state.robbed" on an
-        //   encounter was said to be read by no card)
+        // an encounter's, a map event's, a line's, an arrival's and a passage's own "if" read the state too (rough spot S4 of the 1.3
+        // tutorial: "not state.robbed" on an encounter was said to be read by no card)
         foreach (var condition in mod.Encounters.Select(e => e.If).Concat(mod.MapEvents.Select(e => e.If)).Concat(mod.Events.Select(e => e.If)).Concat(mod.Attachments.Select(a => a.If))
-            .Concat(mod.Places.Select(p => p.If)).OfType<CardCondition>())
+            .Concat(mod.Places.Select(p => p.If)).Concat(mod.Arrivals.Select(a => a.If)).Concat(mod.Passages.Select(p => p.If)).OfType<CardCondition>())
         {
             foreach (var expression in condition.Tests.SelectMany(Of))
             {

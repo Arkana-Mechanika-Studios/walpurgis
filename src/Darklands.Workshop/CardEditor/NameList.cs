@@ -18,12 +18,16 @@ internal sealed class NameList : StackPanel
     private readonly TextBox _search = new() { Watermark = "Search by name…", MinWidth = 280 };
     private readonly ListBox _list = new() { MaxHeight = 360, MinWidth = 280 };
     private readonly Action<string> _chosen;
+    private readonly Func<string, IEnumerable<(string Words, Action Go)>>? _elsewhere;
     private IReadOnlyList<NameGroup> _groups;
 
-    /// <summary>The list of <paramref name="groups"/>; <paramref name="chosen"/> gets the value of the name clicked.</summary>
-    public NameList(IReadOnlyList<NameGroup> groups, Action<string> chosen)
+    /// <summary>
+    /// The list of <paramref name="groups"/>; <paramref name="chosen"/> gets the value of the name clicked. <paramref name="elsewhere"/>
+    /// says, for what is typed, which names stand in another list than this one, and how a click goes there.
+    /// </summary>
+    public NameList(IReadOnlyList<NameGroup> groups, Action<string> chosen, Func<string, IEnumerable<(string Words, Action Go)>>? elsewhere = null)
     {
-        (_groups, _chosen) = (groups, chosen);
+        (_groups, _chosen, _elsewhere) = (groups, chosen, elsewhere);
         Spacing = 6;
         Children.Add(_search);
         Children.Add(_list);
@@ -39,6 +43,10 @@ internal sealed class NameList : StackPanel
             if (_list.SelectedItem is ListBoxItem { Tag: string value })
             {
                 _chosen(value);
+            }
+            else if (_list.SelectedItem is ListBoxItem { Tag: Action go })
+            {
+                go();
             }
         };
         Fill();
@@ -84,9 +92,14 @@ internal sealed class NameList : StackPanel
                 });
             }
         }
+        var others = typed.Length > 0 && _elsewhere is not null ? _elsewhere(typed).ToList() : [];
         if (_list.Items.Count == 0)
         {
-            _list.Items.Add(new ListBoxItem { Content = "Nothing has that name.", IsEnabled = false });
+            _list.Items.Add(new ListBoxItem { Content = others.Count > 0 ? "Nothing has that name here." : "Nothing has that name.", IsEnabled = false });
+        }
+        foreach (var (words, go) in others)
+        {
+            _list.Items.Add(new ListBoxItem { Content = words, Tag = go, Foreground = B(WorkshopTheme.Accent) });
         }
     }
 }

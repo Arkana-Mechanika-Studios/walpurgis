@@ -7,7 +7,7 @@
   "authors": ["Walpurgis contributors"],
   "licence": "MIT",
   "engine": ">=1.3.0 <2.0.0",
-  "kinds": ["records", "pictures", "cards", "world"],
+  "kinds": ["pictures", "cards", "records", "world"],
   "cards": [
     {
       "number": 366,

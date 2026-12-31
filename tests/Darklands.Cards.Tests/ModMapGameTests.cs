@@ -124,7 +124,7 @@ public sealed class ModMapGameTests
         var english = buildings.Select(b => Shown(b.Variable)).ToList();
         Assert.Equal("Fish Market", english[0]);
         Assert.Equal("Blue Whale", english[1]);
-        Assert.Equal("cathedral", english[2]);
+        Assert.Equal("minster", english[2]);
         var before = state.Locations[0].Name;
         // (a key the game asked for by a number of its own places would name one of its towns)
         c.Translation = key => key.StartsWith("loc:", StringComparison.Ordinal) || key.StartsWith("cty:", StringComparison.Ordinal) || key.StartsWith("dsc:", StringComparison.Ordinal)

@@ -142,7 +142,69 @@ public sealed class CompanionWordsTests
             var read = JsonNode.Parse(condition);
             Assert.True(JsonNode.DeepEquals(read, CardPhrases.WriteCondition(CardPhrases.Clauses(read)).Value), condition);
         }
-        Assert.Equal("is", (string?)Assert.Single(CardPhrases.Clauses(JsonValue.Create("not companion")))["kind"]);
+        var clause = Assert.Single(CardPhrases.Clauses(JsonValue.Create("not companion")));
+        Assert.Equal("companion", (string?)clause["kind"]);
+        // the phrase says who and whether, and a click on another name asks for that one
+        var who = CardPhrases.ClausePieces(clause, true, Names).OfType<HelpChoice>().First(c => c.Field == "who");
+        Assert.Contains(who.Options, o => o.Value == "anna");
+        Assert.Equal("not companion(anna)", (string?)CardPhrases.WriteCondition(CardPhrases.ChangeClause([clause], 0, "who", JsonValue.Create("anna"))).Value);
+        // the menu "Add a condition" offers it, by its name
+        Assert.Contains(CardPhrases.ClauseKinds, k => k.Kind == "companion" && k.Words.StartsWith("A companion is with the party", StringComparison.Ordinal));
+        var added = CardPhrases.NewClause("companion", Names, out _)!;
+        Assert.Equal("companion", (string?)CardPhrases.WriteCondition([added]).Value);
+    }
+
+    /// <summary>
+    /// The form's edits: each is one word of the companion, judged as the game judges it; what is the game's own is not written, and the
+    /// author's comments and the other companions stay.
+    /// </summary>
+    [Fact]
+    public void TheFormWritesWhatTheGameReadsAndRefusesWhatItWouldRefuse()
+    {
+        var story = (JsonObject)KeptJson.Parse(Mod)!;
+        JsonObject Of(string id) => (JsonObject)story[CompanionEdits.Key]![id]!;
+        void Do(StoryEdit edit)
+        {
+            Assert.True(edit.Refused is null, edit.Refused);
+            story = edit.Story!;
+            Assert.Empty(ModFolder.Parse("x", "guests", KeptJson.Write(Mod, story)).Problems);
+        }
+        Do(CompanionEdits.Add(story, " Dora the Smith ", null, out var id));
+        Assert.Equal(("dora", """{"name":"Dora the Smith"}"""), (id, Of("dora").ToJsonString()));
+        Do(CompanionEdits.Add(story, "Anna Weaver", "Weaver", out var second));
+        Assert.Equal(("anna2", """{"name":"Anna Weaver","shortName":"Weaver"}"""), (second, Of("anna2").ToJsonString()));
+        Do(CompanionEdits.SetAbility(story, "dora", "skills", "Healing", 40));
+        Do(CompanionEdits.Set(story, "dora", "age", 31));
+        Do(CompanionEdits.Set(story, "dora", "woman", true));
+        Do(CompanionEdits.SetAbility(story, "dora", "attributes", "Strength", 43));
+        Assert.Equal("""{"name":"Dora the Smith","woman":true,"age":31,"attributes":{"Strength":43},"skills":{"Healing":40}}""", Of("dora").ToJsonString());
+        Assert.Equal(("F60", "Dora the S"), (CompanionEdits.FigureOf(Of("dora")), CompanionEdits.ShortNameOf("dora", Of("dora"))));
+        Do(CompanionEdits.SetAbility(story, "dora", "skills", "Healing", null));
+        Assert.False(Of("dora").ContainsKey("skills"));
+
+        foreach (var refused in new[]
+        {
+            CompanionEdits.Add(story, " ", null, out _), CompanionEdits.Add(story, "Somebody with far too long a name", null, out _),
+            CompanionEdits.Set(story, "dora", "age", 91), CompanionEdits.Set(story, "dora", "figure", "X01"), CompanionEdits.Set(story, "dora", "name", null),
+            CompanionEdits.SetAbility(story, "dora", "attributes", "Strength", 44), CompanionEdits.SetAbility(story, "dora", "skills", "Healing", 100),
+            CompanionEdits.Set(story, "nobody", "age", 30),
+        })
+        {
+            Assert.Null(refused.Story);
+            Assert.False(string.IsNullOrEmpty(refused.Refused));
+        }
+        // one a card names stays; one nobody names goes
+        var cards = ((JsonArray)story["cards"]!).OfType<JsonObject>().ToList();
+        Assert.Equal([366], CompanionEdits.NamedIn(cards, "anna"));
+        Assert.Contains("still names Anna of the Mill, in card 366", CompanionEdits.Remove(story, "anna", CompanionEdits.NamedIn(cards, "anna")).Refused, StringComparison.Ordinal);
+        Assert.Empty(CompanionEdits.NamedIn(cards, "dora"));
+        Do(CompanionEdits.Remove(story, "dora", []));
+        Do(CompanionEdits.Remove(story, "anna2", []));
+        Assert.Equal(["anna"], CompanionEdits.All(story).Select(c => c.Id));
+        // known by a name alone until now: the cards go by the companion
+        var card = CompanionEdits.NamedById(cards[0], "Dietmar of Ulm", "dietmar");
+        Assert.Equal("""{"joinParty":"dietmar"}""", card["pages"]![0]!["options"]![1]!["do"]!.ToJsonString());
+        Assert.Equal("Dietmar of Ulm", (string?)cards[0]["pages"]![0]!["options"]![1]!["do"]!["joinParty"]);
     }
 
     /// <summary>A city state's form changes one word of it; its days, places and lord stay.</summary>

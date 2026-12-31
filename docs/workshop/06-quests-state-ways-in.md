@@ -39,6 +39,27 @@ A new quest starts with a placeholder title and one journal entry, *start*. You 
 
 The full rules of values (flags, counters, dates, per place) are in [MODS.md, Mod state](../MODS.md#mod-state).
 
+## Companions: somebody who joins the party
+
+A guide, a miller's daughter, a knight who has business in the same town: a card can let **somebody join the party for a time**. He or she is a full
+member, on the party's list and in battle.
+
+1. In the choice where they agree, press **Add an effect** and, under **The members**, pick **Somebody joins the party for a time**. Write the
+   name, the short name for the party's list (ten letters) and for how many days.
+2. That gives you a man as able as those the game itself lets join. To say more, press **Say more: woman or man, age, looks, skills…** under the
+   sentence. It makes a **companion** of him or her and opens the form on **Story › Quests and state**, under **Companions**. (You can also begin
+   there, with **+ Add a companion**, and then pick the name in the effect.)
+3. In the form choose a woman or a man, how she looks in battle (click a figure), her age, and the attributes and skills you want different.
+   A number in grey is the game's own; write another to change it, and empty the box to have the game's again. Tab goes from box to box.
+4. The party has five places. Under the effect, **If the party has no room** leads to the page shown when all are taken: always make one.
+
+**Is she there?** Under **Shown only if…** and **Only if…**, pick **A companion is with the party**, then who (or somebody, whoever it is), and whether
+she is or is not. So the choice that asks her along can be hidden while she is with the party, and another line can wait until she is.
+
+She says goodbye by herself when her days are over. To send her away earlier, use the effect **Somebody a card let join leaves the party**.
+
+More: [Companions](../MODS.md#companions) in MODS.md.
+
 ## A quest's form
 
 **Story › Quests and state** has a form for each quest. Click a quest's name to open or close it. Only the title and one
@@ -112,13 +133,14 @@ More: [Quests](../MODS.md#quests) and [Quest details](../MODS.md#quest-details) 
 
 ## The Quests and state page
 
-**Story › Quests and state** lists what your mod declares and how the games you tried left it. Its quests are written here; the rest is for reading, with one
+**Story › Quests and state** lists what your mod declares and how the games you tried left it. Its quests and companions are written here; the rest is for reading, with one
 Try on it.
 
 ![The Quests and state page](images/06-quests-state.png)
 
 * **Quests**: each quest's form (above), the card lines that start, move, end or pay it, and the notes the check has on it (for
   example a quest that is started but never ended).
+* **Companions**: a form for each ([above](#companions-somebody-who-joins-the-party)), and the card lines that let them join or go.
 * **Values**: each value, its kind, whether it is per place, and how many card lines set or read it, with the check's notes
   (a value that is set but never read, or the other way round).
 * **Encounters on the road**, **At spots on the map**, **On a date** and **Lines on the game's menus**: the same lists as the road page below.

@@ -139,7 +139,7 @@ internal static class MapEdits
             return MapEdit.No($"A map has at most {(town ? $"{N(Location.CityCount)} towns" : $"{N(ModMapReader.MostPlaces)} places besides its towns")}.");
         }
         var word = town ? "town" : MapWords.Kind(kind);
-        var name = $"New {word}";
+        var name = town ? "New town" : MapWords.NewName(kind);
         var stand = new MapStand(map, land, kind);
         if (stand.WhyNot(at) is { } why)
         {

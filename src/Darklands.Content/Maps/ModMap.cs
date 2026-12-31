@@ -119,16 +119,17 @@ public sealed record MapPlaceKind(string Word, int Icon)
 
 /// <summary>
 /// The sixteen names a city's record holds, in the game's order. The game's texts say "the $marketplace", so a plain word without an
-/// article stands for a name the author left out; the name of the city it is like must never show.
+/// article stands for a name the author left out; the name of the city it is like must never show. Many of the texts then say what the
+/// building is ("the $councilHall, the town hall"), so the plain word is another one than theirs: "the council house, the town hall".
 /// </summary>
 public static class CityNames
 {
     /// <summary>The author's word for each name (null: the third one, which no text of the game shows), and the plain word in its stead.</summary>
     public static readonly IReadOnlyList<(string? Word, string Plain)> All =
     [
-        ("leader", "council"), ("ruler", "lord"), (null, "place"), ("square", "main square"), ("townHall", "town hall"), ("fortress", "fortress"),
-        ("cathedral", "cathedral"), ("church", "church"), ("market", "market"), ("mint", "mint"), ("slum", "poor quarter"), ("barracks", "barracks"),
-        ("pawnshop", "pawnshop"), ("monastery", "monastery"), ("inn", "inn"), ("university", "university"),
+        ("leader", "council"), ("ruler", "lord"), (null, "place"), ("square", "great square"), ("townHall", "council house"), ("fortress", "citadel"),
+        ("cathedral", "minster"), ("church", "parish church"), ("market", "market place"), ("mint", "mint"), ("slum", "poor quarter"), ("barracks", "barracks"),
+        ("pawnshop", "pawnbroker's"), ("monastery", "monastery"), ("inn", "hostelry"), ("university", "schools"),
     ];
 
     /// <summary>

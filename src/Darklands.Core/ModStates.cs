@@ -297,6 +297,15 @@ public sealed class ModQuest
     };
 }
 
+/// <summary>A page of a mod's card that waits for the player (<see cref="ModStates.PageShown"/>).</summary>
+/// <param name="Mod">The id of the card's mod.</param>
+/// <param name="Card">The card's number.</param>
+/// <param name="Page">The page's id.</param>
+/// <param name="Fought">Whether the card has fought a battle: members who left the field come back at its end.</param>
+/// <param name="Chosen">The slot of the member the card has chosen (<c>$ChosenOneName</c>).</param>
+/// <param name="Item">The item the card has named (<c>$ItemName</c>).</param>
+public sealed record CardPage(string Mod, int Card, string Page, bool Fought, int Chosen, int Item);
+
 /// <summary>
 /// The mods' state of each game being played (<see cref="ModState"/> by mod id), and the state of mods the game was played with
 /// that are not loaded now, kept as the companion file had it so it comes back with the mod (the user's choice, 2026-12-12).
@@ -316,7 +325,11 @@ public static class ModStates
 
         public bool CameByShip { get; set; }
 
+        public bool ArrivalToCome { get; set; }
+
         public (int Card, string Page)? StartPage { get; set; }
+
+        public CardPage? PageShown { get; set; }
 
         public Battles.Dungeons.DungeonVisit? Dungeon { get; set; }
 
@@ -535,6 +548,36 @@ public static class ModStates
         if (byShip || Stores.TryGetValue(state, out _))
         {
             Stores.GetValue(state, _ => new Store()).CameByShip = byShip;
+        }
+    }
+
+    /// <summary>
+    /// Whether the river pirates came to the party's ship before a mod's arrival (docs/MODS.md "Arrivals") was shown: once their card is
+    /// over, the arrival is still to come.
+    /// </summary>
+    public static bool ArrivalToCome(GameState state) => Stores.TryGetValue(state, out var store) && store.ArrivalToCome;
+
+    /// <summary>Remembers (or forgets) that a mod's arrival is still to come (<see cref="ArrivalToCome"/>).</summary>
+    public static void SetArrivalToCome(GameState state, bool toCome)
+    {
+        if (toCome || Stores.TryGetValue(state, out _))
+        {
+            Stores.GetValue(state, _ => new Store()).ArrivalToCome = toCome;
+        }
+    }
+
+    /// <summary>
+    /// The page of a mod's card that waits for the player now, when it is not simply the card's first one: a game saved there opens at it
+    /// again. Null at any other time.
+    /// </summary>
+    public static CardPage? PageShown(GameState state) => Stores.TryGetValue(state, out var store) ? store.PageShown : null;
+
+    /// <summary>Remembers (null: forgets) the page of a mod's card that waits for the player (<see cref="PageShown"/>).</summary>
+    public static void SetPageShown(GameState state, CardPage? page)
+    {
+        if (page is not null || Stores.TryGetValue(state, out _))
+        {
+            Stores.GetValue(state, _ => new Store()).PageShown = page;
         }
     }
 

@@ -207,7 +207,8 @@ internal sealed partial class MapPanel
         foreach (var building in all)
         {
             var word = building.Word!;
-            list.Children.Add(Field(char.ToUpperInvariant(building.Plain[0]) + building.Plain[1..], Box(building.Plain, CardPhrases.Str(given?[word]) ?? "", building.Plain,
+            var what = MapWords.Building(word);
+            list.Children.Add(Field(char.ToUpperInvariant(what[0]) + what[1..], Box(what, CardPhrases.Str(given?[word]) ?? "", building.Plain,
                 text => Edit(town, m => MapEdits.Building(m, town.Number, word, text)), $"The name the game's texts write; empty: they say \"{building.Plain}\".")));
         }
         var hands = new CheckBox { Content = Words("Another lord may take it in a story", 13), IsChecked = town.Json["changesHands"]?.ToString() == "true", IsEnabled = CanChange };

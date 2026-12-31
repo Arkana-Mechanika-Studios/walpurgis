@@ -47,6 +47,7 @@ internal sealed partial class RecordsView
         var uses = project.CardUses();
         var notes = project.CardNotes();
         page.Children.Add(QuestsPanel(project, quests, uses, notes));
+        page.Children.Add(CompanionsPanel(project, uses));
         page.Children.Add(ValuesPanel(state, uses, notes));
         page.Children.Add(EncountersPanel(project.Encounters()));
         page.Children.Add(MapEventsPanel(project));
@@ -92,10 +93,13 @@ internal sealed partial class RecordsView
     // what the state or road page being shown draws it again with (after an undo or a redo changed what it shows)
     private Action? _redraw;
 
+    private readonly ClickWatch _clicks;
+
     /// <summary>Draws the Quests and state page, or the road page, again as the mod stands (after an undo or a redo).</summary>
     internal void Redraw()
     {
-        if (StateShown)
+        // (while a mouse button is held down the page waits until the click is done)
+        if (StateShown && !_clicks.Waits())
         {
             _redraw?.Invoke();
         }

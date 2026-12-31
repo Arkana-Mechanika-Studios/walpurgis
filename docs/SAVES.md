@@ -253,6 +253,10 @@ game's quest journal (`journal`: the tellings the party heard, [QUESTS.md](QUEST
 too once its journal has an entry; such a file has no mods and does not mark the game as modded on the load screen. A game with
 neither mods nor a journal writes no companion file, and the .SAV is the same either way.
 
+A game saved while a later page of a mod's card waits for the player (any page but the first, and the first too after a battle) has `cardPage`: `mod`, `card`,
+`page` (its id), `fought` (whether the card has fought: members who left the field come back at its end), `chosen` (the slot of the member chosen) and `item` (the
+item last named). The card opens at that page again (`ModStates.PageShown`, `DataCard`); a page that is gone, or a card that is not the one the game is on, leaves the first.
+
 ### A second map
 
 The original format has one world, so a game on [a map of a mod's own](MODS.md#a-map-of-your-own) is written in two halves. **The .SAV holds the game's own
@@ -266,7 +270,7 @@ that one (its checksum differs), so it is refused as damaged or loads without it
 
 | In `maps` | |
 |---|---|
-| `on` | where the party is: `map` (the full name), `name` and `place` for the load screen, `card`, `homeLeftOn`; `byShip` while the cards of a mod's arrival by ship run; in a battle also `battle` |
+| `on` | where the party is: `map` (the full name), `name` and `place` for the load screen, `card`, `homeLeftOn`; `byShip` while the cards of a mod's arrival by ship run, `arrivalToCome` while the river pirates' card comes before them; in a battle also `battle` |
 | `lands` | each map the party has been to, by its full name: `party` (where it stands or stood), `harbour` and `leftOn` (for the map the party is on: the harbour where the .SAV has it, and today), `places`, `events`, `characters`, `values` (the mods' own), `journal`, the last dungeon and castle, `field` (the last battle's level) |
 | `moreEvents`, `moreBrews` | events of the party that found no room among the 300 of the log |
 
@@ -283,8 +287,9 @@ A quest's destination on a map is written with its `map` and the place's `id` or
 A game that is marked but cannot go on there is played at home, and one notice says why: no companion file, a damaged one, one of a newer
 version, one that belongs to another .SAV (files copied by hand), the mod not switched on, the map gone from the mod, the map not usable (also when the mod is
 switched on but was refused; the log says why), or rules that cannot be read (`LeftAbroad`; the texts are `id:rw.save.map.…`). When the 1992 game has saved
-over the file, the mark is gone, as that game writes zeros there: the save is then an ordinary game at home and no notice comes; the log says that the
-companion file belongs to an earlier game. `maps` stays in every later save of that game, so the map comes back with the mod.
+over the file, the mark is gone, as that game writes zeros there: the save is then an ordinary game at home. The log says that the
+companion file belongs to an earlier game, and a notice (`id:rw.save.saved-over`) that what the mods remembered is lost, and of which mods. It comes for any game
+whose companion file held something only that file has (`ModdedLoad.SavedOver`), with a map or without. `maps` stays in every later save of that game, so the map comes back with the mod.
 A battle on a map is not in the .SAV: its .BSV is the last one fought at home.
 
 A mod's [new places](MODS.md#new-places) (numbered from 414 while the game runs) are never in the .SAV, which always holds the 414. A party

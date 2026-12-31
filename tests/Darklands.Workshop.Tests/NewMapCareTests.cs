@@ -17,8 +17,8 @@ using static Darklands.Workshop.Tests.MapsPageTests;
 namespace Darklands.Workshop.Tests;
 
 /// <summary>
-/// What a new map must take care of: a name the game can show, a code any computer can have as a folder, nothing left behind by a map that was
-/// undone, a coast with bays, a road clear of the towns; and that what a stroke cuts off is told of the right one.
+/// What a new map must take care of: a name the game can show, a code any computer can have as a folder, nothing left behind by a map that
+/// was undone, a coast with bays, a road clear of the towns; and that what a stroke cuts off is told of the right one.
 /// </summary>
 [Collection(WorkshopWindowTests.Collection)]
 public sealed class NewMapCareTests
@@ -98,6 +98,33 @@ public sealed class NewMapCareTests
         Assert.Equal("gross-strasse-2", PlaceEdits.KeyOf("Groß Straße", key => key == "gross-strasse"));
     }
 
+    /// <summary>
+    /// The road goes round the bays a square inland, all the way: a party that follows it is not stopped by the water. (On the smallest
+    /// islands there may be no such way; there it has as few squares by the sea as can be.)
+    /// </summary>
+    [Theory]
+    [InlineData(24, 240, 40)]
+    [InlineData(80, 240, 60)]
+    [InlineData(320, 930, 4)]
+    public void TheRoadKeepsOffTheSea(int columns, int rows, int seeds)
+    {
+        for (uint seed = 1; seed <= seeds; seed++)
+        {
+            foreach (var shape in Enum.GetValues<NewLandShape>())
+            {
+                var text = LandText.Of(NewLand.Of(columns, rows, shape, seed).Text);
+                bool IsSea(int half, int row) => half >= 0 && row >= 0 && row < rows
+                    && (half - (row & 1)) / 2 is var column && column < columns && text[column, row] == LandBrush.Sea;
+                foreach (var (column, row) in from r in Enumerable.Range(0, rows) from c in Enumerable.Range(0, columns) where text[c, r] == LandBrush.Road select (c, r))
+                {
+                    var half = LandShapes.Half((column, row));
+                    Assert.False(new (int East, int Down)[] { (-1, -1), (1, -1), (-1, 1), (1, 1), (-2, 0), (2, 0), (0, -2), (0, 2) }.Any(o => IsSea(half + o.East, row + o.Down)),
+                        $"{columns} {shape} {seed}: the road at {column}, {row} is beside the sea");
+                }
+            }
+        }
+    }
+
     // ---- undone ----
 
     /// <summary>
@@ -125,9 +152,7 @@ public sealed class NewMapCareTests
         shell.Redo();
         await Walked(page);
         Assert.Contains(page.Map!.Spots, s => s.Name == "Fernholt 3");
-        page.Paint(true);
-        Dot(page, window, (40, 100));
-        page.Paint(false);
+        await PaintSomething(page, window);
         var painted = page.Map!.Draft.Land!.Text;
         shell.Undo();
         shell.Undo();
@@ -224,6 +249,200 @@ public sealed class NewMapCareTests
         Assert.True(left);
         Assert.NotNull(page.Project.Maps.Single().Land);
         Assert.True(File.Exists(Path.Combine(World(page, "the-salt-isles"), "world.json")));
+    });
+
+    // paints a spot of the land, one step of the undo
+    private static async Task PaintSomething(MapsPage page, Window window)
+    {
+        await Walked(page);
+        var land = page.Map!.Draft.Land!;
+        var at = Enumerable.Range(60, 120).SelectMany(row => Enumerable.Range(10, 60).Select(column => (Column: column, Row: row)))
+            .First(s => land[s.Column, s.Row] == 't');
+        page.Paint(true);
+        Dot(page, window, at);
+        page.Paint(false);
+        Assert.NotEqual(land.Text, page.Map!.Draft.Land!.Text);
+    }
+
+    // a copy of a map's folder elsewhere, with a town of another name in it, brought in under the map's code
+    private static string CopyWith(MapsPage page, string code, string from, string to)
+    {
+        var copy = Path.Combine(Path.GetDirectoryName(page.Project.Folder)!, "..", "elsewhere", code);
+        Directory.CreateDirectory(copy);
+        foreach (var file in Directory.GetFiles(World(page, code)))
+        {
+            File.Copy(file, Path.Combine(copy, Path.GetFileName(file)), overwrite: true);
+        }
+        var world = Path.Combine(copy, "world.json");
+        File.WriteAllText(world, File.ReadAllText(world).Replace(from, to, StringComparison.Ordinal));
+        return Path.GetFullPath(copy);
+    }
+
+    private static async Task BringIn(MapsPage page, string folder)
+    {
+        page.BringIn(folder);
+        Assert.Equal("", page.BringingIn!.Why);
+        page.BringingIn.Bring();
+        await Walked(page);
+        Assert.Null(page.BringingIn);
+    }
+
+    /// <summary>
+    /// A map brought in with the code of one that has left the mod is the one shown and saved; nothing is asked of another program's changes.
+    /// It is its author's: when its bringing in is undone, before a Save or after it, its files stay and are offered; only an Undo to the moment
+    /// after he took a map of that code out has it out as well, and the next Save puts it aside.
+    /// </summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public Task AMapWithTheCodeOfOneThatLeftIsItself(bool takenOut, bool painted) => OnNewMod("dl-same-code", async (shell, window, _) =>
+    {
+        shell.Show(ShellPart.MapsKey);
+        var page = shell.Maps!;
+        await Make(page, "The Salt Isles", town: "Fernholt");
+        var other = CopyWith(page, "the-salt-isles", "Fernholt", "Birkdale");
+        if (painted)
+        {
+            await PaintSomething(page, window);
+        }
+        shell.Save();
+        if (takenOut)
+        {
+            Assert.Null(page.Project.TakeOutMap("the-salt-isles"));
+        }
+        else
+        {
+            for (var step = painted ? 2 : 1; step > 0; step--)
+            {
+                shell.Undo();
+            }
+        }
+        shell.Save();
+        Assert.False(Directory.Exists(World(page)));
+        page.Refresh();
+
+        await BringIn(page, other);
+        Assert.Contains(page.Map!.Spots, s => s.Name == "Birkdale");
+        Assert.Empty(page.Project.MapsChangedElsewhere);
+        Assert.Equal(File.ReadAllText(Path.Combine(other, "land.txt")), page.Map.Draft.Land!.Text);
+        shell.Save();
+        Assert.False(page.Project.Dirty);
+        Assert.Equal(File.ReadAllText(Path.Combine(other, "world.json")), File.ReadAllText(Path.Combine(World(page, "the-salt-isles"), "world.json")));
+
+        shell.Undo();
+        if (takenOut)
+        {
+            Assert.Equal(["the-salt-isles"], page.Project.MapsTakenOut);
+            shell.Save();
+            Assert.False(Directory.Exists(World(page)));
+            shell.Redo();
+            await Walked(page);
+            Assert.Contains(page.Map!.Spots, s => s.Name == "Birkdale");
+            Assert.Empty(page.Project.MapsChangedElsewhere);
+            return;
+        }
+        Assert.Equal(1, Offers(page));
+        shell.Save();
+        Assert.True(File.Exists(Path.Combine(World(page, "the-salt-isles"), "world.json")));
+        Assert.Equal(1, Offers(page));
+        // used after all, and that undone: they are the author's still
+        await BringIn(page, World(page, "the-salt-isles"));
+        Assert.Contains(page.Map!.Spots, s => s.Name == "Birkdale");
+        shell.Undo();
+        Assert.Equal(1, Offers(page));
+        await BringIn(page, World(page, "the-salt-isles"));
+        shell.Save();
+        shell.Undo();
+        shell.Save();
+        Assert.True(File.Exists(Path.Combine(World(page, "the-salt-isles"), "world.json")));
+        Assert.Equal(1, Offers(page));
+        // back to the start and forth again: whatever the steps name, the files are his, and none is another program's
+        while (shell.Undo() is not null)
+        {
+            await Walked(page);
+        }
+        while (shell.Redo() is not null)
+        {
+            await Walked(page);
+            Assert.Empty(page.Project.MapsChangedElsewhere);
+        }
+        Assert.Equal(File.ReadAllText(Path.Combine(other, "world.json")), File.ReadAllText(Path.Combine(World(page, "the-salt-isles"), "world.json")));
+    });
+
+    /// <summary>A map made here, left lying as somebody changed its files, and then used, is its author's from there on.</summary>
+    [Fact]
+    public Task AMapUsedAgainIsNoLongerOneMadeHere() => OnNewMod("dl-used-again", async (shell, _, _) =>
+    {
+        shell.Show(ShellPart.MapsKey);
+        var page = shell.Maps!;
+        await Make(page, "The Salt Isles");
+        var notes = Path.Combine(World(page, "the-salt-isles"), "notes.txt");
+        File.WriteAllText(notes, "mine");
+        shell.Undo();
+        await BringIn(page, World(page, "the-salt-isles"));
+        File.Delete(notes);
+        shell.Save();
+        shell.Undo();
+        shell.Save();
+        Assert.True(Directory.Exists(World(page, "the-salt-isles")));
+        Assert.Equal(1, Offers(page));
+    });
+
+    /// <summary>A map made, taken out and never saved goes with "Don't save" as one whose making was undone.</summary>
+    [Fact]
+    public Task AMapTakenOutAndNotSavedLeavesNothingBehind() => OnNewMod("dl-out-left", async (shell, _, _) =>
+    {
+        shell.Show(ShellPart.MapsKey);
+        var page = shell.Maps!;
+        await Make(page, "The Salt Isles");
+        Assert.Null(page.Project.TakeOutMap("the-salt-isles"));
+        var left = false;
+        shell.Leaving(() => left = !Directory.Exists(World(page)));
+        if (shell.DialogShown)
+        {
+            shell.DialogButtons.First(b => b.Content is TextBlock { Text: "Don't save" }).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        }
+        Assert.True(left);
+        // the mod stayed open after all: Undo brings it back
+        shell.Undo();
+        await Walked(page);
+        Assert.Equal("the-salt-isles", page.Map!.Id);
+        Assert.True(File.Exists(Path.Combine(World(page, "the-salt-isles"), "world.json")));
+    });
+
+    /// <summary>
+    /// A map that no mod.json on the disk names goes at once when its making is undone, also when it was saved and put aside before.
+    /// </summary>
+    [Fact]
+    public Task AMapUndoneTwiceWaitsForNoSave() => OnNewMod("dl-undone-twice", async (shell, window, _) =>
+    {
+        shell.Show(ShellPart.MapsKey);
+        var page = shell.Maps!;
+        await Make(page, "The Salt Isles");
+        await PaintSomething(page, window);
+        var painted = page.Map!.Draft.Land!.Text;
+        shell.Save();
+        shell.Undo();
+        shell.Undo();
+        shell.Save();
+        for (var again = 0; again < 2; again++)
+        {
+            shell.Redo();
+            Assert.True(Directory.Exists(World(page, "the-salt-isles")));
+            shell.Undo();
+            Assert.False(Directory.Exists(World(page)));
+            Assert.False(page.Project.Dirty);
+            Assert.Equal(0, Offers(page));
+        }
+        shell.Redo();
+        shell.Redo();
+        await Walked(page);
+        Assert.Equal(painted, page.Map!.Draft.Land!.Text);
+        shell.Save();
+        Assert.Equal(painted, File.ReadAllText(Path.Combine(World(page, "the-salt-isles"), "land.txt")));
+        Assert.Empty(ModFolder.From(ModFolders.Read(page.Project.Folder)).Problems);
     });
 
     /// <summary>The button pressed before a large land is there: the page says so and stays alive, and the map comes by itself.</summary>

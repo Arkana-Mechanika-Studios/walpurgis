@@ -224,6 +224,7 @@ public sealed class DataCard(int number, string name, string picture, IReadOnlyL
         finally
         {
             c.ModWord = before;
+            ModStates.SetPageShown(c.State, null);
         }
     }
 
@@ -262,6 +263,15 @@ public sealed class DataCard(int number, string name, string picture, IReadOnlyL
         var fought = back is not null;
         // the first page, or the page the Workshop's "Try from this page" opens at (this once: ModStates.SetStartPage)
         var page = ModStates.TakeStartPage(c.State, number) is { } start && pages.FirstOrDefault(p => p.Id == start) is { } opened ? opened : pages[0];
+        // or the page the loaded game was saved on, with what the card had done by then (ModStates.PageShown)
+        var savedOn = ModStates.PageShown(c.State);
+        ModStates.SetPageShown(c.State, null);
+        if (back is null && page == pages[0] && savedOn is not null && savedOn.Mod == ModId && savedOn.Card == number
+            && pages.FirstOrDefault(p => p.Id == savedOn.Page && p.Block >= 0) is { } left)
+        {
+            (page, fought) = (left, savedOn.Fought);
+            (c.Variables.Chosen[0], c.Variables.Item) = (savedOn.Chosen, savedOn.Item);
+        }
         // DIVERGENCE: no original: a mod's card (docs/MODS.md, CardRegistry); the game's table holds none, Classic never runs one.
         for (var step = 0; step < MaxSteps; step++)
         {
@@ -303,6 +313,9 @@ public sealed class DataCard(int number, string name, string picture, IReadOnlyL
             else
             {
                 NameTheItem(c, page.Effects);
+                // a game saved while the page waits opens at it again; the first page needs no note, a card opens there by itself
+                ModStates.SetPageShown(c.State, page == pages[0] && !fought ? null
+                    : new CardPage(ModId, number, page.Id, fought, c.Variables.Chosen[0], c.Variables.Item));
                 if (!shown && page.Block >= 0)
                 {
                     c.Screen.Show(name, picture.Length == 0 ? ModFileNames.NoPicture : picture);
@@ -348,6 +361,7 @@ public sealed class DataCard(int number, string name, string picture, IReadOnlyL
                     }
                 }
             }
+            ModStates.SetPageShown(c.State, null);
             if (fought && (next is not CardTarget.Page || sail is not null))
             {
                 BringBackTheAway(c);

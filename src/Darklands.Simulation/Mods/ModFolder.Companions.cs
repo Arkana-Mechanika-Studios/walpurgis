@@ -22,10 +22,10 @@ public sealed partial class ModFolder
     /// can have when he is made. The maker sells an attribute up to 40; every term of five years then adds the most any occupation gives, until age
     /// takes it back. Divine Favor, which everybody begins with, is 99.
     /// </summary>
-    internal static readonly int[] MostOfAnAttribute = [43, 43, 43, 46, 57, 54, 99];
+    public static IReadOnlyList<int> MostOfAnAttribute { get; } = [43, 43, 43, 46, 57, 54, 99];
 
     /// <summary>The most a skill of a companion may be, as in the game.</summary>
-    internal const int MostOfASkill = 99;
+    public const int MostOfASkill = 99;
 
     /// <summary>
     /// The mod's <c>companions</c>, by id: who may join the party, with the name, the figure and what differs from a hired member of the game. A problem line for

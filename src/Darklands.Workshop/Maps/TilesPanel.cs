@@ -380,8 +380,7 @@ internal sealed class TilesPanel : UserControl
         }
         if (_step.Length > 0 && _files is { FollowsPalette: true })
         {
-            return words + " They turn with the game's colours, so a season needs no pictures."
-                + (own > 0 && !_small ? " Here the small ones are shown for it; the game turns the large ones too." : "");
+            return words + " They turn with the game's colours, so a season needs no pictures.";
         }
         if (_step.Length > 0 && own > 0 && Look is { } look)
         {
@@ -513,17 +512,27 @@ internal sealed class TilesPanel : UserControl
         var whose = step is null ? "the game's" : step.Length == 0 && _step.Length > 0 ? "of all year" : "yours";
         var words = Words(whose, 11, step is null ? WorkshopTheme.Helper : WorkshopTheme.Accent, wrap: false);
         words.HorizontalAlignment = HorizontalAlignment.Center;
+        var face = new StackPanel { Spacing = 3, HorizontalAlignment = HorizontalAlignment.Center, Children = { shown, words } };
+        if (Kind.Code == TileKind.Places)
+        {
+            // what the icon is, to be read without pointing at it: a castle and a fortress look much alike
+            face.Children.Insert(1, new TextBlock
+            {
+                Text = Capital(Kind.MaskWords(mask)), FontSize = 11, LineHeight = 13, TextWrapping = TextWrapping.Wrap,
+                TextAlignment = TextAlignment.Center, MaxWidth = PictureWidth - 4,
+            });
+        }
         // (the frame is the button's content: a button under the pointer has its own colours)
         var frame = new Border
         {
             Width = PictureWidth, Padding = new Thickness(0, 5), CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1.5),
-            Child = new StackPanel { Spacing = 3, HorizontalAlignment = HorizontalAlignment.Center, Children = { shown, words } },
+            Child = face,
         };
         var button = WorkshopTheme.Ghost(frame);
-        button.Padding = new Thickness(0);
+        (button.Padding, button.VerticalAlignment) = (new Thickness(0), VerticalAlignment.Top);
         var what = $"{Kind.Words}, {Kind.MaskWords(mask)}: {whose}";
         AutomationProperties.SetName(button, what);
-        Tips.Set(button, $"{char.ToUpperInvariant(what[0])}{what[1..]}. Drop a PNG here, or click to choose this one.");
+        Tips.Set(button, $"{Capital(what)}. Drop a PNG here, or click to choose this one.");
         button.Click += (_, _) => ChooseMask(mask);
         button.PointerEntered += (_, _) => _pointMask(mask);
         button.PointerExited += (_, _) => _pointMask(null);
@@ -531,6 +540,8 @@ internal sealed class TilesPanel : UserControl
         OwnMapPicture.TakeAllDrops(button, paths => _ = paths.Count == 1 ? Bring(paths[0], mask) : BringAll(paths));
         return button;
     }
+
+    private static string Capital(string words) => char.ToUpperInvariant(words[0]) + words[1..];
 
     // four small dots round a picture, bright where the same land goes on
     private static Control Sides(int mask)

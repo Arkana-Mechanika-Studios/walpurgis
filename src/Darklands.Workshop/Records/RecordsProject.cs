@@ -111,7 +111,7 @@ internal sealed partial class RecordsProject
     /// a spec-1 mod.json (mod spec §3.1, release 1.3 L1) with its id (the folder's name, which must be one: 3 to 40 lowercase letters,
     /// digits or '-'), its name, version 1.0.0, a description to fill in (<see cref="ModManifestAbout.PlaceholderDescription"/>), no
     /// author or licence yet (the page's About sets them), the program versions it runs on (from 1.3 to before 2.0) and its
-    /// kind, records (the pages that add pictures, sounds or cards add their kinds when they do). The file is written with readable
+    /// kinds, none yet (what the pages add to the mod adds its kind: <see cref="ModManifestKinds"/>). The file is written with readable
     /// characters (">=1.3.0 &lt;2.0.0", not "\u003E=1.3.0 \u003C2.0.0").
     /// </summary>
     public static RecordsProject Create(string folder, string name, GameData game)
@@ -137,7 +137,7 @@ internal sealed partial class RecordsProject
             ["authors"] = new JsonArray(),
             ["licence"] = "",
             ["engine"] = $">={ModOrder.FirstSpec1Release} <2.0.0",
-            ["kinds"] = new JsonArray("records"),
+            ["kinds"] = new JsonArray(),
         };
         File.WriteAllText(manifest, json.ToJsonString(ModManifestAbout.Written) + "\n");
         return Open(folder, game);

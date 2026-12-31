@@ -194,7 +194,7 @@ Only the letters you paint change in the land's file. Its other letters and its 
 Once your mod has a map, the card editor and the quests know its towns and places. A card is made as always (chapters 4 to 6); these are new:
 
 * **A place in a sentence** ("the party is at …", "the standing at …", a state that begins at …) is a button. It opens the names of one land at a time,
-  with the lands at the top and a search. **On the map…** shows that land, and you click the place. A place that has no code yet gets one as you pick it.
+  with the lands at the top and a search. When the name you type lies in another land, a line says in which, and a click goes there. **On the map…** shows that land, and you click the place. A place that has no code yet gets one as you pick it.
 * **On coming to a place of a map…**, in **Card settings › Where the player finds it**, shows the card when the party comes to a town or place, from the
   road or by ship. In that card, **the card the place itself shows** leads on to the gate, the village or the wharf. Several cards at one place are asked
   in order, with **↑** and **↓**: the first whose condition holds is shown.

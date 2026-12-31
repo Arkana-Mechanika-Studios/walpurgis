@@ -682,6 +682,11 @@ internal sealed partial class ModShell : UserControl
             _maps?.GoTo(place.Map, place.Record, place.Square);
             return;
         }
+        if (place.Part == ShellPart.StateKey && place.Field is { } word && word.StartsWith(Darklands.Workshop.CardEditor.CardEditorView.CompanionWord, StringComparison.Ordinal))
+        {
+            Records.OpenCompanion(word[Darklands.Workshop.CardEditor.CardEditorView.CompanionWord.Length..]);
+            return;
+        }
         if (place.Part == ShellPart.CardsKey && place.Record is { } card && _editor is { } editor)
         {
             // the card editor: the card and the page named

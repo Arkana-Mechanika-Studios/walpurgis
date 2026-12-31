@@ -125,6 +125,67 @@ public sealed class KeptJsonCommentsTests
         Assert.DoesNotContain("the smith's own", KeptJson.Write(Without(shop, null, "item:2"), now, taken: other), StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// A record that was changed and saved, taken out and saved, and brought back by one Undo over both, has its comments again though it
+    /// says something else than when it went, those of a value taken out of it before too. A new one of its name has not.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WhatWasChangedAndThenTakenOutComesBackWithItsComments(bool list)
+    {
+        const string Records = """
+              // the first
+              { "id": "a", "n": 1 },
+              // the smith's
+              {
+                "id": "b",
+                "n": 2, // two of them
+                // dear
+                "value": 40
+              } // no more than this
+            """;
+        var text = Lines(list ? "{ \"list\": [\n" + Records + "\n] }"
+            : "{\n" + Records.Replace("{ \"id\": \"a\"", "\"a\": { \"id\": \"a\"", StringComparison.Ordinal).Replace("  {\r\n", "  \"b\": {\r\n", StringComparison.Ordinal)
+                .Replace("  {\n", "  \"b\": {\n", StringComparison.Ordinal) + "\n}");
+        var first = Of(text);
+        JsonObject Second(JsonObject file) => (list ? file["list"]![1] : file["b"])!.AsObject();
+        void TakeOut(JsonObject file)
+        {
+            if (list)
+            {
+                file["list"]!.AsArray().RemoveAt(1);
+            }
+            else
+            {
+                file.Remove("b");
+            }
+        }
+        // step by step, each saved: a number changed, a value taken out, all of it taken out; or the last two in one Save
+        foreach (var atOnce in new[] { false, true })
+        {
+            var (taken, now, file) = (new KeptJson.TakenOut(), Of(text), text);
+            void Save() => file = Lines(KeptJson.Write(file, now.DeepClone(), taken: taken));
+            Second(now)["n"] = 5;
+            Save();
+            Second(now).Remove("value");
+            if (!atOnce)
+            {
+                Save();
+            }
+            TakeOut(now);
+            Save();
+            Assert.DoesNotContain("smith", file, StringComparison.Ordinal);
+            var without = file;
+            Assert.Equal(text, Lines(KeptJson.Write(file, first.DeepClone(), taken: taken)));
+            // another of its name
+            var other = Of(text);
+            Second(other)["n"] = 77;
+            Second(other)["value"] = 78;
+            Assert.DoesNotContain("smith", KeptJson.Write(without, other, taken: taken), StringComparison.Ordinal);
+        }
+    }
+
     [Fact]
     public void ACommentAtTheEndOfALineOfSeveralStaysWhileOneOfThemDoes()
     {

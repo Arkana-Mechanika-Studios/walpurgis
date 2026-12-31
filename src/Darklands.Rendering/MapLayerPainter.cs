@@ -499,43 +499,13 @@ internal sealed class MapLayerPainter(HdPack pack)
         return picture;
     }
 
-    /// <summary>
-    /// The colour fit of an icon's palette change (a pack whose seasons follow the palette): its own pixels in the map's own colours
-    /// against the colours of the moment, fitted to lines as the renderer does for any picture whose own colours are known.
-    /// </summary>
+    // the colour fit of an icon's palette change (PaletteEffect.Of), made once for the colours of the moment
     private PaletteEffect? Effect(int owner, uint[] own, uint[] shown)
     {
         if (_effects.TryGetValue(owner, out var known))
         {
             return known;
         }
-        PaletteEffect? effect = null;
-        if (ScreenOwners.PixelsOf(owner) is { } asset)
-        {
-            var counts = new SortedDictionary<ulong, int>();
-            foreach (var index in asset.Pixels)
-            {
-                if (index != 0 && ((own[index] ^ shown[index]) & 0xFFFFFF) != 0)
-                {
-                    var pair = (ulong)(own[index] | 0xFF000000u) << 32 | (shown[index] | 0xFF000000u);
-                    counts[pair] = counts.GetValueOrDefault(pair) + 1;
-                }
-            }
-            if (counts.Count > 0)
-            {
-                var lines = ColorLines.Fit([.. counts.Select(p => (((uint)(p.Key >> 32), (uint)p.Key), p.Value))], asset.Pixels.Length);
-                var lineOf = new int[asset.Pixels.Length];
-                for (var t = 0; t < lineOf.Length; t++)
-                {
-                    var index = asset.Pixels[t];
-                    lineOf[t] = ((own[index] ^ shown[index]) & 0xFFFFFF) != 0
-                        ? lines.LineOf(own[index] | 0xFF000000u, shown[index] | 0xFF000000u)
-                        : lines.Unchanged;
-                }
-                effect = new PaletteEffect(lines, lineOf);
-            }
-        }
-        _effects[owner] = effect;
-        return effect;
+        return _effects[owner] = ScreenOwners.PixelsOf(owner) is { } asset ? PaletteEffect.Of(asset.Pixels, own, shown) : null;
     }
 }

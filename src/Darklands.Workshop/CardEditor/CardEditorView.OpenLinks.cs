@@ -17,11 +17,21 @@ internal sealed partial class CardEditorView
     public event Action<ProblemPlace>? OpenPlace;
 
     /// <summary>
+    /// What stands before a companion's id where a page is asked for by a word: the ids of the mod's people are no records' ids.
+    /// </summary>
+    internal const string CompanionWord = "companion:";
+
+    /// <summary>
     /// Where the page of what <paramref name="value"/> names is, as mod.json writes it ("item:58", "wayside-shrine:pilgrim-badge",
     /// "mod:wayside-shrine/sound/bell.wav"); null when it names no page (a flag, "here", a value of the mod's state).
     /// </summary>
     internal ProblemPlace? PlaceOf(string value)
     {
+        if (value.StartsWith(CompanionWord, StringComparison.Ordinal))
+        {
+            // (somebody known by a name alone has no form)
+            return _names.Companions.Any(c => CompanionWord + c.Value == value) ? new ProblemPlace(ShellPart.StateKey, Field: value) : null;
+        }
         if (GameRecord.Match(value) is { Success: true } game)
         {
             return new ProblemPlace("kind:" + game.Groups[1].Value, int.Parse(game.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture));
@@ -45,6 +55,7 @@ internal sealed partial class CardEditorView
     {
         ShellPart.SoundsKey => "the Sounds page",
         ShellPart.PicturesKey => "the Pictures page",
+        ShellPart.StateKey => "this companion's form (woman or man, age, attributes, skills)",
         var part => "this " + (part[(part.IndexOf(':', StringComparison.Ordinal) + 1)..] switch { "enemy" => "enemy type", "formula" => "formula", var word => word }) + "'s page",
     };
 

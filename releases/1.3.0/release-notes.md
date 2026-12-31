@@ -56,7 +56,8 @@ the game is included.
     new game begins. The game's quests and its main story can run there too, each land with a story of its own; the mod's cards name both lands,
     open a passage when their story wants it, take the party over the sea, and meet it as it comes ashore. F6 shows the land the party is in. At its edge the
     land is drawn as if it went on, so that a sea does not end in a strip of meadow. It may have a look of its own, with tiles by the mod for as many kinds of land
-    as its author draws, the seasons too; the rest is the game's. The game's own lands stay as they are, and a saved game loaded without the mod has the party in the harbour it sailed from;
+    as its author draws, the seasons too; the rest is the game's. The game's own lands stay as they are, and a saved game loaded without the mod has the party in the harbour it sailed from.
+    When the 1992 game has saved over a game played with mods, a notice says that what the mods remembered is lost;
   - remember **up to 256 values** of its own in a game;
   - send the party into **castles and mines of its own**, built by the game's own builders, with the mod's foes, leader, treasure
     and an object to find; what the party did there stays done, and the game can be saved inside whenever no fight is going on

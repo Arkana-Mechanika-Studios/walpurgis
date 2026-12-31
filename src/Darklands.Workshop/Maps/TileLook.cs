@@ -28,7 +28,10 @@ internal sealed class TileLook
     private readonly OverlandTiles _tiles;
     private readonly HdPack _pack;
     private readonly uint[] _colours;
-    private readonly bool _small, _turned;
+    private readonly bool _small;
+
+    // the colours before the season changed them, when the large pictures turn with the game's; else null
+    private readonly uint[]? _unseasoned;
     private readonly Dictionary<(int Code, int Mask), (uint[] Pixels, string? Step)> _made = [];
 
     private TileLook(GameAssets assets, string map, MapTileFiles? files, string step, bool small)
@@ -45,9 +48,7 @@ internal sealed class TileLook
         var sets = new MapTilesets(files is null ? new Dictionary<string, MapTileFiles>() : new Dictionary<string, MapTileFiles> { [map] = files });
         _tiles.UseMapTiles(sets.Of(map), MapSeasons.StepOf(month, 1), unseasoned);
         _pack = small ? HdPack.Empty : HdPack.Empty.WithLayer(sets.Full);
-        // (large pictures that turn with the game's colours: the game reckons their colours anew for each season; here the small ones show
-        // it)
-        (_small, _turned) = (small, files is { FollowsPalette: true } && step.Length > 0);
+        (_small, _unseasoned) = (small, files is { FollowsPalette: true } ? unseasoned : null);
     }
 
     /// <summary>
@@ -92,9 +93,17 @@ internal sealed class TileLook
         var step = _tiles.OfMapNow is not { } of ? null : MapTileFiles.Steps.Prepend("").FirstOrDefault(s =>
             tile.AssetName == MapIcons.OfMap(of.Map, code, mask, s) || code == 0 && tile.AssetName == MapIcons.OfMap(of.Map, 0, MapTileFiles.Sheet - 1, s));
         var pixels = new uint[Width * Height];
-        if (step is not null && !_small && !_turned && _pack.Find(tile.AssetName!) is { } full)
+        if (step is not null && !_small && _pack.Find(tile.AssetName!) is { } full)
         {
             Fit(full, pixels);
+            if (_unseasoned is { } own && PaletteEffect.Of(tile.Pixels, own, _colours) is { } effect)
+            {
+                // (large pictures that turn with the game's colours: the game reckons their colours anew for each season, in this way)
+                for (var i = 0; i < pixels.Length; i++)
+                {
+                    pixels[i] = pixels[i] >> 24 == 0 ? pixels[i] : effect.Apply(i / Width * tile.Height / Height * tile.Width + i % Width * tile.Width / Width, pixels[i]);
+                }
+            }
         }
         else if (tile.Width == WorldMap.TileWidth)
         {

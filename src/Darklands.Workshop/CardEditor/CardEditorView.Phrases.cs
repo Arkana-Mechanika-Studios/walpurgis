@@ -64,6 +64,9 @@ internal sealed partial class CardEditorView
         return new StackPanel { Spacing = 1, Children = { row, why } };
     }
 
+    // what the "Open" link beside a list goes by: a companion is named by an id that says of itself nothing of what it is
+    private static string LinkWord(HelpChoice choice) => choice.Field is "joinParty" or "leaveParty" ? CompanionWord + choice.Selected : choice.Selected;
+
     // the controls of one piece: words, a list, a number box, two boxes for a range, a box of words
     private IEnumerable<Control> PieceControls(HelpPiece piece, Func<string, JsonNode?, string?> set)
     {
@@ -77,7 +80,7 @@ internal sealed partial class CardEditorView
                 //   (one more place of a city state, "and also …", says that instead: nothing need be picked)
                 var none = longChoice.Field.StartsWith(CardPhrases.PlaceField, StringComparison.Ordinal) ? longChoice.Options.FirstOrDefault(o => o.Value.Length == 0) : null;
                 yield return WithOpenLink(new SearchPick(longChoice.Options, longChoice.Selected, none?.Words ?? PromptFor(longChoice.Field),
-                    value => Dispatch(() => set(longChoice.Field, JsonValue.Create(value))), optional: none is not null), longChoice.Selected);
+                    value => Dispatch(() => set(longChoice.Field, JsonValue.Create(value))), optional: none is not null), LinkWord(longChoice));
                 break;
             case HelpChoice choice:
                 var list = new ComboBox { ItemsSource = choice.Options.Select(o => o.Words).ToList(), MaxDropDownHeight = 420, MinWidth = 70, FontSize = 13, Padding = new Thickness(8, 2) };
@@ -93,7 +96,7 @@ internal sealed partial class CardEditorView
                             : _project.WithCode(value, town => set(choice.Field, JsonValue.Create(town.Split(':')[^1]))));
                     }
                 };
-                yield return WithOpenLink(list, choice.Selected);
+                yield return WithOpenLink(list, LinkWord(choice));
                 break;
             case PhraseSpot spot:
                 yield return WithOpenLink(new PlaceChoice(spot, Places,
@@ -336,6 +339,11 @@ internal sealed partial class CardEditorView
                     ("↑", "Moves this effect up: the game does them in order.", at > 0 ? () => WriteEffects(page, option, CardPhrases.MoveEffect(effects, row, at - 1), "Effects moved, ") : null),
                     ("↓", "Moves this effect down: the game does them in order.", at < rows.Count - 1 ? () => WriteEffects(page, option, CardPhrases.MoveEffect(effects, row, at + 1), "Effects moved, ") : null),
                     ("✕", "Takes this effect out. Ctrl+Z puts it back.", () => WriteEffects(page, option, CardPhrases.RemoveEffect(effects, row), "Effect taken out of ")))));
+            if (row.Key == "joinParty" && CardPhrases.Objects(effects)[row.Object] is var joins && CardPhrases.Str(joins["joinParty"]) is { Length: > 0 } name
+                && _names.Companions.All(c => c.Value != name))
+            {
+                list.Children.Add(DescribeCompanion(name, CardPhrases.Str(joins["shortName"])));
+            }
         }
         if (rows.Count == 0)
         {
@@ -351,6 +359,30 @@ internal sealed partial class CardEditorView
             list.Children.Add(form);
         }
         return list;
+    }
+
+    // under somebody who joins by a name alone, a man as able as the game's own: the button that makes a companion of the mod of him or her,
+    // with a form for all the rest. The cards that name him go by the companion from then on, all in one step
+    private Button DescribeCompanion(string name, string? shortName)
+    {
+        var button = Small("Say more: woman or man, age, looks, skills…",
+            "Makes this one a companion of the mod, whom every card can name, and opens the form that says who he or she is (Story › Quests and state).", () =>
+            {
+                var id = "";
+                List<Func<string?>> changes = [() => _project.EditStory(s => CompanionEdits.Add(s, name, shortName, out id))];
+                changes.AddRange(_project.ModCardList.Select(c => c.Number).ToList().Select(number => (Func<string?>)(() =>
+                    _project.EditCard(number, card => new CardEdit(CompanionEdits.NamedById(card, name, id), null, "")))));
+                _refused = _project.Together($"Companion “{name}”", changes);
+                Changed?.Invoke();
+                Refresh();
+                if (_refused is null)
+                {
+                    OpenPlace?.Invoke(new ProblemPlace(ShellPart.StateKey, Field: CompanionWord + id));
+                }
+            });
+        button.HorizontalAlignment = HorizontalAlignment.Left;
+        button.Foreground = B(WorkshopTheme.Accent);
+        return button;
     }
 
     // the holder's key for "a new value…" (a page, or an option of it)

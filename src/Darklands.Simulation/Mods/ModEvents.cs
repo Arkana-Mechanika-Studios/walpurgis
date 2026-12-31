@@ -271,8 +271,16 @@ public sealed class ModEvents
     {
         if (next <= CardRegistry.LastOriginalCard)
         {
-            // the cards of an arrival by ship are over
-            ModStates.SetCameByShip(state, false);
+            // the cards of an arrival by ship are over (the wharf they lead to still knows that the ship lies at the quay)
+            if (next != CardContext.Wharf)
+            {
+                ModStates.SetCameByShip(state, false);
+            }
+            // the pirates' card leads to the wharf, and the wharf to the arrival still to come
+            if (next is not (CardContext.Wharf or CardContext.RiverPirates))
+            {
+                ModStates.SetArrivalToCome(state, false);
+            }
         }
         // (the menu itself is a mod's card in a mod's own place)
         if (ModStates.Interrupted(state) is not { } menu || (next > CardRegistry.LastOriginalCard && next != menu.Card) || CardDispatcher.IsBattle(next))

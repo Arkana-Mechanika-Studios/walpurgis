@@ -268,6 +268,33 @@ public sealed class MapEditsTests
         }
     });
 
+    /// <summary>
+    /// A town and every kind of place there is can be put down, the main story's among them: the name each has until its author gives it one
+    /// is one the game reads.
+    /// </summary>
+    [Fact]
+    public Task EveryKindCanBePutDown() => OnMod("dl-edit-every-kind", (project, _) =>
+    {
+        var at = (Column: 12, Row: 14);
+        List<string> kinds = [OwnSpot.Town, .. MapPlaceKind.All.Select(k => k.Word)];
+        // the menu "+ Place..." has them all
+        Assert.Equal(kinds.Order(), MapWords.Groups.SelectMany(g => g.Kinds).Select(k => k.Kind).Order());
+        foreach (var kind in kinds)
+        {
+            var number = -1;
+            Assert.Null(project.EditMap(Map, m => MapEdits.PutDown(m, kind, at, project.UsedOnMap(Map), out number)).Refused);
+            var put = MapOf(project).Spot(number)!;
+            Assert.Equal((kind, at), (put.Kind, put.At));
+            Assert.InRange(put.Name.Length, 5, ModMapBuilder.MostName);
+            Assert.StartsWith("New ", put.Name, StringComparison.Ordinal);
+            at = at.Column > 60 ? (12, at.Row + 8) : (at.Column + 10, at.Row);
+        }
+        project.Save();
+        var mod = Darklands.Simulation.Mods.ModFolder.From(Darklands.Content.ModFolders.Read(project.Folder));
+        Assert.Empty(mod.Problems);
+        Assert.Equal(kinds.Count + 6, mod.Maps.Single().Cities.Count + mod.Maps.Single().Places.Count);
+    });
+
     [Fact]
     public Task CodesSavedGamesKnowAreNeverGivenAgain() => OnMod("dl-edit-codes", (project, folder) =>
     {

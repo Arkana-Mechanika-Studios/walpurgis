@@ -175,7 +175,8 @@ internal sealed partial class RecordsProject
         var (step, open) = (from[^1], StillAsked);
         from.RemoveAt(from.Count - 1);
         var before = Current();
-        to.Add(step with { Before = before });
+        // (whether the files of a map whose making is undone wait for a Save is seen anew each time)
+        to.Add(step with { Before = before with { MapsOut = before.MapsOut.Except(_unmade) } });
         Restore(step.Before);
         // (now, and not when a page looks at the maps: the steps left are of the map as it was changed here)
         BringBackMaps();

@@ -55,6 +55,10 @@ internal sealed class NewLand
     // the gate stands two rows below the town, and the party comes out a row further down
     private const int GateBelow = 2;
 
+    // How much longer a step beside the sea counts for the road: it goes round a bay a square inland, and along the water only where there is
+    // no other way of a fair length. A party that follows the road is not stopped by the water then
+    private const double BesideTheSea = 12;
+
     // the road comes to a gate from below, and keeps this far from the town's square elsewhere, in half squares and rows: beside the ground a
     // party that strays from it by a square would stand before the gate again
     private const int ClearWest = 4, ClearEast = 5, ClearAbove = 4;
@@ -230,25 +234,39 @@ internal sealed class NewLand
         // the harbours by how near the water and the middle they are, and not all of them: those side by side have the same land about them
         var harbours = free.Where(s => s.Row % 4 == 0).Select(s => (Square: s, Sea: ToTheSea(s, parts.Of))).Where(s => s.Sea is not null)
             .OrderBy(s => s.Sea!.Value * 8 + Math.Abs(LandShapes.Half(s.Square) * 8 - x) + Math.Abs(s.Square.Row * 4 - y)).Select(s => s.Square).Take(60);
+        // the first two whose road keeps off the sea all the way; where there are none, those with the fewest squares of it beside the water
+        ((int Column, int Row) Harbour, (int Column, int Row) Town, List<(int Column, int Row)> Road, int Beside)? best = null;
         foreach (var harbour in harbours)
         {
             var towns = free.Select(s => (Square: s, Way: Way(harbour, s))).Where(t => t.Way is >= LeastWay and <= MostWay)
                 .OrderBy(t => Math.Abs(t.Way - BestWay) + (ToTheSea(t.Square, parts.Of) is null ? 0 : BestWay)).ThenBy(t => Index(t.Square)).Take(6);
             foreach (var (town, _) in towns)
             {
-                if (Road(harbour, town) is { } road)
+                if (Road(harbour, town) is { } road && road.Count(IsBesideTheSea) is var beside && beside < (best?.Beside ?? int.MaxValue))
                 {
-                    road.ForEach(s => _letters[Index(s)] = LandBrush.Road);
-                    foreach (var square in Ground(harbour).Concat(Ground(town)))
-                    {
-                        _letters[Index(square)] = LandBrush.Ground;
-                    }
-                    (Harbour, Town) = (harbour, town);
-                    return true;
+                    best = (harbour, town, road, beside);
+                }
+                if (best is { Beside: 0 })
+                {
+                    break;
                 }
             }
+            if (best is { Beside: 0 })
+            {
+                break;
+            }
         }
-        return false;
+        if (best is not { } found)
+        {
+            return false;
+        }
+        (Harbour, Town) = (found.Harbour, found.Town);
+        found.Road.ForEach(s => _letters[Index(s)] = LandBrush.Road);
+        foreach (var square in Ground(Harbour).Concat(Ground(Town)))
+        {
+            _letters[Index(square)] = LandBrush.Ground;
+        }
+        return true;
     }
 
     private static int Way((int Column, int Row) from, (int Column, int Row) to) =>
@@ -261,6 +279,14 @@ internal sealed class NewLand
     {
         var (east, down) = (LandShapes.Half(at) - LandShapes.Half(town), at.Row - town.Row);
         return east is < -ClearWest or > ClearEast || down is < -ClearAbove or > GateBelow;
+    }
+
+    // whether one of the eight squares about this one is water
+    private bool IsBesideTheSea((int Column, int Row) at)
+    {
+        var half = LandShapes.Half(at);
+        return new (int East, int Down)[] { (-1, -1), (1, -1), (-1, 1), (1, 1), (-2, 0), (2, 0), (0, -2), (0, 2) }
+            .Select(o => Square(half + o.East, at.Row + o.Down)).Any(s => Has(s) && _letters[Index(s)] == LandBrush.Sea);
     }
 
     // easy land all about, where a town with its gate has room, and not so far west that the game puts the party out elsewhere
@@ -340,7 +366,7 @@ internal sealed class NewLand
                     continue;
                 }
                 var bend = 1 + LandShapes.Noise(LandShapes.Half(next) / 4.0, next.Row / 6.0, _seed) * 0.8;
-                var cost = far[at] + Terrain.MinutesPerStep(MapTerrain.CodeOf(letter)) * bend;
+                var cost = far[at] + Terrain.MinutesPerStep(MapTerrain.CodeOf(letter)) * bend * (IsBesideTheSea(next) ? BesideTheSea : 1);
                 if (cost < far.GetValueOrDefault(next, double.MaxValue))
                 {
                     (far[next], before[next]) = (cost, at);

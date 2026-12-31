@@ -65,12 +65,13 @@ public sealed class StoryVoyageTests
     }
 
     // wired as DarklandsGame wires a game
-    private static CardContext Context(GameState state, GameData data, ModSet set, ICardScreen? screen = null)
+    private static CardContext Context(GameState state, GameData data, ModSet set, ICardScreen? screen = null, Func<int, int, int>? rolls = null)
     {
         var c = new CardContext(state, (WorldData)state.Data, screen ?? new ScriptedScreen(0))
         {
             PersonalNames = CardHarness.PersonalNames, OwnWords = text => Darklands.Content.Formats.Text.Strings.OriginalMessageText.OwnWords(text)!,
         };
+        c.Rolls = rolls;
         c.Crossings = () => Crossings.At(state, data, null, map => ModArrivals.IsOpen(set.Passages, c, map));
         c.Voyage = (map, town) => Crossings.Voyage(state, data, map, town);
         c.ArrivalInstead = set.Arrivals.Count > 0 ? new ModArrivals(set.Arrivals, c).At : null;
@@ -81,6 +82,9 @@ public sealed class StoryVoyageTests
 
     private static int Run(GameState state, (GameData Data, ModSet Set) mods, int card = 366, ScriptedScreen? screen = null) =>
         mods.Set.Cards.Find(card)!.Run(Context(state, mods.Data, mods.Set, screen));
+
+    // the river pirates' roll, one in five, made to bring them or not
+    private static Func<int, int, int> Pirates(bool come) => (below, drawn) => below != 5 ? drawn : come ? 0 : 4;
 
     // ---- sail ----
 
@@ -179,6 +183,10 @@ public sealed class StoryVoyageTests
         var saves = new SaveMods
         {
             Active = mods.Set.Marks,
+            SavedCardOf = n => mods.Set.Cards.ModCards.TryGetValue(n, out var card) ? card.SavesAs : null,
+            HasCard = mods.Set.Cards.Contains,
+            CardId = mods.Set.Cards.IdOf,
+            CardNumber = mods.Set.Cards.NumberOf,
             Maps = MapStart.FilesOf(mods.Data),
             State = mods.Set.State,
         };
@@ -401,7 +409,7 @@ public sealed class StoryVoyageTests
         var s = AtHome(Quay);
         Assert.True(Context(s, mods.Data, mods.Set).SailTo(Assert.Single(Context(s, mods.Data, mods.Set).Crossings!())));
         s.CityStates = ModCityStates.Of(s, mods.Set.CityStates, ((WorldData)s.Data).CreateLocations(), []);
-        var c = Context(s, mods.Data, mods.Set);
+        var c = Context(s, mods.Data, mods.Set, rolls: Pirates(false));
         var own = s.Here!.ArrivalCard;
 
         // walking into the harbour, a step onto the ground of the city
@@ -440,7 +448,83 @@ public sealed class StoryVoyageTests
         var s = AtHome(Quay);
         ModStates.Of(s, MadeUpMap.Mod).Write("open", null, 1, null);
         Assert.Null(new ModArrivals(mods.Set.Arrivals, Context(s, mods.Data, mods.Set)).At(MadeUpMap.Harbour));
-        Assert.Equal(mods.Set.Arrivals[0].Card, Run(s, mods));
+        Assert.Equal(mods.Set.Arrivals[0].Card, mods.Set.Cards.Find(366)!.Run(Context(s, mods.Data, mods.Set, rolls: Pirates(false))));
+    }
+
+    /// <summary>
+    /// The river pirates find the boat at night, on its way: they come before the arrival's card, one time in five as ever, and the ship then
+    /// comes in to the arrival and to its wharf, where nobody rolls for them again. So also in a game saved in between.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ThePiratesComeBeforeTheArrival(bool savedInBetween)
+    {
+        if (Files is null)
+        {
+            return;
+        }
+        const int PiratesAtNight = 0x11A;
+        var mods = Played(Folder("""{ "sail": "northland" }""", Arrivals, """, "otherwise": 12"""));
+        var s = AtHome(Quay);
+        ModStates.Of(s, MadeUpMap.Mod).Write("open", null, 1, null);
+        CardContext C() => Context(s, mods.Data, mods.Set, new StopAtTheMenu(), Pirates(true));
+        void Next(int card)
+        {
+            ModEvents.AfterCard(s, card);
+            (s.PreviousCard, s.CurrentCard) = (s.CurrentCard, card);
+            s = savedInBetween ? SavedAndLoaded(s, mods) : s;
+        }
+        var arrival = mods.Set.Arrivals[0].Card;
+        Assert.Equal(PiratesAtNight, mods.Set.Cards.Find(366)!.Run(C()));
+        Next(PiratesAtNight);
+        Assert.True(ModStates.ArrivalToCome(s));
+        // their card ends at the wharf, which gives way to the arrival
+        Next(Gate);
+        Assert.Equal(arrival, new ArrivalByBoat().Run(C()));
+        Next(arrival);
+        // the arrival's card leads to the wharf, which shows itself now
+        Assert.Equal(Gate, mods.Set.Cards.Find(arrival)!.Run(C()));
+        Next(Gate);
+        Assert.Throws<AtTheMenuException>(() => new ArrivalByBoat().Run(C()));
+        // once the party has gone on, the wharf is the game's own again
+        Next(5);
+        Assert.Equal((false, false), (ModStates.CameByShip(s), ModStates.ArrivalToCome(s)));
+        s.CurrentCard = Gate;
+        Assert.Equal(PiratesAtNight, new ArrivalByBoat().Run(C()));
+    }
+
+    /// <summary>
+    /// At home, and on a map where no arrival holds, nothing is rolled before the wharf: its card makes its own roll, as ever.
+    /// </summary>
+    [Fact]
+    public void WithoutAnArrivalTheWharfRollsForThePiratesItself()
+    {
+        if (Files is null)
+        {
+            return;
+        }
+        var mods = Played(Folder("""{ "sail": "northland" }""", Arrivals, """, "otherwise": 12"""));
+        var home = AtHome(Quay);
+        var abroad = AtHome(Quay);
+        Assert.True(Context(abroad, mods.Data, mods.Set).SailTo(Assert.Single(Context(abroad, mods.Data, mods.Set).Crossings!())));
+        foreach (var s in new[] { home, abroad })
+        {
+            var before = ((Core.Randomness.MscRandom)s.Random).State;
+            Assert.Equal(Gate, Context(s, mods.Data, mods.Set).ComesByShip());
+            Assert.Equal(before, ((Core.Randomness.MscRandom)s.Random).State);
+            Assert.Equal((false, false), (ModStates.CameByShip(s), ModStates.ArrivalToCome(s)));
+            s.CurrentCard = Gate;
+            Assert.Equal(CardContext.RiverPirates, new ArrivalByBoat().Run(Context(s, mods.Data, mods.Set, rolls: Pirates(true))));
+        }
+    }
+
+    // a screen at which nobody chooses: the test sees that the card got as far as its menu
+    private sealed class AtTheMenuException : Exception;
+
+    private sealed class StopAtTheMenu : QuietScreen
+    {
+        protected override int Choose(IReadOnlyList<OptionState> options) => options.Count > 1 ? throw new AtTheMenuException() : 0;
     }
 
     [Theory]

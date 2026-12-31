@@ -42,6 +42,19 @@ internal static class MapWords
     public static string Kind(string kind) => Groups.SelectMany(g => g.Kinds).FirstOrDefault(k => k.Kind == kind).Words
         ?? (kind.Length > 0 ? $"\"{kind}\", which the game does not know" : "place of no kind");
 
+    /// <summary>
+    /// The name a place of a kind has until its author gives it one: "New castle". Where the words for the kind make a longer name than a
+    /// map's file may have (ModMapBuilder.MostName), a shorter word stands for it.
+    /// </summary>
+    public static string NewName(string kind) => "New " + kind switch
+    {
+        "robber-castle" => "robber castle",
+        "templar-fortress" => "Templar fortress",
+        "last-castle" => "last castle",
+        "sabbat-site" => "sabbat site",
+        _ => Kind(kind),
+    };
+
     /// <summary>The same with "a" or "an" before it.</summary>
     public static string AKind(string kind) => (Kind(kind)[0] is 'a' or 'e' or 'i' or 'o' or 'u' ? "an " : "a ") + Kind(kind);
 
@@ -65,8 +78,19 @@ internal static class MapWords
         _ => "one of the greatest cities",
     };
 
-    /// <summary>The names a town may give its buildings and lords, by the words of the file.</summary>
-    public static string Building(string word) => CityNames.All.FirstOrDefault(n => n.Word == word).Plain ?? word;
+    /// <summary>
+    /// What a town may name, by the words of the file: its buildings and its lords, called what they are ("town hall"). The word the game
+    /// writes for one without a name is another (<see cref="CityNames"/>: "council house").
+    /// </summary>
+    public static string Building(string word) => word switch
+    {
+        "leader" => "council",
+        "ruler" => "lord",
+        "square" => "main square",
+        "townHall" => "town hall",
+        "slum" => "poor quarter",
+        _ => word,
+    };
 
     /// <summary>The game's own quests by the words of mod.json (<c>gameQuests</c>).</summary>
     public static string Quest(string word) => word switch

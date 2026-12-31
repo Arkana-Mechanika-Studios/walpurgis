@@ -132,6 +132,11 @@ internal static class MapSaves
         {
             on["byShip"] = true;
         }
+        // the river pirates came first: a mod's arrival is still to come
+        if (ModStates.ArrivalToCome(state))
+        {
+            on["arrivalToCome"] = true;
+        }
         if (ModStates.Interrupted(state) is { } menu)
         {
             on["interrupted"] = new JsonObject { ["card"] = mods.CardToJson(menu.Card), ["previous"] = mods.CardToJson(menu.Previous) };
@@ -800,12 +805,15 @@ internal static class MapSaves
     // the cards of a mod's encounter or event go on, when the card the game was saved at still runs
     private static void TakeUpCards(JsonObject on, GameState state, Func<JsonNode?, int?> cardNow)
     {
-        if (cardNow(on["card"]) is not > OriginalSaves.LastOriginalCard)
+        var card = cardNow(on["card"]);
+        // an arrival by ship goes on at the game's own cards too: the river pirates' (0x11A), and the wharf's (0x5A) after it
+        ModStates.SetArrivalToCome(state, card is 0x11A or 0x5A && on["arrivalToCome"]?.GetValueKind() == JsonValueKind.True);
+        ModStates.SetCameByShip(state, card is > OriginalSaves.LastOriginalCard or 0x5A && on["byShip"]?.GetValueKind() == JsonValueKind.True);
+        if (card is not > OriginalSaves.LastOriginalCard)
         {
             return;
         }
         ModStates.SetEncounterUnderWay(state, on["encounterUnderWay"]?.GetValueKind() == JsonValueKind.True);
-        ModStates.SetCameByShip(state, on["byShip"]?.GetValueKind() == JsonValueKind.True);
         if (on["interrupted"] is JsonObject menu)
         {
             ModStates.SetInterrupted(state, new InterruptedMenu(cardNow(menu["card"]) ?? OriginalSaves.MapCard, cardNow(menu["previous"]) ?? OriginalSaves.MapCard));

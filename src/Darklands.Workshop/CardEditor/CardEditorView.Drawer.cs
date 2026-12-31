@@ -165,11 +165,19 @@ internal sealed partial class CardEditorView
         var box = new TextBox { Text = page.Id, FontFamily = Mono, HorizontalAlignment = HorizontalAlignment.Stretch };
         ToolTip.SetTip(box, "The page's name: letters, digits, - and _. The board shows it as the box's title (no-room is shown as No room). The ways that lead here follow a new name, and a translation's keys are made from it. Press Enter.");
         var index = page.Index;
+        // the title kept: Enter keeps it and draws the drawer again, which takes the keyboard from this box and would keep the same title
+        // twice
+        var kept = page.Id;
         void Rename()
         {
-            if (box.Text is { } id && id.Trim() != page.Id && id.Trim().Length > 0)
+            if ((box.Text ?? "").Trim() is { Length: > 0 } id && id != kept)
             {
-                Edit(c => CardEdits.RenamePage(c, index, id));
+                var before = kept;
+                kept = id;
+                if (Edit(c => CardEdits.RenamePage(c, index, id)) is not null)
+                {
+                    kept = before;
+                }
             }
         }
         box.KeyDown += (_, e) =>
@@ -285,7 +293,8 @@ internal sealed partial class CardEditorView
                 var next = Current?.Pages.ElementAtOrDefault(index)?.Options.Count ?? 0;
                 if (Edit(c => CardEdits.AddOption(c, index)) is null)
                 {
-                    _openChoices.Add(ChoiceKey(page.Id, next));
+                    // (the page as it is called now: its title may have been kept as the button was pressed)
+                    _openChoices.Add(ChoiceKey(Current?.Pages.ElementAtOrDefault(index)?.Id ?? page.Id, next));
                     Refresh();
                 }
             }, page.Options.Count < CardEdits.MostOptions);
@@ -558,7 +567,7 @@ internal sealed partial class CardEditorView
                 var index = page.Index;
                 if (Edit(c => CardEdits.AddOption(c, index)) is null)
                 {
-                    _openChoices.Add(ChoiceKey(page.Id, 0));
+                    _openChoices.Add(ChoiceKey(Current?.Pages.ElementAtOrDefault(index)?.Id ?? page.Id, 0));
                     Refresh();
                 }
             });

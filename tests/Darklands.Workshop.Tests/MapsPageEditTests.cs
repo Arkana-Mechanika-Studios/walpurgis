@@ -345,10 +345,11 @@ public sealed class MapsPageEditTests
         page.GetVisualDescendants().OfType<Expander>().First(e => e.Header is TextBlock { Text: var t } && t!.StartsWith("Names of", StringComparison.Ordinal)).IsExpanded = true;
         Settle();
         var building = Darklands.Content.Maps.CityNames.All.First(n => n.Word is not null);
-        Type(window, Named<TextBox>(page, building.Plain), "The Old House");
+        var called = MapWords.Building(building.Word!);
+        Type(window, Named<TextBox>(page, called), "The Old House");
         Assert.Equal("The Old House", (string?)Town()["names"]![building.Word!]);
-        Assert.Equal("The Old House", Named<TextBox>(page, building.Plain).Text);
-        Assert.True(Named<TextBox>(page, building.Plain).IsFocused);
+        Assert.Equal("The Old House", Named<TextBox>(page, called).Text);
+        Assert.True(Named<TextBox>(page, called).IsFocused);
 
         // a new game begins in a town, chosen on the map's own panel
         page.Choose(null, centre: false);

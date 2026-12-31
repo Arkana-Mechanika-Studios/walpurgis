@@ -76,9 +76,10 @@ public sealed class ModManifestKindsTests
         Assert.Equal(1, mod.Info.Spec);
         Assert.Equal("fresh-mod", mod.Info.Id);
         Assert.Equal("1.0.0", mod.Info.Version);
-        Assert.Equal(["records"], mod.Info.DeclaredKinds);
+        // it holds nothing yet, and its check has nothing to say of what it is not (each page adds the kind of what it adds)
+        Assert.Empty(mod.Info.DeclaredKinds!);
         Assert.True(mod.Info.Engine.Holds(ModOrder.ProgramVersion));
-        Assert.Contains(mod.Warnings, w => w.Contains("names \"records\" but the mod holds none", StringComparison.Ordinal));
+        Assert.Empty(mod.Warnings);
         Assert.Equal(1, project.Describe().Spec);
     }
 

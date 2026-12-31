@@ -2,13 +2,20 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.VisualTree;
+using Darklands.Content;
 using Darklands.Content.Maps;
+using Darklands.Platform;
+using Darklands.Presentation;
+using Darklands.Presentation.Graphics;
 using Darklands.Rendering;
+using Darklands.Simulation.Overland;
 using Darklands.Workshop.Maps;
 using Darklands.Workshop.RecordsPage;
 using Darklands.Workshop.Shell;
 using static Darklands.Workshop.Tests.MapsPageStoryTests;
 using static Darklands.Workshop.Tests.MapsPageTests;
+using PageCanvas = Darklands.Presentation.Graphics.Canvas;
+using PageScreen = Darklands.Platform.Screen;
 
 namespace Darklands.Workshop.Tests;
 
@@ -619,6 +626,62 @@ public sealed class MapTilesPageTests
     });
 
     /// <summary>
+    /// The large pictures of a pack that turns with the game's colours are shown in every season as the game's window draws them, point by
+    /// point.
+    /// </summary>
+    [Fact]
+    public Task APackThatTurnsIsShownLargeInEverySeason() => OnNewMod("dl-tiles-turned", async (shell, _, author) =>
+    {
+        var (page, tiles) = await Open(shell, author);
+        var pack = Path.Combine(author, "my pack");
+        // greens and browns that change from point to point, with a clear corner
+        var picture = new RgbaImage(64, 48);
+        for (var i = 0; i < picture.Argb.Length; i++)
+        {
+            var (x, y) = (i % 64, i / 64);
+            picture.Argb[i] = x + y < 12 ? 0 : 0xFF000000u | (uint)(40 + x) << 16 | (uint)(70 + y * 2) << 8 | (uint)(20 + (x ^ y) / 2);
+        }
+        Directory.CreateDirectory(Path.Combine(pack, "PICS"));
+        PngCodec.Write(picture, Path.Combine(pack, "PICS", "MAPICONS.PIC#r14c15.png"));
+        File.WriteAllText(Path.Combine(pack, "pack.json"), """{ "map": { "seasons": "palette" } }""");
+        Assert.Null(tiles.Bring(pack, null));
+        var (game, map, files) = (page.Project.Game.Files, $"{page.Project.Id}:{Map}", page.Map!.Tiles!);
+        var turned = 0;
+        foreach (var (step, _, month) in TileLook.Seasons)
+        {
+            var shown = TileLook.Of(game, map, files, step, small: false)!.Tile(14, 15);
+            // the same tile in the game's window, four times as large as in 1992
+            var assets = new GameAssets(game);
+            var land = new OverlandTiles(assets.Picture("mapicons").Image, assets.Picture("mapicon2").Image, assets.Picture("charicon").Image);
+            var screen = new PageScreen();
+            var canvas = new PageCanvas(screen);
+            canvas.UsePalette(assets.Picture("mapicons"));
+            var unseasoned = (uint[])screen.Palette.Clone();
+            var background = SeasonPalette.Apply(new OverlandScreen.CanvasPaletteBytes(canvas), month, 1).Background;
+            Array.Fill(screen.Pixels, (byte)background);
+            Array.Fill(screen.Owners, ScreenOwners.IdOf(MapIcons.Background));
+            var sets = new MapTilesets(new Dictionary<string, MapTileFiles> { [map] = files });
+            land.UseMapTiles(sets.Of(map), MapSeasons.StepOf(month, 1), unseasoned);
+            var tile = land.Tile(14, 15);
+            var owner = ScreenOwners.IdOf(tile.AssetName, tile.Width, tile.Height);
+            ScreenOwners.ReplacePixels(owner, tile.Width, tile.Height, tile.Pixels);
+            screen.MapLayer = new MapLayer((byte)background, [new MapLayerItem(owner, 80, 40, 16, 12)], null, null) { TilesPalette = unseasoned, Tiles = land.OfMapNow };
+            const int Scale = TileLook.Scale;
+            var window = FrameCompositor.Compose(new HdRenderer(HdPack.Empty.WithLayer(sets.Full))
+                .Render(screen, new DisplayRectangle(0, 0, Scale * PageScreen.Width, Scale * PageScreen.Height)), Scale * PageScreen.Width, Scale * PageScreen.Height);
+            for (var i = 0; i < shown.Length; i++)
+            {
+                var (x, y) = (i % TileLook.Width, i / TileLook.Width);
+                var there = window.Argb[(40 * Scale + y) * window.Width + 80 * Scale + x];
+                Assert.Equal(shown[i] >> 24 == 0 ? screen.Palette[background] | 0xFF000000u : shown[i], there | 0xFF000000u);
+            }
+            turned += shown.SequenceEqual(picture.Argb) ? 0 : 1;
+        }
+        // (these greens turn in winter)
+        Assert.InRange(turned, 1, 3);
+    });
+
+    /// <summary>
     /// With the last picture of a pack that turns with the game's colours goes the pack.json that says so, and an Undo brings both back.
     /// </summary>
     [Fact]
@@ -631,7 +694,7 @@ public sealed class MapTilesPageTests
         Assert.Null(tiles.Bring(pack, null));
         shell.Save();
         page.Tiles!.ShowSeason("winter");
-        Assert.Contains("small ones are shown", string.Join(' ', page.Tiles.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text)), StringComparison.Ordinal);
+        Assert.Contains("They turn with the game's colours", string.Join(' ', page.Tiles.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text)), StringComparison.Ordinal);
         page.Tiles.ShowSeason("");
         Assert.Null(page.Tiles!.TakeOut(0));
         shell.Save();
@@ -832,6 +895,13 @@ public sealed class MapTilesPageTests
         tiles.Choose(24);
         Save("tiles-road");
         tiles.Choose(TileKind.Places);
+        Settle();
+        // each icon says under its picture what it is, without being pointed at
+        foreach (var (column, words) in TileKind.Icons)
+        {
+            Assert.Contains(tiles.Pictures[column].GetVisualDescendants().OfType<TextBlock>(),
+                t => t.IsEffectivelyVisible && string.Equals(t.Text, words, StringComparison.OrdinalIgnoreCase));
+        }
         Save("tiles-places");
         page.CloseTiles();
         page.View!.Centre(20, 200, 1.6);

@@ -277,7 +277,7 @@ public sealed class OriginalMessageTextTests
             var words = text.Text(GameText.Of(id, ("name", "X"), ("number", 7), ("count", 2), ("date", "2026-11-21"), ("time", "19:23"), ("day", "21"),
                 ("month", "11"), ("monthName", "Nov"), ("amount", "2"), ("a", "1 florin"), ("b", "2 groschen"), ("c", "3 pfennigs"), ("rules", "Fixed"), ("by", "--rules"), ("skill", "Latin"), ("fee", "2 groschen"), ("file", "DKSAVE1.SAV"), ("chosen", "Fixed"), ("reason", "the disk is full."),
                 ("music", "80"), ("effects", "100"), ("percent", "75"), ("place", "Erfurt"), ("item", "ring"), ("city", "Erfurt"),
-                ("title", "A quest"), ("mod", "A mod"), ("year", "1403"),
+                ("title", "A quest"), ("mod", "A mod"), ("mods", "A mod 1.0"), ("year", "1403"),
                 ("giver", "Konrad Weber"), ("road", "the road near Erfurt"), ("reward", "7 florins"),
                 ("ground", "in the forest"), ("walk", "two days north of Erfurt"), ("way", "north"), ("land", "The Northland")));
             Assert.NotEqual(id, words);

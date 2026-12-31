@@ -110,7 +110,7 @@ internal sealed partial class KeptJson
     /// </summary>
     public static string Fresh(JsonNode? value, string indent = "") => new KeptJson("", new Span(), null, "\n").New(value, indent);
 
-    private static KeptJson Read(string text, JsonNode? meant, TakenOut? taken)
+    private static KeptJson Read(string text, JsonNode? meant, TakenOut? taken, string? newline = null)
     {
         var utf8 = Encoding.UTF8.GetBytes(text);
         var reader = new Utf8JsonReader(utf8, new JsonReaderOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
@@ -119,7 +119,7 @@ internal sealed partial class KeptJson
             throw new JsonException("the text holds no JSON value");
         }
         var root = SpanOf(ref reader, new Letters(utf8));
-        return new KeptJson(text, root, meant ?? Parse(text), text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n", taken);
+        return new KeptJson(text, root, meant ?? Parse(text), newline ?? (text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n"), taken);
     }
 
     // ---- where each value of the original text is ----
@@ -202,6 +202,7 @@ internal sealed partial class KeptJson
         {
             return Text(span.Start, span.End);
         }
+        _taken?.Changed(path, before);
         // (an empty one with a comment in it is not written over, nor one that had members with comments)
         var filled = span.Members.Count > 0 || HasComment(Text(span.Start, span.End)) || _taken?.FromInside(path) == true;
         if (filled && span.Kind == JsonValueKind.Object && before is JsonObject beforeObject && now is JsonObject nowObject)
@@ -224,7 +225,7 @@ internal sealed partial class KeptJson
         for (var i = 0; i < properties.Count; i++)
         {
             var (name, keyStart, value) = properties[i];
-            if (now.ContainsKey(name) && !JsonNode.DeepEquals(before[name], now[name]) && _taken?.Find(path + "/" + name, now[name]) is { } back && !IsCommented(span, i))
+            if (now.ContainsKey(name) && !JsonNode.DeepEquals(before[name], now[name]) && !IsCommented(span, i) && Back(path + "/" + name, now[name], inList: false) is { } back)
             {
                 members.Add(new Member(null, name, back.Text, back));
                 gone.Add(new Gone(i, path + "/" + name, before[name]));
@@ -238,10 +239,10 @@ internal sealed partial class KeptJson
                 gone.Add(new Gone(i, path + "/" + name, before[name]));
             }
         }
-        var added = now.Where(p => !before.ContainsKey(p.Key)).Select(p => (Name: p.Key, p.Value, Back: _taken?.Find(path + "/" + p.Key, p.Value))).ToList();
-        if (members.Count == 0 && added.All(a => a.Back is null) && !HasComment(Text(span.Start, span.End)))
+        var added = now.Where(p => !before.ContainsKey(p.Key)).Select(p => (Name: p.Key, p.Value, Back: Back(path + "/" + p.Key, p.Value, inList: false))).ToList();
+        if (members.Count == 0 && added.All(a => a.Back is null) && !HasComment(Text(span.Start, span.End)) && _taken?.FromInside(path) != true)
         {
-            // nothing of it is left, and nobody wrote anything into it: written new
+            // nothing of it is left, and nobody ever wrote anything into it: written new
             return New(now, IndentOf(span.Start));
         }
         // one a line in an object of several lines (at its keys' indent), else on the same line
@@ -258,7 +259,10 @@ internal sealed partial class KeptJson
     private string Array(Span span, JsonArray before, JsonArray now, string path)
     {
         string PathOf(JsonNode? element) => path + "/" + (Key(element, "id") ?? Key(element, "number") ?? "*");
-        var back = now.Select(n => before.Any(b => JsonNode.DeepEquals(b, n)) ? null : _taken?.Find(PathOf(n), n)).ToList();
+        // (one that is there under its name, with a comment, is that one changed)
+        bool IsThere(string name) => Enumerable.Range(0, before.Count).Any(i => PathOf(before[i]) == name && IsCommented(span, i));
+        var back = now.Select(n => before.Any(b => JsonNode.DeepEquals(b, n)) ? null
+            : _taken?.Find(PathOf(n), n) ?? (Key(n, "id") is null && Key(n, "number") is null || IsThere(PathOf(n)) ? null : Back(PathOf(n), n, inList: true))).ToList();
         var match = Match(span, before, now, back);
         var gone = Enumerable.Range(0, before.Count).Where(i => !match.Contains(i)).Select(i => new Gone(i, PathOf(before[i]), before[i])).ToList();
         var indent = MemberIndent(span);

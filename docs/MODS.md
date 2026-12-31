@@ -465,8 +465,9 @@ ends with members still away, they come back: the check and the Workshop warn ab
 the card with neither.
 
 **No save in the fight.** As in the game's ambushes, the battle's Game menu does not offer *Save Game*: the battle is
-not kept on the disk, and a saved game is never in a card's fight. Saved on the result's page, the game saves as on any
-page of a new card (its `savesAs`).
+not kept on the disk, and a saved game is never in a card's fight. Saved on a page after the battle, the game opens at that
+page again: the battle is not fought twice, and members who left the field still come back. The same holds for every page after the
+first ([Saved games](#saved-games-of-a-modded-game)). Without the mod, or in the 1992 game, the party is on the card's `savesAs`.
 
 **In the Workshop.** An enemy type's page (its tab *In the mod's cards*) lists the battles of the open project's cards that fight it, each
 with its field, groups and results and a *Play card* button that starts the card at a city (a scenario, as for a try of
@@ -1940,8 +1941,9 @@ A card of yours can meet the party as it comes to a place of a map, from the roa
 "arrivals": [ { "at": "northland:isle", "card": 366, "if": "not state.crowned" } ]
 ```
 
-The first entry whose `if` holds shows its card instead of the place's own. In that card `"next": "arrival"` leads on to what the place itself would have shown: its gate, or the wharf when the party came by ship. A
-village that is burnt and a place the game's own story holds keep their own card; a city state's `arrival` comes after yours. For a place at home use a [city state](#city-states) with an `arrival`. A mod has at most 64 arrivals.
+The first entry whose `if` holds shows its card instead of the place's own. In that card `"next": "arrival"` leads on to what the place itself would have shown: its gate, or the wharf when the party came by ship. The game's river
+pirates, who find a riverboat at night one time in five, come before your card, while the ship is still on its way; once your card has been shown nobody comes to the wharf
+any more. A village that is burnt and a place the game's own story holds keep their own card; a city state's `arrival` comes after yours. For a place at home use a [city state](#city-states) with an `arrival`. A mod has at most 64 arrivals.
 
 #### Passages that open
 
@@ -2540,8 +2542,12 @@ A saved game stays in the original format, so the original game (and this progra
   ever played with (each with its version and, since 1.3, its *content hash*: a checksum of its files), the real cards (a mod's new card as `"wayside-shrine:366"`), the kinds of record each mod changes (`"records"`), and each mod's own state
   (`"state"`: its values that are not at their defaults and its started [quests](#quests), under the mod's id; [Mod state](#mod-state); and since 1.3 the [events](#events-on-a-date) shown or asked for and the
   [city states](#city-states) that are on, with their ends). It carries the SHA-256 of its `.SAV`: if the `.SAV` was replaced since
-  (deleted and saved again by the original game), the file is ignored. Deleting a save in the load screen deletes it too.
-* Loaded **with** its mods, the game goes on where it was, on the mod's card.
+  (loaded in the original game and saved again there, or deleted and saved anew), the file is ignored. Deleting a save in the load screen deletes it too.
+* **Saved over by the 1992 game**, the saved game keeps the party and what it carries, but loses what the mods remembered: quests, values, new items (their
+  save items stay), and a [map of a mod's own](#a-map-of-your-own) with all that happened there; the party is in the harbour it sailed from. The game says so when it is loaded, and names the
+  mods. Tell your players: a game that is to go on in the 1992 game should be saved there under another name.
+* Loaded **with** its mods, the game goes on where it was, on the mod's card, at the page it was saved on (`"cardPage"`), with the member chosen
+  there. What the earlier pages did is not done again. If the mod's new version has no such page, the card begins at its first.
 * Loaded with a mod at another version, or whose files changed since (another content hash), a message names it with
   both versions ("The wayside shrine 1.3, now 1.3.0", or "..., changed" when only its files differ) and the game goes on
   with the mod as it is now.
@@ -2558,8 +2564,7 @@ Without mods, and for a game never played with one, no companion file is written
 A mod's items and saints need nothing new in a saved game: an item given is a stack in the member's pack and a saint
 learned is the member's bit, as the game's own cards leave them, so the original game loads them. Without the mod, a
 candle given stays a candle. The same holds for skills, attributes, wounds, the time, fame and standing changed by a
-mod's card: they are in the `.SAV` as the game's own cards leave them. The chosen member is not saved (a game saved on a
-mod's card goes on from its `savesAs` card).
+mod's card: they are in the `.SAV` as the game's own cards leave them.
 
 A stack of an item in a pack keeps copies of the item's type and weight in the `.SAV`. Loaded with a mod that changes
 them, the stacks of those items take the mod's values (the console says how many); loaded without it, they keep the values

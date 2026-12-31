@@ -72,16 +72,41 @@ internal sealed partial class RecordsProject
         return most < int.MaxValue ? Math.Max(most, 0) + 1 : Enumerable.Range(1, int.MaxValue).First(n => !used.Contains(n));
     }
 
-    // a map was just made here: nothing that was known of another with its code, whose making was undone, counts for this one
-    private void NoteMade(string id)
+    // A map was just made here or brought in: nothing that was known of another with its code, which has left the mod, counts for this one.
+    // Its files are what every moment of the undo has of a map of this code from now on, as with files another program wrote; those of the
+    // other are in the put-aside folder. One brought in is its author's, whatever was made here before: its files stay after an Undo
+    private void NoteNew(string id, bool made)
     {
-        _unmade.Remove(id);
+        if (_unmade.Remove(id) || made)
+        {
+            ForgetTakenOut([id]);
+        }
+        // (where the author took one out himself, an Undo to that moment has it out still: the page says so, and the next Save puts it aside)
+        _mapsOut = _mapsOut.Remove(id);
+        _recorded = _recorded with { MapsOut = _mapsOut };
         _mapsAside.Remove(id);
         _onDisk.Remove(id);
-        _codesRead.Remove(id);
+        _elsewhere.Remove(id);
+        _notRead.Remove(id);
         _draftStamps.Remove(id);
         _drafts = _drafts.Where(d => d.Key != id).ToDictionary();
-        _made[id] = FilesOf(id);
+        foreach (var file in _tilesOnDisk.Keys.Where(f => MapOfTile(f) == id).ToList())
+        {
+            _tilesOnDisk.Remove(file);
+        }
+        TilesInEveryMoment(tiles => tiles.RemoveRange(tiles.Keys.Where(f => MapOfTile(f) == id)));
+        if (made)
+        {
+            _codesRead.Remove(id);
+            _made[id] = FilesOf(id);
+        }
+        else
+        {
+            // (the codes of the other's towns and places are given up: a saved game may know them)
+            _made.Remove(id);
+        }
+        SyncDrafts();
+        DropEmptySteps();
     }
 
     // the files in a map's folder by their names and what is in them, and the folders by their names
@@ -129,16 +154,17 @@ internal sealed partial class RecordsProject
     }
 
     /// <summary>
-    /// The mod is left and its changes are not saved: maps made here that no Save has named go to the put-aside folder. Should the mod stay
-    /// open after all, they come back when they are looked at next.
+    /// The mod is left and its changes are not saved: maps made here that no Save has named go to the put-aside folder, those taken out again
+    /// too. Should the mod stay open after all, they come back when they are looked at next.
     /// </summary>
     public void LeaveUnsaved()
     {
-        var (story, saved) = (_story, StoryWays.Of(DiskManifest()));
-        _story = saved;
+        var (story, saved, takenOut, before) = (_story, StoryWays.Of(DiskManifest()), _mapsOut, _unmade.ToHashSet());
+        (_story, _mapsOut) = (saved, []);
         PutUnmadeAside();
-        _story = story;
-        _unmade.ExceptWith(MapIds);
+        (_story, _mapsOut) = (story, takenOut);
+        // (one that was taken out comes back with Undo, not with Redo)
+        _unmade.ExceptWith(MapIds.Concat(takenOut.Except(before)));
     }
 
     /// <summary>What of the mod names a map or something on it, in words (<see cref="MapEdits.Named"/>).</summary>
@@ -292,6 +318,11 @@ internal sealed partial class RecordsProject
                     (_onDisk[id], _saved) = (texts, WithDraft(_saved, id, texts, always: true));
                 }
                 _draftStamps.Remove(id);
+                if (_made.ContainsKey(id))
+                {
+                    // (as they went out of the mod: with what was painted since the map was made)
+                    _made[id] = FilesOf(id);
+                }
             }
             _mapsAside.Remove(id);
         }

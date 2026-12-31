@@ -149,6 +149,12 @@ public sealed record ModdedLoad(IReadOnlyList<ModMark> MissingMods, string? Prob
     /// <summary>For a game saved on a mod's map: whether the party is there again, and if not why. Null for any other game.</summary>
     public MapLoaded? Map { get; init; }
 
+    /// <summary>
+    /// The mods the companion file names, when the saved game beside it is a later one than the file: the 1992 game, which knows no mods, has
+    /// saved over it. What the mods remembered (quests, values, another land) is then not used, and the player is told. Else empty.
+    /// </summary>
+    public IReadOnlyList<ModMark> SavedOver { get; init; } = [];
+
     /// <summary>With a <see cref="Problem"/>: its kind, as the notice about a map needs it.</summary>
     internal LeftAbroad Fault { get; init; } = LeftAbroad.FileNotRead;
 }
@@ -348,6 +354,15 @@ public static class ModdedSaves
             {
                 file["interrupted"]!["arrival"] = true;
             }
+        }
+        // a game saved on a later page of a mod's card: the card goes on there, and what it has done is not done again
+        if (ModStates.PageShown(state) is { } page)
+        {
+            file["cardPage"] = new JsonObject
+            {
+                ["mod"] = page.Mod, ["card"] = cardIds.CardToJson(page.Card), ["page"] = page.Page, ["fought"] = page.Fought, ["chosen"] = page.Chosen,
+                ["item"] = mods?.NewItems.FirstOrDefault(n => n.Code == page.Item) is { } added ? added.Id : page.Item,
+            };
         }
         // a game saved inside a mod's dungeon: the card and page that take its result
         if (DungeonSaves.VisitToJson(state, mods) is { } dungeon)
@@ -859,7 +874,11 @@ public static class ModdedSaves
             }
             if (!string.Equals((string?)file["sha256"], Convert.ToHexString(SHA256.HashData(sav)), StringComparison.OrdinalIgnoreCase))
             {
-                return new ModdedLoad([], "the companion file belongs to an earlier game saved under this name; it is ignored") { Fault = LeftAbroad.FileOfAnother };
+                return new ModdedLoad([], "the companion file belongs to an earlier game saved under this name; it is ignored")
+                {
+                    Fault = LeftAbroad.FileOfAnother, SavedOver = !RememberedByMods.Any(file.ContainsKey) ? []
+                        : [.. MarksFromJson(file["mods"]).Concat(MarksFromJson(file["playedWith"])).DistinctBy(m => m.Id)],
+                };
             }
             if (CompanionShape.Fault(file) is { } fault)
             {
@@ -990,6 +1009,14 @@ public static class ModdedSaves
             }
             // last, the mods' maps: all that is the party's or home's is in its place, and the party goes back to the map it was on
             var map = file["maps"] is JsonObject maps ? MapSaves.Restore(maps, state, mods, savedWith, CardNow, rules, notes) : null;
+            if (file["cardPage"] is JsonObject shown && CardNow(shown["card"]) == state.CurrentCard && active.Any(m => m.Id == (string?)shown["mod"]))
+            {
+                // (an item no mod adds any more is named by none: 0 is no item a card gives)
+                var item = shown["item"] is JsonValue named && named.TryGetValue<int>(out var code) ? code
+                    : mods!.NewItems.FirstOrDefault(n => n.Id == (string?)shown["item"])?.Code ?? 0;
+                ModStates.SetPageShown(state, new CardPage((string)shown["mod"]!, state.CurrentCard, (string?)shown["page"] ?? "",
+                    shown["fought"]?.GetValueKind() == JsonValueKind.True, (int?)shown["chosen"] ?? 0, item));
+            }
             return new ModdedLoad(missing, null, notes) { ChangedMods = changed, PlacesLater = placesLater, Map = map };
         }
         // (whatever a file nobody can foresee makes a reader do: the saved game itself is whole, and has to load)
@@ -1050,6 +1077,9 @@ public static class ModdedSaves
             return false;
         }
     }
+
+    // the parts of the file that only it has: without them nothing is lost with the file
+    private static readonly string[] RememberedByMods = ["state", "maps", "newPlaces", "items", "saints", "formulae", "brews", "dungeon"];
 
     private static List<ModMark> MarksFromJson(JsonNode? list) =>
         list is JsonArray array

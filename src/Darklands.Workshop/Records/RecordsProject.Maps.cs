@@ -219,18 +219,10 @@ internal sealed partial class RecordsProject
     /// </summary>
     public string? NameMap(string id, string name, JsonNode? newGame, bool made = false)
     {
-        var before = _mapsOut;
-        _mapsOut = _mapsOut.Remove(id);
-        if (made)
-        {
-            // (an earlier one of its code was undone: this one's Undo is no step back to a map taken out)
-            _recorded = _recorded with { MapsOut = _recorded.MapsOut.Remove(id) };
-        }
         var refused = EditStory(story => Naming(story, id, name, newGame, made));
-        _mapsOut = refused is null ? _mapsOut : before;
-        if (refused is null && made)
+        if (refused is null)
         {
-            NoteMade(id);
+            NoteNew(id, made);
         }
         return refused;
     }

@@ -6,6 +6,16 @@ namespace Darklands.Core.Rules;
 /// <summary>Members joining and leaving: hirelings, members who went away, and the aftermath of a battle.</summary>
 public static class PartyRules
 {
+    private static readonly int[] Maxima = [37, 34, 31, 29, 32, 34, 99];
+
+    private static readonly int[] Skills = [59, 21, 0, 57, 23, 0, 46, 11, 15, 36, 51, 0, 0, 16, 59, 52, 48, 40, 31];
+
+    /// <summary>The attributes of a hireling (<see cref="AddMember"/>), in the order of <see cref="Characters.Attribute"/>.</summary>
+    public static IReadOnlyList<int> HiredAttributes => Maxima;
+
+    /// <summary>The skills of a hireling, in the order of <see cref="Skill"/>.</summary>
+    public static IReadOnlyList<int> HiredSkills => Skills;
+
     /// <summary>
     /// A hireling joins in the first free slot (<c>join-party-member</c>): the standard attributes
     /// 37/34/31/29/32/34/99 and skills, age 25, a random shield picture 'A'..'O', the figure
@@ -35,11 +45,9 @@ public static class PartyRules
         {
             m.ImagePalette = [.. before.ImagePalette];
         }
-        int[] maxima = [37, 34, 31, 29, 32, 34, 99];
-        maxima.CopyTo(m.AttributeMaximums, 0);
-        maxima.CopyTo(m.Attributes, 0);
-        int[] skills = [59, 21, 0, 57, 23, 0, 46, 11, 15, 36, 51, 0, 0, 16, 59, 52, 48, 40, 31];
-        skills.CopyTo(m.Skills, 0);
+        Maxima.CopyTo(m.AttributeMaximums, 0);
+        Maxima.CopyTo(m.Attributes, 0);
+        Skills.CopyTo(m.Skills, 0);
         m.ShieldLetter = (char)('A' + s.Random.Below(15));
         m.Encumbrance = 10;
         m.VitalArmor = new EquippedItem(-1, 25);

@@ -78,6 +78,7 @@ internal sealed partial class RecordsView : UserControl
         _detail.Margin = new Thickness(24, 18);
         _page = new ScrollViewer { Content = _detail };
         Content = Build();
+        _clicks = new ClickWatch(this, Redraw);
         ShowKind(_kind);
     }
 

@@ -68,6 +68,44 @@ public sealed class CardHarness
     }
 }
 
+/// <summary>A screen that shows nothing: it keeps the numbers of the texts and menus it was given, and a test says what is chosen.</summary>
+public abstract class QuietScreen : ICardScreen
+{
+    /// <summary>The text blocks shown, menus among them, in order.</summary>
+    public List<int> Blocks { get; } = [];
+
+    /// <summary>The option chosen of these.</summary>
+    protected abstract int Choose(IReadOnlyList<OptionState> options);
+
+    public int Choose(int block, IReadOnlyList<OptionState> options, Func<int, OptionHint>? hint = null)
+    {
+        Blocks.Add(block);
+        return Choose(options);
+    }
+
+    public void Text(int block, TextFrame frame = TextFrame.OnPicture) => Blocks.Add(block);
+
+    public void Show(string cardName, string picture)
+    {
+    }
+
+    public void ShowPicture(string picture)
+    {
+    }
+
+    public void PassTime(int hours)
+    {
+    }
+
+    public void Post(GameMessage message)
+    {
+    }
+
+    public void Tell(GameText text, int ticks = 0)
+    {
+    }
+}
+
 /// <summary>A card screen that records what was shown and answers menus with a fixed policy.</summary>
 public sealed class ScriptedScreen(int option) : ICardScreen
 {

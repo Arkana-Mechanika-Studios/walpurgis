@@ -6,6 +6,7 @@ using Darklands.Content;
 using Darklands.Simulation;
 using Darklands.Simulation.Mods;
 using Darklands.Workshop.CardEditor;
+using Darklands.Workshop.MediaPage;
 using Darklands.Workshop.RecordsPage;
 using Darklands.Workshop.Shell;
 using static Darklands.Workshop.Tests.MapsPageTests;
@@ -268,6 +269,51 @@ public sealed class MapStoryTests
         Assert.False(story.ContainsKey("arrivals"));
     }
 
+    /// <summary>
+    /// The check reads the story as the game does: a value only an arrival or a ship asks for is read, and the tiles and the small map of a
+    /// map are not pictures no card names.
+    /// </summary>
+    [Fact]
+    public void TheCheckKnowsTheShipsTheArrivalsAndTheTiles()
+    {
+        var root = Directory.CreateTempSubdirectory("dl-map-check").FullName;
+        try
+        {
+            var folder = Path.Combine(root, "isles");
+            var map = Path.Combine(folder, "world", "northland");
+            var land = MadeUpLand.Of(120, 220, 6, 12);
+            land.Write(map, land.World(homeCity: Harbour, more: " \"tiles\": \"tiles\","));
+            MapTilesPageTests.Tile(Path.Combine(map, "tiles", "PICS"), "MAPICONS.PIC#r9c0.png", 0x1E4A22);
+            File.WriteAllText(Path.Combine(folder, ModFolders.ManifestName), $$"""
+                {
+                  "spec": 1, "id": "isles", "name": "The isles", "version": "1.0.0", "description": "A test.", "authors": ["Test"], "licence": "MIT",
+                  "engine": ">=1.3.0 <2.0.0", "kinds": ["cards", "world"], "maps": { "northland": {} },
+                  "state": { "heard": { "kind": "flag" }, "seen": { "kind": "flag" }, "idle": { "kind": "flag" } },
+                  "arrivals": [ { "at": "northland:{{land.Towns[0].Id}}", "card": 366, "if": "not state.seen" } ],
+                  "passages": [ { "to": "northland", "if": "state.heard" } ],
+                  "cards": [ { "number": 366, "savesAs": 12, "pages": [ { "id": "a", "text": "Land.", "next": 12,
+                    "do": [ { "set": "heard", "to": true }, { "set": "seen", "to": true }, { "set": "idle", "to": true } ] } ] } ]
+                }
+                """);
+            var mod = ModFolder.From(ModFolders.Read(folder));
+            Assert.Empty(mod.Problems);
+            Assert.True(mod.Maps.Single().Tiles is not null, string.Join("\n", mod.Warnings));
+            var unread = ModCardCheck.Notes(mod, "isles", folder).Where(n => n.ToString().Contains("no card reads it", StringComparison.Ordinal)).ToList();
+            Assert.Contains("idle", Assert.Single(unread).ToString(), StringComparison.Ordinal);
+            var media = ModMedia.Read(folder);
+            Assert.Empty(media.Pictures);
+            var (problems, notes) = media.Check();
+            Assert.Empty(problems.Concat(notes));
+            // a picture of the mod nobody names is noted as before
+            MapTilesPageTests.Tile(Path.Combine(folder, "pictures"), "quay.png", 0x1E4A22);
+            Assert.NotEmpty(ModMedia.Read(folder).Check().Notes);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
     /// <summary>The forms of a card with a map in the mod: what they write, the game reads without a word.</summary>
     [Fact]
     public Task ACardIsBoundToAMapInTheEditor() => OnNewMod("dl-map-story", async (shell, window, author) =>
@@ -346,6 +392,26 @@ public sealed class MapStoryTests
             Settle();
             Assert.StartsWith("Picked now: Bremen", standing.Map!.Said, StringComparison.Ordinal);
             new GuideShots().Save(window, $"4c-b-place-map{(width == 900 ? "-900" : "")}");
+            // a name typed that lies in the other land: the list says so, and a click goes there with the name
+            // (opened again, the panel starts with the names)
+            standing.Flyout.Hide();
+            Settle();
+            standing.Flyout.ShowAt(standing);
+            standing.ShowLand(PlaceLand.Home);
+            Assert.Null(standing.Map);
+            standing.Names!.Search(town.Name);
+            Settle();
+            Assert.Equal(["Nothing has that name here.", $"In The Northland: {town.Name} (town) ›"], standing.Names.Entries);
+            new GuideShots().Save(window, $"4h-place-elsewhere{(width == 900 ? "-900" : "")}");
+            var found = standing.Names.GetVisualDescendants().OfType<ListBox>().Single();
+            found.SelectedIndex = 1;
+            Settle();
+            Assert.Equal("northland", standing.Land);
+            Assert.Contains($"{town.Name} (town)", standing.Names.Entries);
+            Assert.DoesNotContain(standing.Names.Entries, e => e.StartsWith("In ", StringComparison.Ordinal));
+            // and one that lies in neither
+            standing.Names.Search("Nowhere at all");
+            Assert.Equal(["Nothing has that name."], standing.Names.Entries);
             standing.Flyout.Hide();
             Settle();
         }

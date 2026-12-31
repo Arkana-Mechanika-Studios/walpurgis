@@ -80,8 +80,8 @@ Click a page's box and its drawer opens at the right. From the top:
   *reward* …), and under a choice or a line on a menu the button **Quest words** unfolds the same ones. A word whose quest
   lacks the detail is marked, and the line under the box says what to add: *the quest "A letter" has no giver yet*.
 * **When the page opens**: the page's own **effects**: things that happen when the player gets here. **Add an effect** is a
-  menu in groups: **Money and time**, **Items**, **The members**, **Saints and formulas**, **Standing and fame**, **The mod's
-  state**, **Quests**, **Later**, **A city or village changes**, **After a battle**, **Sound**. Each effect becomes a sentence you complete (*The party gets 1
+  menu in groups: **Money and time**, **Items**, **The members**, **Saints and formulas**, **Standing and fame**, **Travel** (a ship to
+  another land), **The mod's state**, **Quests**, **Later**, **A city or village changes**, **After a battle**, **Sound**. Each effect becomes a sentence you complete (*The party gets 1
   groschen*), and **✕** takes it out. An effect that gives an item adds the line **If the party has no room**: **+ Make a new
   page** makes the page a party with full packs is shown instead, joined by an arrow on the board.
 * **Where it leads**: for a page of text, where it goes next. For a page with choices, **+ Add a choice**.

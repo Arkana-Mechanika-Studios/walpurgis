@@ -74,6 +74,17 @@ internal sealed partial class CardEditorView : UserControl
         }
         all.Children.Add(work);
         Content = all;
+        _clicks = new ClickWatch(this, () =>
+        {
+            if (_drawerWaits)
+            {
+                Refresh();
+            }
+            else
+            {
+                RefreshAround();
+            }
+        });
         _card = project.ModCardList.FirstOrDefault()?.Number;
         Refresh();
     }
@@ -285,9 +296,20 @@ internal sealed partial class CardEditorView : UserControl
     // the card shown, as the project holds it now
     private ModCard? Current => _card is int n ? _project.ModCardOf(n) : null;
 
+    // while a mouse button is held down nothing is drawn again (ClickWatch); whether the drawer is among what waits
+    private readonly ClickWatch _clicks;
+    private bool _drawerWaits;
+
     /// <summary>Draws the board, the tabs and the drawer again for the cards as they stand (a change, an undo, a save).</summary>
+    /// <remarks>While a mouse button is held down on the editor it waits until the click is done.</remarks>
     internal void Refresh()
     {
+        if (_clicks.Waits())
+        {
+            _drawerWaits = true;
+            return;
+        }
+        _drawerWaits = false;
         if (Current is null)
         {
             _card = _project.ModCardList.FirstOrDefault()?.Number;
@@ -314,6 +336,10 @@ internal sealed partial class CardEditorView : UserControl
     // the tabs, the guide, the board: all but the drawer (a text being typed in it keeps its box)
     private void RefreshAround()
     {
+        if (_clicks.Waits())
+        {
+            return;
+        }
         _problems = _project.CheckCards();
         _tabs.Content = Tabs();
         _guide.Content = Guide();

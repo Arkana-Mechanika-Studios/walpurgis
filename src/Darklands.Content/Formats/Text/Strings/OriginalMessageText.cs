@@ -121,6 +121,9 @@ public sealed class OriginalMessageText(DarklandsExecutable exe)
         ["id:rw.save.map.not-usable"] = t => $"Your party was in {t.Word("land")}, but this land cannot be used; the program's log says why. {InTheHarbour(t)}",
         ["id:rw.save.map.rules"] = t => $"Your party was in {t.Word("land")}. This game's rules cannot be read, and with the Original rules there is no other land. {InTheHarbour(t)}",
         ["id:rw.save.map.moved"] = t => $"The place in {t.Word("land")} where your party was is no longer there. Your party is in {t.Word("city")}.",
+        // a game played with mods that the 1992 game has saved over since: what the mods remembered is not in that game's file
+        ["id:rw.save.saved-over"] = t => "This game has since been saved again by a program that knows no mods, such as the original game. The party and its things are as it "
+            + $"saved them. What the mods remembered, their quests, stories and lands, is lost to this game: {t.Word("mods")}.",
         // the load screen's comfort list (the Interface switch on Comfort): the real date and time a game was saved, short in the list
         //   (day, month: its number and its English short name, time) and whole under the buttons
         ["id:rw.save.list.saved-short"] = t => $"{t.Word("day")} {t.Word("monthName")} {t.Word("time")}",
@@ -199,23 +202,24 @@ public sealed class OriginalMessageText(DarklandsExecutable exe)
         // a mod's own map and the game's own lands: a place of the one named in the other
         ["id:rw.lands.home"] = _ => "Germany",
         ["id:rw.lands.place"] = t => $"{t.Word("place")} ({t.Word("land")})",
-        // the plain words for what the author of a map gave no name (Maps.CityNames): the game's texts put "the" before most of them
+        // the plain words for what the author of a map gave no name (Maps.CityNames): the game's texts put "the" before most of them,
+        // and many say after it what the building is ("the ..., the town hall"), so these are other words than the texts' own
         ["id:rw.map.town"] = t => $"a town of {t.Word("land")}",
         ["id:rw.map.building.leader"] = _ => "council",
         ["id:rw.map.building.ruler"] = _ => "lord",
-        ["id:rw.map.building.square"] = _ => "main square",
-        ["id:rw.map.building.townHall"] = _ => "town hall",
-        ["id:rw.map.building.fortress"] = _ => "fortress",
-        ["id:rw.map.building.cathedral"] = _ => "cathedral",
-        ["id:rw.map.building.church"] = _ => "church",
-        ["id:rw.map.building.market"] = _ => "market",
+        ["id:rw.map.building.square"] = _ => "great square",
+        ["id:rw.map.building.townHall"] = _ => "council house",
+        ["id:rw.map.building.fortress"] = _ => "citadel",
+        ["id:rw.map.building.cathedral"] = _ => "minster",
+        ["id:rw.map.building.church"] = _ => "parish church",
+        ["id:rw.map.building.market"] = _ => "market place",
         ["id:rw.map.building.mint"] = _ => "mint",
         ["id:rw.map.building.slum"] = _ => "poor quarter",
         ["id:rw.map.building.barracks"] = _ => "barracks",
-        ["id:rw.map.building.pawnshop"] = _ => "pawnshop",
+        ["id:rw.map.building.pawnshop"] = _ => "pawnbroker's",
         ["id:rw.map.building.monastery"] = _ => "monastery",
-        ["id:rw.map.building.inn"] = _ => "inn",
-        ["id:rw.map.building.university"] = _ => "university",
+        ["id:rw.map.building.inn"] = _ => "hostelry",
+        ["id:rw.map.building.university"] = _ => "schools",
         // the next witches' sabbat, for a land that has none: "The next is on a night to come, far beyond the sea."
         ["id:rw.story.no-sabbat.time"] = _ => "a night to come",
         ["id:rw.story.no-sabbat.place"] = _ => "far beyond the sea",
@@ -390,6 +394,7 @@ public sealed class OriginalMessageText(DarklandsExecutable exe)
         ["id:rw.save.map.gone"] = InTheHarbourNote,
         ["id:rw.save.map.not-usable"] = InTheHarbourNote,
         ["id:rw.save.map.rules"] = InTheHarbourNote,
+        ["id:rw.save.saved-over"] = "a game played with mods that a program without mods, the 1992 game, has saved over since; $mods the mods' names and versions, at most three",
         ["id:rw.save.map.moved"] = "a game saved on a mod's map whose author has since taken the place away: $land is the map, $city the city of it nearest to the place",
         ["id:rw.lands.home"] = "the lands of the game itself, as a person of another land calls them; it stands in brackets after a city's name: Lübeck (Germany)",
         ["id:rw.lands.place"] = "a place of another land than the one the party is in: $place is its name, $land the land's (a mod's map, or rw.lands.home)",
