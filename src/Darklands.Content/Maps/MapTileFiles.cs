@@ -48,6 +48,19 @@ public sealed record MapTileFiles(string Folder, bool FollowsPalette)
     /// <summary>The files of whole sheets: 0 the first, 1 the second.</summary>
     public IReadOnlyDictionary<(int Sheet, string Step), string> Sheets { get; init; } = new Dictionary<(int, string), string>();
 
+    /// <summary>
+    /// What the files are called in the folder that are read elsewhere: the Workshop's changes not saved yet. Empty in the game.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> Names { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>
+    /// Whether the folder's pack.json says no more than how the pictures follow the seasons: it is of no use then without pictures.
+    /// </summary>
+    public bool ManifestOnlyTurns { get; init; }
+
+    /// <summary>A file's name in the folder, with <c>/</c>.</summary>
+    public string NameOf(string file) => Names.GetValueOrDefault(file) ?? Path.GetRelativePath(Folder, file).Replace('\\', '/');
+
     /// <summary>Whether there is a picture for the plain, which the game itself draws none for: only its colour.</summary>
     public bool HasPlain => Sheets.Keys.Any(k => k.Sheet == 0) || Singles.Keys.Any(k => k.Code == 0);
 

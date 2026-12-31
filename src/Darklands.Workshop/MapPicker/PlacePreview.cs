@@ -2,6 +2,7 @@ using Avalonia.Media.Imaging;
 using Darklands.Content;
 using Darklands.Content.Formats.Graphics;
 using Darklands.Content.Formats.Maps;
+using Darklands.Content.Maps;
 using Darklands.Core.World;
 using Darklands.Platform;
 using Darklands.Presentation;
@@ -56,10 +57,10 @@ internal sealed class PlacePreview
     /// <paramref name="month"/> (1 to 12), one game pixel to a pixel. <paramref name="fileOf"/> gives the file of a picture of the mod's own by its
     /// name (null: none; the game's icon is drawn, as the game does without the file), <paramref name="mark"/> an event's mark on the square: a
     /// picture's name, or "" for the pennant. On a map of the mod's (<paramref name="ofAMod"/>) the land goes on past its edge, as in the
-    /// game.
+    /// game, and is drawn with the map's own <paramref name="tiles"/> where it has some.
     /// </summary>
     public ArgbImage Draw(WorldMapData terrain, IEnumerable<Location> places, int column, int row, int month = 6, Func<string, string?>? fileOf = null, string? mark = null,
-        bool ofAMod = false)
+        bool ofAMod = false, MapTileFiles? tiles = null)
     {
         var all = places.ToList();
         var map = new WorldMap(terrain, all);
@@ -67,6 +68,7 @@ internal sealed class PlacePreview
         var canvas = new Canvas(new Screen());
         canvas.UsePalette(_colours);
         var colours = (uint[])canvas.Screen.Palette.Clone();
+        _tiles.UseMapTiles(tiles is null ? null : new MapTilesets(new Dictionary<string, MapTileFiles> { [""] = tiles }).Of(""), MapSeasons.StepOf(month - 1, 1), colours);
         var background = SeasonPalette.Apply(new OverlandScreen.CanvasPaletteBytes(canvas), month - 1, 1).Background;
 
         // the party two squares to the side, on land when there is some
@@ -119,5 +121,5 @@ internal sealed class PlacePreview
 
     /// <summary>The same as a picture for a page.</summary>
     public Bitmap Picture(WorldMapData terrain, IEnumerable<Location> places, int column, int row, int month = 6, Func<string, string?>? fileOf = null, string? mark = null,
-        bool ofAMod = false) => CardsUi.Bitmap(Draw(terrain, places, column, row, month, fileOf, mark, ofAMod));
+        bool ofAMod = false, MapTileFiles? tiles = null) => CardsUi.Bitmap(Draw(terrain, places, column, row, month, fileOf, mark, ofAMod, tiles));
 }

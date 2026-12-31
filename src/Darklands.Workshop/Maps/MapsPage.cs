@@ -146,7 +146,7 @@ internal sealed partial class MapsPage : UserControl
         var map = maps.FirstOrDefault(m => m.Id == _shown) ?? (maps.Count > 0 ? maps[0] : null);
         if (map is null)
         {
-            (_shown, _drawn, View) = (null, null, null);
+            (_shown, _drawn, View, Tiles) = (null, null, null, null);
             Content = Empty();
         }
         else
@@ -185,6 +185,7 @@ internal sealed partial class MapsPage : UserControl
             }
             _shown = id;
         }
+        CloseTiles();
         Refresh();
         if (number is { } n && _drawn?.Spot(n) is { } spot)
         {
@@ -254,10 +255,11 @@ internal sealed partial class MapsPage : UserControl
             DockPanel.SetDock(offer, Dock.Top);
             page.Children.Add(offer);
         }
+        var asks = page.Children.Count > 1;
         DockPanel.SetDock(under, Dock.Bottom);
         page.Children.Add(under);
         page.Children.Add(_body);
-        Content = page;
+        ShowPage(page, map, asks);
         SayLooked();
         ShowPanel();
         Fit();
@@ -313,6 +315,7 @@ internal sealed partial class MapsPage : UserControl
         _walked = true;
         _findings = [.. map.Findings, .. found.Where(f => f.Map == map.Id).Select(f => f.Finding)];
         ShowTrouble();
+        Tiles?.Show(map, _findings);
         // a word half typed is not taken away, nor a list just opened: the panel is made again once that is done
         _panelWaits = true;
         if (!IsTyping)
@@ -405,6 +408,7 @@ internal sealed partial class MapsPage : UserControl
             _shown = taken ?? _shown;
             Refresh();
         }
+        Tiles = null;
         BringingIn = new BringInMap(_project, path, done: id =>
         {
             Close(id);
@@ -761,6 +765,16 @@ internal sealed partial class MapsPage : UserControl
     {
         if (e.Handled || e.KeyModifiers != KeyModifiers.None || _drawn is null || BringingIn is not null || e.Source is TextBox)
         {
+            return;
+        }
+        if (Tiles is not null)
+        {
+            if (e.Key == Key.Escape)
+            {
+                CloseTiles();
+                View?.Focus();
+                e.Handled = true;
+            }
             return;
         }
         switch (e.Key)

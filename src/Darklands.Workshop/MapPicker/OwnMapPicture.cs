@@ -102,6 +102,20 @@ internal static class OwnMapPicture
         });
     }
 
+    /// <summary>The files and folders dropped on <paramref name="target"/>, all at once.</summary>
+    public static void TakeAllDrops(Control target, Action<IReadOnlyList<string>> bring)
+    {
+        DragDrop.SetAllowDrop(target, true);
+        target.AddHandler(DragDrop.DropEvent, (_, e) =>
+        {
+            if (e.DataTransfer.TryGetFiles()?.Select(f => f.TryGetLocalPath()).OfType<string>().ToList() is { Count: > 0 } files)
+            {
+                e.Handled = true;
+                bring(files);
+            }
+        });
+    }
+
     // the picture, crisp, on the chip's own ground where it is see-through (the page's bitmaps have no see-through pixels)
     private static Control? Face(string file)
     {

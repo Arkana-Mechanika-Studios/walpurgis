@@ -5,6 +5,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Darklands.Content;
 using Darklands.Content.Formats.Graphics;
+using Darklands.Content.Maps;
 using Darklands.Core.World;
 using Darklands.Platform;
 using Darklands.Presentation;
@@ -32,14 +33,15 @@ internal sealed class MapTiles
     private const double FrameMilliseconds = 25;
 
     // a tile is 12 pixels high and a row 4: a square's tile begins a row above it and ends a row below
-    private const int TileHeight = 12, TileAbove = WorldMap.RowHeight;
+    private const int TileAbove = WorldMap.RowHeight;
 
     private const int June = 5;
 
     private WorldMap _map;
     private readonly OverlandTiles _tiles;
-    private readonly uint[] _colours;
+    private readonly uint[] _colours, _unseasoned;
     private readonly uint _background;
+    private string _own = "";
     private readonly Dictionary<(int Column, int Row), (WriteableBitmap Picture, long Seen)> _blocks = [];
     private long _frame;
 
@@ -50,6 +52,7 @@ internal sealed class MapTiles
         _tiles = new OverlandTiles(colours.Image, assets.Picture("mapicon2").Image, assets.Picture("charicon").Image);
         var canvas = new Canvas(new Screen());
         canvas.UsePalette(colours);
+        _unseasoned = (uint[])canvas.Screen.Palette.Clone();
         var background = SeasonPalette.Apply(new OverlandScreen.CanvasPaletteBytes(canvas), June, 1).Background;
         _colours = [.. canvas.Screen.Palette.Select(c => c | 0xFF000000u)];
         _background = _colours[background];
@@ -70,6 +73,38 @@ internal sealed class MapTiles
 
     /// <summary>Another land of the same size; its changed squares are told one by one (<see cref="Changed"/>).</summary>
     public void Use(WorldMap map) => _map = map;
+
+    /// <summary>
+    /// Draws with the map's own tiles from now on (null: the game's alone). When they are others than before, or a file of them is, every
+    /// block is drawn again.
+    /// </summary>
+    public void UseTiles(string map, MapTileFiles? files)
+    {
+        var signature = Signature(files);
+        if (signature == _own)
+        {
+            return;
+        }
+        _own = signature;
+        var sets = files is null ? MapTilesets.None : new MapTilesets(new Dictionary<string, MapTileFiles> { [map] = files });
+        _tiles.UseMapTiles(sets.Of(map), MapSeasons.StepOf(June, 1), _unseasoned);
+        _blocks.Clear();
+    }
+
+    /// <summary>
+    /// What tells one state of a map's tiles from another: which files they are, how long and how old each is; empty for none.
+    /// </summary>
+    public static string Signature(MapTileFiles? files)
+    {
+        if (files is null)
+        {
+            return "";
+        }
+        static string Of(string path) => new FileInfo(path) is { Exists: true } file
+            ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{path}|{file.Length}|{file.LastWriteTimeUtc.Ticks}\n") : path + "\n";
+        return files.FollowsPalette + string.Concat(files.Singles.OrderBy(s => s.Key).Select(s => $"{s.Key}{Of(s.Value)}"))
+            + string.Concat(files.Sheets.OrderBy(s => s.Key).Select(s => $"{s.Key}{Of(s.Value)}"));
+    }
 
     /// <summary>How many blocks were drawn so far (the tests: a changed square draws only its own again).</summary>
     public int Drawn { get; private set; }
@@ -163,7 +198,7 @@ internal sealed class MapTiles
             {
                 // past the edge the land goes on, as the game draws a mod's map
                 var code = _map.CellGoingOn(column, row);
-                if (code == 0)
+                if (!_tiles.Draws(code))
                 {
                     continue;
                 }
@@ -179,9 +214,10 @@ internal sealed class MapTiles
     // one tile, its colour 0 left as it is
     private void Put(uint[] pixels, IndexedImage tile, int left, int top)
     {
-        for (var y = Math.Max(0, -top); y < TileHeight && top + y < BlockSide; y++)
+        // (a square of the plain without a picture, where others have one, is a single clear pixel)
+        for (var y = Math.Max(0, -top); y < tile.Height && top + y < BlockSide; y++)
         {
-            for (var x = Math.Max(0, -left); x < WorldMap.TileWidth && left + x < BlockSide; x++)
+            for (var x = Math.Max(0, -left); x < tile.Width && left + x < BlockSide; x++)
             {
                 if (tile.Pixels[y * tile.Width + x] is not 0 and var colour)
                 {

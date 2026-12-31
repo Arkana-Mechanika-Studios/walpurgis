@@ -139,6 +139,7 @@ internal sealed partial class MapsPage
         ShowTrouble();
         SayLooked();
         ShowPanel();
+        Tiles?.Show(map, _findings);
         _ = Walked(map, _walkAfter);
         _walkAfter = TimeSpan.Zero;
         return true;
@@ -422,8 +423,7 @@ internal sealed partial class MapsPage
             button.Padding = new Thickness(10, 4);
             button.Click += (_, _) =>
             {
-                _project.SettleMap(map.Id, mine);
-                _say(mine ? "Save writes the map as it is here over the files." : "The map's files were read again.");
+                _say(_project.SettleMap(map.Id, mine));
                 Refresh();
                 Changed?.Invoke();
             };

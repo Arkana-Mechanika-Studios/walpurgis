@@ -28,6 +28,18 @@ public static partial class MapTileReader
     /// <summary>The pictures looked at: more than a pack for everything in the game has.</summary>
     public const int MostFiles = 20_000;
 
+    private const string NotUsed = "is not used", OnlyFirst = "only the first", NotRead = "cannot be read";
+
+    /// <summary>
+    /// Whether a warning says that something which may well be a picture of the land was left out: too large, open in another program, or
+    /// past the most files looked at.
+    /// </summary>
+    public static bool LeavesOut(MapFinding finding)
+    {
+        ArgumentNullException.ThrowIfNull(finding);
+        return new[] { NotUsed, OnlyFirst, NotRead }.Any(words => finding.Words.Contains(words, StringComparison.Ordinal));
+    }
+
     // how far from 4 to 3 a picture may be before it is told
     private const double ShapeTolerance = 0.05;
 
@@ -50,7 +62,8 @@ public static partial class MapTileReader
     /// <param name="mapFolder">The map's in it, "world/northland".</param>
     /// <param name="name">What world.json says.</param>
     /// <param name="found">Takes the warnings.</param>
-    public static MapTileFiles? Read(string modFolder, string mapFolder, JsonElement name, MapFindings found)
+    /// <param name="unsaved">Files to read in place of the folder's (<see cref="ModManifest.Unsaved"/>), or null.</param>
+    public static MapTileFiles? Read(string modFolder, string mapFolder, JsonElement name, MapFindings found, IReadOnlyDictionary<string, string>? unsaved = null)
     {
         ArgumentNullException.ThrowIfNull(found);
         if (ModLimits.TextOf(name) is not { } folder || !ModLimits.IsName(folder))
@@ -64,7 +77,10 @@ public static partial class MapTileReader
             return null;
         }
         var path = Path.Combine(modFolder, mapFolder, folder);
-        var there = Directory.Exists(path);
+        var start = $"{mapFolder}/{folder}/";
+        var held = (unsaved ?? new Dictionary<string, string>()).Where(u => u.Key.StartsWith(start, StringComparison.Ordinal))
+            .ToDictionary(u => u.Key[start.Length..], u => u.Value, StringComparer.OrdinalIgnoreCase);
+        var there = Directory.Exists(path) || held.Values.Any(v => v.Length > 0);
         var called = InAnotherCase(Path.Combine(modFolder, mapFolder), folder);
         if (called is not null)
         {
@@ -78,8 +94,17 @@ public static partial class MapTileReader
             }
             return null;
         }
-        var reading = new Reading(path, folder, found);
+        var reading = new Reading(path, folder, found, held);
         return reading.Done();
+    }
+
+    /// <summary>
+    /// The tiles in any folder, a picture pack's too, or null when it has none: for the Workshop, which copies them into a map.
+    /// </summary>
+    public static MapTileFiles? ReadFolder(string folder, MapFindings found)
+    {
+        ArgumentNullException.ThrowIfNull(found);
+        return new Reading(folder, Path.GetFileName(folder), found, new Dictionary<string, string>()).Done();
     }
 
     // Windows finds a file whatever capitals it is asked for with; elsewhere it must be written as it is called
@@ -156,16 +181,19 @@ public static partial class MapTileReader
         return (width, height);
     }
 
-    // one reading of a folder
-    private sealed class Reading(string path, string shown, MapFindings found)
+    // one reading of a folder; held: the files that stand in for some of its own, by their names in it, "" for one that is gone
+    private sealed class Reading(string path, string shown, MapFindings found, IReadOnlyDictionary<string, string> held)
     {
+        // where each file is read, by its name in the folder, and the other way round for those that are elsewhere
+        private string FileOf(string name) => held.TryGetValue(name, out var elsewhere) ? elsewhere : Path.Combine(path, name);
+        private readonly Dictionary<string, string> _names = new(StringComparer.Ordinal);
         private readonly Dictionary<string, string> _files = new(StringComparer.Ordinal);
         private readonly Dictionary<(int Code, int Mask, string Step), string> _singles = [];
         private readonly Dictionary<(int Sheet, string Step), string> _sheets = [];
         private readonly Dictionary<string, (int Width, int Height)> _sizes = new(StringComparer.Ordinal);
         // the paths of all files in the folder as they are written there, whatever they are
         private readonly HashSet<string> _there = new(StringComparer.Ordinal);
-        private bool _palette;
+        private bool _palette, _onlyTurns;
 
         public MapTileFiles? Done()
         {
@@ -177,7 +205,7 @@ public static partial class MapTileReader
                 Say("it has no picture of a kind of land, by the names of a picture pack (PICS/MAPICONS.PIC#r9c0.png); the land is drawn with the game's own tiles");
                 return null;
             }
-            var files = new MapTileFiles(path, _palette) { Singles = _singles, Sheets = _sheets };
+            var files = new MapTileFiles(path, _palette) { Singles = _singles, Sheets = _sheets, Names = _names, ManifestOnlyTurns = _onlyTurns };
             Judge(files);
             return files;
         }
@@ -185,7 +213,9 @@ public static partial class MapTileReader
         private void Say(string words) => found.Warning($"the tiles in \"{shown}\": {words}");
 
         // the first names of some files, and how many more there are
-        private string Named(IReadOnlyCollection<string> files) => Listed([.. files.Select(f => Path.GetRelativePath(path, f).Replace('\\', '/'))]);
+        private string Named(IReadOnlyCollection<string> files) => Listed([.. files.Select(NameOf)]);
+
+        private string NameOf(string file) => _names.GetValueOrDefault(file) ?? Path.GetRelativePath(path, file).Replace('\\', '/');
 
         private static string Listed(IReadOnlyCollection<string> names) => string.Join(", ", names.Order(StringComparer.Ordinal).Take(NamesSaid))
             + (names.Count > NamesSaid ? $" and {(names.Count - NamesSaid).ToString(CultureInfo.InvariantCulture)} more" : "");
@@ -195,17 +225,22 @@ public static partial class MapTileReader
         {
             try
             {
-                _there.UnionWith(ModLimits.Files(path).Select(f => f.Path));
+                _there.UnionWith(ModLimits.Files(path).Select(f => f.Path).Where(f => !held.ContainsKey(f)));
+                foreach (var (name, elsewhere) in held.Where(h => h.Value.Length > 0))
+                {
+                    _there.Add(name);
+                    _names[elsewhere] = name;
+                }
                 var pictures = _there.Where(f => f.EndsWith(".png", StringComparison.OrdinalIgnoreCase)).Order(StringComparer.Ordinal).ToList();
                 if (pictures.Count > MostFiles)
                 {
-                    Say($"there are {pictures.Count.ToString(CultureInfo.InvariantCulture)} pictures in it, and only the first "
+                    Say($"there are {pictures.Count.ToString(CultureInfo.InvariantCulture)} pictures in it, and {OnlyFirst} "
                         + $"{MostFiles.ToString(CultureInfo.InvariantCulture)} by their names are looked at");
                 }
                 var (named, twins) = ByName(pictures.Take(MostFiles));
                 foreach (var (key, file) in named)
                 {
-                    _files[key] = Path.Combine(path, file);
+                    _files[key] = FileOf(file);
                 }
                 if (twins.Count > 0)
                 {
@@ -218,14 +253,14 @@ public static partial class MapTileReader
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                Say($"the folder cannot be read ({e.Message})");
+                Say($"the folder {NotRead} ({e.Message})");
             }
         }
 
         // the folder's pack.json: names for files, and how the pictures follow the seasons
         private void ReadManifest()
         {
-            var file = Path.Combine(path, Manifest);
+            var file = FileOf(Manifest);
             if (_there.FirstOrDefault(f => f.Equals(Manifest, StringComparison.OrdinalIgnoreCase)) is { } called && !_there.Contains(Manifest))
             {
                 Say($"{called} must be called {Manifest}, in small letters, or a player on Linux sees the tiles without what it says");
@@ -257,6 +292,7 @@ public static partial class MapTileReader
                 if (document.RootElement.TryGetProperty("map", out var map) && map.ValueKind == JsonValueKind.Object)
                 {
                     ReadMap(map);
+                    _onlyTurns = document.RootElement.EnumerateObject().All(p => p.NameEquals("map")) && map.EnumerateObject().All(p => p.NameEquals("seasons"));
                 }
             }
             // (InvalidOperationException: half a letter where a name should be, which is good JSON and no text)
@@ -275,22 +311,24 @@ public static partial class MapTileReader
             {
                 Say($"{Manifest}: \"{asset.Name}\" must name a file in the folder");
             }
-            else if (!File.Exists(Path.Combine(path, file)))
+            else if (!_there.Contains(Written(file)) && !File.Exists(FileOf(Written(file))))
             {
                 Say($"{Manifest}: \"{asset.Name}\": the file \"{file}\" is not there");
             }
             else
             {
                 // (the file no longer stands for what it is called, as in a pack it may; what it is named for here comes first)
-                var full = Path.GetFullPath(Path.Combine(path, file));
-                _files[Key(asset.Name)] = full;
-                var written = Path.GetRelativePath(path, full).Replace('\\', '/');
+                var written = Written(file);
+                _files[Key(asset.Name)] = FileOf(written);
                 if (!_there.Contains(written) && _there.FirstOrDefault(f => f.Equals(written, StringComparison.OrdinalIgnoreCase)) is { } called)
                 {
                     Say($"{Manifest}: \"{asset.Name}\": the file is called \"{called}\", not \"{file}\": {CaseMatters}");
                 }
             }
         }
+
+        // a file's name in the folder as pack.json gives it, without a "./" and with "/"
+        private string Written(string file) => Path.GetRelativePath(path, Path.GetFullPath(Path.Combine(path, file))).Replace('\\', '/');
 
         private void ReadMap(JsonElement map)
         {
@@ -333,7 +371,7 @@ public static partial class MapTileReader
                 }
                 else if (Size(file, !single, out var problem) is not { } size)
                 {
-                    Say($"{Named([file])} is not used: {problem}");
+                    Say($"{Named([file])} {NotUsed}: {problem}");
                 }
                 else
                 {

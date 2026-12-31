@@ -70,6 +70,9 @@ internal sealed class OwnMap
     /// <summary>The map as the game plays it, or null: it has mistakes the game would refuse.</summary>
     public ModMap? Sound { get; init; }
 
+    /// <summary>The map's own tiles, saved or not; null: it has none.</summary>
+    public MapTileFiles? Tiles { get; set; }
+
     /// <summary>What the game's reader has to say of the files and of the map's lines in mod.json.</summary>
     public IReadOnlyList<MapFinding> Findings { get; init; } = [];
 

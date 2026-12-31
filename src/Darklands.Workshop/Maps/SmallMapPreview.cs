@@ -99,7 +99,7 @@ internal sealed class SmallMapPreview
     }
 
     // the part of a picture under one pixel of the preview, its colours averaged as their opacity weighs them
-    private static uint Average(RgbaImage picture, int across, int down, int wide, int high)
+    internal static uint Average(RgbaImage picture, int across, int down, int wide, int high)
     {
         var (left, top) = (across * picture.Width / wide, down * picture.Height / high);
         var (right, bottom) = (Math.Max(left + 1, (across + 1) * picture.Width / wide), Math.Max(top + 1, (down + 1) * picture.Height / high));
@@ -116,7 +116,7 @@ internal sealed class SmallMapPreview
         return a == 0 ? 0 : (uint)(a / ((right - left) * (bottom - top))) << 24 | (uint)(r / a) << 16 | (uint)(g / a) << 8 | (uint)(b / a);
     }
 
-    private static uint Over(uint top, uint ground)
+    internal static uint Over(uint top, uint ground)
     {
         var a = top >> 24;
         uint Mix(int shift) => ((top >> shift & 0xFF) * a + (ground >> shift & 0xFF) * (255 - a)) / 255 << shift;

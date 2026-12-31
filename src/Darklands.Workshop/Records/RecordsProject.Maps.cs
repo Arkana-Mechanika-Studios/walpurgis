@@ -97,7 +97,8 @@ internal sealed partial class RecordsProject
         var drafts = saved ? _onDisk : _drafts;
         var manifest = saved ? ModFolders.Read(Folder)
             : new ModManifest(Folder, Id, UnsavedManifest()?.ToJsonString(), null) { Unsaved = MapTexts() };
-        var from = string.Join('|', _notRead) + MapStamp() + string.Concat(drafts.OrderBy(d => d.Key, StringComparer.Ordinal).Select(d => $"{d.Key}|{d.Value.Number}\n")) + manifest.Json;
+        var from = string.Join('|', _notRead) + MapStamp() + string.Concat(drafts.OrderBy(d => d.Key, StringComparer.Ordinal).Select(d => $"{d.Key}|{d.Value.Number}\n"))
+            + (saved ? "" : string.Concat(UnsavedTiles().Select(t => $"{t.Key}|{t.Value}\n"))) + manifest.Json;
         if (kept?.From == from)
         {
             return kept;
@@ -111,17 +112,33 @@ internal sealed partial class RecordsProject
         var mod = ModFolder.From(manifest);
         var named = saved ? CardEditor.StoryWays.Of(DiskManifest())["maps"] as JsonObject : _story["maps"] as JsonObject;
         return kept = new MapReading(from, mod, [.. (named ?? []).Select(m => m.Key).Where(ModMapReader.IsValidId).Select(id =>
-            OwnMap.Of(drafts.TryGetValue(id, out var draft) ? draft : MapDraft.Read(Folder, MapFolder(id), id), mod.Maps.FirstOrDefault(m => m.Id == id), [.. mod.MapFindings.Where(f => f.Map == id).Select(f => f.Finding)]))]);
+            WithTiles(OwnMap.Of(drafts.TryGetValue(id, out var draft) ? draft : MapDraft.Read(Folder, MapFolder(id), id), mod.Maps.FirstOrDefault(m => m.Id == id),
+                [.. mod.MapFindings.Where(f => f.Map == id).Select(f => f.Finding)]), manifest.Unsaved))]);
+    }
+
+    // a map the game would not play has its tiles all the same, for the page that shows them
+    private OwnMap WithTiles(OwnMap map, IReadOnlyDictionary<string, string>? unsaved)
+    {
+        if (map.Sound is { } sound)
+        {
+            map.Tiles = sound.Tiles;
+        }
+        else if (map.Json?[TilesWord] is { } named)
+        {
+            using var word = System.Text.Json.JsonDocument.Parse(named.ToJsonString());
+            map.Tiles = MapTileReader.Read(Folder, $"{ModMapReader.Folder}/{map.Id}", word.RootElement, new MapFindings(), unsaved);
+        }
+        return map;
     }
 
     /// <summary>
-    /// The texts of the mod's maps as they stand, saved or not, by their paths in the mod, for the game's reader; none in a mod without a
-    /// map.
+    /// The texts of the mod's maps as they stand, saved or not, by their paths in the mod, for the game's reader, and where to read the tiles
+    /// that are not saved yet; none in a mod without a map.
     /// </summary>
     public IReadOnlyDictionary<string, string> MapTexts()
     {
         SyncDrafts();
-        return MapIds.SelectMany(id => _drafts[id].Texts()).ToDictionary();
+        return MapIds.SelectMany(id => _drafts[id].Texts()).Concat(UnsavedTiles()).ToDictionary();
     }
 
     // mod.json with the changes not saved yet, the cards' too: a card not saved yet may sail to a map
@@ -142,7 +159,9 @@ internal sealed partial class RecordsProject
 
     // the other files of the maps by name, length and time (their pictures; the texts are held): changed in another program, they are read
     // again
-    private string MapStamp()
+    private string MapStamp() => string.Concat(MapIds.SelectMany(TilesStamp)) + FilesStamp();
+
+    private string FilesStamp()
     {
         var world = new DirectoryInfo(Path.Combine(Folder, ModMapReader.Folder));
         try
@@ -174,6 +193,8 @@ internal sealed partial class RecordsProject
                 var game = GameData.With(files, [new ModRecords(id, "", "", patches) { Maps = maps }]);
                 foreach (var map in maps)
                 {
+                    // (what only the pictures themselves tell: how large they are, whether one is clear)
+                    found.AddRange((map.Tiles is null ? [] : MapTileCheck.Find(map.Tiles)).Select(f => (map.Id, f)));
                     var world = worlds[map.Id] = game.MapWorld(map.FullName)!;
                     found.AddRange(ModMapCheck.Find(map, world, game.World, voyages, goOn: true).All.Select(f => (map.Id, f)));
                     // the squares of the cards' events and of the quests on this map

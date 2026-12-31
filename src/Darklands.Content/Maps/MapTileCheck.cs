@@ -41,7 +41,7 @@ public static class MapTileCheck
         var folder = Path.GetFileName(tiles.Folder);
         List<MapFinding> found = [];
         void Say(string words) => found.Add(new MapFinding($"the tiles in \"{folder}\": {words}", IsProblem: false) { Topic = MapTopic.Tiles });
-        string Name(string file) => Path.GetRelativePath(tiles.Folder, file).Replace('\\', '/');
+        string Name(string file) => tiles.NameOf(file);
         foreach (var (path, _, look) in seen.Where(s => s.Look.Wrong is not null))
         {
             Say($"{Name(path)} cannot be read ({look.Wrong}); another picture, or the game's own, is drawn");

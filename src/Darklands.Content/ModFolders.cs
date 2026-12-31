@@ -15,7 +15,8 @@ public sealed record ModManifest(string Folder, string Id, string? Json, string?
 
     /// <summary>
     /// Texts that stand in for files of the mod, by their path in it ("world/northland/world.json"): a map as the Workshop holds it, with
-    /// changes not saved yet. The game itself gives none.
+    /// changes not saved yet. For a tile of a map ("world/northland/tiles/PICS/MAPICONS.PIC#r9c0.png") it is no text but the path of the file
+    /// to read in its place, or "" when it is gone. The game itself gives none.
     /// </summary>
     public IReadOnlyDictionary<string, string>? Unsaved { get; init; }
 }

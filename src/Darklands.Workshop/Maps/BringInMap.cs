@@ -38,6 +38,9 @@ internal sealed class MapSource
     /// <summary>The names of the files that make the map: world.json, the land and its picture.</summary>
     public IReadOnlyList<string> Files { get; private init; } = [];
 
+    /// <summary>The folder of the map's own tiles, copied with all in it that is no link; null: the map names none that is there.</summary>
+    public string? Tiles { get; private init; }
+
     /// <summary>The other files beside them, which stay where they are.</summary>
     public IReadOnlyList<string> Others { get; private init; } = [];
 
@@ -78,12 +81,16 @@ internal sealed class MapSource
                 files.Add(named);
             }
         }
+        var tiles = CardPhrases.Str(map.Json?["tiles"]) is { } word && ModLimits.IsName(word) && Directory.Exists(Path.Combine(folder, word))
+            && ModLimits.LinkOnTheWay(above, $"{name}/{word}") is null ? word : null;
         return new MapSource(folder, map)
         {
+            Tiles = tiles,
             OwnCode = own,
             Proposed = proposed,
             Files = files,
-            Others = [.. Directory.GetFileSystemEntries(folder).Select(f => Path.GetFileName(f)!).Except(files, StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase)],
+            Others = [.. Directory.GetFileSystemEntries(folder).Select(f => Path.GetFileName(f)!)
+                .Except(tiles is null ? files : [.. files, tiles], StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase)],
             Refused = files.Select(f => WhyNot(above, folder, f)).FirstOrDefault(w => w is not null),
         };
     }
@@ -168,6 +175,14 @@ internal sealed class MapSource
                     // the author mends the copy: it is no longer locked against writing, whatever the first one is
                     File.SetAttributes(copy, File.GetAttributes(copy) & ~FileAttributes.ReadOnly);
                 }
+                foreach (var tile in Tiles is null ? [] : ModLimits.Files(Path.Combine(Folder, Tiles)))
+                {
+                    at = $"{Tiles}/{tile.Path}";
+                    var copy = Path.Combine(part, Tiles!, tile.Path);
+                    Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+                    tile.File.CopyTo(copy, overwrite: false);
+                    File.SetAttributes(copy, FileAttributes.Normal);
+                }
                 at = $"the folder world/{code}";
                 Directory.Move(part, to);
                 moved = true;
@@ -185,7 +200,8 @@ internal sealed class MapSource
                     TakeAway(world);
                 }
             }
-            return $"The map was not brought in, and the mod is as it was: {at} {(Files.Contains(at) ? "cannot be read or copied" : "cannot be written")} just now. "
+            var copied = Files.Contains(at) || Tiles is not null && at.StartsWith(Tiles + "/", StringComparison.Ordinal);
+            return $"The map was not brought in, and the mod is as it was: {at} {(copied ? "cannot be read or copied" : "cannot be written")} just now. "
                 + "Another program may have it open, or you may not write in that folder. Close that program, and try again.";
         }
         return project.NameMap(code, Map.Name, newGame);
@@ -198,7 +214,7 @@ internal sealed class MapSource
         {
             if (Directory.Exists(folder))
             {
-                foreach (var file in Directory.GetFiles(folder))
+                foreach (var file in Directory.GetFiles(folder, "*", SearchOption.AllDirectories))
                 {
                     File.SetAttributes(file, FileAttributes.Normal);
                 }
@@ -276,7 +292,8 @@ internal sealed class BringInMap : UserControl
         about.Children.Add(Words($"{MapWords.Holds(map.Spots.Count(s => s.IsTown), map.Spots.Count(s => !s.IsTown))}"
             + (map.Json?["crossings"] is JsonArray { Count: > 0 and var ships } ? $", {Counted.Of(ships, "ship passage")} to the game's lands." : "."), 14));
         about.Children.Add(Words("Bring in only a map that is yours, or that you may use.", 13, WorkshopTheme.Muted));
-        about.Children.Add(Words($"Copied unchanged: {MapWords.List(Source.Files)}.", 13, WorkshopTheme.Muted));
+        IReadOnlyList<string> copied = Source.Tiles is { } tiles ? [.. Source.Files, $"the folder {tiles} with the map's own tiles"] : Source.Files;
+        about.Children.Add(Words($"Copied unchanged: {MapWords.List(copied)}.", 13, WorkshopTheme.Muted));
         if (Source.Others.Count > 0)
         {
             const int Named = 6;

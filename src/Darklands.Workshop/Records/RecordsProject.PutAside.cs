@@ -16,7 +16,8 @@ internal sealed partial class RecordsProject
 {
     /// <summary>
     /// Writes what is held into <paramref name="folder"/>, which is not there yet: the files a Save writes, in the texts the mod's files had
-    /// when they were last read. The mod's folder is not touched. The pictures and sounds are not copied, for the Workshop changes none.
+    /// when they were last read. The mod's folder is not touched. Of the pictures and sounds only the maps' tiles that were changed here are
+    /// copied: the Workshop changes no other.
     /// </summary>
     /// <param name="folder">The folder.</param>
     /// <param name="asRead">
@@ -111,6 +112,7 @@ internal sealed partial class RecordsProject
                 File.WriteAllBytes(Path.Combine(to, name), bytes);
             }
         }
+        WriteTiles(folder, state);
     }
 
     /// <summary>
@@ -138,6 +140,7 @@ internal sealed partial class RecordsProject
             since.AddRange(_asked.Select(c => c.Words));
         }
         EveryMoment((_, _, _) => { });
+        TakeTiles(folder);
         Recorded("What was put aside");
         return (_undo.Count > steps, [.. since.Distinct()]);
     }
@@ -150,7 +153,7 @@ internal sealed partial class RecordsProject
         var since = new List<string>();
         Restore(state with
         {
-            Maps = _drafts,
+            Maps = _drafts, Tiles = _tiles,
             Layout = state.Layout.Count > 0 && JsonNode.DeepEquals(state.Layout[0], _layout) ? [_layout] : state.Layout,
         });
         // (the maps named now are read first: what this folder has of them has to be known before they are changed)

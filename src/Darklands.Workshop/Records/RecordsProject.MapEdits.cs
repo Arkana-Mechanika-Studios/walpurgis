@@ -58,6 +58,7 @@ internal sealed partial class RecordsProject
     private void SyncDrafts()
     {
         BringBackMaps();
+        SyncTiles();
         foreach (var id in MapIds)
         {
             var held = _drafts.GetValueOrDefault(id);
@@ -169,23 +170,33 @@ internal sealed partial class RecordsProject
 
     /// <summary>
     /// The choice for a map whose files were changed in another program and here: <paramref name="mine"/> keeps what is here, and Save writes
-    /// it over the files; else the files are read again, and the changes here are gone with their steps of the undo.
+    /// it over the files; else the files are read again, and the changes here are gone with their steps of the undo, those of its tiles too.
+    /// Tiles that were never saved are put aside first; when they cannot be, the choice stays open. Returns what there is to say of it.
     /// </summary>
-    public void SettleMap(string id, bool mine)
+    public string SettleMap(string id, bool mine)
     {
-        if (!_elsewhere.Remove(id, out var disk))
+        if (!_elsewhere.TryGetValue(id, out var disk))
         {
-            return;
+            return "";
         }
         if (mine)
         {
+            _elsewhere.Remove(id);
             _onDisk[id] = disk;
             _saved = WithDraft(_saved, id, disk, always: true);
+            return "Save writes the map as it is here over the files.";
         }
-        else
+        string tiles;
+        try
         {
-            TakeDraft(id, disk);
+            tiles = TilesAsOnDisk(id);
         }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return $"Nothing was changed: the tiles that are not saved yet cannot be put aside. {e.Message}";
+        }
+        TakeDraft(id, disk);
+        return $"The map's files were read again.{tiles}";
     }
 
     // ---- changing ----
@@ -408,5 +419,5 @@ internal sealed partial class RecordsProject
     }
 
     // the maps' files on the disk are the texts held
-    private bool SavedMapsMatch() => MapIds.All(id => _drafts.TryGetValue(id, out var held) && MapDraft.Read(Folder, MapFolder(id), id).SameFiles(held));
+    private bool SavedMapsMatch() => MapIds.All(id => _drafts.TryGetValue(id, out var held) && MapDraft.Read(Folder, MapFolder(id), id).SameFiles(held)) && SavedTilesMatch();
 }

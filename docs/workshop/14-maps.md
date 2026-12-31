@@ -32,7 +32,7 @@ the map; that stays as it is, and **Check** tells of it. Games saved with the mo
 same code again. Nothing is deleted: with the next **Save** the map's files move to the Workshop's own folder, under `put-aside`, and the line at the foot of the window says
 where. If another program had changed the map as well, both versions are kept, and the line names both folders. **Undo** brings the map back, also after that
 Save; later, **Another map…** brings it in from there. If its files are gone from the disk meanwhile, the next **Save** writes the towns, the places and the
-land again, as the Workshop still has them; pictures that lay beside them it does not have.
+land again, as the Workshop still has them, and the tiles you changed since you opened the mod; other pictures that lay beside them it does not have.
 
 ## Looking around
 
@@ -151,6 +151,37 @@ These stand in the panel of the Maps page, beside the map itself.
 
 **Story › Quests and state** lists the games you saved while trying the mod. For a game saved on your map it says where the party is, with **Show it** to go
 there, and what your mod remembers at each town and place. When you changed a code since, it says which one the saved game still has.
+
+## Tiles of your own
+
+Your land may look like no other: a moor, a desert, a country under snow. **Tiles…**, in the map's own panel, shows how it looks and takes your pictures.
+
+![The tiles page with made-up tiles, the woods chosen](images/14-tiles.png)
+
+On the left stands every kind of land, those on your map first. Choose one: a small **sample land** shows how its pictures join, and beside it stand its **sixteen
+pictures**. Which of them a square gets depends on the squares at its four corners. The gold dots say at which corners the same land goes on. Click a square of the
+sample land, and its picture is chosen: it is marked among the sixteen, and wherever it stands on the land.
+
+A tile is a **diamond** in the middle of its picture, which is four wide to three high, with nothing round it: leave that see-through. A tree or a roof may stand up
+out of the diamond.
+
+* **One picture**: drop a PNG on one of the sixteen, or choose it and press **Choose a picture…**. It has 16 by 12 pixels at the least; 64 by 48 is a good size.
+* **Several at once**: drop them anywhere on the page. A picture that has the name of a tile goes to its place by itself.
+* **A whole sheet**: drop it on the page, or press **Choose a whole sheet…**. The folder of a [picture pack](../PACKS.md#the-travel-map) can be dropped as well.
+  A place you leave clear (see-through) on a sheet stays the game's own; one with anything on it is yours, the ground as well.
+* **A sheet to draw on…** saves an empty sheet with a thin line round every tile, and round its diamond. It has none of the game's pictures on it. In your drawing
+  program, draw on a new layer **under** the lines, then hide the layer with the lines and save: a sheet that still has them is not taken.
+* **Summer**, **Autumn**, **Winter** and **Spring** show the land in that season. A picture dropped while one of them is chosen counts for that season only; those
+  for summer count all the year, wherever a season has none. If the file's own name says a season (`…#r14c15.winter.png`), it is for that one, and the pictures of a
+  picture pack's folder keep the seasons they have there.
+* **320x200** shows the small pictures of the 1992 look, which the Workshop makes from yours.
+* **Take this picture out** and **Take all of this kind out** bring the game's back. A sheet goes out as a whole.
+
+Leave out what you like: wherever you have no picture, the game's own is drawn, from the player's copy, and nothing of it is written into your mod. Your tiles are
+seen on this map only, and they change nothing but its look. What the check says of a picture stands on this page too.
+
+**Undo** goes back one step here as everywhere. **Save** copies your pictures into the map's folder, just as they are; those replaced or taken out move to the Workshop's
+own folder, under `put-aside`. Draw your tiles yourself: do not copy the game's, or another pack's without its maker's leave.
 
 ## What the check finds
 

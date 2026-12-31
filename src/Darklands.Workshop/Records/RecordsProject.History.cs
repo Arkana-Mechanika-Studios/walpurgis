@@ -1,4 +1,5 @@
 using Darklands.Content.Records;
+using Darklands.Workshop.Maps;
 
 namespace Darklands.Workshop.RecordsPage;
 
@@ -34,6 +35,11 @@ internal sealed partial class RecordsProject
         /// <summary>The maps taken out on their page, by their codes (<see cref="TakeOutMap"/>); that they are gone the story says.</summary>
         public System.Collections.Immutable.ImmutableHashSet<string> MapsOut { get; init; } = [];
 
+        /// <summary>
+        /// The files of the maps' tiles that were touched here, each with where its content is kept (<see cref="ChangeTiles"/>).
+        /// </summary>
+        public System.Collections.Immutable.ImmutableSortedDictionary<string, string?> Tiles { get; init; } = TileStore.None;
+
         /// <summary>The two states hold the same records.</summary>
         public bool SameAs(RecordsState other) => BesideMaps(other) == 0 && Count(Maps, other.Maps) == 0;
 
@@ -49,7 +55,7 @@ internal sealed partial class RecordsProject
             Count(Values, other.Values) + Count(Variants, other.Variants)
             + Count(Items, other.Items, i => i.Id) + Count(Enemies, other.Enemies, e => e.Id) + Count(Saints, other.Saints, s => s.Id)
             + Count(Potions, other.Potions, p => p.Id) + Count(Cards, other.Cards, c => CardEditor.ModCard.Of(c).Number)
-            + Count(Story, other.Story, _ => null) + Count(Layout, other.Layout, _ => null);
+            + Count(Story, other.Story, _ => null) + Count(Layout, other.Layout, _ => null) + (ReferenceEquals(Tiles, other.Tiles) ? 0 : Count(Tiles, other.Tiles));
 
         // the keys whose value is not the same in both (one side lacking a key counts as a difference)
         private static int Count<TKey, TValue>(IReadOnlyDictionary<TKey, TValue> a, IReadOnlyDictionary<TKey, TValue> b) =>
@@ -100,7 +106,7 @@ internal sealed partial class RecordsProject
         new Dictionary<(string, int, string), long>(_values), new Dictionary<(string, int), int>(_variants),
         [.. _newItems], [.. _newEnemies], [.. _newSaints], [.. _newPotions], [.. _cards], [_story], [_layout], _drafts)
     {
-        MapsOut = _mapsOut,
+        MapsOut = _mapsOut, Tiles = _tiles,
     };
 
     /// <summary>Changes not written to the mod's files yet: the records differ from the state last saved.</summary>
@@ -205,7 +211,7 @@ internal sealed partial class RecordsProject
         Replace(_cards, state.Cards);
         _story = state.Story.Count > 0 ? state.Story[0] : [];
         _layout = state.Layout.Count > 0 ? state.Layout[0] : [];
-        (_drafts, _mapsOut) = (state.Maps, state.MapsOut);
+        (_drafts, _mapsOut, _tiles) = (state.Maps, state.MapsOut, state.Tiles);
     }
 
     private static void Replace<T>(List<T> list, IReadOnlyList<T> with)

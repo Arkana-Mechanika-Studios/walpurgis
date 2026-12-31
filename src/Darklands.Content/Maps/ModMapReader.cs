@@ -289,7 +289,7 @@ public sealed partial class ModMapReader
             return null;
         }
         _found.Topic = MapTopic.Tiles;
-        var files = MapTileReader.Read(_modFolder, _folder, named, _found);
+        var files = MapTileReader.Read(_modFolder, _folder, named, _found, _unsaved);
         _found.Topic = MapTopic.None;
         return files;
     }

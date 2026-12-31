@@ -120,6 +120,12 @@ internal sealed partial class MapPanel(MapsPage page, OwnMap map, IReadOnlyList<
             SmallMap(body);
         }
 
+        if (map.Land is not null)
+        {
+            body.Children.Add(Title("The tiles"));
+            Tiles(body);
+        }
+
         body.Children.Add(Title("Its files"));
         body.Children.Add(Words("The land is drawn in a text editor, one letter for each square. Save it there, and come back to this window: it is read again.",
             12.5, WorkshopTheme.Muted));
@@ -130,6 +136,19 @@ internal sealed partial class MapPanel(MapsPage page, OwnMap map, IReadOnlyList<
         }
         body.Children.Add(TakingOut());
         return body;
+    }
+
+    // whose tiles the land is drawn with, and the way to them
+    private void Tiles(StackPanel body)
+    {
+        var said = findings.Count(f => f.Topic == MapTopic.Tiles);
+        body.Children.Add(Line(map.Tiles is not { } own ? "The land is drawn with the game's own tiles. You can give this map some of yours."
+            : $"The map has tiles of its own for {Counted.Of(own.All.Select(p => p.Code).Distinct().Count(), "kind")} of land."
+                + (said > 0 ? $" The check has something to say about them." : "")));
+        var open = Small("Tiles…", "image", page.OpenTiles, "Shows every kind of land with its pictures, and how they look together: drop your own in there.");
+        open.HorizontalAlignment = HorizontalAlignment.Left;
+        open.IsEnabled = true;
+        body.Children.Add(open);
     }
 
     // the way to take the whole map out: it asks here first, with what the mod's stories name in it

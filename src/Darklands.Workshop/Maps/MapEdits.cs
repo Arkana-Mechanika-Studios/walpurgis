@@ -252,11 +252,17 @@ internal static class MapEdits
     /// <summary>
     /// The author's own picture for the small map (F6) by its file in the map's folder, or none (null): the game draws the land.
     /// </summary>
-    public static MapEdit SmallMap(OwnMap map, string? file)
+    public static MapEdit SmallMap(OwnMap map, string? file) => OneWord(map, "smallMap", file, "The small map (F6)");
+
+    /// <summary>The folder of the map's own tiles, by its name in the map's folder; null: it has none.</summary>
+    public static MapEdit Tiles(OwnMap map, string? folder) => OneWord(map, "tiles", folder, "The map's tiles");
+
+    // a file or folder of the map's that world.json names by one word
+    private static MapEdit OneWord(OwnMap map, string word, string? file, string label)
     {
         var root = (JsonObject)map.Json!.DeepClone();
-        Put(root, "smallMap", file is null ? null : JsonValue.Create(file));
-        return new MapEdit(map.Draft.WithWorld(KeptJson.Write(map.Draft.World!, root)), null, "The small map (F6)");
+        Put(root, word, file is null ? null : JsonValue.Create(file));
+        return new MapEdit(map.Draft.WithWorld(KeptJson.Write(map.Draft.World!, root)), null, label);
     }
 
     /// <summary>One word of a town or place set, or taken out (null: what the game gives without it).</summary>

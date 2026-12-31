@@ -53,6 +53,7 @@ internal sealed class MapView : WorldMapView
     {
         _map = map;
         _tiles = MapTiles.Of(map.Ground!, files);
+        _tiles?.UseTiles(map.Id, map.Tiles);
     }
 
     /// <summary>The land in the game's tiles, or null: the player's files cannot be read (the tests).</summary>
@@ -101,6 +102,7 @@ internal sealed class MapView : WorldMapView
         changed.SymmetricExceptWith(Icons(map));
         _map = map;
         _tiles?.Use(map.Ground!);
+        _tiles?.UseTiles(map.Id, map.Tiles);
         UseLand(map.Ground!.TerrainAt);
         foreach (var (column, row) in letters.Concat(changed.Select(c => (c.Column, c.Row))).Distinct())
         {

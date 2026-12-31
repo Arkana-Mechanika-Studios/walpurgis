@@ -1998,7 +1998,8 @@ Your land may have a look of its own: a desert, a moor, a country under snow. Pu
 They are seen on this map only. **Draw as many as you like and leave out the rest**: wherever you have no picture, the game's own is drawn, from the player's
 copy. Nothing about the land changes but its look, so your map plays the same with them and without.
 
-The files are named as in a [picture pack](PACKS.md#the-travel-map), and a pack's folder can be put here as it is.
+The files are named as in a [picture pack](PACKS.md#the-travel-map), and a pack's folder can be put here as it is. The Workshop has
+[a page for them](workshop/14-maps.md#tiles-of-your-own): it shows how your pictures join, and gives them their names.
 
 ```text
 world/northland/tiles/PICS/MAPICONS.PIC#r14c15.png          woods, with woods on all four sides

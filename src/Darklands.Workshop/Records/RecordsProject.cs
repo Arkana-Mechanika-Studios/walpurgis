@@ -512,8 +512,18 @@ internal sealed partial class RecordsProject
         MapsMayBeWritten();
         // (told by what was saved last: before any of it is written)
         GiveUpIds();
-        // (the maps first: it is their files that are most often open in another program, and then nothing is written)
-        WriteMaps();
+        // (the maps first: it is their files that are most often open in another program, and then nothing is written; and their tiles before
+        //   their texts, which name the folder. When those cannot be written, the tiles are as they were)
+        WriteTiles(DateTime.Now);
+        try
+        {
+            WriteMaps();
+        }
+        catch (IOException)
+        {
+            TilesBack();
+            throw;
+        }
         var held = Current();
         foreach (var kind in RecordPatchFiles.PatchableKinds.Where(k => _toWrite.Contains(k.Word) || !SameKind(held, _disk, k)))
         {

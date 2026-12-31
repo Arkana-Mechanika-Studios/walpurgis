@@ -37,11 +37,16 @@ internal sealed partial record PutAsideCopy(string Folder, string Mod, string Na
     /// The folder for the files of a map taken out of a mod: one of its own for each time, and never cleared, as these may be the only ones
     /// there are. It is no copy of a mod, and is not offered at the start; "Bring in a map I have…" takes the map from it.
     /// </summary>
-    public static string ForMap(string mod, string map, DateTime at)
+    public static string ForMap(string mod, string map, DateTime at) => FreeFor("maps taken out", mod, map, at);
+
+    /// <summary>The folder for the tiles of a map that others took the place of, or that were taken out: as <see cref="ForMap"/>.</summary>
+    public static string ForTiles(string mod, string map, DateTime at) => FreeFor("tiles taken out", mod, map, at);
+
+    private static string FreeFor(string what, string mod, string map, DateTime at)
     {
         var name = $"{mod} {map} {at.ToString(Named, CultureInfo.InvariantCulture)}";
         return Enumerable.Range(1, int.MaxValue)
-            .Select(n => Path.Combine(Root, "maps taken out", n == 1 ? name : string.Create(CultureInfo.InvariantCulture, $"{name} ({n})"))).First(f => !Path.Exists(f));
+            .Select(n => Path.Combine(Root, what, n == 1 ? name : string.Create(CultureInfo.InvariantCulture, $"{name} ({n})"))).First(f => !Path.Exists(f));
     }
 
     /// <summary>The mod's files in the copy, in a folder named as the mod's own (which is its id).</summary>

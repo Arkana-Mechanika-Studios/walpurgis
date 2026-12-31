@@ -92,7 +92,8 @@ internal sealed partial class RecordsProject
     private void PutMapsAside(DateTime at)
     {
         var said = _writtenAnew.Select(id => $"The files of the map {NameOf(id)} were gone from the mod's folder: its towns, places and land are written again. "
-            + "Pictures that lay beside them are not among what the Workshop keeps.").ToList();
+            + "Pictures that lay beside them are not among what the Workshop keeps, but for the tiles changed here since the mod was opened.").ToList();
+        said.InsertRange(0, _tileWords);
         MapsOutWords = said;
         string NameOf(string id) => CardPhrases.Str(_drafts.GetValueOrDefault(id)?.Json?["name"]) ?? id;
         foreach (var id in MapsTakenOut)
@@ -100,10 +101,15 @@ internal sealed partial class RecordsProject
             var name = NameOf(id);
             try
             {
-                var aside = _mapsAside[id] = PutAside(id, at);
+                var (aside, tiles) = PutAside(id, at);
+                _mapsAside[id] = aside;
                 said.Add(aside.Own is null ? $"The map {name} is out of the mod; its files are in {aside.Folder}."
                     : $"The map {name} is out of the mod. Another program had changed it too, so both are kept: as that wrote it in {aside.Folder}, "
                         + $"as it was here in {aside.Own}.");
+                if (tiles is not null)
+                {
+                    said.Add(tiles);
+                }
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
@@ -117,13 +123,18 @@ internal sealed partial class RecordsProject
         }
     }
 
-    // one map's files moved to the put-aside folder, with what was changed here and not saved
-    private MapAside PutAside(string id, DateTime at)
+    // one map's files moved to the put-aside folder, with what was changed here and not saved; and what is said of the tiles that lost their
+    //   place by it, or null
+    private (MapAside Aside, string? Tiles) PutAside(string id, DateTime at)
     {
         var from = MapFolder(id);
         if (ModLimits.LinkOnTheWay(Folder, $"{ModMapReader.Folder}/{id}") is { } link)
         {
             throw new IOException($"{link} is a link to a folder elsewhere, and is left as it is.");
+        }
+        foreach (var file in _tiles.Keys.Where(f => MapOfTile(f) == id))
+        {
+            _ = TileOnDisk(file);
         }
         var asKnown = _onDisk.TryGetValue(id, out var known) && MapDraft.Read(Folder, from, id).SameFiles(known);
         // under another name first: that fails at once, with nothing done, when another program has one of the files open
@@ -131,10 +142,11 @@ internal sealed partial class RecordsProject
         Directory.Move(from, part);
         var folder = PutAsideCopy.ForMap(Id, id, at);
         var to = Path.Combine(folder, id);
-        var (texts, own) = (asKnown ? known : null, (string?)null);
+        var (texts, own, tiles) = (asKnown ? known : null, (string?)null, (string?)null);
         try
         {
             CopyFolder(part, to);
+            tiles = PutHeldTiles(id, to, at);
             if (_drafts.TryGetValue(id, out var held) && known is not null && held != known)
             {
                 // (changed in another program too since it was taken out: both are kept, each by itself)
@@ -153,7 +165,7 @@ internal sealed partial class RecordsProject
             throw;
         }
         TryClear(part);
-        return new MapAside(to, texts, own);
+        return (new MapAside(to, texts, own), tiles);
     }
 
     // the files of a map taken out that is in the mod again with an Undo, copied back. What was put aside stays there too.
