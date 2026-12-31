@@ -580,22 +580,58 @@ public sealed class NewMapCareTests
         }
     });
 
-    /// <summary>On a large land the check comes later: the second of two quick strokes is not blamed for what the first cut off.</summary>
-    [Fact]
-    public Task TheSecondOfTwoQuickStrokesIsNotBlamed() => OnNewMod("dl-cut-quick", async (shell, window, _) =>
+    /// <summary>
+    /// On a large land the check comes later: the second of two quick strokes is not blamed for what the first cut off. Which comes first, the
+    /// second stroke or the check of the first, is up to the computer: a cut told before the second stroke is told of the first, and not again.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task TheSecondOfTwoQuickStrokesIsNotBlamed(bool checkedBetween) => OnNewMod("dl-cut-quick", async (shell, window, _) =>
     {
         shell.Show(ShellPart.MapsKey);
         var page = shell.Maps!;
         await Make(page, "Land", (700, 640));
         var town = page.Map!.Spots[1].At!.Value;
         page.Paint(true);
+        // every word under the map about a cut, with the number of steps made when it came: 2 after the ring, 3 after the second stroke
+        const string LastStroke = "Ctrl+Z takes the brush's stroke back", StrokeBefore = "That was a stroke before the last one";
+        var told = new List<(int Steps, string Words)>();
+        var line = page.GetLogicalDescendants().OfType<TextBlock>().Single(b => b.Text == page.LookedWords);
+        line.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == TextBlock.TextProperty && line.Text is { } words
+                && (words.Contains(LastStroke, StringComparison.Ordinal) || words.Contains(StrokeBefore, StringComparison.Ordinal)))
+            {
+                told.Add((page.Project.UndoSteps.Count, words));
+            }
+        };
+        async Task Told()
+        {
+            await Walked(page);
+            // (the check of the map as it was may end after the one of the map as it is)
+            for (var i = 0; i < 1000 && told.Count == 0; i++)
+            {
+                Settle();
+                await Task.Delay(10);
+            }
+        }
         Ring(page, window, town);
+        if (checkedBetween)
+        {
+            await Told();
+        }
         Dot(page, window, (town.Column, town.Row + 24));
         Assert.Equal(3, page.Project.UndoSteps.Count);
-        await Walked(page);
+        await Told();
         Settle();
-        Assert.Contains("That was a stroke before the last one", page.LookedWords, StringComparison.Ordinal);
-        Assert.DoesNotContain("takes the brush's stroke back", page.LookedWords, StringComparison.Ordinal);
+        Assert.NotEmpty(told);
+        Assert.True(!checkedBetween || told[0].Steps == 2);
+        Assert.All(told, t => Assert.Contains(t.Steps == 2 ? LastStroke : StrokeBefore, t.Words, StringComparison.Ordinal));
+        // told once only: of the first stroke, or after the second
+        Assert.Single(told.Select(t => t.Steps).Distinct());
+        Assert.Equal(told[0].Steps == 3, page.LookedWords.Contains(StrokeBefore, StringComparison.Ordinal));
+        Assert.DoesNotContain(LastStroke, page.LookedWords, StringComparison.Ordinal);
     });
 
     // ---- keys ----
