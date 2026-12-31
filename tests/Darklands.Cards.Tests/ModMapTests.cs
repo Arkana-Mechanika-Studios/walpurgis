@@ -10,6 +10,7 @@ using Darklands.Persistence;
 using Darklands.Simulation.Maps;
 using Darklands.Simulation.Mods;
 using Darklands.Simulation.Overland;
+using Darklands.TestSupport;
 
 namespace Darklands.Cards.Tests;
 
@@ -159,23 +160,15 @@ public sealed class ModMapTests
         // the same files, now outside the mod, with a link in their place
         var (inside, outside) = (Path.Combine(folder, link), Path.Combine(TempCopies.Create("rw-map-away-"), "elsewhere"));
         Directory.Move(inside, outside);
-        LinkFolder(inside, outside);
-        try
-        {
-            Assert.True(File.Exists(Path.Combine(folder, "world", "northland", "world.json")));
-            var mod = ModOf(folder);
-            Assert.Empty(mod.Maps);
-            Assert.Contains($"test-land: map \"northland\": {link} is a link, and the game never follows one: put the files themselves into the mod", mod.Problems);
-        }
-        finally
-        {
-            // the link alone, never what it leads to
-            Directory.Delete(inside);
-        }
+        using var linked = TestLinks.Folder(inside, outside);
+        Assert.True(File.Exists(Path.Combine(folder, "world", "northland", "world.json")));
+        var mod = ModOf(folder);
+        Assert.Empty(mod.Maps);
+        Assert.Contains($"test-land: map \"northland\": {link} is a link, and the game never follows one: put the files themselves into the mod", mod.Problems);
     }
 
     /// <summary>A link to one file: the land, and the map's description.</summary>
-    [Theory]
+    [FileLinkTheory]
     [InlineData("terrain.txt")]
     [InlineData("world.json")]
     public void ALinkedFileOfAMapIsRefused(string name)
@@ -183,33 +176,9 @@ public sealed class ModMapTests
         var folder = MadeUpMap.Write();
         var (inside, outside) = (Path.Combine(folder, "world", "northland", name), Path.Combine(TempCopies.Create("rw-map-away-"), name));
         File.Move(inside, outside);
-        try
-        {
-            File.CreateSymbolicLink(inside, outside);
-        }
-        catch (IOException) when (OperatingSystem.IsWindows())
-        {
-            // Windows lets only some users make a link to a file; the linked folder above asks the same question of the same code
-            return;
-        }
+        File.CreateSymbolicLink(inside, outside);
         Assert.Equal($"test-land: map \"northland\": world/northland/{name} is a link, and the game never follows one: put the files themselves into the mod",
             Assert.Single(ModOf(folder).Problems));
-    }
-
-    // a link to a folder: on Windows a junction, which every user may make
-    private static void LinkFolder(string link, string target)
-    {
-        if (!OperatingSystem.IsWindows())
-        {
-            Directory.CreateSymbolicLink(link, target);
-            return;
-        }
-        using var made = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", ["/c", "mklink", "/J", Path.GetFullPath(link), Path.GetFullPath(target)])
-        {
-            CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
-        })!;
-        made.WaitForExit();
-        Assert.Equal(0, made.ExitCode);
     }
 
     [Fact]

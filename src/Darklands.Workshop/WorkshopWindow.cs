@@ -93,7 +93,7 @@ internal sealed class WorkshopWindow : Window
         var pack = args.Where((a, i) => !a.StartsWith("--", StringComparison.Ordinal) && (i == 0 || !ValueFlags.Contains(args[i - 1]))).LastOrDefault();
         if (pack is not null)
         {
-            Opened += (_, _) => Open(pack);
+            Opened += (_, _) => OpenGiven(pack);
         }
         _args = args;
         // the Cards page at the start (--cards)
@@ -1030,6 +1030,18 @@ internal sealed class WorkshopWindow : Window
 
     // the samples' order on the start page (WorkshopApp.SamplesFolder's folders; others after them)
     private static readonly string[] SampleOrder = ["sample-fr", "sample-es", "sample-pl", "sample-ru", "sample-el", "sample-ja", "sample-ko", "sample-fr-layouts"];
+
+    // the folder the Workshop was started with: a mod (it has a mod.json and is no pack), else a translation pack
+    private void OpenGiven(string folder)
+    {
+        if (_game is not null && File.Exists(Path.Combine(folder, Darklands.Content.ModFolders.ManifestName)) && !File.Exists(Path.Combine(folder, "pack.json")))
+        {
+            var mod = Path.GetFullPath(folder);
+            ShowShell(shell => shell.LeaveFor(() => shell.OpenMod(mod)));
+            return;
+        }
+        Open(folder);
+    }
 
     private void Open(string folder)
     {

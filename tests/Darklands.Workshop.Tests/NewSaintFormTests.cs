@@ -135,7 +135,7 @@ public sealed class NewSaintFormTests
                 Assert.Equal((saint.Id, 3, (int?)200, "SaintPrayerScreen"), (scenario.NewSaint, scenario.Place, scenario.DayOfYear, scenario.Screen));
 
                 // removed: the file no longer holds it
-                Assert.True(project.RemoveNewSaint(saint.Id));
+                Assert.Null(project.RemoveNewSaint(saint.Id));
                 window.Save();
                 Assert.DoesNotContain("st-wayfarer", File.ReadAllText(Path.Combine(folder, "records", "saints.json")), StringComparison.Ordinal);
                 window.Close();

@@ -75,11 +75,9 @@ internal static partial class StoryWays
         {
             return StoryEdit.No($"The mod has no city state “{id}”.");
         }
-        var (_, named, byAWayIn) = CityStateUses(story, cards, id);
-        if (named.Count > 0 || byAWayIn)
+        if (CityStateUses(story, cards, id).Named is { Count: > 0 } named)
         {
-            var by = named.Count > 0 ? (named.Count == 1 ? "card " : "cards ") + string.Join(", ", named.Select(N)) : "a card's “Where the player finds it”, or a new place";
-            return StoryEdit.No($"“{state.Title}” is still named by {by}: take it out there first.");
+            return StoryEdit.No($"“{state.Title}” is still named by {StoryNames.Listed(named)}: take it out there first.");
         }
         return Changed(story, $"Removed city state “{id}”", s =>
         {
@@ -164,16 +162,14 @@ internal static partial class StoryWays
     // ---- where a state is named ----
 
     /// <summary>
-    /// The cards that begin city state <paramref name="id"/> and all those that name it (begin it, end it, or ask whether it lasts), by number,
-    /// and whether a way in to a card (a menu line, an encounter, a spot, a date) or the condition of a new place asks for it.
+    /// The cards that begin city state <paramref name="id"/>, by number, and all that names it (begins it, ends it, or asks whether it
+    /// lasts), in words: cards, and every other part of the story with a condition (<see cref="StoryNames"/>).
     /// </summary>
-    public static (IReadOnlyList<int> Begin, IReadOnlyList<int> Named, bool ByAWayIn) CityStateUses(JsonObject story, IReadOnlyList<ModCard> cards, string id)
+    public static (IReadOnlyList<int> Begin, IReadOnlyList<string> Named) CityStateUses(JsonObject story, IReadOnlyList<ModCard> cards, string id)
     {
         bool Begins(JsonNode? node) => Holds(node, (key, value) => key == "cityState" && value == id);
-        bool Names(JsonNode? node) => Holds(node, (key, value) => key is "cityState" or "endCityState" or "state" && value == id
-            || Regex.IsMatch(value, $@"\bstate\.{id}\b"));
-        return ([.. cards.Where(c => Begins(c.Json)).Select(c => c.Number)], [.. cards.Where(c => Names(c.Json)).Select(c => c.Number)],
-            new[] { "attachments", "encounters", "mapEvents", "events", "places", "arrivals", "passages" }.Any(k => Names(story[k])));
+        return ([.. cards.Where(c => Begins(c.Json)).Select(c => c.Number)], StoryNames.Where(story, cards.Select(c => c.Json), (key, value) =>
+            key is "cityState" or "endCityState" or "state" && value == id || Regex.IsMatch(value, $@"\bstate\.{id}\b"), but: "cityStates"));
     }
 
     /// <summary>The ids of the mod's own new places at which a card begins city state <paramref name="id"/>.</summary>

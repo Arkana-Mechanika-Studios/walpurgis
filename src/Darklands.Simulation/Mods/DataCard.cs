@@ -207,7 +207,10 @@ public sealed class DataCard(int number, string name, string picture, IReadOnlyL
     /// Runs the card with its own mod's quest words in the texts. What ran before gets its own words back at the end, and the card this
     /// one overrides runs with none of this mod's.
     /// </summary>
-    public override int Run(CardContext c)
+    public override int Run(CardContext c) => Run(c, handedOn: false);
+
+    // handedOn: a card over this one has ended with "original", so its own pages are not to run again when a game saved here is loaded
+    private int Run(CardContext c, bool handedOn)
     {
         ArgumentNullException.ThrowIfNull(c);
         var before = c.ModWord;
@@ -216,16 +219,53 @@ public sealed class DataCard(int number, string name, string picture, IReadOnlyL
             // the party comes back from a dungeon of a card this one lies over: that card takes its result
             if (ModStates.Dungeon(c.State) is { Result: not null } visit && visit.Card == number && DungeonPage(visit) is null && original is DataCard under)
             {
-                return under.Run(c);
+                return under.Run(c, handedOn: true);
+            }
+            // the loaded game was saved after this card had handed on: the card under it that waited then goes on, and this one is not run
+            // again
+            if (ModStates.PageShown(c.State) is { } saved && saved.Card == number && saved.Mod != ModId && Under(saved.Mod) is { } waited)
+            {
+                return HandOn(c, waited);
             }
             c.ModWord = QuestWords.For(Quests, c);
-            return RunPages(c);
+            return RunPages(c, handedOn);
         }
         finally
         {
             c.ModWord = before;
             ModStates.SetPageShown(c.State, null);
         }
+    }
+
+    /// <summary>
+    /// The card this one lies over that is mod <paramref name="mod"/>'s (<c>""</c>: the game's own); null when there is none, the mod having
+    /// gone or having such a card no more.
+    /// </summary>
+    private Card? Under(string mod)
+    {
+        var under = original;
+        while (under is DataCard card && card.ModId != mod)
+        {
+            under = card.OriginalCard;
+        }
+        return under is DataCard || mod.Length == 0 ? under : null;
+    }
+
+    /// <summary>
+    /// Runs a card under this one. A game saved there says whose card it waits in (<see cref="ModStates.PageShown"/>), from its first page
+    /// on, for loaded without that word it would begin with this card again and do what this one does a second time.
+    /// </summary>
+    // Not in the original: a mod's card laid over the game's or another mod's (docs/MODS.md "original").
+    private int HandOn(CardContext c, Card under)
+    {
+        // the card under this one speaks for itself: a game card knows no mod's words
+        c.ModWord = null;
+        if (under is DataCard card)
+        {
+            return card.Run(c, handedOn: true);
+        }
+        ModStates.SetPageShown(c.State, new CardPage("", number, "", Fought: false, Chosen: 0, Item: 0));
+        return under.Run(c);
     }
 
     /// <summary>The page of this card that sent the party into the dungeon it comes back from, or null (another card's, or the page is gone).</summary>
@@ -256,7 +296,7 @@ public sealed class DataCard(int number, string name, string picture, IReadOnlyL
         return page.Results!.For(result);
     }
 
-    private int RunPages(CardContext c)
+    private int RunPages(CardContext c, bool handedOn)
     {
         var shown = false;
         var back = BackFromTheDungeon(c);
@@ -313,8 +353,9 @@ public sealed class DataCard(int number, string name, string picture, IReadOnlyL
             else
             {
                 NameTheItem(c, page.Effects);
-                // a game saved while the page waits opens at it again; the first page needs no note, a card opens there by itself
-                ModStates.SetPageShown(c.State, page == pages[0] && !fought ? null
+                // a game saved while the page waits opens at it again; the first page needs no note, a card opens there by itself, unless
+                // another lies over it
+                ModStates.SetPageShown(c.State, page == pages[0] && !fought && !handedOn ? null
                     : new CardPage(ModId, number, page.Id, fought, c.Variables.Chosen[0], c.Variables.Item));
                 if (!shown && page.Block >= 0)
                 {
@@ -379,9 +420,7 @@ public sealed class DataCard(int number, string name, string picture, IReadOnlyL
                 case CardTarget.Card card:
                     return card.Number;
                 case CardTarget.Original:
-                    // the card under this one speaks for itself: a game card knows no mod's words
-                    c.ModWord = null;
-                    return original is null ? c.State.PreviousCard : original.Run(c);
+                    return original is null ? c.State.PreviousCard : HandOn(c, original);
                 case CardTarget.Arrival:
                     return c.PlacesOwnCard();
                 case CardTarget.Ashore:

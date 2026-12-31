@@ -36,9 +36,35 @@ internal sealed partial class CardEditorView : UserControl
     // (its margin, not the scroll's padding: a padding left the form wider than the drawer, its right edge cut)
     private readonly ContentControl _form = new() { Margin = new Thickness(18, 16) };
     private readonly Dictionary<int, BoardViewState> _views = [];
-    private int? _card;
-    private string? _page;
-    private bool _settings;
+    // what the editor shows. Before it shows something else, the box the modder types in hands in its words (OpenBoxes): they belong to
+    //   the card and page shown until then
+    private int? _card
+    {
+        get;
+        set => Showing(ref field, value);
+    }
+
+    private string? _page
+    {
+        get;
+        set => Showing(ref field, value);
+    }
+
+    private bool _settings
+    {
+        get;
+        set => Showing(ref field, value);
+    }
+
+    private void Showing<T>(ref T shown, T value)
+    {
+        if (!EqualityComparer<T>.Default.Equals(shown, value))
+        {
+            OpenBoxes.HandIn(this);
+            shown = value;
+        }
+    }
+
     private string? _refused;
     private IReadOnlyList<CardProblem> _problems = [];
 
@@ -85,6 +111,7 @@ internal sealed partial class CardEditorView : UserControl
                 RefreshAround();
             }
         });
+        project.Changing += () => OpenBoxes.HandIn(this);
         _card = project.ModCardList.FirstOrDefault()?.Number;
         Refresh();
     }
@@ -143,7 +170,9 @@ internal sealed partial class CardEditorView : UserControl
     internal void ShowPage(string id)
     {
         _map = false;
-        _page = id;
+        // (words handed in first: a title typed may be what the page is called now)
+        OpenBoxes.HandIn(this);
+        _page = NameNow(id);
         _reveal = true;
         _settings = false;
         _picker = false;
@@ -211,7 +240,46 @@ internal sealed partial class CardEditorView : UserControl
             return "No way is being picked.";
         }
         Picking = null;
-        return Edit(c => CardEdits.SetTarget(c, p.Page, p.Option, p.Field, target));
+        return Edit(c => CardEdits.SetTarget(c, p.Page, p.Option, p.Field, Now(target)));
+    }
+
+    // the pages renamed since the editor was opened, by their old names: a box or a list drawn before still says the old one
+    private readonly Dictionary<(int Card, string Page), string> _renamed = [];
+
+    // what a page of the card shown is called now
+    private string NameNow(string page)
+    {
+        for (var renames = _renamed.Count; renames > 0 && Current is { } card && card.Page(page) is null && _renamed.TryGetValue((card.Number, page), out var now); renames--)
+        {
+            page = now;
+        }
+        return page;
+    }
+
+    private PageTarget Now(PageTarget target) => target.Page is { } page ? target with { Page = NameNow(page) } : target;
+
+    // a page is called something else now: what the drawer keeps by its name goes with it
+    private void Renamed(int card, string from, string to)
+    {
+        _renamed.Remove((card, to));
+        _renamed[(card, from)] = to;
+        foreach (var key in _openChoices.Where(k => k.StartsWith(from + ":", StringComparison.Ordinal)).ToList())
+        {
+            _openChoices.Remove(key);
+            _openChoices.Add(to + key[from.Length..]);
+        }
+        if (_seenPages.Remove(from))
+        {
+            _seenPages.Add(to);
+        }
+    }
+
+    // hands in what is typed in an open box before an edit; returns why the words were refused, to be said beside what the edit does
+    private string? HandedIn()
+    {
+        _refused = null;
+        OpenBoxes.HandIn(this);
+        return _refused;
     }
 
     /// <summary>Applies an edit to the card shown (<see cref="CardEdits"/>): one step of the undo history. Returns why it was refused, or null.</summary>
@@ -221,16 +289,23 @@ internal sealed partial class CardEditorView : UserControl
         {
             return "No card is shown.";
         }
+        var words = HandedIn();
         var pageIndex = Current?.Page(_page ?? "")?.Index;
         var pagesBefore = Current?.Pages.Count ?? 0;
-        _refused = _project.EditCard(number, edit, place);
+        var refused = _project.EditCard(number, edit, place);
+        _refused = refused ?? words;
         // a renamed or moved page stays the page open; one taken out closes the drawer
-        if (_refused is null && _project.ModCardOf(number) is { } card && _page is not null && card.Page(_page) is null)
+        if (refused is null && _project.ModCardOf(number) is { } card && _page is { } before && card.Page(before) is null)
         {
-            _page = card.Pages.Count >= pagesBefore && pageIndex is int i && i < card.Pages.Count ? card.Pages[i].Id : null;
+            var now = card.Pages.Count >= pagesBefore && pageIndex is int i && i < card.Pages.Count ? card.Pages[i].Id : null;
+            if (now is not null)
+            {
+                Renamed(number, before, now);
+            }
+            _page = now;
         }
         Changed?.Invoke();
-        if (quiet && _refused is null)
+        if (quiet && refused is null)
         {
             // a text typed: the drawer stays as it is (the box keeps the focus), the rest follows
             RefreshAround();
@@ -239,7 +314,7 @@ internal sealed partial class CardEditorView : UserControl
         {
             Refresh();
         }
-        return _refused;
+        return refused;
     }
 
     /// <summary>
@@ -304,6 +379,7 @@ internal sealed partial class CardEditorView : UserControl
     /// <remarks>While a mouse button is held down on the editor it waits until the click is done.</remarks>
     internal void Refresh()
     {
+        OpenBoxes.HandIn(this);
         if (_clicks.Waits())
         {
             _drawerWaits = true;
@@ -317,9 +393,15 @@ internal sealed partial class CardEditorView : UserControl
             // a mod with no card shows the story map, empty, with its big "New card" (trip 3 of the guide's writer)
             _map |= _card is null;
         }
-        if (Current is { } card && _page is not null && card.Page(_page) is null)
+        if (Current is { } card && _page is { } gone && card.Page(gone) is null)
         {
-            _page = null;
+            // (its title taken back or made again by an Undo or Redo: the page in its place is the one open)
+            var now = _drawn is var (number, page, pages) && number == card.Number && pages == card.Pages.Count ? card.Pages[page].Id : null;
+            if (now is not null)
+            {
+                Renamed(card.Number, gone, now);
+            }
+            _page = now;
         }
         if (Current is null)
         {
@@ -330,8 +412,13 @@ internal sealed partial class CardEditorView : UserControl
         _saintsYear = null;
         RefreshAround();
         _drawer.IsVisible = !_map && (_settings || _picker || _page is not null);
-        _form.Content = _map ? null : _picker ? PictureDrawer() : _settings ? SettingsDrawer() : _page is not null ? PageDrawer() : null;
+        OpenBoxes.Redraw(_form, () =>
+            _form.Content = _map ? null : _picker ? PictureDrawer() : _settings ? SettingsDrawer() : _page is not null ? PageDrawer() : null);
+        _drawn = Current is { } shown && shown.Page(_page ?? "") is { } open ? (shown.Number, open.Index, shown.Pages.Count) : null;
     }
+
+    // the page the drawer was drawn for last: its card, its place among the card's pages, and how many those were
+    private (int Card, int Page, int Pages)? _drawn;
 
     // the tabs, the guide, the board: all but the drawer (a text being typed in it keeps its box)
     private void RefreshAround()

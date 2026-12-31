@@ -452,6 +452,59 @@ public sealed class StoryVoyageTests
     }
 
     /// <summary>
+    /// The party looks at a town from the ship and sails on: the next town's arrival comes there too, and leads on to its wharf. Where none
+    /// holds the menu of the wharf goes on with the next town, as ever. Pirates never come on this way.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AnArrivalIsShownWhereThePartySailsOnToo(bool open)
+    {
+        if (Files is null)
+        {
+            return;
+        }
+        var mods = Played(Folder("""{ "sail": "northland" }""", Arrivals, """, "otherwise": 12"""));
+        var s = AtHome(Quay);
+        Assert.True(Context(s, mods.Data, mods.Set).SailTo(Assert.Single(Context(s, mods.Data, mods.Set).Crossings!())));
+        ModStates.Of(s, MadeUpMap.Mod).Write("open", null, open ? 1 : 0, null);
+        (s.CurrentLocation, s.City, s.CurrentCard, s.PreviousCard) = (MadeUpMap.Isle, s.Data.LoadCity(MadeUpMap.Isle), Gate, Gate);
+        // the ship lies at the first quay; the first of the wharf's lines "sail on", on a day a boat leaves for the harbour
+        ModStates.SetCameByShip(s, true);
+        while ((Darklands.Core.Rules.LocationRules.Query(s, MadeUpMap.Isle, 0x21) + s.Date.Day) % 3 != 0)
+        {
+            s.Date = s.Date with { Day = (short)(s.Date.Day + 1) };
+        }
+        var rolled = 0;
+        CardContext C() => Context(s, mods.Data, mods.Set, new SailOnOnce(), (below, drawn) =>
+        {
+            rolled += below == 5 ? 1 : 0;
+            return Pirates(true)(below, drawn);
+        });
+        if (!open)
+        {
+            Assert.Throws<AtTheMenuException>(() => new ArrivalByBoat().Run(C()));
+        }
+        else
+        {
+            var arrival = mods.Set.Arrivals[0].Card;
+            Assert.Equal(arrival, new ArrivalByBoat().Run(C()));
+            ModEvents.AfterCard(s, arrival);
+            (s.PreviousCard, s.CurrentCard) = (Gate, arrival);
+            Assert.Equal(Gate, mods.Set.Cards.Find(arrival)!.Run(C()));
+        }
+        Assert.Equal((MadeUpMap.Harbour, 0, open, false), (s.CurrentLocation, rolled, ModStates.CameByShip(s), ModStates.ArrivalToCome(s)));
+    }
+
+    // the wharf's first line "sail on", once
+    private sealed class SailOnOnce : QuietScreen
+    {
+        private int _menus;
+
+        protected override int Choose(IReadOnlyList<OptionState> options) => options.Count < 6 ? 0 : _menus++ == 0 ? 5 : throw new AtTheMenuException();
+    }
+
+    /// <summary>
     /// The river pirates find the boat at night, on its way: they come before the arrival's card, one time in five as ever, and the ship then
     /// comes in to the arrival and to its wharf, where nobody rolls for them again. So also in a game saved in between.
     /// </summary>

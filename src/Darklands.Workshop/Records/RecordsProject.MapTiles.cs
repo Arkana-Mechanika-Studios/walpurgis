@@ -155,6 +155,7 @@ internal sealed partial class RecordsProject
     /// </summary>
     public string? ChangeTiles(string map, string label, IReadOnlyDictionary<string, string?> files)
     {
+        AboutToChange();
         var folder = TilesFolder(map);
         string PathOf(string file) => $"{ModMapReader.Folder}/{map}/{folder}/{file}";
         if (files.Keys.Select(f => LedElsewhere(PathOf(f))).FirstOrDefault(why => why is not null) is { } elsewhere)

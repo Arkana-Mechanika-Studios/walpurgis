@@ -524,13 +524,6 @@ internal static class MapEdits
 
     // ---- who names a town ----
 
-    private static readonly IReadOnlyDictionary<string, string> Parts = new Dictionary<string, string>
-    {
-        ["quests"] = "a quest", ["mapEvents"] = "a spot on the map", ["encounters"] = "a meeting on the road", ["attachments"] = "a line on a menu",
-        ["events"] = "a card that comes on a date", ["places"] = "the condition of a place", ["cityStates"] = "a city state", ["state"] = "a value the mod keeps",
-        ["companions"] = "a companion", ["arrivals"] = "a card on coming to a place", ["passages"] = "a passage of the ships",
-    };
-
     /// <summary>
     /// What of the mod names a town or place of a map: its cards, and the parts of <paramref name="manifest"/>, its mod.json with the changes
     /// not saved yet. Its code stands there as <c>northland:isle</c>, with the mod's own before it, or as the <c>to</c> of a <c>sail</c>.
@@ -547,16 +540,8 @@ internal static class MapEdits
             : $"(?<![\\w:-]){full}:{Regex.Escape(id)}(?![\\w-])", RegexOptions.CultureInvariant);
         // the map itself: where a passage or a voyage leads, or a square lies
         bool IsMap(JsonNode? node) => CardPhrases.Str(node) is { } named && (named == map || named == $"{mod}:{map}");
-        bool In(JsonNode? node) => node switch
-        {
-            JsonObject o when id is null && (IsMap(o["sail"]) || IsMap(o["world"]) || !o.ContainsKey("sail") && IsMap(o["to"])) => true,
-            JsonObject o => id is not null && CardPhrases.Str(o["to"]) == id && CardPhrases.Str(o["sail"]) is { } sail && (sail == map || sail == $"{mod}:{map}")
-                || o.Any(p => word.IsMatch(p.Key) || In(p.Value)),
-            JsonArray a => a.Any(In),
-            JsonValue v => v.TryGetValue<string>(out var text) && word.IsMatch(text),
-            _ => false,
-        };
-        return [.. (manifest["cards"] as JsonArray ?? []).Where(In).Select(c => "card " + (CardPhrases.Int(c!["number"]) is { } n ? N(n) : "?")),
-            .. Parts.Where(p => In(manifest[p.Key])).Select(p => p.Value)];
+        bool Holds(JsonObject o) => o.Any(p => word.IsMatch(p.Key))
+            || (id is null ? IsMap(o["sail"]) || IsMap(o["world"]) || !o.ContainsKey("sail") && IsMap(o["to"]) : CardPhrases.Str(o["to"]) == id && IsMap(o["sail"]));
+        return StoryNames.Where(manifest, (manifest["cards"] as JsonArray ?? []).OfType<JsonObject>(), (_, text) => word.IsMatch(text), Holds);
     }
 }

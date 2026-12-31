@@ -13,7 +13,11 @@ namespace Darklands.Workshop.CardEditor;
 internal sealed partial class CardEditorView
 {
     // the map is shown, not a card's storyboard: the editor starts on it, a card shown (a tab, a problem, a new card) leaves it
-    private bool _map = true;
+    private bool _map
+    {
+        get;
+        set => Showing(ref field, value);
+    } = true;
 
     // the zoom and place of the map, kept between redraws (like each card's)
     private readonly BoardViewState _mapView = new();

@@ -253,9 +253,12 @@ game's quest journal (`journal`: the tellings the party heard, [QUESTS.md](QUEST
 too once its journal has an entry; such a file has no mods and does not mark the game as modded on the load screen. A game with
 neither mods nor a journal writes no companion file, and the .SAV is the same either way.
 
-A game saved while a later page of a mod's card waits for the player (any page but the first, and the first too after a battle) has `cardPage`: `mod`, `card`,
-`page` (its id), `fought` (whether the card has fought: members who left the field come back at its end), `chosen` (the slot of the member chosen) and `item` (the
+A game saved while a later page of a mod's card waits for the player (any page but the first, and the first too after a battle) has `cardPage`: `mod` (whose
+card it is), `card`, `page` (its id), `fought` (whether the card has fought: members who left the field come back at its end), `chosen` (the slot of the member chosen) and `item` (the
 item last named). The card opens at that page again (`ModStates.PageShown`, `DataCard`); a page that is gone, or a card that is not the one the game is on, leaves the first.
+When a mod's card has handed on to the card under it (`"next": "original"`), the entry speaks of that one, from its first page on: `mod` is the mod whose page waits,
+the lower of two that change one card of the game, or `""` with an empty `page` for the game's own card. Loaded, the game goes on in that card at once, and what the
+card above it did is not done again. If that mod is not played any more, or has no such card, the card on top opens at its first page.
 
 ### A second map
 

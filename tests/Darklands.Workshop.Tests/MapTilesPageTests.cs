@@ -9,6 +9,7 @@ using Darklands.Presentation;
 using Darklands.Presentation.Graphics;
 using Darklands.Rendering;
 using Darklands.Simulation.Overland;
+using Darklands.TestSupport;
 using Darklands.Workshop.Maps;
 using Darklands.Workshop.RecordsPage;
 using Darklands.Workshop.Shell;
@@ -559,44 +560,28 @@ public sealed class MapTilesPageTests
         var shared = Path.Combine(author, "shared");
         var outside = Tile(shared, Woods, 0x445566);
         var was = File.ReadAllBytes(outside);
-        Link(TilesOf(project), shared);
+        var link = TestLinks.Folder(TilesOf(project), shared);
         try
         {
             Assert.Contains("is a link", tiles.Bring(Tile(author, "one.png", 0x205020), 15)!, StringComparison.Ordinal);
             Assert.False(project.Dirty);
             // one that came after the drop
-            Directory.Delete(TilesOf(project));
+            link.Dispose();
             Assert.Null(page.Tiles!.Bring(Tile(author, "one.png", 0x205020), 15));
-            Link(TilesOf(project), shared);
+            link = TestLinks.Folder(TilesOf(project), shared);
             shell.Save();
             Assert.True(project.Dirty);
             Assert.Equal(was, File.ReadAllBytes(outside));
         }
         finally
         {
-            Directory.Delete(TilesOf(project));
+            link.Dispose();
         }
         shell.Save();
         Assert.False(project.Dirty);
         Assert.Equal(was, File.ReadAllBytes(outside));
         Assert.True(File.Exists(Path.Combine(TilesOf(project), Woods)));
     });
-
-    // a link to a folder, as Windows lets anyone make one
-    private static void Link(string at, string to)
-    {
-        if (!OperatingSystem.IsWindows())
-        {
-            Directory.CreateSymbolicLink(at, to);
-            return;
-        }
-        using var made = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{at}\" \"{to}\"")
-        {
-            UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true,
-        })!;
-        made.WaitForExit();
-        Assert.True(Directory.Exists(at));
-    }
 
     /// <summary>
     /// "tiles" in world.json that names no folder is mended by the first tile dropped, and an Undo brings the author's word back.

@@ -278,6 +278,18 @@ public sealed partial class CardContext
     private const int PiratesOneIn = 5;
 
     /// <summary>
+    /// The party has sailed on from the wharf to the next town, <paramref name="city"/>: a mod's arrival there is the next card, and leads back
+    /// to the wharf, where the ship lies by then. As on every way sailed on, no river pirates come. Without an arrival the next card stays.
+    /// </summary>
+    // Not in the original: the 1.3 mods' arrivals.
+    internal void SailedOnTo(int city)
+    {
+        var arrival = ArrivalInstead?.Invoke(city);
+        Core.ModStates.SetCameByShip(State, arrival is not null);
+        Next = arrival ?? Next;
+    }
+
+    /// <summary>
     /// Once, when the river pirates came between the ship's voyage and a mod's arrival (<see cref="ComesByShip"/>): the arrival's card, which
     /// the wharf shows now in its own place. Null at any other time, and where no arrival holds any more.
     /// </summary>

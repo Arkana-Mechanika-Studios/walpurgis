@@ -519,28 +519,9 @@ internal sealed partial class MapsPage
         {
             return;
         }
-        foreach (var opened in this.GetVisualDescendants())
+        if (ClickWatch.AfterClosing(this, ShowWhatWaits))
         {
-            if (opened is Button { Flyout: { IsOpen: true } flyout })
-            {
-                void Closed(object? sender, EventArgs e)
-                {
-                    flyout.Closed -= Closed;
-                    Dispatcher.UIThread.Post(ShowWhatWaits, DispatcherPriority.Background);
-                }
-                flyout.Closed += Closed;
-                return;
-            }
-            if (opened is ComboBox { IsDropDownOpen: true } list)
-            {
-                void Closed(object? sender, EventArgs e)
-                {
-                    list.DropDownClosed -= Closed;
-                    Dispatcher.UIThread.Post(ShowWhatWaits, DispatcherPriority.Background);
-                }
-                list.DropDownClosed += Closed;
-                return;
-            }
+            return;
         }
         if (_topWaits)
         {

@@ -29,4 +29,8 @@
     <None Include="OpeningCapture.txt.gz" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Shared\TestLinks.cs" Link="TestLinks.cs" />
+  </ItemGroup>
+
 </Project>

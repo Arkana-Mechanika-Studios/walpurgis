@@ -195,9 +195,10 @@ public sealed class CompanionWordsTests
         }
         // one a card names stays; one nobody names goes
         var cards = ((JsonArray)story["cards"]!).OfType<JsonObject>().ToList();
-        Assert.Equal([366], CompanionEdits.NamedIn(cards, "anna"));
-        Assert.Contains("still names Anna of the Mill, in card 366", CompanionEdits.Remove(story, "anna", CompanionEdits.NamedIn(cards, "anna")).Refused, StringComparison.Ordinal);
-        Assert.Empty(CompanionEdits.NamedIn(cards, "dora"));
+        Assert.Equal(["card 366"], CompanionEdits.NamedIn(story, cards, "anna"));
+        var refusal = CompanionEdits.Remove(story, "anna", CompanionEdits.NamedIn(story, cards, "anna")).Refused;
+        Assert.Contains("still names Anna of the Mill, in card 366", refusal, StringComparison.Ordinal);
+        Assert.Empty(CompanionEdits.NamedIn(story, cards, "dora"));
         Do(CompanionEdits.Remove(story, "dora", []));
         Do(CompanionEdits.Remove(story, "anna2", []));
         Assert.Equal(["anna"], CompanionEdits.All(story).Select(c => c.Id));
@@ -205,6 +206,77 @@ public sealed class CompanionWordsTests
         var card = CompanionEdits.NamedById(cards[0], "Dietmar of Ulm", "dietmar");
         Assert.Equal("""{"joinParty":"dietmar"}""", card["pages"]![0]!["options"]![1]!["do"]!.ToJsonString());
         Assert.Equal("Dietmar of Ulm", (string?)cards[0]["pages"]![0]!["options"]![1]!["do"]!["joinParty"]);
+    }
+
+    /// <summary>
+    /// A companion written by hand with several things wrong is put right one by one, and nothing new can go wrong meanwhile.
+    /// </summary>
+    [Fact]
+    public void ACompanionWithTwoWrongValuesCanBeRepaired()
+    {
+        var story = (JsonObject)JsonNode.Parse("""
+            { "companions": { "anna": { "name": "Somebody with far too long a name", "shortName": "Annabella of Ulm", "age": 200, "figure": "X01",
+              "attributes": { "Strength": 90, "Charisma": 0 } } } }
+            """)!;
+        JsonObject Anna() => (JsonObject)story["companions"]!["anna"]!;
+        void No(StoryEdit edit) => Assert.False(string.IsNullOrEmpty(edit.Refused));
+        void Do(StoryEdit edit)
+        {
+            Assert.Null(edit.Refused);
+            story = edit.Story!;
+        }
+        Assert.NotNull(CompanionEdits.Wrong("anna", Anna()));
+        No(CompanionEdits.Set(story, "anna", "age", 300));
+        Do(CompanionEdits.Set(story, "anna", "age", 30));
+        No(CompanionEdits.Set(story, "anna", "age", 300));
+        No(CompanionEdits.Set(story, "anna", "name", null));
+        Do(CompanionEdits.SetAbility(story, "anna", "attributes", "Charisma", 20));
+        No(CompanionEdits.SetAbility(story, "anna", "attributes", "Strength", 91));
+        Do(CompanionEdits.SetAbility(story, "anna", "attributes", "Strength", null));
+        Do(CompanionEdits.Set(story, "anna", "shortName", null));
+        Do(CompanionEdits.Set(story, "anna", "name", "Anna of Ulm"));
+        Assert.Contains("figure", CompanionEdits.Wrong("anna", Anna()), StringComparison.Ordinal);
+        Do(CompanionEdits.Set(story, "anna", "figure", null));
+        Assert.Null(CompanionEdits.Wrong("anna", Anna()));
+        Assert.Equal("""{"name":"Anna of Ulm","age":30,"attributes":{"Charisma":20}}""", Anna().ToJsonString());
+        // now nothing was wrong before: refused as ever
+        No(CompanionEdits.SetAbility(story, "anna", "attributes", "Strength", 91));
+    }
+
+    /// <summary>
+    /// Wherever the game would miss a companion that is taken out, the Workshop says that he is named there, and keeps him: in the cards and
+    /// in each other part of the story that can ask for one.
+    /// </summary>
+    [Theory]
+    [InlineData("cards", """[{ "number": 366, "savesAs": 2, "pages": [{ "id": "a", "if": "companion(anna)", "next": 2, "otherwise": 2 }] }]""", "card 366")]
+    [InlineData("attachments", """[{ "at": "inn", "text": "...ask.", "card": 367, "if": "companion(anna)" }]""", "a line on a menu (card 367)")]
+    [InlineData("encounters", """[{ "card": 367, "terrain": ["road"], "weight": 10, "if": "not companion( anna )" }]""", "a meeting on the road (card 367)")]
+    [InlineData("mapEvents", """[{ "id": "e", "card": 367, "at": [152, 410], "if": "companion(anna)" }]""", "a spot on the map (card 367)")]
+    [InlineData("events", """[{ "id": "e", "card": 367, "on": { "day": 24, "month": 6 }, "if": "companion(anna)" }]""", "a card that comes on a date (card 367)")]
+    [InlineData("places", """{ "mill": { "name": "Old Mill", "kind": "ruins", "at": [152, 410], "if": "companion(anna)" } }""", "a new place (Old Mill)")]
+    [InlineData("arrivals", """[{ "at": "other:land:isle", "card": 367, "if": "companion(anna)" }]""", "a card on coming to a place (card 367)")]
+    [InlineData("passages", """[{ "to": "other:land", "if": "companion(anna)" }]""", "a passage of the ships")]
+    public void ACompanionStaysWhileAnythingAsksForHim(string part, string json, string where)
+    {
+        var root = (JsonObject)JsonNode.Parse("""
+            { "version": "1.0", "companions": { "anna": { "name": "Anna" }, "bert": { "name": "Bert" } },
+              "cards": [{ "number": 367, "savesAs": 2, "pages": [{ "id": "a", "text": "A.", "next": 2 }] }] }
+            """)!;
+        root[part] = JsonNode.Parse(json);
+        // the game's own reader: silent about him while he is there, not when he is gone
+        static IReadOnlyList<string> Problems(JsonObject mod) => Darklands.Simulation.Mods.ModFolder.Parse("", "mod", mod.ToJsonString()).Problems;
+        const string Missed = "one of the mod's \"companions\" is needed";
+        Assert.DoesNotContain(Problems(root), p => p.Contains(Missed, StringComparison.Ordinal));
+        var without = (JsonObject)root.DeepClone();
+        ((JsonObject)without["companions"]!).Remove("anna");
+        Assert.Contains(Problems(without), p => p.Contains(Missed, StringComparison.Ordinal));
+
+        var (story, cards) = (StoryWays.Of(root), ((JsonArray)root["cards"]!).OfType<JsonObject>().ToList());
+        Assert.Equal([where], CompanionEdits.NamedIn(story, cards, "anna"));
+        Assert.Contains($"still names Anna, in {where}.", CompanionEdits.Remove(story, "anna", CompanionEdits.NamedIn(story, cards, "anna")).Refused, StringComparison.Ordinal);
+        Assert.Empty(CompanionEdits.NamedIn(story, cards, "bert"));
+        // every part of the story is looked in (a map's own entry has no condition)
+        Assert.Empty(StoryWays.Keys.Except(StoryNames.Parts.Keys).Except(["maps"]));
     }
 
     /// <summary>A city state's form changes one word of it; its days, places and lord stay.</summary>

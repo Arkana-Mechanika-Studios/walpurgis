@@ -109,6 +109,7 @@ internal sealed partial class RecordsProject
     /// </summary>
     public string? EditStory(Func<JsonObject, StoryEdit> edit, int? followCard = null)
     {
+        AboutToChange();
         var done = edit(_story);
         if (done.Story is not { } story)
         {
@@ -134,6 +135,7 @@ internal sealed partial class RecordsProject
     /// <summary>Puts a box of card <paramref name="card"/>'s graph at (x, y): one step of the history, written beside mod.json by Save.</summary>
     public void MoveBox(int card, string box, double x, double y)
     {
+        AboutToChange();
         _layout = EditorLayout.Moved(_layout, card, box, x, y);
         Recorded("Moved a box in the graph of card " + card.ToString(CultureInfo.InvariantCulture));
     }
@@ -141,6 +143,7 @@ internal sealed partial class RecordsProject
     /// <summary>Lets the editor lay out card <paramref name="card"/>'s graph again (the boxes moved go back): one step of the history.</summary>
     public void ClearLayout(int card)
     {
+        AboutToChange();
         var cleared = EditorLayout.Cleared(_layout, card);
         if (!ReferenceEquals(cleared, _layout))
         {
@@ -158,6 +161,7 @@ internal sealed partial class RecordsProject
     /// <param name="place">A box of the graph put at (x, y) in the same step (a page dropped into the graph from its palette), or null.</param>
     public string? EditCard(int number, Func<JsonObject, CardEdit> edit, Func<JsonObject, (string Box, double X, double Y)?>? place = null)
     {
+        AboutToChange();
         var at = _cards.FindIndex(c => ModCard.Of(c).Number == number);
         if (at < 0)
         {
@@ -197,6 +201,7 @@ internal sealed partial class RecordsProject
     /// </summary>
     public string? AddCard(JsonObject card, string label)
     {
+        AboutToChange();
         var number = ModCard.Of(card).Number;
         if (_cards.Any(c => ModCard.Of(c).Number == number))
         {
@@ -214,6 +219,7 @@ internal sealed partial class RecordsProject
     /// </summary>
     public string? RemoveCard(int number)
     {
+        AboutToChange();
         var at = _cards.FindIndex(c => ModCard.Of(c).Number == number);
         if (at < 0)
         {

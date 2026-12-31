@@ -190,8 +190,8 @@ public sealed class NewItemFormTests
                 Assert.Equal(folder, started.Single().ArgumentList[started.Single().ArgumentList.IndexOf("--mod") + 1]);
 
                 // removed: the file no longer holds it
-                Assert.True(project.RemoveNewItem(token.Id));
-                Assert.True(project.RemoveNewItem(staff.Id));
+                Assert.Null(project.RemoveNewItem(token.Id));
+                Assert.Null(project.RemoveNewItem(staff.Id));
                 window.Save();
                 Assert.DoesNotContain("shrine-token", File.ReadAllText(Path.Combine(folder, "records", "items.json")), StringComparison.Ordinal);
                 window.Close();

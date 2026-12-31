@@ -91,7 +91,7 @@ internal sealed partial class RecordsView
         }
         if (ShownNew is not { } id || Project is not { } project)
         {
-            _detail.Content = new StackPanel { Children = { NewHeading(thing), None(NewWords(thing).None) } };
+            Detail = new StackPanel { Children = { NewHeading(thing), None(NewWords(thing).None) } };
             if (Project is not null && NewOf(thing).Count == 0)
             {
                 ShowAdder();
@@ -101,7 +101,7 @@ internal sealed partial class RecordsView
         if (thing == NewThing.Saints)
         {
             // a new saint's page has its own heading and tabs (SAINTS-1; the review's mock-up 04)
-            _detail.Content = NewSaintPage(project.AddedSaints.First(s => s.Id == id));
+            Detail = NewSaintPage(project.AddedSaints.First(s => s.Id == id));
             return;
         }
         Control block = thing switch
@@ -111,7 +111,7 @@ internal sealed partial class RecordsView
             NewThing.Places => NewPlaceBlock(project.AddedPlaces.First(p => p.Id == id)),
             _ => NewPotionBlock(project.AddedPotions.First(p => p.Id == id)),
         };
-        _detail.Content = new StackPanel { Children = { NewHeading(thing), block } };
+        Detail = new StackPanel { Children = { NewHeading(thing), block } };
     }
 
     // the new thing shown before a removal, to keep the list's place (null: the first)
@@ -137,6 +137,14 @@ internal sealed partial class RecordsView
         },
     };
 
+    // what a "Remove" button said: gone, or what still names it
+    private void Removed(string? refused, string what)
+    {
+        Say([refused is null ? ($"Removed the new {what}.", WorkshopTheme.Muted) : (refused, WorkshopTheme.Bad)]);
+        ModHasChanged();
+        ShowSelected();
+    }
+
     /// <summary>Shows the form that adds a new thing of the sort listed (the list's "New …" button; the tests).</summary>
     internal void ShowAdder()
     {
@@ -148,7 +156,7 @@ internal sealed partial class RecordsView
         var proposed = _lastShown.TryGetValue(word, out var last) ? last : 0;
         Relist(() => _records.SelectedIndex = -1);
         _adding = true;
-        _detail.Content = thing switch
+        Detail = thing switch
         {
             NewThing.Items => NewItemsPanel(),
             NewThing.Saints => NewSaintsPanel(proposed),

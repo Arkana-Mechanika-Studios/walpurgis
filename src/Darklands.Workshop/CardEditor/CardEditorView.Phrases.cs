@@ -137,15 +137,7 @@ internal sealed partial class CardEditorView
                         set(text.Field, JsonValue.Create(now.Trim()));
                     }
                 }
-                box.KeyDown += (_, e) =>
-                {
-                    if (e.Key == Avalonia.Input.Key.Enter)
-                    {
-                        Keep();
-                        e.Handled = true;
-                    }
-                };
-                box.LostFocus += (_, _) => Keep();
+                OpenBoxes.Keeps(box, Keep);
                 text.Made?.Invoke(box);
                 yield return box;
                 break;
@@ -190,15 +182,7 @@ internal sealed partial class CardEditorView
             last = box.Text;
             cue();
         }
-        box.AddHandler(KeyDownEvent, (_, e) =>
-        {
-            if (e.Key == Avalonia.Input.Key.Enter)
-            {
-                Apply();
-                e.Handled = true;
-            }
-        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-        box.LostFocus += (_, _) => Apply();
+        OpenBoxes.Keeps(box, Apply);
         return box;
     }
 
@@ -221,8 +205,13 @@ internal sealed partial class CardEditorView
     private static string HolderWords(ModPage page, int? option) =>
         option is int o ? $"choice {Num(o + 1)} of page “{page.Id}”" : $"page “{page.Id}”";
 
-    // the JSON of a page's key, or of one of its options'
+    // the JSON of a page's key, or of one of its options', as the page was when the drawer was drawn: what a phrase shows
     private static JsonNode? PartOf(ModPage page, int? option, string key) => option is int o ? page.Options.ElementAtOrDefault(o)?.Json[key] : page.Json[key];
+
+    // the same as the card holds it now: what a click changes. A number typed is kept as its box is left, by the press of the click, while
+    // the drawer that hears the click is still the one drawn before
+    private JsonNode? PartNow(ModPage page, int? option, string key) =>
+        Current?.Pages.ElementAtOrDefault(page.Index) is { } now ? PartOf(now, option, key) : null;
 
     // a key of the page, or of the option, set: one step of the history
     private string? SetPart(ModPage page, int? option, string key, JsonNode? value, string label)
@@ -234,10 +223,10 @@ internal sealed partial class CardEditorView
     // ---- conditions ----
 
     /// <summary>
-    /// Where a condition is kept and how it is written back: what it is now, a writer of the new <c>if</c> (null takes it out; returns
-    /// why it was refused, or null), whether it must keep a clause (an if page's question), and the words of its "Add" button's tip.
+    /// Where a condition is kept and how it is written back: what it is at the moment, a writer of the new <c>if</c> (null takes it out;
+    /// returns why it was refused, or null), whether it must keep a clause (an if page's question), and the words of its "Add" button's tip.
     /// </summary>
-    private sealed record ConditionHolder(JsonNode? Condition, Func<JsonNode?, string, string?> Write, bool Required, string AddTip)
+    private sealed record ConditionHolder(Func<JsonNode?> Now, Func<JsonNode?, string, string?> Write, bool Required, string AddTip)
     {
         // the lands are chosen beside it, so no condition on the land is offered
         public bool LandsApart { get; init; }
@@ -248,7 +237,7 @@ internal sealed partial class CardEditorView
 
     // a page's or an option's "if"
     private ConditionHolder HolderOf(ModPage page, int? option) => new(
-        PartOf(page, option, "if"),
+        () => PartNow(page, option, "if"),
         (value, label) => value is null && option is null
             ? "An if page asks at least one thing."
             : SetPart(page, option, "if", value, label + HolderWords(page, option)),
@@ -266,7 +255,8 @@ internal sealed partial class CardEditorView
     /// <summary>The phrases of any condition (a page's, an option's, a menu line's, an encounter's: CARDS-5), as above.</summary>
     private Control ConditionEditor(ConditionHolder holder)
     {
-        var clauses = CardPhrases.Clauses(holder.Condition);
+        var condition = holder.Now();
+        var clauses = CardPhrases.Clauses(condition);
         var list = new StackPanel { Spacing = 4 };
         var shown = clauses.Where(c => CardPhrases.Str(c["kind"]) != "comment").ToList();
         var last = holder.Required && shown.Count == 1;
@@ -278,14 +268,14 @@ internal sealed partial class CardEditorView
             }
             var at = i;
             var first = shown.IndexOf(clauses[i]) == 0;
-            var remove = last ? null : new Action(() => WriteClauses(holder, [.. clauses.Where((_, k) => k != at)], "Condition taken out of "));
+            var remove = last ? null : new Action(() => WriteClauses(holder, now => [.. now.Where((_, k) => k != at)], "Condition taken out of "));
             list.Children.Add(Phrase(CardPhrases.ClausePieces(clauses[i], first, _names),
-                (field, value) => WriteClauses(holder, CardPhrases.ChangeClause(clauses, at, field, value), "Condition of "),
+                (field, value) => WriteClauses(holder, now => CardPhrases.ChangeClause(now, at, field, value), "Condition of "),
                 PhraseTools(("✕", last
                     ? "An if page asks at least one thing: to ask nothing, make the pages that lead here lead on instead, and remove it."
                     : "Takes this condition out. Ctrl+Z puts it back.", remove))));
         }
-        if (holder.Condition is JsonValue v && v.TryGetValue<string>(out _) && clauses.Any(c => CardPhrases.Str(c["kind"]) == "money"))
+        if (condition is JsonValue v && v.TryGetValue<string>(out _) && clauses.Any(c => CardPhrases.Str(c["kind"]) == "money"))
         {
             list.Children.Add(Words("Written as a formula: a choice the party cannot pay for is left out, not shown greyed.", 12, WorkshopTheme.Helper));
         }
@@ -311,13 +301,13 @@ internal sealed partial class CardEditorView
                 Refresh();
                 return;
             }
-            WriteClauses(holder, [.. CardPhrases.Clauses(holder.Condition), clause], "Condition added to ");
+            WriteClauses(holder, now => [.. now, clause], "Condition added to ");
         });
 
-    // the clauses written back as the holder's "if"
-    private static string? WriteClauses(ConditionHolder holder, List<JsonObject> clauses, string label)
+    // the clauses as they are now, changed and written back as the holder's "if"
+    private static string? WriteClauses(ConditionHolder holder, Func<List<JsonObject>, List<JsonObject>> change, string label)
     {
-        var written = CardPhrases.WriteCondition(clauses);
+        var written = CardPhrases.WriteCondition(change(CardPhrases.Clauses(holder.Now())));
         return written.Refused ?? holder.Write(written.Value, label);
     }
 
@@ -333,16 +323,21 @@ internal sealed partial class CardEditorView
         {
             var row = rows[i];
             var at = i;
+            // (the effects may say another number by the time of a click; each stands where it stood)
+            string? Write(Func<JsonNode?, EffectRow, PhraseChange> change, string label) =>
+                WriteEffects(page, option, now => CardPhrases.Rows(now).ElementAtOrDefault(at) is { } mine ? change(now, mine) : new(now, null), label);
             list.Children.Add(Phrase(CardPhrases.EffectPieces(effects, row, _names),
-                (field, value) => WriteEffects(page, option, CardPhrases.ChangeEffect(effects, row, field, value, _names), "Effect of "),
+                (field, value) => Write((now, mine) => CardPhrases.ChangeEffect(now, mine, field, value, _names), "Effect of "),
                 PhraseTools(
-                    ("↑", "Moves this effect up: the game does them in order.", at > 0 ? () => WriteEffects(page, option, CardPhrases.MoveEffect(effects, row, at - 1), "Effects moved, ") : null),
-                    ("↓", "Moves this effect down: the game does them in order.", at < rows.Count - 1 ? () => WriteEffects(page, option, CardPhrases.MoveEffect(effects, row, at + 1), "Effects moved, ") : null),
-                    ("✕", "Takes this effect out. Ctrl+Z puts it back.", () => WriteEffects(page, option, CardPhrases.RemoveEffect(effects, row), "Effect taken out of ")))));
+                    ("↑", "Moves this effect up: the game does them in order.", at > 0 ? () => Write((now, mine) => CardPhrases.MoveEffect(now, mine, at - 1), "Effects moved, ") : null),
+                    ("↓", "Moves this effect down: the game does them in order.", at < rows.Count - 1 ? () => Write((now, mine) => CardPhrases.MoveEffect(now, mine, at + 1), "Effects moved, ") : null),
+                    ("✕", "Takes this effect out. Ctrl+Z puts it back.", () => Write(CardPhrases.RemoveEffect, "Effect taken out of ")))));
             if (row.Key == "joinParty" && CardPhrases.Objects(effects)[row.Object] is var joins && CardPhrases.Str(joins["joinParty"]) is { Length: > 0 } name
                 && _names.Companions.All(c => c.Value != name))
             {
-                list.Children.Add(DescribeCompanion(name, CardPhrases.Str(joins["shortName"])));
+                list.Children.Add(DescribeCompanion(name, () =>
+                    CardPhrases.Objects(PartNow(page, option, "do")).ElementAtOrDefault(row.Object) is { } now && CardPhrases.Str(now["joinParty"]) is { Length: > 0 } named
+                        ? (named, CardPhrases.Str(now["shortName"])) : null));
             }
         }
         if (rows.Count == 0)
@@ -363,11 +358,13 @@ internal sealed partial class CardEditorView
 
     // under somebody who joins by a name alone, a man as able as the game's own: the button that makes a companion of the mod of him or her,
     // with a form for all the rest. The cards that name him go by the companion from then on, all in one step
-    private Button DescribeCompanion(string name, string? shortName)
+    private Button DescribeCompanion(string shown, Func<(string Name, string? ShortName)?> now)
     {
         var button = Small("Say more: woman or man, age, looks, skills…",
             "Makes this one a companion of the mod, whom every card can name, and opens the form that says who he or she is (Story › Quests and state).", () =>
             {
+                // (a name typed just before the click is the one that counts)
+                var (name, shortName) = now() ?? (shown, null);
                 var id = "";
                 List<Func<string?>> changes = [() => _project.EditStory(s => CompanionEdits.Add(s, name, shortName, out id))];
                 changes.AddRange(_project.ModCardList.Select(c => c.Number).ToList().Select(number => (Func<string?>)(() =>
@@ -410,13 +407,14 @@ internal sealed partial class CardEditorView
                 Refresh();
                 return;
             }
-            WriteEffects(page, option, CardPhrases.AddEffect(PartOf(page, option, "do"), key, _names), "Effect added to ");
+            WriteEffects(page, option, now => CardPhrases.AddEffect(now, key, _names), "Effect added to ");
         });
     }
 
-    // the "do" written back (a refusal said over the form)
-    private string? WriteEffects(ModPage page, int? option, PhraseChange change, string label)
+    // the "do" as it is now, changed and written back (a refusal said over the form)
+    private string? WriteEffects(ModPage page, int? option, Func<JsonNode?, PhraseChange> changed, string label)
     {
+        var change = changed(PartNow(page, option, "do"));
         if (change.Refused is { } refused)
         {
             _refused = refused;
@@ -489,7 +487,7 @@ internal sealed partial class CardEditorView
     {
         var test = PartOf(page, option, "test");
         return Phrase(CardPhrases.TestPieces(test), (field, value) =>
-            SetPart(page, option, "test", CardPhrases.ChangeTest(test, field, value), "Test of " + HolderWords(page, option)));
+            SetPart(page, option, "test", CardPhrases.ChangeTest(PartNow(page, option, "test"), field, value), "Test of " + HolderWords(page, option)));
     }
 
     // a chance page's "[50] in 100"
@@ -532,18 +530,21 @@ internal sealed partial class CardEditorView
     {
         var battle = page.Json["battle"] as JsonObject ?? [];
         var list = new StackPanel { Spacing = 4 };
-        string? SetBattle(JsonObject changed, string label) => SetPart(page, null, "battle", changed, $"{label} of page “{page.Id}”");
-        list.Children.Add(Phrase(CardPhrases.BattleFieldPieces(battle), (_, value) =>
+        string? SetBattle(Action<JsonObject> change, string label)
         {
-            var changed = (JsonObject)battle.DeepClone();
+            var changed = PartNow(page, null, "battle")?.DeepClone() as JsonObject ?? [];
+            change(changed);
+            return SetPart(page, null, "battle", changed, $"{label} of page “{page.Id}”");
+        }
+        list.Children.Add(Phrase(CardPhrases.BattleFieldPieces(battle), (_, value) => SetBattle(changed =>
+        {
             var word = CardPhrases.Str(value) ?? "road";
             changed["field"] = int.TryParse(word, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : word;
             if (word == "road")
             {
                 changed.Remove("field");
             }
-            return SetBattle(changed, "Field of the battle");
-        }));
+        }, "Field of the battle")));
         var foes = battle["foes"] as JsonArray ?? [];
         for (var i = 0; i < foes.Count; i++)
         {
@@ -552,24 +553,16 @@ internal sealed partial class CardEditorView
                 continue;
             }
             var at = i;
-            list.Children.Add(Phrase(CardPhrases.FoePieces(foe, _names), (field, value) =>
+            list.Children.Add(Phrase(CardPhrases.FoePieces(foe, _names), (field, value) => SetBattle(changed =>
             {
-                var changed = (JsonObject)battle.DeepClone();
-                ((JsonArray)changed["foes"]!)[at] = CardPhrases.ChangeFoe(foe, field, value);
-                return SetBattle(changed, "Foes");
-            }, PhraseTools(("✕", foes.Count > 1 ? "Takes this group of foes out." : "A battle has at least one group of foes.", foes.Count > 1 ? () =>
-            {
-                var changed = (JsonObject)battle.DeepClone();
-                ((JsonArray)changed["foes"]!).RemoveAt(at);
-                SetBattle(changed, "Foes taken out");
-            } : null))));
+                var groups = (JsonArray)changed["foes"]!;
+                groups[at] = CardPhrases.ChangeFoe((JsonObject)groups[at]!, field, value);
+            }, "Foes"), PhraseTools(("✕", foes.Count > 1 ? "Takes this group of foes out." : "A battle has at least one group of foes.", foes.Count > 1
+                ? () => SetBattle(changed => ((JsonArray)changed["foes"]!).RemoveAt(at), "Foes taken out") : null))));
         }
         var add = Small("+ Add foes", foes.Count < 3 ? "Adds a group of foes (at most three; eight foes in all)." : "A battle has at most three groups of foes.", () =>
-        {
-            var changed = (JsonObject)battle.DeepClone();
-            ((JsonArray)(changed["foes"] ??= new JsonArray())).Add(new JsonObject { ["enemy"] = _names.Enemies.FirstOrDefault()?.Value ?? "enemy:0", ["count"] = 2 });
-            SetBattle(changed, "Foes added");
-        }, foes.Count < 3);
+            SetBattle(changed => ((JsonArray)(changed["foes"] ??= new JsonArray()))
+                .Add(new JsonObject { ["enemy"] = _names.Enemies.FirstOrDefault()?.Value ?? "enemy:0", ["count"] = 2 }), "Foes added"), foes.Count < 3);
         add.HorizontalAlignment = HorizontalAlignment.Left;
         list.Children.Add(add);
         return list;

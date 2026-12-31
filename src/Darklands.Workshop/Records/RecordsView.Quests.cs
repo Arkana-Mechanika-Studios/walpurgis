@@ -35,6 +35,7 @@ internal sealed partial class RecordsView
         {
             return;
         }
+        OpenBoxes.HandIn(this);
         StateShown = true;
         _redraw = ShowModState;
         _listColumn.IsVisible = false;
@@ -58,7 +59,7 @@ internal sealed partial class RecordsView
         {
             page.Children.Add(QuestTryPanel(state, quests, cards));
         }
-        _detail.Content = page;
+        Detail = page;
     }
 
     /// <summary>
@@ -71,10 +72,11 @@ internal sealed partial class RecordsView
         {
             return;
         }
+        OpenBoxes.HandIn(this);
         StateShown = true;
         _redraw = ShowRoad;
         _listColumn.IsVisible = false;
-        _detail.Content = new StackPanel
+        Detail = new StackPanel
         {
             Children =
             {
@@ -93,15 +95,16 @@ internal sealed partial class RecordsView
     // what the state or road page being shown draws it again with (after an undo or a redo changed what it shows)
     private Action? _redraw;
 
-    private readonly ClickWatch _clicks;
+    // (null only while the view is being made)
+    private readonly ClickWatch _clicks = null!;
 
     /// <summary>Draws the Quests and state page, or the road page, again as the mod stands (after an undo or a redo).</summary>
     internal void Redraw()
     {
         // (while a mouse button is held down the page waits until the click is done)
-        if (StateShown && !_clicks.Waits())
+        if (StateShown)
         {
-            _redraw?.Invoke();
+            ShowAgain();
         }
     }
 
@@ -157,15 +160,7 @@ internal sealed partial class RecordsView
             last = box.Text ?? "";
             Change(apply(last), why);
         }
-        box.AddHandler(KeyDownEvent, (_, e) =>
-        {
-            if (e.Key == Avalonia.Input.Key.Enter)
-            {
-                Apply();
-                e.Handled = true;
-            }
-        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-        box.LostFocus += (_, _) => Apply();
+        OpenBoxes.Keeps(box, Apply);
         return box;
     }
 

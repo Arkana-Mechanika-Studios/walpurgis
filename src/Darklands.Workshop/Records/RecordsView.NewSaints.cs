@@ -197,7 +197,7 @@ internal sealed partial class RecordsView
         ModHasChanged();
         if (refused is null && redraw)
         {
-            ShowSelected();
+            ShowAgain();
         }
         return refused;
     }
@@ -269,14 +269,8 @@ internal sealed partial class RecordsView
             saint.Help is null ? WorkshopTheme.Muted : WorkshopTheme.Accent));
         var pray = WorkshopTheme.Outline(WorkshopTheme.IconText("play", "Pray to it", 13));
         pray.Flyout = new Flyout { Content = NewSaintTryPanel(saint.Id), Placement = PlacementMode.BottomEdgeAlignedRight };
-        var remove = WorkshopTheme.Ghost(new TextBlock { Text = "Remove", FontSize = 13 }, "Takes the saint out of the mod; its cards then name a saint no mod adds. Ctrl+Z puts it back.");
-        remove.Click += (_, _) =>
-        {
-            project.RemoveNewSaint(saint.Id);
-            Say([($"Removed the new saint {saint.Id}.", WorkshopTheme.Muted)]);
-            ModHasChanged();
-            ShowSelected();
-        };
+        var remove = WorkshopTheme.Ghost(new TextBlock { Text = "Remove", FontSize = 13 }, "Takes the saint out of the mod. Refused while something in the mod names it, and it says where. Ctrl+Z puts it back.");
+        remove.Click += (_, _) => Removed(project.RemoveNewSaint(saint.Id), $"saint {saint.Id}");
         var heading = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
         heading.Children.Add(Right(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { remove, pray } }));
         heading.Children.Add(title);
@@ -703,15 +697,7 @@ internal sealed partial class RecordsView
             last = box.Text;
             cue();
         }
-        box.AddHandler(KeyDownEvent, (_, e) =>
-        {
-            if (e.Key == Avalonia.Input.Key.Enter)
-            {
-                Apply();
-                e.Handled = true;
-            }
-        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-        box.LostFocus += (_, _) => Apply();
+        OpenBoxes.Keeps(box, Apply);
         return box;
     }
 
@@ -907,15 +893,7 @@ internal sealed partial class RecordsView
             why.IsVisible = false;
             box.BorderBrush = B(WorkshopTheme.Accent);
         }
-        box.AddHandler(KeyDownEvent, (_, e) =>
-        {
-            if (e.Key == Avalonia.Input.Key.Enter && !box.AcceptsReturn)
-            {
-                Apply();
-                e.Handled = true;
-            }
-        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-        box.LostFocus += (_, _) => Apply();
+        OpenBoxes.Keeps(box, Apply);
         box.HorizontalAlignment = HorizontalAlignment.Left;
         return new StackPanel { Spacing = 2, Children = { box, why } };
     }

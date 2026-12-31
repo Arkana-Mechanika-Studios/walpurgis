@@ -49,6 +49,7 @@ internal sealed partial class RecordsView
         {
             return;
         }
+        OpenBoxes.HandIn(this);
         StateShown = true;
         _redraw = ShowCityStates;
         _listColumn.IsVisible = false;
@@ -73,7 +74,7 @@ internal sealed partial class RecordsView
             page.Children.Add(Rule());
             page.Children.Add(CityStateForm(project, state, state.Id == open, why));
         }
-        _detail.Content = page;
+        Detail = page;
     }
 
     /// <summary>Opens the form of city state <paramref name="id"/>, the others folded (a click on its heading, and the tests).</summary>
@@ -211,11 +212,11 @@ internal sealed partial class RecordsView
     // which cards begin the state, or how to; and the button that takes it out
     private static Grid StateUsesRow(RecordsProject project, CityStateName state, Action<Func<JsonObject, StoryEdit>> edit, TextBlock why)
     {
-        var (begin, _, _) = StoryWays.CityStateUses(project.Story, project.ModCardList, state.Id);
+        var (begin, _) = StoryWays.CityStateUses(project.Story, project.ModCardList, state.Id);
         var byTheCalendar = StoryWays.CityState(project.Story, state.Id)?.ContainsKey("dates") == true;
         string Cards(IReadOnlyList<int> cards) => (cards.Count == 1 ? "card " : "cards ") + string.Join(", ", cards.Select(Num));
         var remove = WorkshopTheme.Outline(new TextBlock { Text = "Take this state out", FontSize = 13 });
-        Tips.Set(remove, "Takes the state out of the mod. Ctrl+Z brings it back.");
+        Tips.Set(remove, "Takes the state out of the mod. Refused while something in the mod names it, and it says where. Ctrl+Z brings it back.");
         remove.Click += (_, _) =>
         {
             edit(s => StoryWays.RemoveCityState(s, project.ModCardList, state.Id));

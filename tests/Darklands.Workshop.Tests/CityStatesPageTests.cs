@@ -81,7 +81,7 @@ public sealed class CityStatesPageTests
         Assert.Contains("card 366", StoryWays.RemoveCityState(story, [begins], "underSiege").Refused, StringComparison.Ordinal);
         var asked = (JsonObject)story.DeepClone();
         asked["events"] = new JsonArray(new JsonObject { ["id"] = "card366", ["if"] = "state.underSiege" });
-        Assert.Contains("Where the player finds it", StoryWays.RemoveCityState(asked, [], "underSiege").Refused, StringComparison.Ordinal);
+        Assert.Contains("a card that comes on a date", StoryWays.RemoveCityState(asked, [], "underSiege").Refused, StringComparison.Ordinal);
         Assert.NotNull(StoryWays.RemoveCityState(story, [], "none").Refused);
         Do(StoryWays.RemoveCityState(story, [], "underSiege"));
         Do(StoryWays.RemoveCityState(story, [], "underSiege2"));

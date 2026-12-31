@@ -29,7 +29,9 @@ internal sealed partial class RecordsView
     private CompanionFigures? _figures;
     private bool _figuresRead;
 
-    /// <summary>Opens the form of companion <paramref name="id"/>, the others folded (a click on its heading, the card editor's Open link, the tests).</summary>
+    /// <summary>
+    /// Opens the form of companion <paramref name="id"/>, the others folded (a click on its heading, the card editor's Open link, the tests).
+    /// </summary>
     internal void OpenCompanion(string id)
     {
         _openCompanion = id;
@@ -115,6 +117,11 @@ internal sealed partial class RecordsView
             return form;
         }
         _companionShown = heading;
+        // written by hand, or put right only in part so far
+        if (CompanionEdits.Wrong(id, json) is { } wrong)
+        {
+            form.Children.Add(Words(wrong, 12.5, WorkshopTheme.Warn));
+        }
         string? Edit(string key, JsonNode? value) => project.EditStory(s => CompanionEdits.Set(s, id, key, value));
 
         var full = QuestBox(CardPhrases.Str(json["name"]) ?? "", $"The full name, at most {Num(Companions.MaxName)} letters. Press Enter to keep it.", 220, why,
@@ -140,11 +147,11 @@ internal sealed partial class RecordsView
         form.Children.Add(AbilityRow(project, id, "Attributes", "attributes", CardPhrases.Attributes, PartyRules.HiredAttributes, i => (1, ModFolder.MostOfAnAttribute[i]), why));
         form.Children.Add(AbilityRow(project, id, "Skills", "skills", CardPhrases.Skills, PartyRules.HiredSkills, _ => (0, ModFolder.MostOfASkill), why));
         form.Children.Add(Rule());
-        form.Children.Add(FormRow("In the cards", CompanionUses(project, id, json, uses)));
+        form.Children.Add(FormRow("In the story", CompanionUses(project, id, json, uses)));
         var remove = WorkshopTheme.Ghost(new TextBlock { Text = "✕ Take this companion out", FontSize = 13 });
         remove.HorizontalAlignment = HorizontalAlignment.Left;
-        remove.Click += (_, _) => Change(project.EditStory(s => CompanionEdits.Remove(s, id, CompanionEdits.NamedIn(project.CardJson, id))), why);
-        Tips.Set(remove, "Takes the companion out of the mod. Refused while a card names it. Ctrl+Z puts it back.");
+        remove.Click += (_, _) => Change(project.EditStory(s => CompanionEdits.Remove(s, id, CompanionEdits.NamedIn(s, project.CardJson, id))), why);
+        Tips.Set(remove, "Takes the companion out of the mod. Refused while something in the mod names it, and it says where. Ctrl+Z puts it back.");
         form.Children.Add(remove);
         return form;
     }
@@ -183,8 +190,8 @@ internal sealed partial class RecordsView
         return chips;
     }
 
-    // every attribute or skill with its number: a bar for the eye, a box to write in. A number kept changes its own row only, so that one can go
-    //   from box to box with Tab
+    // every attribute or skill with its number: a bar for the eye, a box to write in. A number kept changes its own row only, so that one can
+    // go from box to box with Tab
     private Grid AbilityRow(RecordsProject project, string id, string label, string list, IReadOnlyList<HelpOption> abilities, IReadOnlyList<int> own,
         Func<int, (int Least, int Most)> limits, TextBlock why)
     {
@@ -246,9 +253,9 @@ internal sealed partial class RecordsView
         }
         if (lines.Children.Count == 0)
         {
-            var named = CompanionEdits.NamedIn(project.CardJson, id);
+            var named = CompanionEdits.NamedIn(project.Story, project.CardJson, id);
             lines.Children.Add(named.Count > 0
-                ? Words($"Named in {string.Join(", ", named.Select(c => "card " + Num(c)))}.", 12, WorkshopTheme.Muted)
+                ? Words($"Named in {StoryNames.Listed(named)}.", 12, WorkshopTheme.Muted)
                 : Words("No card lets this companion join yet. In the card editor, open a choice, then Add an effect › Somebody joins the party for a time, and pick the name.",
                     12, WorkshopTheme.Warn));
         }

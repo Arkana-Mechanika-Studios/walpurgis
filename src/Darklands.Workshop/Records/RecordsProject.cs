@@ -185,6 +185,7 @@ internal sealed partial class RecordsProject
     /// </summary>
     public string? SetVariant(RecordKind kind, int index, int? variant)
     {
+        AboutToChange();
         if (variant is { } v && (kind.File?.Sheets is null || v < 1 || v > kind.Variants(Game, index)))
         {
             return kind.File?.Sheets is null ? $"the {kind.Title.ToLowerInvariant()} have no variants" : $"this enemy's kind has variants 1 to {kind.Variants(Game, index)}";
@@ -218,6 +219,7 @@ internal sealed partial class RecordsProject
     /// </summary>
     public string? Set(RecordKind kind, int index, RecordField field, long? value)
     {
+        AboutToChange();
         var spot = field.Spot ?? throw new InvalidOperationException($"{field.Name} cannot be changed by a mod");
         if (value is { } v && (v < spot.Min || v > spot.Max))
         {
@@ -335,6 +337,7 @@ internal sealed partial class RecordsProject
 
     private (NewItem? Item, string? Refused) AddNewItem(string name, int standIn, ItemKind? kind)
     {
+        AboutToChange();
         name = name.Trim();
         var plain = new string([.. name.ToLowerInvariant().Where(ch => ch is not ('\'' or '’')).Select(ch => char.IsAsciiLetterLower(ch) || char.IsAsciiDigit(ch) ? ch : '-')]);
         plain = string.Join('-', plain.Split('-', StringSplitOptions.RemoveEmptyEntries));
@@ -368,6 +371,7 @@ internal sealed partial class RecordsProject
     /// </summary>
     public string? SetNewItem(string id, string field, string text)
     {
+        AboutToChange();
         var at = _newItems.FindIndex(i => i.Id == id);
         if (at < 0)
         {
@@ -491,12 +495,28 @@ internal sealed partial class RecordsProject
         int.TryParse(word.StartsWith("city:", StringComparison.Ordinal) ? word[5..] : word, NumberStyles.None, CultureInfo.InvariantCulture, out var city)
             ? city : throw new FormatException();
 
-    /// <summary>Takes new item <paramref name="id"/> out of the mod (saved games that hold it keep its stand-in). False: the mod has none.</summary>
-    public bool RemoveNewItem(string id)
+    /// <summary>
+    /// Takes new item <paramref name="id"/> out of the mod (saved games that hold it keep its stand-in). Returns why not: the mod still names
+    /// it, or has none; null: it is out.
+    /// </summary>
+    public string? RemoveNewItem(string id) => TakeOut(_newItems, i => i.Id == id, "item", "item", id, i => i.Name);
+
+    // a new record taken out of its list, unless something in the mod names it (StoryNames.OfRecord): the game would then leave the mod out
+    private string? TakeOut<T>(List<T> all, Predicate<T> isIt, string kind, string what, string id, Func<T, string> name)
     {
-        var removed = _newItems.RemoveAll(i => i.Id == id) > 0;
-        Recorded($"Removed the new item {id}");
-        return removed;
+        AboutToChange();
+        var at = all.FindIndex(isIt);
+        if (at < 0)
+        {
+            return $"The mod has no new {what} “{id}”.";
+        }
+        if (CardEditor.StoryNames.OfRecord(kind, id, _story, _cards, _newSaints) is { Count: > 0 } named)
+        {
+            return $"The mod still names {(name(all[at]) is { Length: > 0 } called ? called : id)}, in {CardEditor.StoryNames.Listed(named)}. Change that first.";
+        }
+        all.RemoveAt(at);
+        Recorded($"Removed the new {what} {id}");
+        return null;
     }
 
     /// <summary>
@@ -507,6 +527,7 @@ internal sealed partial class RecordsProject
     /// </summary>
     public void Save()
     {
+        AboutToChange();
         // (both refuse before anything is written)
         FilesMayBeWritten();
         MapsMayBeWritten();

@@ -229,6 +229,7 @@ internal sealed partial class RecordsProject
         {
             return ([], []);
         }
+        AboutToChange();
         void Later(string file) => texts[file] = _texts.GetValueOrDefault(file);
         var asked = AskedAbout;
         var now = _disk;
@@ -367,6 +368,7 @@ internal sealed partial class RecordsProject
     /// </summary>
     public void Settle(bool mine)
     {
+        AboutToChange();
         var open = StillAsked;
         EveryMoment((held, saved, all) =>
         {

@@ -91,7 +91,7 @@ internal sealed partial class RecordsView
         }
         _placeRefused = project.EditStory(s => PlaceEdits.Set(s, key, field, value));
         ModHasChanged();
-        ShowSelected();
+        ShowAgain();
         return _placeRefused;
     }
 
@@ -132,7 +132,7 @@ internal sealed partial class RecordsView
         OnKept(name, () => place.Name, text => SetNewPlace(place.Key, "name", JsonValue.Create(text)));
         var remove = WorkshopTheme.Ghost(new TextBlock { Text = "Take this place out", Foreground = B(WorkshopTheme.Bad) });
         remove.HorizontalAlignment = HorizontalAlignment.Left;
-        Tips.Set(remove, "Takes the place out of the mod. Ctrl+Z puts it back.");
+        Tips.Set(remove, "Takes the place out of the mod. Refused while something in the mod names it, and it says where. Ctrl+Z puts it back.");
         remove.Click += (_, _) => RemoveNewPlace(place.Key);
         var form = new StackPanel { Spacing = 4 };
         if (_placeRefused is { } refused)
@@ -382,7 +382,7 @@ internal sealed partial class RecordsView
         if (PlaceCondition?.Invoke(place.Key, refused =>
         {
             _placeRefused = refused;
-            ShowSelected();
+            ShowAgain();
         }) is { } phrases)
         {
             lines.Add(phrases);

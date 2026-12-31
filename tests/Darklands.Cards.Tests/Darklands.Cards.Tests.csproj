@@ -26,4 +26,8 @@
     <ProjectReference Include="..\..\src\Darklands.Audio\Darklands.Audio.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Shared\TestLinks.cs" Link="TestLinks.cs" />
+  </ItemGroup>
+
 </Project>

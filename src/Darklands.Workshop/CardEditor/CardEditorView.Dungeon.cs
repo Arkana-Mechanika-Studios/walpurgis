@@ -36,13 +36,26 @@ internal sealed partial class CardEditorView
         form.Children.Add(Block("Treasure", DungeonLoot(page, dungeon)));
         form.Children.Add(Block("Something to find", DungeonObject(page, dungeon), "An object of your story, which the party can always reach."));
         form.Children.Add(Words(DungeonForm.WonWhen(dungeon), 13, WorkshopTheme.Helper));
-        form.Children.Add(Phrase(DungeonForm.AgainPieces(dungeon), (_, value) => SetDungeon(page, DungeonForm.With(dungeon, "newEachTime", CardPhrases.Str(value) == "yes"), "Coming back to the dungeon")));
+        form.Children.Add(Phrase(DungeonForm.AgainPieces(dungeon), (_, value) => SetDungeon(page, now => DungeonForm.With(now, "newEachTime", CardPhrases.Str(value) == "yes"), "Coming back to the dungeon")));
         form.Children.Add(Block("An example", ExampleOf(page, dungeon), "Built by the game itself, seen from above."));
         return form;
     }
 
-    // the dungeon of a page set, one step of the history
-    private string? SetDungeon(ModPage page, JsonObject changed, string label) => SetPart(page, null, "dungeon", changed, $"{label} of page “{page.Id}”");
+    // the dungeon of a page as it is now, changed: one step of the history
+    private string? SetDungeon(ModPage page, Func<JsonObject, JsonObject> change, string label) =>
+        SetPart(page, null, "dungeon", change(PartNow(page, null, "dungeon") as JsonObject ?? []), $"{label} of page “{page.Id}”");
+
+    // one thing of a list of the dungeon (its foes, its treasure), changed
+    private string? SetEntry(ModPage page, string list, int at, Func<JsonObject, JsonObject> change, string label) => SetDungeon(page,
+        now => (now[list] as JsonArray)?.ElementAtOrDefault(at) is JsonObject entry ? DungeonForm.WithEntry(now, list, at, change(entry)) : now, label);
+
+    // a copy of a thing with one field set
+    private static JsonObject WithField(JsonObject thing, string field, JsonNode? value)
+    {
+        var changed = (JsonObject)thing.DeepClone();
+        changed[field] = value?.DeepClone();
+        return changed;
+    }
 
     // ---- kind and size ----
 
@@ -54,12 +67,12 @@ internal sealed partial class CardEditorView
             var face = _preview.GamePicture(JsonValue.Create(picture), 128) is { } drawn
                 ? (Control)new Image { Source = Bitmap(drawn), Width = 128, Height = 80, Stretch = Stretch.Uniform }
                 : Placeholder(128, 80, name);
-            kinds.Children.Add(PictureChip(face, name, says, DungeonForm.Kind(dungeon) == value, () => SetDungeon(page, DungeonForm.With(dungeon, "kind", value), "Kind of dungeon")));
+            kinds.Children.Add(PictureChip(face, name, says, DungeonForm.Kind(dungeon) == value, () => SetDungeon(page, now => DungeonForm.With(now, "kind", value), "Kind of dungeon")));
         }
         var sizes = new WrapPanel { Orientation = Orientation.Horizontal };
         foreach (var (value, name, says) in DungeonForm.Sizes(DungeonForm.Kind(dungeon)))
         {
-            sizes.Children.Add(SizeTile(name, says, DungeonForm.Size(dungeon) == value, () => SetDungeon(page, DungeonForm.With(dungeon, "size", value), "Size of the dungeon")));
+            sizes.Children.Add(SizeTile(name, says, DungeonForm.Size(dungeon) == value, () => SetDungeon(page, now => DungeonForm.With(now, "size", value), "Size of the dungeon")));
         }
         return new StackPanel { Spacing = 6, Children = { kinds, sizes } };
     }
@@ -99,30 +112,30 @@ internal sealed partial class CardEditorView
         {
             var (at, foe) = (i, foes[i]);
             list.Children.Add(WithFigure(foe["enemy"], Phrase(CardPhrases.FoePieces(foe, _names),
-                (field, value) => SetDungeon(page, DungeonForm.WithEntry(dungeon, "foes", at, CardPhrases.ChangeFoe(foe, field, value)), "Foes"),
+                (field, value) => SetEntry(page, "foes", at, foes => CardPhrases.ChangeFoe(foes, field, value), "Foes"),
                 PhraseTools(("✕", foes.Count > 1 ? "Takes these foes out." : "A dungeon has at least one sort of foe.",
-                    foes.Count > 1 ? () => SetDungeon(page, DungeonForm.WithEntry(dungeon, "foes", at, null), "Foes taken out") : null)))));
+                    foes.Count > 1 ? () => SetDungeon(page, now => DungeonForm.WithEntry(now, "foes", at, null), "Foes taken out") : null)))));
         }
         var firstEnemy = _names.Enemies.FirstOrDefault()?.Value ?? "enemy:0";
         var room = foes.Count < DungeonPlan.MaxFoeSorts;
         var add = Small("+ Add foes", room ? $"Adds a sort of foe, at most {Num(DungeonPlan.MaxFoeSorts)}. Each number is how many stand together; a floor shows two sorts." : $"A dungeon has at most {Num(DungeonPlan.MaxFoeSorts)} sorts of foe.",
-            () => SetDungeon(page, DungeonForm.WithEntry(dungeon, "foes", foes.Count, new JsonObject { ["enemy"] = firstEnemy, ["count"] = 2 }), "Foes added"), room);
+            () => SetDungeon(page, now => DungeonForm.WithEntry(now, "foes", foes.Count, new JsonObject { ["enemy"] = firstEnemy, ["count"] = 2 }), "Foes added"), room);
         list.Children.Add(Leftmost(add));
-        list.Children.Add(Phrase(DungeonForm.GuardPieces(dungeon), (_, value) => SetDungeon(page, DungeonForm.With(dungeon, "guard", value), "Guard")));
+        list.Children.Add(Phrase(DungeonForm.GuardPieces(dungeon), (_, value) => SetDungeon(page, now => DungeonForm.With(now, "guard", value), "Guard")));
         if (dungeon["leader"] is JsonObject leader)
         {
             list.Children.Add(Label("Their leader"));
             list.Children.Add(WithFigure(leader["enemy"], Phrase(DungeonForm.LeaderPieces(leader, _names),
                 Set,
-                PhraseTools(("✕", "Takes the leader out.", () => SetDungeon(page, DungeonForm.With(dungeon, "leader", null), "Leader taken out"))))));
+                PhraseTools(("✕", "Takes the leader out.", () => SetDungeon(page, now => DungeonForm.With(now, "leader", null), "Leader taken out"))))));
             list.Children.Add(Phrase(DungeonForm.LeaderPlacePieces(leader), Set));
 
-            string? Set(string field, JsonNode? value) => SetDungeon(page, DungeonForm.With(dungeon, "leader", DungeonForm.ChangeLeader(leader, field, value)), "Leader");
+            string? Set(string field, JsonNode? value) => SetDungeon(page, now => DungeonForm.With(now, "leader", DungeonForm.ChangeLeader(now["leader"] as JsonObject ?? [], field, value)), "Leader");
         }
         else
         {
             list.Children.Add(Leftmost(Small("+ Add a leader", "One foe above the others, waiting deep inside. The dungeon is won when he is beaten.",
-                () => SetDungeon(page, DungeonForm.With(dungeon, "leader", new JsonObject { ["enemy"] = firstEnemy, ["quality"] = 3 }), "Leader added"))));
+                () => SetDungeon(page, now => DungeonForm.With(now, "leader", new JsonObject { ["enemy"] = firstEnemy, ["quality"] = 3 }), "Leader added"))));
         }
         return list;
     }
@@ -159,7 +172,7 @@ internal sealed partial class CardEditorView
         var chests = DungeonForm.HasChests(dungeon);
         if (chests)
         {
-            list.Children.Add(Phrase(DungeonForm.UsualLootPieces(dungeon), (_, value) => SetDungeon(page, DungeonForm.With(dungeon, "usualLoot", CardPhrases.Str(value) == "yes"), "Chests")));
+            list.Children.Add(Phrase(DungeonForm.UsualLootPieces(dungeon), (_, value) => SetDungeon(page, now => DungeonForm.With(now, "usualLoot", CardPhrases.Str(value) == "yes"), "Chests")));
         }
         else
         {
@@ -169,40 +182,31 @@ internal sealed partial class CardEditorView
         for (var i = 0; i < loot.Count; i++)
         {
             var (at, thing) = (i, loot[i]);
-            list.Children.Add(Phrase(DungeonForm.LootPieces(thing, _names), (field, value) =>
-            {
-                var changed = (JsonObject)thing.DeepClone();
-                changed[field] = value?.DeepClone();
-                return SetDungeon(page, DungeonForm.WithEntry(dungeon, "loot", at, changed), "Treasure");
-            }, PhraseTools(("✕", "Takes this treasure out.", () => SetDungeon(page, DungeonForm.WithEntry(dungeon, "loot", at, null), "Treasure taken out")))));
+            list.Children.Add(Phrase(DungeonForm.LootPieces(thing, _names), (field, value) => SetEntry(page, "loot", at, treasure => WithField(treasure, field, value), "Treasure"), PhraseTools(("✕", "Takes this treasure out.", () => SetDungeon(page, now => DungeonForm.WithEntry(now, "loot", at, null), "Treasure taken out")))));
         }
         var room = loot.Count < (chests ? DungeonPlan.MaxLoot : dungeon["leader"] is null ? 0 : 3);
         list.Children.Add(Leftmost(Small("+ Add treasure", room ? "Adds something to the chests; the game spreads it over them." : chests ? $"A dungeon takes at most {Num(DungeonPlan.MaxLoot)} treasures of yours." : "Add a leader first, to carry it (three things at most).",
-            () => SetDungeon(page, DungeonForm.WithEntry(dungeon, "loot", loot.Count, new JsonObject { ["item"] = FirstItem, ["count"] = 1 }), "Treasure added"), room)));
+            () => SetDungeon(page, now => DungeonForm.WithEntry(now, "loot", loot.Count, new JsonObject { ["item"] = FirstItem, ["count"] = 1 }), "Treasure added"), room)));
         return list;
     }
 
     private Control DungeonObject(ModPage page, JsonObject dungeon)
     {
-        if (dungeon["object"] is not JsonObject thing)
+        if (dungeon["object"] is not JsonObject)
         {
             var place = DungeonForm.HasChests(dungeon) || dungeon["leader"] is not null;
             return Leftmost(Small("+ Add an object to find", place ? "One thing the party must bring out: in the deepest chest, or carried by the leader." : "A small mine has no chests: add a leader first, to carry it.", () =>
-                SetDungeon(page, DungeonForm.With(dungeon, "object", new JsonObject { ["item"] = FirstItem }), "Object added"), place));
+                SetDungeon(page, now => DungeonForm.With(now, "object", new JsonObject { ["item"] = FirstItem }), "Object added"), place));
         }
-        return Phrase(DungeonForm.ObjectPieces(dungeon, _names), (field, value) =>
+        return Phrase(DungeonForm.ObjectPieces(dungeon, _names), (field, value) => SetDungeon(page, now =>
         {
-            var changed = (JsonObject)thing.DeepClone();
+            var changed = WithField(now["object"] as JsonObject ?? [], field, value);
             if (field == "in" && CardPhrases.Str(value) == "chest")
             {
                 changed.Remove("in");
             }
-            else
-            {
-                changed[field] = value?.DeepClone();
-            }
-            return SetDungeon(page, DungeonForm.With(dungeon, "object", changed), "Object to find");
-        }, PhraseTools(("✕", "Takes the object out.", () => SetDungeon(page, DungeonForm.With(dungeon, "object", null), "Object taken out"))));
+            return DungeonForm.With(now, "object", changed);
+        }, "Object to find"), PhraseTools(("✕", "Takes the object out.", () => SetDungeon(page, now => DungeonForm.With(now, "object", null), "Object taken out"))));
     }
 
     // what a new line names first: the mod's own item if it has one (the story's object, most likely), else the game's first
@@ -236,7 +240,7 @@ internal sealed partial class CardEditorView
         _examples[(_card ?? 0, page.Id)] = next;
         if (page.Json["dungeon"] is JsonObject { } dungeon && dungeon["example"] is not null)
         {
-            SetDungeon(page, DungeonForm.With(dungeon, "example", next), "Rooms");
+            SetDungeon(page, now => DungeonForm.With(now, "example", next), "Rooms");
         }
         else
         {
@@ -288,7 +292,7 @@ internal sealed partial class CardEditorView
             panel.Children.Add(PlanKey(dungeon));
         }
         panel.Children.Add(Phrase(DungeonForm.RoomsPieces(dungeon), (_, value) =>
-            SetDungeon(page, DungeonForm.With(dungeon, "example", CardPhrases.Str(value) == "shown" ? ExampleShown(page) : null), "Rooms")));
+            SetDungeon(page, now => DungeonForm.With(now, "example", CardPhrases.Str(value) == "shown" ? ExampleShown(page) : null), "Rooms")));
         return panel;
     }
 

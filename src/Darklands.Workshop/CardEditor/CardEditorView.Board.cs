@@ -76,7 +76,7 @@ internal sealed partial class CardEditorView : IBoardActions
     public string? Link(BoardRow row, string page) => Link(row, new PageTarget(TargetKind.Page, page));
 
     /// <summary>Makes a way out (a row of a box) lead to <paramref name="target"/>; returns why it was refused, or null.</summary>
-    internal string? Link(BoardRow row, PageTarget target) => Edit(c => CardEdits.SetTarget(c, row.Page, row.Option, row.Field, target));
+    internal string? Link(BoardRow row, PageTarget target) => Edit(c => CardEdits.SetTarget(c, row.Page, row.Option, row.Field, Now(target)));
 
     /// <inheritdoc/>
     public string? LinkToNewPage(BoardRow row, double x, double y) => LeadToNewPage(row.Page, row.Option, row.Field, x, y);
@@ -123,6 +123,10 @@ internal sealed partial class CardEditorView : IBoardActions
         {
             return;
         }
+        // (the box of a page whose title is kept only now)
+        OpenBoxes.HandIn(this);
+        const string page = "page:";
+        key = key.StartsWith(page, StringComparison.Ordinal) ? StoryBoard.PageKey(NameNow(key[page.Length..])) : key;
         _project.MoveBox(number, key, Math.Round(x), Math.Round(y));
         Changed?.Invoke();
         Refresh();

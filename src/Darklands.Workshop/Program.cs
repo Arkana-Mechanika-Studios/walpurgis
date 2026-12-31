@@ -3,8 +3,8 @@ using Avalonia;
 namespace Darklands.Workshop;
 
 /// <summary>
-/// Walpurgis Workshop (decision 13): <c>WalpurgisWorkshop [--game &lt;game folder&gt;] [&lt;pack folder&gt;]</c>. Its first editor is
-/// the translators' text editor (docs/LOCALISATION.md); the packs it writes live outside the program and the repository.
+/// Walpurgis Workshop (decision 13): <c>WalpurgisWorkshop [--game &lt;game folder&gt;] [&lt;folder of a pack or a mod&gt;]</c>. Its first
+/// editor is the translators' text editor (docs/LOCALISATION.md); the packs it writes live outside the program and the repository.
 /// </summary>
 // Not in the original: the 1.1 Workshop (W-0 + E-text).
 internal static class Program

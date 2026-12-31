@@ -123,6 +123,7 @@ internal sealed partial class RecordsProject
     /// </summary>
     public (bool Any, IReadOnlyList<string> Since) TakeBack(string folder, string? asRead = null)
     {
+        AboutToChange();
         _ = Maps;
         var aside = Open(folder, Game);
         _ = aside.Maps;

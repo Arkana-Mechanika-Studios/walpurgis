@@ -175,6 +175,7 @@ internal sealed partial class RecordsProject
     /// </summary>
     public string SettleMap(string id, bool mine)
     {
+        AboutToChange();
         if (!_elsewhere.TryGetValue(id, out var disk))
         {
             return "";
@@ -208,6 +209,7 @@ internal sealed partial class RecordsProject
     /// </summary>
     public (string? Refused, string Said) EditMap(string id, Func<OwnMap, MapEdit> edit)
     {
+        AboutToChange();
         var before = ReadMaps(saved: false);
         if (before.Maps.FirstOrDefault(m => m.Id == id) is not { } map)
         {

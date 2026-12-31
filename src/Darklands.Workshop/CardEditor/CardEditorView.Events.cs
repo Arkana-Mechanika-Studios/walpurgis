@@ -222,7 +222,7 @@ internal sealed partial class CardEditorView
             {
                 // the names the effect chooses from, the new event among them
                 _names = _project.PhraseNames();
-                return WriteEffects(page, option, CardPhrases.AddEffect(PartOf(page, option, "do"), "later", _names, id), "Effect added to ");
+                return WriteEffects(page, option, now => CardPhrases.AddEffect(now, "later", _names, id), "Effect added to ");
             });
         if (refused is null)
         {

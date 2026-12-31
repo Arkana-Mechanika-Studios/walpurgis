@@ -87,8 +87,8 @@ internal sealed partial class CardEditorView
             : $"{word}: not a word the editor knows; the game may still know it (docs/MODS.md, Texts), else it is shown as written.", 12.5, WorkshopTheme.Warn);
     }
 
-    // a button that puts a $-word in the box where its cursor is; `keep` keeps the text at once (null: when the box is left)
-    private static Button WordChip(TextBox box, string word, string shown, string says, Action? keep)
+    // a button that puts a $-word in the box where its cursor is; the text is kept at once, or when the box is left
+    private static Button WordChip(TextBox box, string word, string shown, string says, bool atOnce)
     {
         var label = new TextBlock { Text = shown, FontSize = 12 };
         if (shown == word)
@@ -101,14 +101,23 @@ internal sealed partial class CardEditorView
         chip.Focusable = false;
         chip.Click += (_, _) =>
         {
-            RecordsView.PutWord(box, word);
-            keep?.Invoke();
+            // (what is typed in another box is kept first, which may draw the drawer again)
+            if (TopLevel.GetTopLevel(box) is { } window)
+            {
+                OpenBoxes.HandIn(window, but: box);
+            }
+            var now = OpenBoxes.Now(box);
+            RecordsView.PutWord(now, word);
+            if (atOnce)
+            {
+                OpenBoxes.KeepNow(now);
+            }
         };
         return Tips.Set(chip, $"Puts {word} in the text where the cursor is: the game writes {says} in its place.");
     }
 
     // a row of word buttons for each quest of the mod, and what each quest could still have
-    private StackPanel QuestWordRows(TextBox box, Action? keep)
+    private StackPanel QuestWordRows(TextBox box, bool atOnce)
     {
         var rows = new StackPanel { Spacing = 6 };
         foreach (var quest in _names.Quests)
@@ -116,7 +125,7 @@ internal sealed partial class CardEditorView
             var own = new WrapPanel { Orientation = Orientation.Horizontal };
             foreach (var word in quest.Words)
             {
-                own.Children.Add(WordChip(box, word.Word, word.Button, word.Says, keep));
+                own.Children.Add(WordChip(box, word.Word, word.Button, word.Says, atOnce));
             }
             rows.Children.Add(Label($"Put in, from the quest “{quest.Title}”"));
             rows.Children.Add(own);
@@ -136,13 +145,13 @@ internal sealed partial class CardEditorView
         : $"Once the quest has them{where}, also: {string.Join(", ", quest.Missing.Select(w => w.Button))}.";
 
     // the same rows folded under a small button, for the one-line boxes (a choice, a line on a menu); null without a quest
-    private StackPanel? FoldedQuestWords(TextBox box, Action? keep)
+    private StackPanel? FoldedQuestWords(TextBox box, bool atOnce)
     {
         if (_names.Quests.Count == 0)
         {
             return null;
         }
-        var rows = QuestWordRows(box, keep);
+        var rows = QuestWordRows(box, atOnce);
         rows.IsVisible = false;
         rows.Margin = new Thickness(12, 0, 0, 4);
         var label = new TextBlock { Text = QuestWordsButton, FontSize = 12 };

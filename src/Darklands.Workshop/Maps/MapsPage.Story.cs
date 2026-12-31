@@ -8,12 +8,12 @@ using Darklands.Workshop.RecordsPage;
 namespace Darklands.Workshop.Maps;
 
 /// <summary>A condition a panel of the page of maps shows as phrases (<see cref="MapsPage.ConditionOf"/>).</summary>
-/// <param name="Now">The condition, or null: there is none yet.</param>
+/// <param name="Now">The condition as the mod holds it at the moment, or null: there is none yet.</param>
 /// <param name="Add">What the button says that adds the first one ("Only once…").</param>
 /// <param name="Tip">What the condition does.</param>
 /// <param name="Write">Puts the changed condition in place (null: taken out), and says why it was refused, or null.</param>
 /// <param name="Say">Says why a condition cannot be begun ("The mod declares no quest yet …").</param>
-internal sealed record ConditionAsked(JsonNode? Now, string Add, string Tip, Func<JsonNode?, string?> Write, Action<string> Say);
+internal sealed record ConditionAsked(Func<JsonNode?> Now, string Add, string Tip, Func<JsonNode?, string?> Write, Action<string> Say);
 
 /// <content>
 /// What the page changes of the mod's story: the cards on coming to a place, when the ships sail, the game's quests on the map; the author's

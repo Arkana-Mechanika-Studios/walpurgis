@@ -4,6 +4,7 @@ using Darklands.Content;
 using Darklands.Content.Maps;
 using Darklands.Rendering;
 using Darklands.Simulation.Mods;
+using Darklands.TestSupport;
 
 namespace Darklands.Battles.Tests;
 
@@ -141,32 +142,40 @@ public sealed class MapTileReaderTests
         Assert.Contains("the folder of the tiles, \"others\", is not in the map's folder", Assert.Single(why), StringComparison.Ordinal);
     }
 
-    /// <summary>A link is never followed: neither the folder itself, nor one in it, nor a file.</summary>
-    [Fact]
-    public void ALinkIsNotFollowed()
+    /// <summary>A link to a tile is never followed.</summary>
+    [FileLinkFact]
+    public void ALinkedFileIsNotFollowed()
     {
         var elsewhere = Folder(("PICS/MAPICONS.PIC#r3c1.png", Plain(16, 12)));
         var mod = Folder((Woods, Plain(16, 12)));
-        try
-        {
-            File.CreateSymbolicLink(At(mod, "PICS/MAPICONS.PIC#r4c1.png"), At(elsewhere, "PICS/MAPICONS.PIC#r3c1.png"));
-            Directory.CreateSymbolicLink(At(mod, "more"), At(elsewhere));
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            return;   // this account may not make links
-        }
+        File.CreateSymbolicLink(At(mod, "PICS/MAPICONS.PIC#r4c1.png"), At(elsewhere, "PICS/MAPICONS.PIC#r3c1.png"));
+        var (files, told) = Read(mod);
+        Assert.Equal([(14, 5, "")], files!.Singles.Keys);
+        Assert.Contains(told, w => w.Contains("PICS/MAPICONS.PIC#r4c1.png: a link, which the game never follows", StringComparison.Ordinal));
+    }
+
+    /// <summary>A linked folder is never followed: neither one among the tiles, nor the tiles' folder itself.</summary>
+    [Fact]
+    public void ALinkedFolderIsNotFollowed()
+    {
+        var elsewhere = Folder(("PICS/MAPICONS.PIC#r3c1.png", Plain(16, 12)));
+        // (there is nothing wrong with the folder the links lead to: read where it stands, its tile is used)
+        Assert.Equal([(3, 1, "")], Read(elsewhere).Files!.Singles.Keys);
+        var mod = Folder((Woods, Plain(16, 12)));
+        using var more = TestLinks.Folder(At(mod, "more"), At(elsewhere));
+        Assert.True(File.Exists(At(mod, "more/PICS/MAPICONS.PIC#r3c1.png")));
         File.WriteAllText(At(mod, "pack.json"), """{ "assets": { "PICS\\MAPICONS.PIC#r3c1": "more/PICS/MAPICONS.PIC#r3c1.png" } }""");
         var (files, told) = Read(mod);
         Assert.Equal([(14, 5, "")], files!.Singles.Keys);
         Assert.Contains(told, w => w.Contains("must name a file in the folder", StringComparison.Ordinal));
-        Assert.Contains(told, w => w.Contains("PICS/MAPICONS.PIC#r4c1.png, more: links, which the game never follows", StringComparison.Ordinal));
+        Assert.Contains(told, w => w.Contains("more: a link, which the game never follows", StringComparison.Ordinal));
         var whole = TempCopies.Create("darklands-tiles-");
         Directory.CreateDirectory(Path.Combine(whole, "world", "northland"));
-        Directory.CreateSymbolicLink(At(whole)[..^1], At(elsewhere)[..^1]);
+        using var tiles = TestLinks.Folder(At(whole), At(elsewhere));
+        Assert.True(File.Exists(At(whole, "PICS/MAPICONS.PIC#r3c1.png")));
         var (none, why) = Read(whole);
         Assert.Null(none);
-        Assert.Contains("is a link", Assert.Single(why), StringComparison.Ordinal);
+        Assert.Contains("world/northland/tiles is a link, and the game never follows one", Assert.Single(why), StringComparison.Ordinal);
     }
 
     /// <summary>Ten thousand files take a moment, not minutes, and the second reading less: the Workshop reads at every change.</summary>

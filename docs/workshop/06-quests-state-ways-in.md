@@ -53,6 +53,8 @@ member, on the party's list and in battle.
    A number in grey is the game's own; write another to change it, and empty the box to have the game's again. Tab goes from box to box.
 4. The party has five places. Under the effect, **If the party has no room** leads to the page shown when all are taken: always make one.
 
+**✕ Take this companion out** is refused while anything in the mod still names him or her, a card, a line on a menu or a card on coming to a place, and says where.
+
 **Is she there?** Under **Shown only if…** and **Only if…**, pick **A companion is with the party**, then who (or somebody, whoever it is), and whether
 she is or is not. So the choice that asks her along can be hidden while she is with the party, and another line can wait until she is.
 

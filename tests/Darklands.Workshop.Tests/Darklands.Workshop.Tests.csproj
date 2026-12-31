@@ -29,4 +29,8 @@
     <PackageReference Include="Avalonia.Skia" Version="11.3.23" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Shared\TestLinks.cs" Link="TestLinks.cs" />
+  </ItemGroup>
+
 </Project>

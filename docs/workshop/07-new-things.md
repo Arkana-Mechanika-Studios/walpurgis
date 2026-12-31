@@ -8,6 +8,8 @@ Each has its own part in the sidebar and works the same way.
   game's own (its **base**) for a saint, an enemy type or a potion.
 * A new thing (a place apart) is the game's thing with your name and numbers. A saved game holds the base, so a game saved with your
   thing still loads in the game without your mod. The mod's cards give, teach or fight the new thing by its **id**.
+* **Remove** takes a new thing out of the mod, and **Undo** brings it back. While something in the mod still names it (a card, a quest's
+  reward, a condition, another saint's help), it stays, and the Workshop says where it is named.
 * Every page has a button that tries the thing in the game ([chapter 10](10-trying.md)). For an enemy type and a potion it is at the
   foot of the page. The toolbar's **Try in the game ▾** has the same one.
 

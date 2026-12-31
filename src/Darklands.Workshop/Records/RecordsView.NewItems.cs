@@ -238,14 +238,8 @@ internal sealed partial class RecordsView
                 ShowSelected();
             }
         };
-        var remove = WorkshopTheme.Ghost(new TextBlock { Text = "Remove", FontSize = 11.5 }, "Takes the item out of the mod; saved games that hold it keep its plain item");
-        remove.Click += (_, _) =>
-        {
-            project.RemoveNewItem(item.Id);
-            Say([($"Removed the new item {item.Id}.", WorkshopTheme.Muted)]);
-            ModHasChanged();
-            ShowSelected();
-        };
+        var remove = WorkshopTheme.Ghost(new TextBlock { Text = "Remove", FontSize = 11.5 }, "Takes the item out of the mod; saved games that hold it keep its plain item. Refused while something in the mod names it, and it says where. Ctrl+Z puts it back.");
+        remove.Click += (_, _) => Removed(project.RemoveNewItem(item.Id), $"item {item.Id}");
 
         var fields = FieldGrid();
         var standInValues = new Dictionary<string, string>
@@ -617,15 +611,7 @@ internal sealed partial class RecordsView
             box.BorderBrush = B(WorkshopTheme.Accent);
             cue();
         }
-        box.AddHandler(KeyDownEvent, (_, e) =>
-        {
-            if (e.Key == Avalonia.Input.Key.Enter)
-            {
-                Apply();
-                e.Handled = true;
-            }
-        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-        box.LostFocus += (_, _) => Apply();
+        OpenBoxes.Keeps(box, Apply);
         return box;
     }
 

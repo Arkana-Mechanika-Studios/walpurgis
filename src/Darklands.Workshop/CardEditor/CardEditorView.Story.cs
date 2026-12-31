@@ -52,14 +52,7 @@ internal sealed partial class CardEditorView
                 Edit(c => CardEdits.SetTitle(c, text), quiet: true);
             }
         }
-        box.KeyDown += (_, e) =>
-        {
-            if (e.Key == Avalonia.Input.Key.Enter)
-            {
-                Keep();
-            }
-        };
-        box.LostFocus += (_, _) => Keep();
+        OpenBoxes.Keeps(box, Keep);
         return box;
     }
 
@@ -147,10 +140,12 @@ internal sealed partial class CardEditorView
 
     private string? EditStory(Func<JsonObject, StoryEdit> edit)
     {
-        _refused = _project.EditStory(edit, Current?.Number);
+        var words = HandedIn();
+        var refused = _project.EditStory(edit, Current?.Number);
+        _refused = refused ?? words;
         Changed?.Invoke();
         Refresh();
-        return _refused;
+        return refused;
     }
 
     // a button with words between an icon and the arrow of a list that opens under it
@@ -226,7 +221,7 @@ internal sealed partial class CardEditorView
         {
             whole.Children.Add(WordsUsed(words, null));
             // the box keeps the keyboard and is kept when it is left, as when its words are typed
-            if (FoldedQuestWords(words, null) is { } offered)
+            if (FoldedQuestWords(words, atOnce: false) is { } offered)
             {
                 whole.Children.Add(offered);
             }
@@ -291,14 +286,14 @@ internal sealed partial class CardEditorView
     internal Control PlaceCondition(string key, Action<string?> after)
     {
         _names = _project.PhraseNames();
-        var condition = ((_project.Story["places"] as JsonObject)?[key] as JsonObject)?["if"];
-        var holder = new ConditionHolder(condition, (value, _) =>
+        JsonNode? Now() => ((_project.Story["places"] as JsonObject)?[key] as JsonObject)?["if"];
+        var holder = new ConditionHolder(Now, (value, _) =>
         {
             var refused = SetPlaceCondition(key, value);
             after(refused);
             return refused;
         }, false, "Adds a condition: the place is on the map only while every one holds.");
-        return condition is null ? AddConditionButton(holder, "Only if…") : ConditionEditor(holder);
+        return Now() is null ? AddConditionButton(holder, "Only if…") : ConditionEditor(holder);
     }
 
     /// <summary>
@@ -317,7 +312,7 @@ internal sealed partial class CardEditorView
         {
             Refuse = asked.Say,
         };
-        return asked.Now is null ? AddConditionButton(holder, asked.Add) : ConditionEditor(holder);
+        return asked.Now() is null ? AddConditionButton(holder, asked.Add) : ConditionEditor(holder);
     }
 
     /// <summary>
@@ -331,6 +326,9 @@ internal sealed partial class CardEditorView
         Refresh();
         return refused;
     }
+
+    // the condition of a line, an encounter … as the mod holds it now
+    private JsonNode? StoryConditionNow(string key, int index) => ((_project.Story[key] as JsonArray)?.ElementAtOrDefault(index) as JsonObject)?["if"];
 
     // a line's or an encounter's own condition as phrases (CARDS-5), the page's condition editor reused; without one, "Only if…". In a mod
     // with a map the lands it counts in stand above as chips, and are left out of the phrases
@@ -374,7 +372,10 @@ internal sealed partial class CardEditorView
 
     private Control StoryPhrases(string key, int index, JsonNode? condition, Func<JsonNode?, string?> write, bool landsApart = false)
     {
-        var holder = new ConditionHolder(condition, (value, _) => write(value), false,
+        var holder = new ConditionHolder(
+            // (the lands stand beside the phrases, not among them)
+            () => StoryConditionNow(key, index) is var now && landsApart ? StoryWays.LandsOf(now, _names.Maps).Rest : now,
+            (value, _) => write(value), false,
             key switch
             {
                 "encounters" => "Adds a condition: the party meets the card on the road only while every one holds.",

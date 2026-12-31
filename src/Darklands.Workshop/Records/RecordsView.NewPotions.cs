@@ -144,14 +144,8 @@ internal sealed partial class RecordsView
                 ShowSelected();
             }
         };
-        var remove = WorkshopTheme.Ghost(new TextBlock { Text = "Remove", FontSize = 11.5 }, "Takes the potion out of the mod; its cards then name a potion no mod adds");
-        remove.Click += (_, _) =>
-        {
-            project.RemoveNewPotion(potion.Id);
-            Say([($"Removed the new potion {potion.Id}.", WorkshopTheme.Muted)]);
-            ModHasChanged();
-            ShowSelected();
-        };
+        var remove = WorkshopTheme.Ghost(new TextBlock { Text = "Remove", FontSize = 11.5 }, "Takes the potion out of the mod. Refused while something in the mod names it, and it says where. Ctrl+Z puts it back.");
+        remove.Click += (_, _) => Removed(project.RemoveNewPotion(potion.Id), $"potion {potion.Id}");
 
         var block = new StackPanel
         {
@@ -346,15 +340,7 @@ internal sealed partial class RecordsView
                 why.Text = "";
                 typed.BorderBrush = B(WorkshopTheme.Accent);
             }
-            typed.AddHandler(Avalonia.Input.InputElement.KeyDownEvent, (_, e) =>
-            {
-                if (e.Key == Avalonia.Input.Key.Enter && !typed.AcceptsReturn)
-                {
-                    Apply();
-                    e.Handled = true;
-                }
-            }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-            typed.LostFocus += (_, _) => Apply();
+            OpenBoxes.Keeps(typed, Apply);
             Grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
             foreach (var (c, column) in new (Control, int)[] { (Words(label, 12), 0), (control, 1), (Words(beside, 11, WorkshopTheme.Faint), 2) })
             {

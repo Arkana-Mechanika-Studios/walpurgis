@@ -26,6 +26,7 @@ internal sealed partial class RecordsProject
     /// </summary>
     public (NewSaint? Saint, string? Refused) AddNewSaint(string name, int baseSaint)
     {
+        AboutToChange();
         name = name.Trim();
         var plain = new string([.. name.ToLowerInvariant().Where(ch => ch is not ('\'' or '’')).Select(ch => char.IsAsciiLetterLower(ch) || char.IsAsciiDigit(ch) ? ch : '-')]);
         plain = string.Join('-', plain.Split('-', StringSplitOptions.RemoveEmptyEntries));
@@ -166,18 +167,16 @@ internal sealed partial class RecordsProject
         return saint with { Numbers = numbers };
     }, value is { } v ? $"{field} {v.ToString(CultureInfo.InvariantCulture)}" : $"{field} back to the base's");
 
-    /// <summary>Takes new saint <paramref name="id"/> out of the mod. False: the mod has none.</summary>
-    public bool RemoveNewSaint(string id)
-    {
-        var removed = _newSaints.RemoveAll(s => s.Id == id) > 0;
-        Recorded($"Removed the new saint {id}");
-        return removed;
-    }
+    /// <summary>
+    /// Takes new saint <paramref name="id"/> out of the mod. Returns why not (<see cref="RemoveNewItem"/>), or null: it is out.
+    /// </summary>
+    public string? RemoveNewSaint(string id) => TakeOut(_newSaints, s => s.Id == id, "saint", "saint", id, s => s.Name);
 
     // changes one new saint through the check: refused, with the check's words, when the game would not take the result; one step of
     //   the undo history (WSUI-6), called "<the saint's name>: <label>"
     private string? ChangeSaint(string id, Func<NewSaint, NewSaint> change, string label)
     {
+        AboutToChange();
         var at = _newSaints.FindIndex(s => s.Id == id);
         if (at < 0)
         {

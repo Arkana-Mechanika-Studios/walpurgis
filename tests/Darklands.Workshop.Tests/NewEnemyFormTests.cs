@@ -132,7 +132,7 @@ public sealed class NewEnemyFormTests
                 Assert.Equal(("wayside-shrine:toll-keeper", 2, 3), (scenario.Battle!.NewEnemy, scenario.Battle.Quality, scenario.Battle.Count));
 
                 // removed: the file no longer holds it
-                Assert.True(project.RemoveNewEnemy(keeper.Id));
+                Assert.Null(project.RemoveNewEnemy(keeper.Id));
                 window.Save();
                 Assert.DoesNotContain("toll-keeper", File.ReadAllText(Path.Combine(folder, "records", "enemies.json")), StringComparison.Ordinal);
                 window.Close();

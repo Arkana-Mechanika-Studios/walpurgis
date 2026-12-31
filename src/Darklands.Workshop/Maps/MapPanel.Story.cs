@@ -96,7 +96,7 @@ internal sealed partial class MapPanel
             Children =
             {
                 line,
-                Condition(arrival["if"], "Only if…", "Adds a condition: the card is shown only while it holds; else the next one, or the place itself.",
+                Condition(() => ((_project.Story["arrivals"] as JsonArray)?.ElementAtOrDefault(index) as JsonObject)?["if"], "Only if…", "Adds a condition: the card is shown only while it holds; else the next one, or the place itself.",
                     value => _project.EditStory(s => StoryWays.SetCondition(s, "arrivals", index, value))),
             },
         };
@@ -106,12 +106,12 @@ internal sealed partial class MapPanel
         [.. _project.ModCardList.Where(c => c.Number >= CardWords.FirstNewCard).Select(c => new HelpOption(N(c.Number), $"{N(c.Number)}  {c.Display(40)}"))];
 
     // a condition as the card editor's phrases; without that editor (a test of the page alone) only its text
-    private Control Condition(JsonNode? now, string add, string tip, Func<JsonNode?, string?> write) => page.ConditionOf?.Invoke(new(now, add, tip, value =>
+    private Control Condition(Func<JsonNode?> now, string add, string tip, Func<JsonNode?, string?> write) => page.ConditionOf?.Invoke(new(now, add, tip, value =>
         {
             var refused = write(value);
             page.StoryChanged(refused);
             return refused;
-        }, page.Say)) ?? Words(now?.ToJsonString() ?? "", 12.5, WorkshopTheme.Muted);
+        }, page.Say)) ?? Words(now()?.ToJsonString() ?? "", 12.5, WorkshopTheme.Muted);
 
     // ---- when the ships sail ----
 
@@ -133,9 +133,10 @@ internal sealed partial class MapPanel
             {
                 body.Children.Add(Line("or once this holds:"));
             }
-            body.Children.Add(Condition(passages[i].Passage["if"], "Add a condition", Tip, value => _project.EditStory(s => StoryWays.SetPassage(s, index, value))));
+            body.Children.Add(Condition(() => StoryWays.PassagesTo(_project.Story, map.Id, _project.Id)
+                .FirstOrDefault(p => p.Index == index).Passage?["if"], "Add a condition", Tip, value => _project.EditStory(s => StoryWays.SetPassage(s, index, value))));
         }
-        body.Children.Add(Condition(null, passages.Count == 0 ? "Only once…" : "or once…",
+        body.Children.Add(Condition(() => null, passages.Count == 0 ? "Only once…" : "or once…",
             passages.Count == 0 ? Tip : "Another way to open the passage: one that holds is enough.", Add));
         if (passages.Count > 0)
         {

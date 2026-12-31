@@ -53,7 +53,16 @@ internal sealed partial class RecordsView : UserControl
     private const double NarrowPage = 900;
     private readonly ContentControl _detail = new();
     private readonly ScrollViewer _page;
-    private RecordKind _kind = RecordCatalogue.Kinds[0];
+    private RecordKind _kind
+    {
+        get;
+        set
+        {
+            // (a number typed belongs to a record of the kind shown until now)
+            OpenBoxes.HandIn(this);
+            field = value;
+        }
+    } = RecordCatalogue.Kinds[0];
     private IReadOnlyList<RecordRow> _rows = [];
     private string _listedFor = "";
     private bool _onlyChanged;
@@ -78,7 +87,7 @@ internal sealed partial class RecordsView : UserControl
         _detail.Margin = new Thickness(24, 18);
         _page = new ScrollViewer { Content = _detail };
         Content = Build();
-        _clicks = new ClickWatch(this, Redraw);
+        _clicks = new ClickWatch(this, ShowAgain);
         ShowKind(_kind);
     }
 
@@ -356,9 +365,37 @@ internal sealed partial class RecordsView : UserControl
 
     // ---- a record of the game ----
 
+    // the page at the right of the list. A page drawn anew closes the boxes of the one before (OpenBoxes), and is what a click waited for
+    private Control? Detail
+    {
+        set
+        {
+            _clicks?.Drawn();
+            OpenBoxes.Redraw(_detail, () => _detail.Content = value);
+        }
+    }
+
+    // the page shown drawn again, because words typed in it were kept: after the click that took the keyboard out of their box
+    private void ShowAgain()
+    {
+        if (_clicks.Waits())
+        {
+            return;
+        }
+        if (StateShown)
+        {
+            _redraw?.Invoke();
+        }
+        else
+        {
+            ShowSelected();
+        }
+    }
+
     // the record chosen: its heading, then its fields in tabs (WSUI-4: plain labels, the file names on demand)
     private void ShowSelected()
     {
+        OpenBoxes.HandIn(this);
         StateShown = false;
         AboutShown = false;
         _adding = false;
@@ -371,7 +408,7 @@ internal sealed partial class RecordsView : UserControl
         }
         if (_records.SelectedIndex < 0 || _records.SelectedIndex >= Listed.Count)
         {
-            _detail.Content = new StackPanel { Children = { About(), _onlyChanged && (_search.Text ?? "").Trim().Length == 0 ? NoChangesPanel() : None(_onlyChanged ? "The mod changes none of these records that match the search: All lists them all." : "No record matches the search.") } };
+            Detail = new StackPanel { Children = { About(), _onlyChanged && (_search.Text ?? "").Trim().Length == 0 ? NoChangesPanel() : None(_onlyChanged ? "The mod changes none of these records that match the search: All lists them all." : "No record matches the search.") } };
             return;
         }
         var row = Listed[_records.SelectedIndex];
@@ -412,7 +449,7 @@ internal sealed partial class RecordsView : UserControl
         tabs.Add("all", "All fields", AllFields(row));
         tabs.Show(_tab);
         _shownTabs = tabs;
-        _detail.Content = new StackPanel { Children = { RecordHeading(row), tabs } };
+        Detail = new StackPanel { Children = { RecordHeading(row), tabs } };
     }
 
     // the main tab's name: what the record is ("The item", "The city" …)
@@ -714,6 +751,7 @@ internal sealed partial class RecordsView : UserControl
     private void Use(RecordsProject project)
     {
         Project = project;
+        project.Changing += () => OpenBoxes.HandIn(this);
         _problems = [];
         ModHasChanged();
         Say(project.OpenFindings.Count == 0 ? [($"Opened {project.Folder}: {Counted.Of(project.Patches.Count, "field")} changed{NewItemWords(project)}.", WorkshopTheme.Muted)]
@@ -846,15 +884,7 @@ internal sealed partial class RecordsView : UserControl
             cue();
         }
         Draw(mod);
-        box.AddHandler(KeyDownEvent, (_, e) =>
-        {
-            if (e.Key == Avalonia.Input.Key.Enter)
-            {
-                Apply();
-                e.Handled = true;
-            }
-        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-        box.LostFocus += (_, _) => Apply();
+        OpenBoxes.Keeps(box, Apply);
         return new StackPanel
         {
             Spacing = 2,

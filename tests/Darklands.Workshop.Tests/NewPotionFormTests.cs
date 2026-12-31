@@ -138,7 +138,7 @@ public sealed class NewPotionFormTests
                 Assert.Contains(scenario.Items!, i => i.Item == slot.Item && i.Count == 8);
 
                 // removed: the file no longer holds it
-                Assert.True(project.RemoveNewPotion(potion.Id));
+                Assert.Null(project.RemoveNewPotion(potion.Id));
                 window.Save();
                 Assert.DoesNotContain("pilgrims-sunfire", File.ReadAllText(Path.Combine(folder, "records", "formulae.json")), StringComparison.Ordinal);
                 window.Close();

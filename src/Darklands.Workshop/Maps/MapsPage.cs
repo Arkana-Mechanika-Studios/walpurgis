@@ -85,6 +85,15 @@ internal sealed partial class MapsPage : UserControl
         KeyDown += OnKey;
         _panel.AddHandler(LostFocusEvent, PanelLeft, RoutingStrategies.Bubble);
         WatchClicks();
+        // (the panel's boxes keep their words in a moment: here at once)
+        project.Changing += KeepTyped;
+    }
+
+    // what is typed in a box of the panel is kept now: it belongs to what the panel shows until then
+    private void KeepTyped()
+    {
+        OpenBoxes.HandIn(this);
+        KeepNow();
     }
 
     /// <summary>The mod the page shows.</summary>
@@ -188,6 +197,7 @@ internal sealed partial class MapsPage : UserControl
     /// <summary>Shows the map <paramref name="id"/>, and on it a town or place, or a square (a problem clicked).</summary>
     public void GoTo(string? id, int? number, (int Column, int Row)? square)
     {
+        KeepTyped();
         if (id is not null && _project.MapIds.Contains(id))
         {
             if (InForm)
@@ -662,6 +672,7 @@ internal sealed partial class MapsPage : UserControl
         {
             return;
         }
+        KeepTyped();
         view.ChosenSpot = number;
         _panelOpen = number is not null;
         CoverMap();
@@ -770,6 +781,7 @@ internal sealed partial class MapsPage : UserControl
         _panelOf = (map.Id, Chosen?.Number);
         _panelWaits = false;
         CoverMap();
+        OpenBoxes.Close(_panelScroll);
         _panelScroll.Content = new Border { Padding = new Thickness(16, 14), Child = Chosen is { } spot ? panel.OfSpot(spot) : panel.OfMap() };
         // beside the map while there is room; else over its right side, and only when asked for
         ShowOrHidePanel();

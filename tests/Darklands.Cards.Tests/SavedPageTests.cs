@@ -7,8 +7,8 @@ using Darklands.Simulation.Mods;
 namespace Darklands.Cards.Tests;
 
 /// <summary>
-/// A game saved while a later page of a mod's card waits for the player opens at that page again (docs/MODS.md "Battles"): what the card has done
-/// by then, a battle above all, is not done a second time. And a game the 1992 game has saved over says that its mods' story is lost.
+/// A game saved while a later page of a mod's card waits for the player opens at that page again (docs/MODS.md "Battles"): what the card has
+/// done by then, a battle above all, is not done a second time. And a game the 1992 game has saved over says that its mods' story is lost.
 /// </summary>
 public sealed class SavedPageTests
 {
@@ -125,9 +125,96 @@ public sealed class SavedPageTests
         }
     }
 
+    // a card of the game two mods change: the upper one takes its toll and hands on, the lower one has two pages and hands on to the game's
+    // own
+    private static string Layer(string name, string pages) => $$"""
+        { "spec": 1, "id": "{{name}}", "name": "{{name}}", "version": "1.0.0", "engine": "*", "kinds": ["cards"], "loadAfter": ["lower"],
+          "state": { "{{name}}": { "kind": "counter" } },
+          "cards": [ { "number": 40, "overrides": true, "pages": [ {{pages}} ] } ] }
+        """;
+
+    private static readonly string Lower = Layer("lower", """
+        { "id": "first", "text": "The lower one.", "options": [ { "text": "...on.", "do": { "set": "lower", "to": "state.lower + 1" }, "next": "second" } ] },
+        { "id": "second", "text": "Its second page.", "options": [ { "text": "...on.", "next": "original" } ] }
+        """);
+
+    private static readonly string Upper = Layer("upper", """
+        { "id": "first", "text": "The upper one.", "options": [ { "text": "...on.", "do": { "set": "upper", "to": "state.upper + 1" }, "next": "original" } ] }
+        """);
+
+    private static ModSet Layers(params (string Id, string Json)[] mods)
+    {
+        var set = ModSet.Load([.. mods.Select(m => new ModManifest("x", m.Id, m.Json, null))]);
+        Assert.True(set.Played.Count == mods.Length, string.Join("\n", set.Log));
+        return set;
+    }
+
     /// <summary>
-    /// The 1992 game has loaded the game and saved it again under its name: the companion file is an older one's now. The party is kept, what the
-    /// mods remembered is not used, and the load says of which mods.
+    /// Two mods on one card of the game: wherever the game is saved in it, the card goes on where it was, and what the mods' cards had done
+    /// by then is not done again. With a mod gone, the game opens at the first page of what is left.
+    /// </summary>
+    [Theory]
+    // the upper card's page needs no word; the lower one's first and second page, and the game's own card, are found again
+    [InlineData(1, null, null)]
+    [InlineData(2, "lower", "first")]
+    [InlineData(3, "lower", "second")]
+    [InlineData(4, "", "")]
+    public void AGameSavedInACardUnderAnotherGoesOnThere(int menu, string? mod, string? page)
+    {
+        if (!CardHarness.Available)
+        {
+            return;
+        }
+        var set = Layers(("lower", Lower), ("upper", Upper));
+        var state = CardHarness.NewGame(location: 3);
+        (state.Data, state.CurrentCard) = (CardHarness.World!, 40);
+        var folder = Folder(set);
+        var all = Go(set, state, m =>
+        {
+            if (m == menu)
+            {
+                Assert.Equal((mod, page), (ModStates.PageShown(state)?.Mod, ModStates.PageShown(state)?.Page));
+                folder.Save(state, "UNDER", true, true);
+            }
+        });
+        Assert.True(all.Menus > 3);
+        Assert.Null(ModStates.PageShown(state));
+
+        var loaded = folder.Load("DKSAVE0.SAV", CardHarness.World!);
+        Assert.Equal((mod, page), (ModStates.PageShown(loaded.State)?.Mod, ModStates.PageShown(loaded.State)?.Page));
+        Assert.Equal(all.Menus - menu + 1, Go(set, loaded.State).Menus);
+        Assert.Equal((1, 1), (Count(loaded.State, "upper"), Count(loaded.State, "lower")));
+
+        // the lower mod gone: the upper card opens, and hands on to the game's own; its own words were kept when it had none waiting
+        var upper = Layers(("upper", Upper));
+        loaded = Folder(upper, folder.Path).Load("DKSAVE0.SAV", CardHarness.World!);
+        Assert.Equal(menu == 4 ? "" : null, ModStates.PageShown(loaded.State)?.Mod);
+        Go(upper, loaded.State);
+        Assert.Equal(menu is 1 or 4 ? 1 : 2, Count(loaded.State, "upper"));
+        Assert.Null(ModStates.PageShown(loaded.State));
+
+        // the upper mod gone: the lower card goes on where it was; and a newer version of it that has no such card leaves the upper one
+        var lower = Layers(("lower", Lower));
+        loaded = Folder(lower, folder.Path).Load("DKSAVE0.SAV", CardHarness.World!);
+        Go(lower, loaded.State);
+        Assert.Equal(1, Count(loaded.State, "lower"));
+        var other = Layers(("lower", Lower.Replace("\"number\": 40", "\"number\": 41", StringComparison.Ordinal)), ("upper", Upper));
+        loaded = Folder(other, folder.Path).Load("DKSAVE0.SAV", CardHarness.World!);
+        Assert.True(Go(other, loaded.State).Menus > 0);
+        Assert.Null(ModStates.PageShown(loaded.State));
+
+        static int Count(GameState state, string mod) => ModStates.Of(state, mod).Read(mod, null, 0);
+        static (int Next, int Menus) Go(ModSet set, GameState state, Action<int>? at = null)
+        {
+            var menus = 0;
+            var screen = new SavingScreen(m => { menus = m; at?.Invoke(m); });
+            return (set.Cards.Find(40)!.Run(new CardContext(state, CardHarness.World!, screen) { PersonalNames = CardHarness.PersonalNames }), menus);
+        }
+    }
+
+    /// <summary>
+    /// The 1992 game has loaded the game and saved it again under its name: the companion file is an older one's now. The party is kept, what
+    /// the mods remembered is not used, and the load says of which mods.
     /// </summary>
     [Fact]
     public void AGameSavedOverByThe1992GameSaysWhatIsLost()

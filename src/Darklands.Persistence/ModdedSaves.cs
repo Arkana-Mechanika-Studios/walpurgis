@@ -1009,12 +1009,14 @@ public static class ModdedSaves
             }
             // last, the mods' maps: all that is the party's or home's is in its place, and the party goes back to the map it was on
             var map = file["maps"] is JsonObject maps ? MapSaves.Restore(maps, state, mods, savedWith, CardNow, rules, notes) : null;
-            if (file["cardPage"] is JsonObject shown && CardNow(shown["card"]) == state.CurrentCard && active.Any(m => m.Id == (string?)shown["mod"]))
+            if (file["cardPage"] is JsonObject shown && CardNow(shown["card"]) == state.CurrentCard && (string?)shown["mod"] is { } whose
+                && active.Any(m => whose.Length == 0 || m.Id == whose))
             {
+                // (of a mod not played now nothing is noted: the card opens as it would on a first visit)
                 // (an item no mod adds any more is named by none: 0 is no item a card gives)
                 var item = shown["item"] is JsonValue named && named.TryGetValue<int>(out var code) ? code
                     : mods!.NewItems.FirstOrDefault(n => n.Id == (string?)shown["item"])?.Code ?? 0;
-                ModStates.SetPageShown(state, new CardPage((string)shown["mod"]!, state.CurrentCard, (string?)shown["page"] ?? "",
+                ModStates.SetPageShown(state, new CardPage(whose, state.CurrentCard, (string?)shown["page"] ?? "",
                     shown["fought"]?.GetValueKind() == JsonValueKind.True, (int?)shown["chosen"] ?? 0, item));
             }
             return new ModdedLoad(missing, null, notes) { ChangedMods = changed, PlacesLater = placesLater, Map = map };

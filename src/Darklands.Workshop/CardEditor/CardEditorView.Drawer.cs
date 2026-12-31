@@ -165,29 +165,14 @@ internal sealed partial class CardEditorView
         var box = new TextBox { Text = page.Id, FontFamily = Mono, HorizontalAlignment = HorizontalAlignment.Stretch };
         ToolTip.SetTip(box, "The page's name: letters, digits, - and _. The board shows it as the box's title (no-room is shown as No room). The ways that lead here follow a new name, and a translation's keys are made from it. Press Enter.");
         var index = page.Index;
-        // the title kept: Enter keeps it and draws the drawer again, which takes the keyboard from this box and would keep the same title
-        // twice
-        var kept = page.Id;
         void Rename()
         {
-            if ((box.Text ?? "").Trim() is { Length: > 0 } id && id != kept)
+            if ((box.Text ?? "").Trim() is { Length: > 0 } id && id != Current?.Pages.ElementAtOrDefault(index)?.Id)
             {
-                var before = kept;
-                kept = id;
-                if (Edit(c => CardEdits.RenamePage(c, index, id)) is not null)
-                {
-                    kept = before;
-                }
+                Edit(c => CardEdits.RenamePage(c, index, id));
             }
         }
-        box.KeyDown += (_, e) =>
-        {
-            if (e.Key == Avalonia.Input.Key.Enter)
-            {
-                Rename();
-            }
-        };
-        box.LostFocus += (_, _) => Rename();
+        OpenBoxes.Keeps(box, Rename);
         // as you type: a space or a sign a translation's key cannot hold is said at once, with the title it can be (one click)
         var hint = new TextBlock { FontSize = 12, Foreground = B(WorkshopTheme.Warn), TextWrapping = TextWrapping.Wrap };
         var safe = Small("Make it safe", "Replaces the title with the nearest one a translation can use: letters, digits, - and _.", () => { });
@@ -205,7 +190,7 @@ internal sealed partial class CardEditorView
                 _makeSafe = () =>
                 {
                     box.Text = made;
-                    Rename();
+                    OpenBoxes.KeepNow(box);
                 };
             }
         }
@@ -261,15 +246,15 @@ internal sealed partial class CardEditorView
                 }
             }
         }
-        box.LostFocus += (_, _) => Keep();
+        OpenBoxes.Keeps(box, Keep);
         var put = new WrapPanel { Orientation = Orientation.Horizontal };
         foreach (var (word, says, _) in CardWords.Variables)
         {
-            put.Children.Add(WordChip(box, word, word, says, Keep));
+            put.Children.Add(WordChip(box, word, word, says, atOnce: true));
         }
         var words = new StackPanel { Spacing = 6, Children = { box, WordsUsed(box, page), Label("Put in a $-word (the game fills it in)"), put } };
         // the mod's quests: who gives one, where it leads … (docs/MODS.md "Quest details")
-        words.Children.Add(QuestWordRows(box, Keep));
+        words.Children.Add(QuestWordRows(box, atOnce: true));
         return Section("What the player reads", words);
     }
 
@@ -325,12 +310,7 @@ internal sealed partial class CardEditorView
         };
         var words = new TextBlock { Text = option.Text.Length == 0 ? "(no words yet)" : option.Text, FontSize = 13, FontWeight = FontWeight.Medium, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0) };
         var header = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*,Auto"), Background = Brushes.Transparent, Margin = new Thickness(8, 7, 12, 7) };
-        var grip = Grip(list, cards, o, to =>
-        {
-            // the choices change places: the ones opened are kept by their words' place
-            _openChoices.RemoveWhere(k => k.StartsWith(page.Id + ":", StringComparison.Ordinal));
-            Edit(c => CardEdits.MoveOptionTo(c, index, o, to));
-        });
+        var grip = Grip(list, cards, o, to => Reorder(index, PlaceAfter(o, to), c => CardEdits.MoveOptionTo(c, index, o, to)));
         header.Children.Add(grip);
         Grid.SetColumn(number, 1);
         header.Children.Add(number);
@@ -368,6 +348,35 @@ internal sealed partial class CardEditorView
         };
     }
 
+    // where the choice in place i stands once choice `from` has gone to place `to`, and those between have made room
+    private static Func<int, int?> PlaceAfter(int from, int to) =>
+        i => i == from ? to : from < i && i <= to ? i - 1 : to <= i && i < from ? i + 1 : i;
+
+    // an edit that puts the choices of a page in another order: the ones open stay open in their new places (null: the choice is gone)
+    private string? Reorder(int page, Func<int, int?> placeOf, Func<System.Text.Json.Nodes.JsonObject, CardEdit> edit)
+    {
+        // (a title typed is kept first: the choices are known by the page's name)
+        OpenBoxes.HandIn(this);
+        if (Current?.Pages.ElementAtOrDefault(page) is not { } shown)
+        {
+            return "The card has no such page.";
+        }
+        var open = shown.Options.Select(o => o.Index).Where(o => _openChoices.Contains(ChoiceKey(shown.Id, o))).ToList();
+        void Open(IEnumerable<int> choices)
+        {
+            _openChoices.RemoveWhere(k => k.StartsWith(shown.Id + ":", StringComparison.Ordinal));
+            _openChoices.UnionWith(choices.Select(o => ChoiceKey(shown.Id, o)));
+        }
+        Open(open.Select(placeOf).OfType<int>());
+        var refused = Edit(edit);
+        if (refused is not null)
+        {
+            Open(open);
+            Refresh();
+        }
+        return refused;
+    }
+
     private static bool IsInside(Visual visual, Visual container)
     {
         for (var v = visual; v is not null; v = Avalonia.VisualTree.VisualExtensions.GetVisualParent(v))
@@ -397,9 +406,9 @@ internal sealed partial class CardEditorView
                 }
             }
         }
-        line.LostFocus += (_, _) => Keep();
+        OpenBoxes.Keeps(line, Keep);
         var row = new StackPanel { Spacing = 6, Margin = new Thickness(14, 0, 12, 12), Children = { Label("The player reads"), line, WordsUsed(line, page) } };
-        if (FoldedQuestWords(line, Keep) is { } offered)
+        if (FoldedQuestWords(line, atOnce: true) is { } offered)
         {
             row.Children.Add(offered);
         }
@@ -458,9 +467,9 @@ internal sealed partial class CardEditorView
             row.Children.Add(adds);
         }
         var tools = new StackPanel { Orientation = Orientation.Horizontal };
-        tools.Children.Add(Small("↑ Up", "Moves the choice up: the order the player sees them in.", () => Edit(c => CardEdits.MoveOption(c, index, o, -1)), o > 0));
-        tools.Children.Add(Small("↓ Down", "Moves the choice down: the order the player sees them in.", () => Edit(c => CardEdits.MoveOption(c, index, o, 1)), o < page.Options.Count - 1));
-        tools.Children.Add(Small("Remove this choice", "Takes the choice out. The last one leaves a page of text that goes where it went. Ctrl+Z puts it back.", () => Edit(c => CardEdits.RemoveOption(c, index, o))));
+        tools.Children.Add(Small("↑ Up", "Moves the choice up: the order the player sees them in.", () => Reorder(index, PlaceAfter(o, o - 1), c => CardEdits.MoveOption(c, index, o, -1)), o > 0));
+        tools.Children.Add(Small("↓ Down", "Moves the choice down: the order the player sees them in.", () => Reorder(index, PlaceAfter(o, o + 1), c => CardEdits.MoveOption(c, index, o, 1)), o < page.Options.Count - 1));
+        tools.Children.Add(Small("Remove this choice", "Takes the choice out. The last one leaves a page of text that goes where it went. Ctrl+Z puts it back.", () => Reorder(index, i => i == o ? null : i > o ? i - 1 : i, c => CardEdits.RemoveOption(c, index, o))));
         row.Children.Add(tools);
         return row;
     }

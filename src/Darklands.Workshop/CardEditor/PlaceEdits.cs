@@ -114,7 +114,7 @@ internal static partial class PlaceEdits
     /// </summary>
     public static StoryEdit Remove(JsonObject story, string key, IReadOnlyList<string> named) =>
         (story["places"] as JsonObject)?[key] is not JsonObject place ? StoryEdit.No("There is no such place.")
-        : named.Count > 0 ? StoryEdit.No($"The story still names this place, in {string.Join(" and ", named)}. Change that first.")
+        : named.Count > 0 ? StoryEdit.No($"The story still names this place, in {StoryNames.Listed(named)}. Change that first.")
         : Changed(story, $"Took out the place {CardPhrases.Str(place["name"])}", places => places.Remove(key));
 
     /// <summary>What of the mod names the place <paramref name="id"/>, in words.</summary>
@@ -122,26 +122,7 @@ internal static partial class PlaceEdits
     {
         // the id as a whole word: in a text of its own, or inside a condition written as a formula
         var word = new Regex($"(?<![\\w:-]){Regex.Escape(id)}(?![\\w-])", RegexOptions.CultureInvariant);
-        bool In(JsonNode? node) => node switch
-        {
-            JsonObject o => o.Any(p => In(p.Value)),
-            JsonArray a => a.Any(In),
-            JsonValue v => v.TryGetValue<string>(out var text) && word.IsMatch(text),
-            _ => false,
-        };
-        var named = cards.Where(In).Select(c => "card " + (CardPhrases.Int(c["number"]) is { } n ? N(n) : "?")).ToList();
-        foreach (var (part, words) in new[]
-        {
-            ("quests", "a quest"), ("mapEvents", "a spot on the map"), ("arrivals", "a card on coming to a place"), ("passages", "a passage of the ships"),
-            ("encounters", "a meeting on the road"), ("attachments", "a line on a menu"), ("events", "a card that comes on a date"), ("places", "the condition of a place"),
-        })
-        {
-            if (In(story[part]))
-            {
-                named.Add(words);
-            }
-        }
-        return named;
+        return StoryNames.Where(story, cards, (_, text) => word.IsMatch(text));
     }
 
     // why a name cannot be a place's, as the game reads it, or null

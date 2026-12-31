@@ -28,6 +28,7 @@ internal sealed partial class RecordsProject
     /// </summary>
     public (NewPotion? Potion, string? Refused) AddNewPotion(string name, int basePotion)
     {
+        AboutToChange();
         name = name.Trim();
         var plain = new string([.. name.ToLowerInvariant().Where(ch => ch is not ('\'' or '’')).Select(ch => char.IsAsciiLetterLower(ch) || char.IsAsciiDigit(ch) ? ch : '-')]);
         plain = string.Join('-', plain.Split('-', StringSplitOptions.RemoveEmptyEntries));
@@ -139,17 +140,15 @@ internal sealed partial class RecordsProject
         return grade with { Slots = [.. grade.Slots.Select((s, i) => i == k - 1 ? slot : s)] };
     }
 
-    /// <summary>Takes new potion <paramref name="id"/> out of the mod. False: the mod has none.</summary>
-    public bool RemoveNewPotion(string id)
-    {
-        var removed = _newPotions.RemoveAll(p => p.Id == id) > 0;
-        Recorded($"Removed the new potion {id}");
-        return removed;
-    }
+    /// <summary>
+    /// Takes new potion <paramref name="id"/> out of the mod. Returns why not (<see cref="RemoveNewItem"/>), or null: it is out.
+    /// </summary>
+    public string? RemoveNewPotion(string id) => TakeOut(_newPotions, p => p.Id == id, "formula", "potion", id, p => p.Name);
 
     // changes one new potion through the check: refused, with the check's words, when the game would not take the result
     private string? ChangePotion(string id, Func<NewPotion, NewPotion> change)
     {
+        AboutToChange();
         var at = _newPotions.FindIndex(p => p.Id == id);
         if (at < 0)
         {

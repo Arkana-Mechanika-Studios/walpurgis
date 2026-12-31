@@ -1941,7 +1941,8 @@ A card of yours can meet the party as it comes to a place of a map, from the roa
 "arrivals": [ { "at": "northland:isle", "card": 366, "if": "not state.crowned" } ]
 ```
 
-The first entry whose `if` holds shows its card instead of the place's own. In that card `"next": "arrival"` leads on to what the place itself would have shown: its gate, or the wharf when the party came by ship. The game's river
+The first entry whose `if` holds shows its card instead of the place's own, however the party comes: on foot, by a passage it paid or a voyage your card ordered, or by
+sailing on from another town's wharf. In that card `"next": "arrival"` leads on to what the place itself would have shown: its gate, or the wharf when the party came by ship. The game's river
 pirates, who find a riverboat at night one time in five, come before your card, while the ship is still on its way; once your card has been shown nobody comes to the wharf
 any more. A village that is burnt and a place the game's own story holds keep their own card; a city state's `arrival` comes after yours. For a place at home use a [city state](#city-states) with an `arrival`. A mod has at most 64 arrivals.
 
@@ -2296,7 +2297,7 @@ The game's cards and records are the bottom layer; each mod lays over the ones p
   not played, with a line naming both, unless it names the earlier one in its `loadAfter` or `requires`. Then its card or
   value is laid over the earlier's, and a line says so.
 * An override's `"next": "original"` goes to the card under it: the earlier mod's card when it lays over one, else the
-  game's.
+  game's. A game saved there goes on there: what the override did before is not done again.
 * New cards never conflict: each mod's numbers are its own.
 * Different fields of the same record from two mods both apply.
 

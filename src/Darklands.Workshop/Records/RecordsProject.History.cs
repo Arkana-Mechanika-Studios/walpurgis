@@ -164,9 +164,25 @@ internal sealed partial class RecordsProject
     /// <summary>How many steps were made, taken back and made again: another number, another state of the mod.</summary>
     public int StepsMade { get; private set; }
 
+    /// <summary>
+    /// Raised before anything of the mod changes, is taken back, made again or saved: a page hands in what is typed in an open box and not
+    /// kept yet (<see cref="OpenBoxes.HandIn"/>), so that it is a step of its own before the change, and not written over it afterwards.
+    /// </summary>
+    public event Action? Changing;
+
+    // (inside a step of several changes the first one has said so)
+    private void AboutToChange()
+    {
+        if (_grouping == 0)
+        {
+            Changing?.Invoke();
+        }
+    }
+
     // the last step of one list put back into the records, its other side kept in the other list
     private string? Move(List<Step> from, List<Step> to)
     {
+        AboutToChange();
         (TakenByStep, TwiceByStep, UnmadeByStep) = ([], [], "");
         if (from.Count == 0)
         {
@@ -255,6 +271,7 @@ internal sealed partial class RecordsProject
     /// </summary>
     internal T InOneStep<T>(string label, Func<T> change)
     {
+        AboutToChange();
         _grouping++;
         try
         {
@@ -273,6 +290,7 @@ internal sealed partial class RecordsProject
     /// </summary>
     public string? Together(string label, params IReadOnlyList<Func<string?>> changes)
     {
+        AboutToChange();
         var before = Current();
         return InOneStep(label, () =>
         {

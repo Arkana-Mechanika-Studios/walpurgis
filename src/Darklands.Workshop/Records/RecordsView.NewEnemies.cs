@@ -128,17 +128,9 @@ internal sealed partial class RecordsView
                 return;
             }
             ModHasChanged();
-            ShowSelected();
+            ShowAgain();
         }
-        name.AddHandler(KeyDownEvent, (_, e) =>
-        {
-            if (e.Key == Avalonia.Input.Key.Enter)
-            {
-                Rename();
-                e.Handled = true;
-            }
-        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-        name.LostFocus += (_, _) => Rename();
+        OpenBoxes.Keeps(name, Rename);
 
         var baseType = BaseList(enemy.Base);
         baseType.SelectionChanged += (_, _) =>
@@ -154,14 +146,8 @@ internal sealed partial class RecordsView
                 ShowSelected();
             }
         };
-        var remove = WorkshopTheme.Ghost(new TextBlock { Text = "Remove", FontSize = 11.5 }, "Takes the type out of the mod; its cards then name a type no mod adds");
-        remove.Click += (_, _) =>
-        {
-            project.RemoveNewEnemy(enemy.Id);
-            Say([($"Removed the new enemy type {enemy.Id}.", WorkshopTheme.Muted)]);
-            ModHasChanged();
-            ShowSelected();
-        };
+        var remove = WorkshopTheme.Ghost(new TextBlock { Text = "Remove", FontSize = 11.5 }, "Takes the type out of the mod. Refused while something in the mod names it, and it says where. Ctrl+Z puts it back.");
+        remove.Click += (_, _) => Removed(project.RemoveNewEnemy(enemy.Id), $"enemy type {enemy.Id}");
 
         // which sheet the boxes set: every sheet, or one variant's (the band's quality picks it)
         var choices = new List<string> { variants == 1 ? "its one sheet" : $"every sheet (all {variants.ToString(CultureInfo.InvariantCulture)})" };
@@ -205,15 +191,7 @@ internal sealed partial class RecordsView
                 box.BorderBrush = B(WorkshopTheme.Accent);
                 cue();
             }
-            box.AddHandler(KeyDownEvent, (_, e) =>
-            {
-                if (e.Key == Avalonia.Input.Key.Enter)
-                {
-                    Apply();
-                    e.Handled = true;
-                }
-            }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-            box.LostFocus += (_, _) => Apply();
+            OpenBoxes.Keeps(box, Apply);
             // an item's number with its name from the player's files
             var beside = (everySheet is null ? "the base's: " : "every sheet's: ") + field.Spot.Show(standing)
                 + (field.Spot.IsItem && standing >= 0 && standing < project.Game.World.Items.Items.Count ? $" ({project.Game.World.Items.Items[(int)standing].Name})" : "");

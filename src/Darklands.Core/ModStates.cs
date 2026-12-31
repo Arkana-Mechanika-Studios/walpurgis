@@ -297,10 +297,14 @@ public sealed class ModQuest
     };
 }
 
-/// <summary>A page of a mod's card that waits for the player (<see cref="ModStates.PageShown"/>).</summary>
-/// <param name="Mod">The id of the card's mod.</param>
+/// <summary>
+/// A page of a mod's card that waits for the player (<see cref="ModStates.PageShown"/>), or the game's own card to which one laid over it has
+/// handed on.
+/// </summary>
+/// <param name="Mod">The id of the card's mod: of two that lie over one card of the game, the one whose page waits; "" for the game's own
+/// card.</param>
 /// <param name="Card">The card's number.</param>
-/// <param name="Page">The page's id.</param>
+/// <param name="Page">The page's id; "" for the game's own card.</param>
 /// <param name="Fought">Whether the card has fought a battle: members who left the field come back at its end.</param>
 /// <param name="Chosen">The slot of the member the card has chosen (<c>$ChosenOneName</c>).</param>
 /// <param name="Item">The item the card has named (<c>$ItemName</c>).</param>

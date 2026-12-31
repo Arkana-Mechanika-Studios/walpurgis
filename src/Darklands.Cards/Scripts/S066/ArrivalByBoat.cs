@@ -282,11 +282,11 @@ public sealed class ArrivalByBoat : Card
         c.PassHours(c.Random(12));
         var city = c.City.Word(PortWords[port]);
         c.State.CurrentLocation = city;
-        // Not in the original: a mod's arrival was the last town's
-        Core.ModStates.SetCameByShip(c.State, false);
         // C: the original reads that city's DARKLAND.CTY record into city-record and its DARKLAND.DSC description.
         c.LoadCity(city);
         LookAtThePort(c, menu);
         c.Next = Number;
+        // Not in the original: a mod's card on coming to that town of its map; where there is none (at home always) the wharf's menu goes on
+        c.SailedOnTo(city);
     }
 }

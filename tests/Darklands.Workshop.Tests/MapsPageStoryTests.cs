@@ -444,7 +444,7 @@ public sealed class MapsPageStoryTests
         page.Refresh();
         var world = project.MapTexts().Single(t => t.Key.EndsWith("world.json", StringComparison.Ordinal)).Value;
         var named = project.NamesOfMap("northland");
-        Assert.Equal(["a card on coming to a place", "a passage of the ships"], named);
+        Assert.Equal([$"a card on coming to a place (card {card})", "a passage of the ships"], named);
 
         // it asks first, and says what names it
         page.Choose(null, centre: false);

@@ -116,7 +116,7 @@ internal sealed partial class RecordsView
         form.Children.Add(Rule());
         form.Children.Add(DestinationRow(project, quest.Id, json, declared, example, why, Edit));
         form.Children.Add(Rule());
-        form.Children.Add(RewardRow(project, json, Reward));
+        form.Children.Add(RewardRow(project, quest.Id, json, Reward));
         form.Children.Add(DeadlineRow(project, quest.Id, json, Edit, why));
         form.Children.Add(Rule());
         form.Children.Add(JournalRow(project, quest, words, why, Remembered, () => last));
@@ -364,18 +364,19 @@ internal sealed partial class RecordsView
     private static readonly IReadOnlyList<(string Key, string Words)> FamePrizes =
         [("1", "small (3)"), ("2", "middling (10)"), ("3", "good (25)"), ("4", "large (64)"), ("5", "great (200)")];
 
-    private static Grid RewardRow(RecordsProject project, JsonObject json, Action<string, JsonNode?> set)
+    private static Grid RewardRow(RecordsProject project, string id, JsonObject json, Action<string, JsonNode?> set)
     {
         var reward = json["reward"] as JsonObject;
-        // an amount "from [5] to [10]": both boxes write the pair
+        // an amount "from [5] to [10]": both boxes write the pair, the other end as the quest has it by then
         Control[] Amount(string part, (int From, int To) unset, int most)
         {
             var (from, to) = QuestEdits.Range(reward?[part]) ?? unset;
+            (int From, int To) Now() => QuestEdits.Range(QuestEdits.Quest(project.Story, id)?["reward"]?[part]) ?? unset;
             return
             [
-                FormNumber(from, (1, most), n => set(part, QuestEdits.RangeJson(n, Math.Max(n, to)))),
+                FormNumber(from, (1, most), n => set(part, QuestEdits.RangeJson(n, Math.Max(n, Now().To)))),
                 FormWords("to"),
-                FormNumber(to, (1, most), n => set(part, QuestEdits.RangeJson(Math.Min(from, n), n))),
+                FormNumber(to, (1, most), n => set(part, QuestEdits.RangeJson(Math.Min(Now().From, n), n))),
             ];
         }
         var item = CardPhrases.Str(reward?["item"]);
@@ -455,7 +456,9 @@ internal sealed partial class RecordsView
             {
                 if ((last() ?? first) is { } box)
                 {
-                    PutWord(box, word.Word);
+                    // (what is typed in another box is kept first, which may draw the page again)
+                    OpenBoxes.HandIn(this, but: box);
+                    PutWord(OpenBoxes.Now(box), word.Word);
                 }
             };
             return Tips.Set(chip, $"Puts {word.Word} where the cursor is, in the title or the journal entry you clicked last: the game writes {word.Says} in its place. The same buttons are beside a card's text.");
@@ -644,15 +647,7 @@ internal sealed partial class RecordsView
                 keep(text);
             }
         }
-        box.AddHandler(KeyDownEvent, (_, e) =>
-        {
-            if (e.Key == Key.Enter)
-            {
-                Apply();
-                e.Handled = true;
-            }
-        }, RoutingStrategies.Tunnel);
-        box.LostFocus += (_, _) => Apply();
+        OpenBoxes.Keeps(box, Apply);
     }
 
     private static string Num(int n) => n.ToString(CultureInfo.InvariantCulture);

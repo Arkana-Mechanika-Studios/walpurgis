@@ -271,14 +271,7 @@ internal sealed partial class CardEditorView
                 Edit(c => CardEdits.SetName(c, text));
             }
         }
-        name.KeyDown += (_, e) =>
-        {
-            if (e.Key == Avalonia.Input.Key.Enter)
-            {
-                Rename();
-            }
-        };
-        name.LostFocus += (_, _) => Rename();
+        OpenBoxes.Keeps(name, Rename);
         return name;
     }
 

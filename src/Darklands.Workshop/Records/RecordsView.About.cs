@@ -64,9 +64,10 @@ internal sealed partial class RecordsView
         {
             return;
         }
+        OpenBoxes.HandIn(this);
         AboutShown = true;
         _listColumn.IsVisible = false;
-        _detail.Content = AboutForm();
+        Detail = AboutForm();
     }
 
     /// <summary>

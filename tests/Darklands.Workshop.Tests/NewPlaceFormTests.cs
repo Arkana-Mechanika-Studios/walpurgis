@@ -70,7 +70,7 @@ public sealed class NewPlaceFormTests
         // not taken out while a quest or a card names it; the last one takes the list with it
         story["quests"] = JsonNode.Parse("""{"q":{"destination":{"place":"m:old-mill"}}}""");
         var card = JsonNode.Parse("""{"number":366,"pages":[{"if":"not at(m:old-mill) and flag"}]}""")!.AsObject();
-        Assert.Equal(["card 366", "a quest"], PlaceEdits.Named(story, [card], "m:old-mill"));
+        Assert.Equal(["card 366", "a quest (q)"], PlaceEdits.Named(story, [card], "m:old-mill"));
         Assert.Empty(PlaceEdits.Named(story, [card], "m:old"));
         Assert.Contains("a quest", PlaceEdits.Remove(story, key, ["a quest"]).Refused, StringComparison.Ordinal);
         Assert.False(PlaceEdits.Remove(story, key, []).Story!.ContainsKey("places"));

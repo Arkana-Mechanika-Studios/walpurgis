@@ -31,6 +31,7 @@ internal sealed partial class RecordsProject
     /// </summary>
     public (NewEnemy? Enemy, string? Refused) AddNewEnemy(string name, int baseType)
     {
+        AboutToChange();
         name = name.Trim();
         var plain = new string([.. name.ToLowerInvariant().Where(ch => ch is not ('\'' or '’')).Select(ch => char.IsAsciiLetterLower(ch) || char.IsAsciiDigit(ch) ? ch : '-')]);
         plain = string.Join('-', plain.Split('-', StringSplitOptions.RemoveEmptyEntries));
@@ -125,17 +126,15 @@ internal sealed partial class RecordsProject
         });
     }
 
-    /// <summary>Takes new type <paramref name="id"/> out of the mod. False: the mod has none.</summary>
-    public bool RemoveNewEnemy(string id)
-    {
-        var removed = _newEnemies.RemoveAll(e => e.Id == id) > 0;
-        Recorded($"Removed the new enemy type {id}");
-        return removed;
-    }
+    /// <summary>
+    /// Takes new type <paramref name="id"/> out of the mod. Returns why not (<see cref="RemoveNewItem"/>), or null: it is out.
+    /// </summary>
+    public string? RemoveNewEnemy(string id) => TakeOut(_newEnemies, e => e.Id == id, "enemy", "enemy type", id, e => e.Name);
 
     // changes one new type through the check: refused, with the check's words, when the game would not take the result
     private string? Change(string id, Func<NewEnemy, NewEnemy> change)
     {
+        AboutToChange();
         var at = _newEnemies.FindIndex(e => e.Id == id);
         if (at < 0)
         {

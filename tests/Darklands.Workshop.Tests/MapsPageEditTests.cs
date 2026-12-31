@@ -521,6 +521,65 @@ public sealed class MapsPageEditTests
         Assert.Contains("\"Middle Mill\"", File.ReadAllText(world), StringComparison.Ordinal);
     });
 
+    /// <summary>Whatever is done while a name is still being typed, the name is kept first, of the town it was typed for.</summary>
+    [Fact]
+    public Task AWordBeingTypedStaysWithItsTown() => OnNewMod("dl-map-typed-stays", async (shell, window, author) =>
+    {
+        var land = MadeUpLand.Of(120, 220, 6, 12);
+        var page = await BringIn(shell, land.Write(Path.Combine(author, "northland"), land.World(homeCity: Harbour)));
+        shell.Save();
+        string NameOf(int town) => page.Map!.Spot(town)!.Name;
+        var (first, second) = (NameOf(0), NameOf(1));
+        void Typed(string name)
+        {
+            page.Choose(1, centre: false);
+            Settle();
+            var box = Named<TextBox>(page, "Name");
+            box.Focus();
+            box.SelectAll();
+            window.KeyTextInput(name);
+        }
+
+        // another town chosen, on the map's own panel, and by a problem clicked
+        Typed("Upper Mill");
+        page.Choose(0, centre: false);
+        Settle();
+        Assert.Equal((first, "Upper Mill"), (NameOf(0), NameOf(1)));
+        Typed("Lower Mill");
+        page.GoTo(page.Map!.Id, 0, null);
+        Settle();
+        Assert.Equal((first, "Lower Mill"), (NameOf(0), NameOf(1)));
+        // Undo takes back the words, and the panel shows the name before; Redo brings them again
+        Typed("Middle Mill");
+        shell.Undo();
+        Settle();
+        Assert.Equal(("Lower Mill", "Lower Mill"), (NameOf(1), Named<TextBox>(page, "Name").Text));
+        shell.Redo();
+        Settle();
+        Assert.Equal("Middle Mill", NameOf(1));
+        // a change of the same town, of the story, another page of the Workshop
+        Typed("Old Mill");
+        Assert.Null(page.Edit(m => MapEdits.Set(m, 1, "size", JsonValue.Create(7), "Size")));
+        Settle();
+        Assert.Equal("Old Mill", NameOf(1));
+        Typed("New Mill");
+        Assert.Null(shell.Project!.EditStory(s => StoryWays.NewStateValue(s, "visits", "counter", false)));
+        Settle();
+        Assert.Equal("New Mill", NameOf(1));
+        Typed("Last Mill");
+        shell.Show(ShellPart.StateKey);
+        Settle();
+        Assert.Equal("Last Mill", shell.Project.Maps[0].Spot(1)!.Name);
+        // every name goes back in turn, the towns first of all as the map came
+        while (shell.Project.Maps[0].Spot(1)!.Name != second)
+        {
+            Assert.NotNull(shell.Project.UndoLabel);
+            shell.Undo();
+        }
+        Assert.Equal(first, shell.Project.Maps[0].Spot(0)!.Name);
+        Assert.Equal(second, shell.Project.Maps[0].Spot(1)!.Name);
+    });
+
     [Fact]
     public Task OfTwoTownsWithOneCodeThePanelAsksWhichIsMeant() => OnNewMod("dl-map-twins", async (shell, window, author) =>
     {

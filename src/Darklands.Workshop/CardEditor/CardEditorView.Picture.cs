@@ -21,7 +21,11 @@ namespace Darklands.Workshop.CardEditor;
 internal sealed partial class CardEditorView
 {
     // the picker is open in the drawer (from the tile on the board, or from "Choose a picture…" in the card's settings)
-    private bool _picker;
+    private bool _picker
+    {
+        get;
+        set => Showing(ref field, value);
+    }
 
     // the picker is for the game's picture shown when the mod's own is missing, not for the card's picture
     private bool _pickingFallback;
