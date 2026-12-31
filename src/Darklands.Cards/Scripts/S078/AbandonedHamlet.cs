@@ -18,8 +18,11 @@ public sealed class AbandonedHamlet : Card
     {
         Show(c, 128);
         c.Next = CardNumber;
-        // C: the flag byte is read as a signed char before the 0x20 test.
-        if (((sbyte)c.LocationQuery(c.Here, 0x20) & 0x20) != 0)
+        // C: the flag byte is read as a signed char before the 0x20 test. After an altar broken with the party in no village
+        // C: (CultAltarOnTheHill) location-now is -1 and the byte read is the low one of the INT 5 vector (NullPage): bit 0x20 is not set, so
+        // C: the party finds the empty hamlet with its two choices, as at a village (run in the original).
+        var flags = c.State.Here is null ? Core.World.NullPage.Int5Offset : c.LocationQuery(c.Here, 0x20);
+        if (((sbyte)flags & 0x20) != 0)
         {
             c.Screen.Text(3);
             c.State.CurrentLocation = -1;

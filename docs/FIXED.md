@@ -1195,6 +1195,20 @@ map: the village shows the ruined village's icon straight away, without starting
 *Rules:* every rule set (Original, Fixed, Restored). *Since:* 1.3.0 (wrong since 0.9.0). *Register:* found and fixed with
 release 1.3 step R6 (the test `AVillageBurntSinceTheLastVisitShowsItsNewIconAtTheNextVisit`).
 
+### The witches' altar in the dragon's land
+
+While a dragon lives, the witches in the blighted land round its lair can carry the party off to be sacrificed at midnight. The
+party can win free there and break the cult's altar, or a saint's lightning breaks it. The 1992 game goes on as it does at a
+village. Our program ended with an error, because it looked for the village the altar belongs to, and here there is none. This was
+a mistake of our program, there since 0.9.0, and it is fixed in 1.3.0.
+
+**Now:** the altar is broken with the same texts as at a village, and the party goes on its way. No village is changed.
+
+**To see it:** give yourselves up to the witches in the dragon's land, win free at the sacrifice and break the altar: the game goes on.
+
+*Rules:* every rule set (Original, Fixed, Restored). *Since:* 1.3.0 (wrong since 0.9.0). *Register:* the tests
+`AltarInTheOpenCountryTests`.
+
 ### Quests moved to Done by a battle
 
 The quest journal (Alt-J) is new in 1.3 and looks in the game's own records to see which quests are still open. While a battle

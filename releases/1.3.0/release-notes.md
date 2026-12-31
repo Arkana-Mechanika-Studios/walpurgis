@@ -166,6 +166,8 @@ Original included; only the testers' exact mode keeps them.
   under Done in the journal. The quests themselves went on. Such a saved game is put right when you load it.
 - **A quest that came again stayed under Done** (rc2): a second dragon in the same lair, or the same patron's new task about the
   same castle, is open in the journal again when the party hears of it.
+- **The witches' altar in the dragon's land:** if the witches near the dragon's lair had carried the party off to be sacrificed,
+  breaking their altar, or a saint's lightning there, ended the program with an error. Now the game goes on. Wrong since 0.9.0.
 - **The date in the Comfort list of saved games** is whole: the last digit of a wide one was cut. Wrong since 1.1.0.
 - **The load screen opened in a battle** shows the pointer, as in the 1992 game. It had none since 0.9.0.
 - **With mods, a game saved in a battle** (the release candidates) lost what had happened at a mod's new places, and wrote a brew of a mod's

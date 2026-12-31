@@ -20,7 +20,7 @@ id); this file is generated from it. Nothing here changes behaviour.
 ## Summary
 
 - Part A (not-modelled, deliberate-fix, other in core logic): 61 entries; recommendations: document: 2, justify: 42, keep: 17.
-- Part B (undefined-memory in core logic): 163 entries; determinism: deterministic: 1, n/a: 83, no: 62, partly: 12, yes: 5.
+- Part B (undefined-memory in core logic): 165 entries; determinism: deterministic: 1, n/a: 85, no: 62, partly: 12, yes: 5.
 - Entries without a recommendation yet: 0.
 
 ## Work list
@@ -690,7 +690,7 @@ Where the original reads or writes outside its defined data, the outcome can sti
   divergence: Ctrl-F1 makes to −1, which the original reads as the record before member 0; here nothing is given.  
   deterministic: **partly** (checked against the original); action: **keep** - Ctrl-F1 with the pack open (R031+0x1612..0x16ED) makes member 0 the leader and falls into the give case with to = -1: it reads record -1's status DS:9BE9 and count DS:9C53. DS:9BE9 is not the menu bar's: it is the first word of line 19 of the battle's Throw sub-menu (DS:9A47 + 19 * 0x16, 22-byte records, written by R019+0x0C80 through the index, which an absolute-address scan misses), 0 at start-up (BSS, read in the oracle machine) and written only when a battle lists 19 or more Throw lines for one member (at most 20: 9 potions x 3 grades, trimmed), then the low byte of a potion-name pointer (DS:114A = 0x0EB0, DS:114E[] = 0x0EB1 + 11i: never 0 or 5). While it is 0 the original returns, as the C#. After such a battle the give runs when the low byte of DS:9C53 (the last sub-menu's text column, R000 menu code) is below 0x40 signed: R031+0x4850 / R031+0x48CC give to -1, which give-item-record-form takes as the leader (member 0), and the item is taken from the member even when member 0's pack is full (lost). Deterministic only with the session's Throw lists and the menu bar's geometry modelled (the same not-modelled UI memory as DS:9C53 in D-8bb04c), and data-damaging when it acts: kept, not modelled with evidence.
 
-### cards (70)
+### cards (72)
 
 - **D-a59ea0** `undefined-memory` - `src/Darklands.Cards/CardContext.Engine.cs:271` `CardContext.ChanceText`  
   original: `R029+0x5B62` (1367:0C52, matched)  
@@ -812,6 +812,14 @@ Where the original reads or writes outside its defined data, the outcome can sti
   original: `R073+0x09C4` (1838:09C4, matched)  
   divergence: this card installs no saint pop-up handlers (saint-handler-table keeps the previous card's); the standard saint rating stands in for them.  
   deterministic: **no** (checked against the original); action: **keep** - $Revol02 option 4 is a saint pop-up marker ('NNNNSNNN') and the card sets card-saint-lines and calls saints-available, but its handler setup (09C4) only fills card-option-handler (EA14) and the item table (EC00..EC50) and never writes the saint table (ECF6..); the pop-up hint/action therefore call whatever the previous card left there, a far pointer into an overlay that is no longer loaded (the same offset now lies in this card's code). The result depends on the previous card and on the overlay layout, and the pop-up call path (DS:EE6A*4+EB0A) is not fully resolved by me; keep the standard saint rating.
+- **D-544190** `undefined-memory` - `src/Darklands.Cards/Scripts/S079/CultAltarOnTheHill.cs:74` `CultAltarOnTheHill.ThePlaceIsCleansed`  
+  original: `R079+0x20B2` (19A0:0A32, matched), `R079+0x20BA` (19A0:0A3A, matched)  
+  divergence: the original writes locations[location-now] unguarded, here and at this card's other two writes; in the open country (-1) nothing is written here. There the pointer read is the last four bytes of enemy-loot (2E38:10BA), 0 in play, so the writes go into the interrupt table: the arrival card to 0000:000C (INT 3, which nothing calls), bit 4 of the flags to 0000:0014 (INT 5, where the BIOS's F000:FF54 has it set already) and, once the demon is beaten, the icon 9 to 0000:0000 (INT 0, a division by zero). Run in the original: the texts, the draws and the next card are those of a village, and the player sees nothing of the writes.  
+  deterministic: **n/a** (checked against the original); action: **document** - Reached in play: WitchesOfTheBlight (0x9C) sets location-now to -1 and leads by CultistSacrifice (0x8F) to this altar. The original, run at -1 in the DOS machine: 0x88 at 0000:000C, bit 4 at 0000:0014, and after the demon 9 at 0000:0000; the texts, the draws and the next card are a village's. AbandonedHamlet then reads the flags at 0000:0014 (NullPage.Int5Offset: bit 0x20 clear, both choices). Until 1.3.0 our program ended with an error here. Tests: AltarInTheOpenCountryTests.
+- **D-8c42cf** `undefined-memory` - `src/Darklands.Cards/Scripts/S079/CultistSacrifice.cs:291` `CultistSacrifice.CallOnASaint`  
+  original: `R079+0x2A08` (1A6E:06A8, matched), `R079+0x2AC6` (1A6E:0766, matched)  
+  divergence: the original writes locations[location-now] unguarded; in the open country (-1), where the witches of the dragon's blight (card 0x9C) take the party from, nothing is written here. There the writes go into the interrupt table (see CultAltarOnTheHill.ThePlaceIsCleansed): 0x88 to 0000:000C (INT 3), 4 to the byte 0000:0014 (INT 5: only the Print Screen key calls it, which would then run into the BIOS at F000:FF04) and 9 to 0000:0000 (INT 0, a division by zero). Run in the original: the text, the draws and the way to the map are those of a village.  
+  deterministic: **n/a** (checked against the original); action: **document** - Reached in play as D-544190 (WitchesOfTheBlight, location-now -1). The original, run at -1: 0x88 at 0000:000C, 4 at 0000:0014, 9 at 0000:0000; the text, the draws and the next card (the map) are a village's. Until 1.3.0 our program ended with an error here. Tests: AltarInTheOpenCountryTests.
 - **D-9903b8** `undefined-memory` - `src/Darklands.Cards/Scripts/S079/PublicExecution.cs:70` `PublicExecution.Verdict`  
   original: `R079+0x0CF6` (18D8:02F6, asm)  
   divergence: the abbot's score [bp-0Ah] is zeroed only when fact (2, 0) does not hold here (R079+0x0D17); otherwise it starts as the stack leftover of the calls before (1174 after line 1's text, -564 after the menu, under the oracle's stand-ins for the menu and the text drawer): not game state; taken as 0.  

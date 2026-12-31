@@ -288,11 +288,18 @@ public sealed class CultistSacrifice : Card
                 c.Screen.Text(0x11, TextFrame.BlankPage);
                 c.PassHours(1);
                 c.PracticeSkill(Who.Everybody, 9, 1, 10, 0);
-                var village = c.State.Locations[c.Here];
-                village.ArrivalCard = 0x88;
-                // C: the flags are set to 4 (=), not or-ed as the altar card does.
-                village.Flags = Location.DestroyedFlag;
-                village.Icon = 9;
+                // DIVERGENCE: the original writes locations[location-now] unguarded; in the open country (-1), where the witches of the dragon's
+                // blight (card 0x9C) take the party from, nothing is written here. There the writes go into the interrupt table (see
+                // CultAltarOnTheHill.ThePlaceIsCleansed): 0x88 to 0000:000C (INT 3), 4 to the byte 0000:0014 (INT 5: only the Print Screen
+                // key calls it, which would then run into the BIOS at F000:FF04) and 9 to 0000:0000 (INT 0, a division by zero). Run in the
+                // original: the text, the draws and the way to the map are those of a village.
+                if (c.State.Here is { } village)
+                {
+                    village.ArrivalCard = 0x88;
+                    // C: the flags are set to 4 (=), not or-ed as the altar card does.
+                    village.Flags = Location.DestroyedFlag;
+                    village.Icon = 9;
+                }
                 c.Next = 0x0C;
             }
             if (c.MenuSlot != 1 && c.MenuSlot != 2)

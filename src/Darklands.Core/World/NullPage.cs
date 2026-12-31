@@ -11,8 +11,8 @@ namespace Darklands.Core.World;
 // (CALLBACK_RealPointer(call_default): segment CB_SEG, F000 for a callback area in the ROM BIOS, (o >> 4) & 0xF000 in callback.cpp),
 // 0A..0F the IRQ 2-7 handler F000:FF55, and the shell's start revectors 01 and 03 to BIOS_DEFAULT_HANDLER_LOCATION, F000:FF53 (the
 // IRET at 0xFFF53, PhysToReal416). The game itself sets only INT 0, 8 and 9 (INT 21h AH=25h in root 047C:009C and root 06A1:026C, the
-// writes of root 044A) and a sound driver its card's IRQ vector (0Ah only for a card on IRQ 2), so INT 1, 4 and 0Ah keep these. Every
-// rule here only needs |segment| > 100 or its remainder by 4, and INT 1's offset.
+// writes of root 044A) and a sound driver its card's IRQ vector (0Ah only for a card on IRQ 2), so INT 1, 4, 5 and 0Ah keep these. Every
+// rule here only needs |segment| > 100 or its remainder by 4, INT 1's offset, and one bit of INT 5's.
 public static class NullPage
 {
     /// <summary>The segment word of INT 4 (0000:0012), read as <c>locations[-1]->rep</c> (+0x12).</summary>
@@ -25,6 +25,11 @@ public static class NullPage
 
     /// <summary>The segment word of INT 1 (0000:0006).</summary>
     public const short Int1Segment = unchecked((short)0xF000);
+
+    /// <summary>The offset of INT 5 (0000:0014), read as <c>locations[-1]->flags</c> (+0x14, the low byte).</summary>
+    // C: F000:FF54, BIOS_DEFAULT_INT5_LOCATION in bios.cpp, the IBM PC BIOS's own address of the Print Screen routine. The one rule that
+    //   reads it (AbandonedHamlet) needs only bit 0x20, which is not set.
+    public const short Int5Offset = unchecked((short)0xFF54);
 
     /// <summary>The segment word of INT 0Ah (0000:002A), read as <c>events[-1]->f2a</c> (+0x2A, an event's first data word).</summary>
     // C: the rules need only its remainder by 4: 0 for the BIOS (F000) and DOS (0070) segments alike.

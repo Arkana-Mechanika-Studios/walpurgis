@@ -67,12 +67,22 @@ public sealed class CultAltarOnTheHill : Card
             new MenuLine(() => c.Next = 0x0C, OptionHint.Saying(SuccessAssured)));
     }
 
-    /// <summary>The altar is broken: the village is empty from now on and counts as destroyed.</summary>
+    /// <summary>
+    /// The altar is broken: the village is empty from now on and counts as destroyed. A party taken by the witches of the dragon's blight
+    /// (card 0x9C) comes here from the open country: then there is no village to change, and the hamlet's card still follows.
+    /// </summary>
+    // DIVERGENCE: the original writes locations[location-now] unguarded, here and at this card's other two writes; in the open country (-1)
+    // nothing is written here. There the pointer read is the last four bytes of enemy-loot (2E38:10BA), 0 in play, so the writes go into the
+    // interrupt table: the arrival card to 0000:000C (INT 3, which nothing calls), bit 4 of the flags to 0000:0014 (INT 5, where the BIOS's
+    // F000:FF54 has it set already) and, once the demon is beaten, the icon 9 to 0000:0000 (INT 0, a division by zero). Run in the original:
+    // the texts, the draws and the next card are those of a village, and the player sees nothing of the writes.
     private static void ThePlaceIsCleansed(CardContext c)
     {
-        var village = c.State.Locations[c.Here];
-        village.ArrivalCard = AbandonedHamlet;
-        village.Flags |= Location.DestroyedFlag;
+        if (c.State.Here is { } village)
+        {
+            village.ArrivalCard = AbandonedHamlet;
+            village.Flags |= Location.DestroyedFlag;
+        }
         c.Next = AbandonedHamlet;
     }
 
@@ -91,7 +101,10 @@ public sealed class CultAltarOnTheHill : Card
                 c.PracticeSkill(Who.Everybody, 9, 1, 20, 1);
                 ThePlaceIsCleansed(c);
                 // The map shows the village as a ruin (icon 9).
-                c.State.Locations[c.Here].Icon = 9;
+                if (c.State.Here is { } ruin)
+                {
+                    ruin.Icon = 9;
+                }
                 break;
             case 1:
             case 2:
@@ -194,7 +207,10 @@ public sealed class CultAltarOnTheHill : Card
                     c.Screen.Text(0x0B);
                     c.PracticeSkill(c.Variables.Chosen[0], 9, 1, 10, 0);
                     // C: the original writes the arrival card twice (0x8A, then 0x88).
-                    c.State.Locations[c.Here].ArrivalCard = 0x8A;
+                    if (c.State.Here is { } village)
+                    {
+                        village.ArrivalCard = 0x8A;
+                    }
                     ThePlaceIsCleansed(c);
                 }
                 else
