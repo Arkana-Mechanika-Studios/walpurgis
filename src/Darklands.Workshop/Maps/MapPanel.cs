@@ -87,7 +87,8 @@ internal sealed partial class MapPanel(MapsPage page, OwnMap map, IReadOnlyList<
         body.Children.Add(Head(map.Name, $"a map, code {map.Id}; {size}", null));
         body.Children.Add(Line($"It has {MapWords.Holds(map.Spots.Count(s => s.IsTown), map.Spots.Count(s => !s.IsTown))}."));
         // what stops the mod comes first; what is only good to know, after the rest
-        Findings(body, findings.Where(f => f is { Place: null, IsProblem: true }));
+        // (what an unfinished map lacks stands above the map)
+        Findings(body, findings.Where(f => f is { Place: null, IsProblem: true } && !MapSteps.IsUnfinished(f)));
         var marked = findings.Where(f => f.Place is not null).Select(f => f.Place!.Value).Distinct().Count();
         if (marked > 0)
         {
@@ -209,10 +210,14 @@ internal sealed partial class MapPanel(MapsPage page, OwnMap map, IReadOnlyList<
             body.Children.Add(Line("A card of the mod takes the party here."));
         }
         ways += _project.MapEntry(map.Id)?["newGame"] is null ? 0 : 1;
+        if (!MapEdits.CrossingsOf(map).Any())
+        {
+            body.Children.Add(FirstShips());
+        }
         body.Children.Add(NewGame());
         if (ways == 0)
         {
-            body.Children.Add(Line("So nobody can come here yet. Choose a town and give it ships to the game's lands, or let a new game begin here."));
+            body.Children.Add(Line("So nobody can come here yet. Let ships sail here from the game's lands, or let a new game begin here."));
         }
     }
 
@@ -231,6 +236,7 @@ internal sealed partial class MapPanel(MapsPage page, OwnMap map, IReadOnlyList<
         if (spot is not null)
         {
             var buttons = new WrapPanel { ItemSpacing = 6, LineSpacing = 6 };
+            string? sails = null;
             void Start(string words, string tip, bool docks, bool main)
             {
                 var button = main ? WorkshopTheme.Primary(WorkshopTheme.IconText("play", words, 14)) : WorkshopTheme.Outline(new TextBlock { Text = words, FontSize = 13 });
@@ -245,6 +251,7 @@ internal sealed partial class MapPanel(MapsPage page, OwnMap map, IReadOnlyList<
                 if (map.Sound is { } sound && RecordsTry.HasDocks(sound, spot.Number))
                 {
                     Start("At the docks", $"The same at the docks of {spot.Name}, where the ships are.", docks: true, main: false);
+                    sails = page.SailingDay(() => page.ScenarioOf(spot, docks: true));
                 }
             }
             else
@@ -252,6 +259,10 @@ internal sealed partial class MapPanel(MapsPage page, OwnMap map, IReadOnlyList<
                 Start("Try beside it", $"Saves and checks the mod, then starts the game with the party on the map a few steps from {spot.Name}. (T)", docks: false, main: true);
             }
             body.Children.Add(buttons);
+            if (sails is not null)
+            {
+                body.Children.Add(Words($"At the docks it is {sails}, when a ship sails, unless you choose a day.", 12.5, WorkshopTheme.Muted));
+            }
         }
         else
         {
@@ -273,10 +284,10 @@ internal sealed partial class MapPanel(MapsPage page, OwnMap map, IReadOnlyList<
     private Expander Day()
     {
         var chosen = page.Time.DayOfYear;
-        var date = new GameDate(0, 1, 0, 0).AddHours(((chosen ?? RecordsTry.FirstDayOfYear) - 1) * GameDate.HoursPerDay);
+        var date = MapWords.DateOf(chosen ?? RecordsTry.FirstDayOfYear);
         var fold = new Expander
         {
-            Header = new TextBlock { Text = chosen is null ? "On another day of the year" : $"On {date.Day} {EventWords.Month(date.Month + 1)}", FontSize = 13 },
+            Header = new TextBlock { Text = chosen is { } its ? $"On {MapWords.Day(its)}" : "On another day of the year", FontSize = 13 },
             HorizontalAlignment = HorizontalAlignment.Stretch,
         };
         fold.Content = new DayCalendar(date.Day, date.Month + 1, null, Array.Empty<(int Day, string Name)>().ToLookup(s => s.Day, s => s.Name), (day, month) =>

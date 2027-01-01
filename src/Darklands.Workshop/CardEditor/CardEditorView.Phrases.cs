@@ -148,7 +148,9 @@ internal sealed partial class CardEditorView
     private PlaceMaps? _places;
 
     /// <summary>The lands as the page's places are picked on them: the game's with the mod's own places on it, and the mod's maps.</summary>
-    internal PlaceMaps Places => _places ??= new PlaceMaps(land => land == PlaceLand.Home ? MapGround.Of(SpotGame()) : _project.GroundOf(land), _project.NumberOf);
+    internal PlaceMaps Places => _places ??= new PlaceMaps(land => land == PlaceLand.Home
+        ? MapGround.Of(SpotGame(), name => OwnMapPicture.FileOf(_project.Folder, _project.Id, name))
+        : _project.GroundOf(land), _project.NumberOf);
 
     /// <summary>A list longer than this many names is picked from in a searchable panel (<see cref="SearchPick"/>), not a plain drop-down.</summary>
     internal const int LongList = 30;

@@ -107,6 +107,26 @@ public sealed class MapsPageStoryTests
         Assert.Equal(("invited", 1), (Assert.Single(crossing.ModValues!).Name, crossing.ModValues![0].Value));
         Shoot(window, "Who can come here", "passages");
 
+        // it begins on a day when the ship sails, and the panel names it: also when the ships wait for a month, and never when they never
+        // sail
+        await Walked(page);
+        Assert.InRange(crossing.DayOfYear!.Value, RecordsTry.FirstDayOfYear, RecordsTry.FirstDayOfYear + 4);
+        string Named(int day) => $"In {page.HomeName(Harbour)} it is {MapWords.Day(day)}, when the ship sails, unless you choose a day.";
+        Assert.Contains(Named(crossing.DayOfYear.Value), Texts(window));
+        Assert.Null(page.EditStory(s => StoryWays.SetPassage(s, 0, "month == 9")));
+        await Walked(page);
+        var inOctober = page.CrossingScenario(Harbour).Scenario.DayOfYear!.Value;
+        Assert.InRange(inOctober, 274, 277);
+        Assert.Contains(Named(inOctober), Texts(window));
+        Assert.Null(page.EditStory(s => StoryWays.SetPassage(s, 0, "month == 12")));
+        await Walked(page);
+        Assert.Null(page.CrossingScenario(Harbour).Scenario.DayOfYear);
+        Assert.DoesNotContain(Texts(window), t => t.Contains("when the ship sails", StringComparison.Ordinal));
+        page.Time = new MapTryTime(DayOfYear: 200);
+        Assert.Equal(200, page.CrossingScenario(Harbour).Scenario.DayOfYear);
+        page.Time = new MapTryTime();
+        Assert.Null(page.EditStory(s => StoryWays.SetPassage(s, 0, "state.invited")));
+
         // a quest of the game switched off, and on again: what runs is not written
         Assert.Null(page.EditStory(s => StoryWays.SwitchQuest(s, "northland", "dragons", on: false)));
         Assert.Equal("""{"dragons":false}""", project.MapEntry("northland")!["gameQuests"]!.ToJsonString());

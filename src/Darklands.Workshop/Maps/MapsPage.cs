@@ -66,7 +66,11 @@ internal sealed partial class MapsPage : UserControl
     {
         (_project, _tryer, _say) = (project, tryer, say);
         _panel.Child = _panelScroll;
-        SizeChanged += (_, _) => Fit();
+        SizeChanged += (_, _) =>
+        {
+            Fit();
+            ShowStep();
+        };
         // the files may have been changed in a text editor meanwhile: looked at again when the window is come back to
         AttachedToVisualTree += (_, _) =>
         {
@@ -161,7 +165,7 @@ internal sealed partial class MapsPage : UserControl
         var map = maps.FirstOrDefault(m => m.Id == _shown) ?? (maps.Count > 0 ? maps[0] : null);
         if (map is null)
         {
-            (_shown, _drawn, View, Tiles) = (null, null, null, null);
+            (_shown, _drawn, View, Tiles, Painting) = (null, null, null, null, false);
             Content = Empty();
         }
         else
@@ -282,6 +286,9 @@ internal sealed partial class MapsPage : UserControl
             page.Children.Add(offer);
         }
         var asks = page.Children.Count > 1;
+        Free(_step);
+        DockPanel.SetDock(_step, Dock.Top);
+        page.Children.Add(_step);
         DockPanel.SetDock(under, Dock.Bottom);
         page.Children.Add(under);
         page.Children.Add(_body);
@@ -380,7 +387,7 @@ internal sealed partial class MapsPage : UserControl
         Tips.Set(bring, "Asks for a map's world.json, shows the map, and copies it into the mod when you say so. You can also drop the map's folder on this page.");
         bring.Click += async (_, _) => await AskForMap().ConfigureAwait(true);
         var make = WorkshopTheme.Primary(WorkshopTheme.IconText("plus", "Make a new map…", 15));
-        Tips.Set(make, "Makes a land with a coast, two towns and a road, of the size you choose. You can walk on it at once, and paint it as you like.");
+        Tips.Set(make, "Begins a map of the size you choose: an empty sea or grassland you paint yourself, or a ready-made land with two towns and a road.");
         make.Click += (_, _) => MakeNew();
         var page = new StackPanel { Spacing = 14, Margin = new Thickness(28, 22), MaxWidth = 720, HorizontalAlignment = HorizontalAlignment.Left };
         page.Children.Add(new TextBlock { Text = "Maps", FontSize = 22, FontWeight = FontWeight.SemiBold });
@@ -464,7 +471,16 @@ internal sealed partial class MapsPage : UserControl
         Making = new NewMapForm(_project, done: id =>
         {
             CloseForm(id);
-            _say($"Made the map {_project.Maps.FirstOrDefault(m => m.Id == id)?.Name ?? id}. Try starts the game on it; Paint the land changes it. Save writes it into mod.json.");
+            var made = $"Made the map {_drawn?.Name ?? id}.";
+            if (NextStep is null)
+            {
+                _say($"{made} Try starts the game on it; Paint the land changes it. Save writes it into mod.json.");
+            }
+            else
+            {
+                PaintNew();
+                _say($"{made} The brush is in your hand: hold the left button and draw. Save writes the map into mod.json.");
+            }
             Changed?.Invoke();
         }, cancel: () => CloseForm(null));
         Content = Making;
@@ -689,7 +705,7 @@ internal sealed partial class MapsPage : UserControl
                 var free = new Rect(0, 0, view.Bounds.Width - view.Covered, view.Bounds.Height);
                 if (centre || !free.Deflate(24).Contains(view.PointOf(column, row)))
                 {
-                    view.Centre(column, row, centre ? 0.9 : 0);
+                    view.Centre(column, row, centre ? MapPicker.WorldMapView.Near : 0);
                 }
             });
         }
@@ -759,6 +775,7 @@ internal sealed partial class MapsPage : UserControl
         {
             return;
         }
+        ShowStep();
         if (_pressed)
         {
             _panelWaits = true;
@@ -777,6 +794,7 @@ internal sealed partial class MapsPage : UserControl
         // (made again after a change and when the check is done: the keyboard and the place in it stay)
         var keyboard = _panel.IsKeyboardFocusWithin;
         var stop = keyboard ? Stops.FindIndex(s => s.IsFocused) : -1;
+        var named = stop >= 0 ? (Stops[stop].GetType(), AutomationProperties.GetName(Stops[stop])) : default;
         var place = _panelOf == (map.Id, Chosen?.Number) ? _panelScroll.Offset : default;
         _panelOf = (map.Id, Chosen?.Number);
         _panelWaits = false;
@@ -792,7 +810,12 @@ internal sealed partial class MapsPage : UserControl
         _panelScroll.Offset = place;
         if (keyboard && !_panelScroll.IsKeyboardFocusWithin)
         {
+            // the field of the same name: a tick puts others into the panel before it or takes them out
             var stops = Stops;
+            if (named.Item2 is { Length: > 0 } && stops.FindIndex(s => (s.GetType(), AutomationProperties.GetName(s)) == named) is >= 0 and var same)
+            {
+                stop = same;
+            }
             if (stop >= 0 && stop < stops.Count)
             {
                 stops[stop].Focus();
@@ -878,6 +901,9 @@ internal sealed partial class MapsPage : UserControl
             case Key.T when View is { IsFocused: true } view && (Chosen is not null || view.Looked is not null):
                 _say(Chosen is { } spot ? TrySpot(spot, docks: false) : TrySquare(view.Looked!.Value));
                 break;
+            case Key.T when View is { IsFocused: true } && NextStep is { } next:
+                _say(next);
+                break;
             case Key.Escape when _panel.IsVisible && CanClosePanel:
                 ClosePanel();
                 break;
@@ -900,6 +926,7 @@ internal sealed partial class MapsPage : UserControl
 
     /// <summary>Why no Try can begin on the map shown, or null: it can.</summary>
     public string? TryWhyNot => _drawn is null ? "Make or bring in a map first: Try then starts the game on it."
+        : NextStep is { } next ? next
         : HasMistakes
             ? "The map has mistakes the game would refuse: mend them first, then Try starts the game on it."
         : !_walked ? "The map is being checked: a moment, then Try starts the game on it." : _notWalked;
@@ -924,7 +951,7 @@ internal sealed partial class MapsPage : UserControl
 
     private string OnceChecked(Func<string> start)
     {
-        if (_drawn is null || _walked || HasMistakes)
+        if (_drawn is null || _walked || HasMistakes || NextStep is not null)
         {
             return start();
         }
@@ -959,9 +986,23 @@ internal sealed partial class MapsPage : UserControl
     }
 
     /// <summary>The scenario of a town or place (the tests read it too).</summary>
-    internal GameScenario ScenarioOf(OwnSpot spot, bool docks) => spot.IsTown
-        ? RecordsTry.MapTown(_drawn!, spot, docks, Time, _project.Id)
-        : RecordsTry.MapPlace(_drawn!, _project.MapWorld(_drawn!.Id)!, Squares, spot, Time, _project.Id);
+    internal GameScenario ScenarioOf(OwnSpot spot, bool docks)
+    {
+        var map = _drawn!;
+        if (!spot.IsTown)
+        {
+            return RecordsTry.MapPlace(map, _project.MapWorld(map.Id)!, Squares, spot, Time, _project.Id);
+        }
+        var start = RecordsTry.MapTown(map, spot, docks, Time, _project.Id);
+        return docks ? RecordsTry.WhenAShipSails(start, _project.GameWithMaps!, _project.MapStory.Passages) : start;
+    }
+
+    /// <summary>
+    /// The day of the year on which a Try at the docks begins because a ship sails then, in words ("26 May"); null: the author chose a day,
+    /// no ship sails, or nothing can be tried yet.
+    /// </summary>
+    /// <param name="docks">The Try's scenario.</param>
+    public string? SailingDay(Func<GameScenario> docks) => TryWhyNot is null && Time.DayOfYear is null && docks().DayOfYear is { } day ? MapWords.Day(day) : null;
 
     // the squares of the map as the game makes it: only of a sound map
     private MapSquares Squares => _squares ??= MapSquares.OfMap(_project.MapWorld(_drawn!.Id)!);

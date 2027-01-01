@@ -39,8 +39,20 @@ internal static partial class LandReach
             && AtWater(map, s.At!.Value, (c, r) => map.Draft.Land![c, r]) && !AtWater(map, s.At.Value, (c, r) => stroke[c, r]))
             .Select(town => new MapFinding($"ships sail from {town.Name}, and there is no water near it any more", false, town.Number))];
 
-    private static bool AtWater(OwnMap map, (int Column, int Row) at, Func<int, int, char> letter)
+    /// <summary>
+    /// The towns of <paramref name="map"/> that have water near enough for ships, the one nearest to it first; those with a code only, as
+    /// ships name them by it.
+    /// </summary>
+    public static IReadOnlyList<OwnSpot> Harbours(OwnMap map) => map.Draft.Land is not { } land || map.Land is null ? []
+        : [.. map.Spots.Where(s => s is { IsTown: true, Id: not null, At: not null }).Select(s => (Town: s, Far: ToWater(map, s.At!.Value, (c, r) => land[c, r])))
+            .Where(t => t.Far is not null).OrderBy(t => t.Far).Select(t => t.Town)];
+
+    private static bool AtWater(OwnMap map, (int Column, int Row) at, Func<int, int, char> letter) => ToWater(map, at, letter) is not null;
+
+    // how far the nearest water is from a square, as the square of its pixels on the screen; null: none is near enough for ships
+    private static int? ToWater(OwnMap map, (int Column, int Row) at, Func<int, int, char> letter)
     {
+        int? nearest = null;
         const int Rows = HarbourReach * WorldMap.TileWidth / WorldMap.RowHeight;
         for (var row = Math.Max(0, at.Row - Rows); row <= Math.Min(map.Land!.Rows - 1, at.Row + Rows); row++)
         {
@@ -48,10 +60,11 @@ internal static partial class LandReach
             {
                 if (LandBrush.IsDeep(letter(column, row)) && MapSquares.Within(at.Column, at.Row, column, row, HarbourReach))
                 {
-                    return true;
+                    var (x, y) = ((LandShapes.Half((column, row)) - LandShapes.Half(at)) * WorldMap.TileWidth / 2, (row - at.Row) * WorldMap.RowHeight);
+                    nearest = Math.Min(nearest ?? int.MaxValue, x * x + y * y);
                 }
             }
         }
-        return false;
+        return nearest;
     }
 }

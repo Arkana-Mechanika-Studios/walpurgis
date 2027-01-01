@@ -413,7 +413,7 @@ reproduced only. Quirks that are documented only in the remarks of `OriginalBeha
 - **B-86c8e5** `bug`, flag `FixWelcomeAppointment` - `src/Darklands.Cards/Scripts/S050/FortressByDay.cs:246` `FortressByDay.SeekService`  
   original: `R050+0x2298` (1A06:05B8, matched)  
   why: OriginalBehaviour.FixWelcomeAppointment - the "come back" appointment is never kept: the event names expiry handler 4 (a one-day welcome, event 0x3B) but its flags are 0, so the handler never runs (R029+0x3F30, R050+0x2298).
-- **B-a73a8e** `bug`, no fix flag - `src/Darklands.Cards/Scripts/S051/Docks.cs:171` `Docks.PassageHint`  
+- **B-a73a8e** `bug`, no fix flag - `src/Darklands.Cards/Scripts/S051/Docks.cs:179` `Docks.PassageHint`  
   original: `R051+0x2332` (19F2:0792, matched), `R051+0x2546` (19F2:09A6, matched), `R051+0x275A` (19F2:0BBA, matched) +2 more  
   why: the hint shows R136+0x8690+0x1E5F ("You need a missile weapon") where "Not enough money" was surely meant.
 - **B-e95c32** `bug`, no fix flag - `src/Darklands.Cards/Scripts/S051/InnByDay.cs:178` `InnByDay.VisitTheStables`  

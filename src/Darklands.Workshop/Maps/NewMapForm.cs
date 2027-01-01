@@ -37,7 +37,7 @@ internal sealed class NewMapForm : UserControl
     private readonly NumericUpDown _columns = Number(200, NewLand.LeastColumns, NewLand.MostColumns, "Squares across");
     private readonly NumericUpDown _rows = Number(600, NewLand.LeastRows, NewLand.MostRows, "Rows");
     private readonly TextBlock _own = Words("", 12.5, WorkshopTheme.Muted);
-    private readonly SearchPick _harbourLike, _townLike, _home;
+    private readonly SearchPick _home;
     private readonly Image _picture = new() { Stretch = Stretch.None };
     private readonly TextBlock _caption = Words("", 12.5, WorkshopTheme.Muted);
     private readonly TextBlock _why = Words("", 13, WorkshopTheme.Bad);
@@ -46,7 +46,7 @@ internal sealed class NewMapForm : UserControl
     // how the party comes: by ship, by a new game, or both
     private bool _byShip = true, _byNewGame = true;
     private int _size;
-    private NewLandShape _shape = NewLandShape.Island;
+    private NewLandShape _shape = NewLandShape.Sea;
     private uint _seed = 1;
 
     // the land in the picture with the choices it was made of
@@ -56,36 +56,32 @@ internal sealed class NewMapForm : UserControl
     public NewMapForm(RecordsProject project, Action<string> done, Action cancel)
     {
         (_project, _done) = (project, done);
-        var towns = HomeTowns.Of(project).ToList();
-        var harbours = towns.Where(t => HomeTowns.IsHarbour(project, t.Number)).ToList();
+        var harbours = HomeTowns.Harbours(project).ToList();
         // a harbour from which no ship sails to another map of the mod has a line free at its docks
         var taken = project.Maps.SelectMany(MapEdits.CrossingsOf).Select(c => c.Home).ToHashSet();
         // (the first proposed is one by the sea: most of the game's harbours lie on rivers)
         var home = harbours.OrderBy(h => h.Name.StartsWith("Hamburg", StringComparison.OrdinalIgnoreCase) ? 0 : 1).Select(h => (int?)h.Number)
             .FirstOrDefault(h => !taken.Contains(h)) ?? harbours[0].Number;
-        SearchPick Pick(IEnumerable<(string Name, int Number)> of, int chosen, string tip) => Tips.Set(new SearchPick(
-            [.. of.Select(t => new HelpOption(N(t.Number), HomeTowns.Words(project, t.Number, t.Name)))], N(chosen), "Choose a town…", _ => Ask()), tip);
-        const string Like = "One of the game's own towns: this one gets its shops, buildings and prices from it, and none of its names. You can change it later.";
-        _harbourLike = Pick(harbours, home, Like);
-        _townLike = Pick(towns, towns.First(t => !HomeTowns.IsHarbour(project, t.Number)).Number, Like);
-        _home = Pick(harbours, home, "The harbour of the game's lands from which ships sail to your map, and back.");
+        _home = Tips.Set(new SearchPick([.. harbours.Select(t => new HelpOption(N(t.Number), t.Name))], N(home), "Choose a town…", _ => Ask()),
+            "The harbour of the game's lands from which ships sail to your map, and back.");
 
         var page = new StackPanel { Spacing = 14, MaxWidth = FormWidth, Margin = new Thickness(28, 22, 20, 22), HorizontalAlignment = HorizontalAlignment.Left };
         page.Children.Add(new TextBlock { Text = "Make a new map", FontSize = 22, FontWeight = FontWeight.SemiBold });
         page.Children.Add(Words("Every question has an answer already: press Make the map when you like the picture. You can change all of it later but the size.",
             13, WorkshopTheme.Muted));
         page.Children.Add(Question("What is it called?", _name, _code));
+        // (the choice that changes all the others comes first, in sight without scrolling)
+        page.Children.Add(Question("What is the land to begin with?", Shapes(), _another, _next));
         page.Children.Add(Question("How large is it?", Sizes()));
-        page.Children.Add(Question("What is the land to begin with?", Shapes()));
-        page.Children.Add(Question("Its two towns, a day's walk apart, with a road between them",
-            TownRow("A harbour", _harbour, _harbourLike), TownRow("A town inland", _town, _townLike)));
-        page.Children.Add(Question("How does the party come there?", Ways()));
+        _ofReadyMade = [
+            Question("Its two towns, a day's walk apart, with a road between them", TownRow("A harbour", _harbour), TownRow("A town inland", _town),
+                Words("They begin small. Once the map is made you choose how large each is, its buildings and its shops: click the town on the map.", 12.5, WorkshopTheme.Muted)),
+            Question("How does the party come there?", Ways())];
+        page.Children.AddRange(_ofReadyMade);
         _make.Click += (_, _) => Make();
-        Tips.Set(_make, "Writes the map into the mod and shows it. Undo (Ctrl+Z) takes it out again.");
         var stop = WorkshopTheme.Outline(new TextBlock { Text = "Cancel" });
         stop.Click += (_, _) => cancel();
         Tips.Set(stop, "Goes back; nothing is made.");
-        AutomationProperties.SetName(_picture, "The new land, with a red mark for each town");
         // the picture and the buttons stay in sight while one goes through the questions
         var buttons = new Border
         {
@@ -145,7 +141,7 @@ internal sealed class NewMapForm : UserControl
         get
         {
             var (columns, rows) = _size < OwnSize ? (NewMapSize.All[_size].Columns, NewMapSize.All[_size].Rows) : ((int)(_columns.Value ?? 0), (int)(_rows.Value ?? 0));
-            return new NewMap(_name.Text ?? "", columns, rows, _shape, _seed, new(_harbour.Text ?? "", I(_harbourLike.Selected)), new(_town.Text ?? "", I(_townLike.Selected)),
+            return new NewMap(_name.Text ?? "", columns, rows, _shape, _seed, _harbour.Text ?? "", _town.Text ?? "",
                 _byShip ? I(_home.Selected) : null, _byNewGame);
         }
     }
@@ -174,7 +170,7 @@ internal sealed class NewMapForm : UserControl
         var box = new TextBox
         {
             Text = text, MaxLength = most, Width = most > ModMapBuilder.MostName ? 260 : 172, Padding = new Thickness(6, 3), FontSize = 13,
-            HorizontalAlignment = HorizontalAlignment.Left,
+            HorizontalAlignment = HorizontalAlignment.Left, VerticalContentAlignment = VerticalAlignment.Center,
         };
         AutomationProperties.SetName(box, name);
         return Tips.Set(box, name + $"; {N(most)} letters at most.");
@@ -241,32 +237,62 @@ internal sealed class NewMapForm : UserControl
         return $"About {Counted.Of(across, "day")} on foot from west to east, {N(down)} from north to south. {LandRoom.WordsFor(columns)}";
     }
 
+    // the four beginnings in the form's order, each with what it is called and what there is to know of it
+    private static readonly (NewLandShape Shape, string Words, string Tip)[] Beginnings =
+    [
+        (NewLandShape.Sea, "Empty sea", "Nothing but sea. You paint the land on it, and put down the towns."),
+        (NewLandShape.Grass, "Empty grassland", "Open grassland with the sea along the map's edges. You paint on it, and put down the towns."),
+        (NewLandShape.Island, "An island, ready made", "An island with woods and hills, two towns and a road. You can walk on it at once, and paint over what you do not like."),
+        (NewLandShape.Coast, "Wide land, ready made",
+            "Land nearly to the map's edges, with a coast all around, two towns and a road. You can walk on it at once, and paint over what you do not like."),
+    ];
+
+    // a small picture of each beginning with its words under it, side by side
     private WrapPanel Shapes()
     {
-        var another = WorkshopTheme.Outline(WorkshopTheme.IconText("redo", "Another shape", 13));
-        another.Padding = new Thickness(10, 4);
-        another.Click += (_, _) => Choose(() => _seed++);
-        AutomationProperties.SetName(another, "Another shape");
-        Tips.Set(another, "Makes another land of this kind, with other bays and woods, as often as you like.");
-        return new WrapPanel
+        const int Columns = 80, Rows = 240;
+        const double Width = 122, High = 66;
+        var shapes = new WrapPanel { ItemSpacing = 8, LineSpacing = 8 };
+        foreach (var (shape, words, tip) in Beginnings)
         {
-            ItemSpacing = 10, LineSpacing = 6,
-            Children =
+            var land = NewLand.Of(Columns, Rows, shape, 1);
+            var picture = new Border
             {
-                Tips.Set(Segmented([(nameof(NewLandShape.Island), "An island in the sea"), (nameof(NewLandShape.Coast), "Wide land with a coast around")], _shape.ToString(),
-                    key => Choose(() => _shape = Enum.Parse<NewLandShape>(key)), out _), "What you begin to paint on. The edges of the map are always sea."),
-                another,
-            },
-        };
+                BorderBrush = B(WorkshopTheme.Line2), BorderThickness = new Thickness(1), HorizontalAlignment = HorizontalAlignment.Left,
+                Child = new Image { Source = MapThumb.Of(MapTerrain.Parse(land.Text, [])!, land.Towns), Stretch = Stretch.Uniform, Height = High },
+            };
+            var button = Round("land", new StackPanel { Spacing = 3, Children = { picture, Words(words, 12.5) } }, shape == _shape, () => Choose(() => _shape = shape));
+            (button.Width, button.VerticalAlignment) = (Width, VerticalAlignment.Top);
+            AutomationProperties.SetName(button, words);
+            shapes.Children.Add(Tips.Set(button, tip));
+        }
+        _another.Padding = new Thickness(10, 4);
+        _another.HorizontalAlignment = HorizontalAlignment.Left;
+        _another.Click += (_, _) => Choose(() => _seed++);
+        AutomationProperties.SetName(_another, "Another shape");
+        Tips.Set(_another, "Makes another land of this kind, with other bays and woods, as often as you like.");
+        _shapes = [.. shapes.Children.Cast<RadioButton>()];
+        return shapes;
     }
 
-    private static WrapPanel TownRow(string words, TextBox name, SearchPick like)
+    private RadioButton[] _shapes = [];
+
+    // the questions that only a land with towns asks, and the button that makes another of its kind; what comes next on an empty one
+    private StackPanel[] _ofReadyMade = [];
+    private readonly Button _another = WorkshopTheme.Outline(WorkshopTheme.IconText("redo", "Another shape", 13));
+    private readonly TextBlock _next = Words("", 13);
+
+    // what the author does with an empty land once it is made, and how the party will come there, which the form does not ask then
+    private static string NextWords(NewLandShape shape) => (shape == NewLandShape.Sea
+        ? "You paint the land with a brush, then put down two towns: then you can try your map. "
+        : "You put down two towns, and can try your map. The sea, woods, hills and roads you paint with a brush, before or after. ")
+        + "A new game can begin in your towns. Ships from the game's own lands you add on the map, once it has a harbour.";
+
+    private static WrapPanel TownRow(string words, TextBox name)
     {
-        var what = Words(words, 13, wrap: false);
-        var with = Words("like", 13, WorkshopTheme.Muted, wrap: false);
-        (what.Width, what.VerticalAlignment, with.VerticalAlignment) = (88, VerticalAlignment.Center, VerticalAlignment.Center);
-        AutomationProperties.SetName(like, $"{words}: like which town of the game");
-        return new WrapPanel { ItemSpacing = 8, LineSpacing = 4, Children = { what, name, with, like } };
+        var what = Words(words + ", called", 13, wrap: false);
+        (what.VerticalAlignment, what.Width) = (VerticalAlignment.Center, 132);
+        return new WrapPanel { ItemSpacing = 8, LineSpacing = 4, Children = { what, name } };
     }
 
     private StackPanel Ways()
@@ -308,8 +334,27 @@ internal sealed class NewMapForm : UserControl
         {
             button.IsChecked = true;
         }
+        if (_shapes.ElementAtOrDefault(Array.FindIndex(Beginnings, b => b.Shape == _shape)) is { IsChecked: not true } land)
+        {
+            land.IsChecked = true;
+        }
+        ShowQuestions();
         Ask();
         Ready = Picture();
+    }
+
+    // an empty land has no towns to ask about; what was answered for them is kept, should the choice change again
+    private void ShowQuestions()
+    {
+        var empty = NewLand.IsEmpty(_shape);
+        foreach (var question in _ofReadyMade)
+        {
+            question.IsVisible = !empty;
+        }
+        (_another.IsVisible, _next.IsVisible, _next.Text) = (!empty, empty, empty ? NextWords(_shape) : "");
+        AutomationProperties.SetName(_picture, empty ? "The new land, still empty" : "The new land, with a red mark for each town");
+        Tips.Set(_make, empty ? "Writes the map into the mod, shows it and takes the brush in hand. Undo (Ctrl+Z) takes it out again."
+            : "Writes the map into the mod and shows it. Undo (Ctrl+Z) takes it out again.");
     }
 
     // whether it can be made as it is asked for now
@@ -352,8 +397,13 @@ internal sealed class NewMapForm : UserControl
             return;
         }
         _made = (chosen.Columns, chosen.Rows, chosen.Shape, chosen.Seed, land);
-        _picture.Source = MapThumb.Of(terrain, [land.Harbour, land.Town]);
-        _caption.Text = "The whole map. The two red marks are its towns. What you do not like you paint over later: sea, woods, hills, rivers and roads.";
+        _picture.Source = MapThumb.Of(terrain, land.Towns);
+        _caption.Text = chosen.Shape switch
+        {
+            NewLandShape.Sea => "The whole map, nothing but sea: the land is yours to paint.",
+            NewLandShape.Grass => "The whole map: open grassland. Its edges are sea, so that the party never comes to its end.",
+            _ => "The whole map. The two red marks are its towns. What you do not like you paint over later: sea, woods, hills, rivers and roads.",
+        };
         if (_makeWaits)
         {
             _makeWaits = false;

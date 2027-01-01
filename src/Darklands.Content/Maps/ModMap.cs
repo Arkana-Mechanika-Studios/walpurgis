@@ -82,19 +82,21 @@ public sealed record ModMapStart(int? City);
 /// <param name="Id">Its name for good.</param>
 /// <param name="Name">Its name on the map and in the texts, at most 20 letters.</param>
 /// <param name="FullName">Its long name.</param>
-/// <param name="Like">The game's city, 0 to 91, whose shops, buildings, prices and festival it has.</param>
+/// <param name="Like">The game's city, 0 to 91, whose shops, buildings and festival it has where the file does not say them itself; null:
+/// none.</param>
 /// <param name="X">Its column.</param>
 /// <param name="Y">Its row.</param>
 /// <param name="ExitX">The column of the square outside its gate.</param>
 /// <param name="ExitY">The row of the square outside its gate; the party appears one row below.</param>
-/// <param name="Size">The game's own size number, or null: as large as the city it is like.</param>
+/// <param name="Size">The game's own size number, or null: as large as the city it is like, or <see cref="TownSet.UsualSize"/>.</param>
 /// <param name="Docks">The numbers of the cities its ships sail to.</param>
 /// <param name="Description">The line the city's gate card tells of it.</param>
 /// <param name="Names">The names of its buildings and lords, in the game's order (<see cref="CityNames"/>); null where the author gave none.</param>
 /// <param name="ChangesHands">Whether a story may give it to its ruler for a time: the texts then call its lord by the names the author gave
 /// the leader and the ruler.</param>
-public sealed record ModMapCity(string Id, string Name, string FullName, int Like, int X, int Y, int ExitX, int ExitY, int? Size,
-    IReadOnlyList<int> Docks, string Description, IReadOnlyList<string?> Names, bool ChangesHands);
+/// <param name="Own">What the file itself says of its buildings, its shops, its rule and its fair.</param>
+public sealed record ModMapCity(string Id, string Name, string FullName, int? Like, int X, int Y, int ExitX, int ExitY, int? Size,
+    IReadOnlyList<int> Docks, string Description, IReadOnlyList<string?> Names, bool ChangesHands, TownSet Own);
 
 /// <summary>A place of a mod's map that is no city.</summary>
 /// <param name="Id">Its name for the stories, or null.</param>

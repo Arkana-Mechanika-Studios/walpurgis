@@ -30,7 +30,15 @@ public enum MapTopic
 
     /// <summary>The author's own tiles for the land.</summary>
     Tiles,
+
+    /// <summary>What it still lacks before it can be played: two towns, or a way to come there. It is a problem, and no mistake.</summary>
+    Unfinished,
 }
+
+/// <summary>The pictures a map brings of its own; null for what it has none of, or none that can be shown.</summary>
+/// <param name="SmallMap">The path of its picture for the small map (F6).</param>
+/// <param name="Tiles">Its tiles for the land.</param>
+public sealed record MapOwnPictures(string? SmallMap, MapTileFiles? Tiles);
 
 /// <summary>What was found so far while a map is read (<see cref="ModMapReader"/>) or checked, in the order it was found.</summary>
 public sealed class MapFindings
@@ -45,6 +53,12 @@ public sealed class MapFindings
 
     /// <summary>What is being asked of the map as a whole: what is found meanwhile is about it.</summary>
     public MapTopic Topic { get; set; }
+
+    /// <summary>
+    /// The map's own picture for the small map, the path of a file that can be shown, and its own tiles. They are read also when the map
+    /// itself cannot be used, a map not finished yet above all: its author sees them, and what is wrong with them, from the start.
+    /// </summary>
+    public MapOwnPictures Pictures { get; set; } = new(null, null);
 
     /// <summary>How many problems there are.</summary>
     public int Problems => _all.Count(f => f.IsProblem);

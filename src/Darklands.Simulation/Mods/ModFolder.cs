@@ -227,7 +227,8 @@ public sealed partial class ModFolder
         var cityStateNames = DeclareCityStates(root, id, state, problems);
         var mapsNamed = new HashSet<string>(StringComparer.Ordinal);
         var mapFindings = new List<(string, Content.Maps.MapFinding)>();
-        var maps = ReadMaps(root, id, folder, unsaved, mapsNamed, mapFindings, problems, warnings);
+        var mapPictures = new Dictionary<string, Content.Maps.MapOwnPictures>(StringComparer.Ordinal);
+        var maps = ReadMaps(root, id, folder, unsaved, mapsNamed, mapFindings, mapPictures, problems, warnings);
         var shared = new SharedReading { Companions = ReadCompanions(root, id, problems), Lands = new LandWords(id, maps, mapsNamed, newRecordsNamed) };
         var quests = ReadQuests(root, id, new CardReader(id, -1, folder, state, new Dictionary<string, QuestDeclaration>(), newRecordNumber, newRecordsNamed) { Shared = shared }, problems);
         var (askedEvents, eventsAskedFor) = (ReadAskedEvents(root), new HashSet<string>(StringComparer.Ordinal));
@@ -304,7 +305,8 @@ public sealed partial class ModFolder
         // a mod without cards that holds a translation or fonts, with a pack.json saying which: a language or font pack too (step L2)
         var pack = cards.Count == 0 && (held.Contains("text") || held.Contains("fonts")) ? ModPacks.Read(folder, evenWithManifest: true) : null;
         return new ModFolder(folder, new CardSource(id, name, version), description, cards, problems, [.. state.Values], [.. quests.Values], newRecordsNamed,
-            info, warnings, held, encounters, attachments) { Pack = pack is { Language: not null } or { Fonts: true } ? pack : null, MapEvents = mapEvents, Places = places, MapFindings = mapFindings, Maps = maps, Events = events, CityStates = cityStates,
+            info, warnings, held, encounters, attachments) { Pack = pack is { Language: not null } or { Fonts: true } ? pack : null, MapEvents = mapEvents, Places = places,
+            MapFindings = mapFindings, PicturesOfMaps = mapPictures, Maps = maps, Events = events, CityStates = cityStates,
             Companions = [.. shared.Companions.Values], Arrivals = arrivals, Passages = passages, MapPlacesNamed = shared.Lands.PlacesNamed };
     }
 

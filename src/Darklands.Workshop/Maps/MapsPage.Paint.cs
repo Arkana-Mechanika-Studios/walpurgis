@@ -52,6 +52,19 @@ internal sealed partial class MapsPage
         view.Focus();
     }
 
+    // the brush in hand on a map just begun: on an empty sea it paints land, and broadly
+    private void PaintNew()
+    {
+        if (_drawn is { } map && !MapSteps.HasLand(map))
+        {
+            (_hand.Brush, _hand.Tool, _hand.Size) = (LandBrush.Of(FirstLand)!, PaintTool.Brush, BrushInHand.MostSize);
+        }
+        Paint(true);
+    }
+
+    // the plain's letter
+    private const char FirstLand = '_';
+
     // the button among the tools
     private Button PaintButton()
     {

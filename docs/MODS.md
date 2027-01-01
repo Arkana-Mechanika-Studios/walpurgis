@@ -70,7 +70,7 @@ card 366 (0x16E): added by mod "The wayside shrine" 1.3.0 (wayside-shrine) (save
 ## Making a mod in the Workshop
 
 The Workshop (since 1.3, beta) makes and changes a mod in one window. Its start page has two doors side by side: **Make a
-mod** (*New mod…*, *Open a mod…*, the mods opened lately and those in the game's `mods` folder, and the examples of this
+mod** (*New mod…*, *New map…*, *Open a mod…*, the mods opened lately and those in the game's `mods` folder, and the examples of this
 guide to learn from: a click opens a copy in the `mods` folder, made the first time and yours to change; the example
 itself never changes) and **Translate the game** (the language packs, [TRANSLATING.md](TRANSLATING.md)). Under them,
 **Look around the game** opens the game's cards (in plain words; their map in developer mode) and its records, read only,
@@ -188,7 +188,8 @@ Comments (`//`, `/* */`) and trailing commas are allowed. Since 1.3 a mod.json i
 ```
 
 * `spec` (required): 1.
-* `id` (required): the mod's id, 3 to 40 lowercase letters, digits and `-`. It must be the name of the mod's folder.
+* `id` (required): the mod's id, 3 to 40 lowercase letters, digits and `-`. It must be the name of the mod's folder. The word `game`
+  is kept for the game itself: no mod may have it.
 * `name` (required), `description`: as players see them. `version` (required): a [semantic version](https://semver.org),
   three numbers (`1.3.0`), perhaps with a pre-release (`1.3.0-beta.1`, which comes before `1.3.0`).
 * `authors`, `licence` (an SPDX id such as `CC-BY-4.0`, or `proprietary`), `homepage`: for people and sites; the mod check
@@ -1640,7 +1641,9 @@ Ten cities have no title for a second lord in the game's files: there the mod ch
 
 The game shows more than the title: the gossip tells of the city what it tells of one that has risen, and the words before the walls speak of the other kind of rule, a free city's instead of a
 bishop's, say. In a real uprising the game's own words stay, also where your state has a `lord`. On
-[a map of your own](#a-map-of-your-own) a city needs `"changesHands": true` for this condition; all the others work in any place there.
+[a map of your own](#a-map-of-your-own) a town ruled by its council or a bailiff shows the other kind of rule then; one whose lord you name needs the
+other lord's name as well, the `ruler` of its `names`. A town that says neither and is only `like` one of the game's has that one's titles, which may lack a second or have
+the same twice: give it a `rule` of `council` or `bailiff`, or your state a `lord`. All the other conditions work in any place there.
 
 **Prices.** `prices` counts for the goods of the shops there, not for a room at the inn. Whatever the numbers, a shop never pays more for
 a thing than it asks for the same thing at the same quality.
@@ -1816,9 +1819,11 @@ the game begins in its own lands.
   "id": "northland", "number": 1, "name": "The Northland", "map": "terrain.txt",
   "crossings": [ { "city": "harbour", "homeCity": 0 } ],
   "cities": [
-    { "id": "harbour", "name": "Seaham", "like": 12, "x": 20, "y": 12, "exit": [20, 15], "docks": ["isle"],
+    { "id": "harbour", "name": "Seaham", "x": 20, "y": 12, "exit": [20, 15], "docks": ["isle"],
+      "size": 6, "rule": "council", "fair": 5, "buildings": ["townHall", "cathedral", "university", "pawnshop", "slum"],
+      "shops": { "blacksmith": 25, "bowyer": 31, "merchant": 39 },
       "description": "Ships from every coast lie here.", "names": { "market": "Fish Market", "inn": "Blue Whale" } },
-    { "id": "isle", "name": "Isleham", "like": 50, "x": 35, "y": 30, "exit": [35, 33], "docks": ["harbour"] }
+    { "id": "isle", "name": "Isleham", "x": 35, "y": 30, "exit": [35, 33], "docks": ["harbour"] }
   ],
   "places": [
     { "name": "Thornby", "kind": "village", "x": 14, "y": 26 }
@@ -1835,7 +1840,7 @@ the game begins in its own lands.
 | `map` | required | the file with the land. At its edge the land is drawn as if the last squares went on; nobody walks there |
 | `smallMap` | drawn | a picture of your own for the small map of the party information, F6 ([below](#the-small-map)) |
 | `tiles` | the game's | a folder with pictures of your own for the land and the icons of places ([below](#tiles-of-your-own)) |
-| `cities` | required | 2 to 92 cities |
+| `cities` | required | 2 to 92 cities; with fewer the map is not finished, and the mod is not played |
 | `places` | | at most 322 other places |
 | `crossings` | | the ships to the game's own lands and back, a list: `[{ "city": "harbour", "homeCity": 12 }]`, a city of your map and the number of one of the game's cities, which must have docks ([below](#ships-between-the-lands)) |
 
@@ -1844,10 +1849,14 @@ the game begins in its own lands.
 | `id` | required | small letters, digits and `-`. Cities and places share one list: no id twice |
 | `name` | required | at most 20 letters |
 | `fullName` | the name | its long name, at most 31 letters |
-| `like` | required | the number of one of the game's cities, 0 to 91 (the Workshop lists them). Your city gets its shops, buildings, prices and wares, from the player's own copy of the game, and none of its names |
 | `x`, `y` | required | its square |
 | `exit` | required | `[column, row]`, the square outside its gate. The party comes out **one row below** it: that square must be land |
-| `size` | as the city it is like | the game's own number for its size, 3 to 8 |
+| `size` | 4 | how large it is, the game's own number: 3 a small town, 4 a town, 5 a large town, 6 a city, 7 a large city, 8 one of the greatest. Tolls, prices and pay go by it |
+| `rule` | `"council"` | who rules it, as the texts tell it. `"council"`: a free town, its lord has a mayor's or councillor's title. `"bailiff"`: a lord's town, under his bailiff. `"named"`: the texts call the lord by the `leader` of its `names` |
+| `fair` | 0 | the month of its yearly fair, 1 to 12. 0: it has none |
+| `buildings` | `["townHall"]` | all it has of these: `townHall`, `fortress`, `cathedral`, `monastery`, `university`, `pawnshop`, `barracks`, `slum`, `mint` ([below](#what-a-town-has)) |
+| `shops` | none of the first four | how good each shop is, a number from 1 to 99: `blacksmith`, `swordsmith`, `armourer`, `bowyer`, and `merchant`, `artificer`, `clothmaker` ([below](#what-a-town-has)) |
+| `like` | none | the number of one of the game's cities, 0 to 91. Of `size`, `rule`, `fair`, `buildings` and `shops`, your city then has what you leave out from that one, in the player's own copy of the game, and none of its names ([below](#what-a-town-has)) |
 | `docks` | none | the cities its ships sail to, by their ids. With the `crossings` from here, at most four. Without either, it has no docks |
 | `description` | none | a line of at most 79 letters, read at its gate |
 | `names` | plain words | the names of its buildings and lords, at most 31 letters each: `leader`, `ruler`, `square`, `townHall`, `fortress`, `cathedral`, `church`, `market`, `mint`, `slum`, `barracks`, `pawnshop`, `monastery`, `inn`, `university`. For one left out the game says a plain word, such as "market" |
@@ -1860,6 +1869,31 @@ the game begins in its own lands.
 | `x`, `y` | required | its square |
 | `id` | | a name for your stories |
 | `size` | as the game's | the game's own number, 1 to 8 |
+
+#### What a town has
+
+A town says itself what it has; the Workshop has a tick for each. Every town has a market, a square, a church and an inn, so you need not name them, and a
+harbour when a ship sails from it (`docks`, or a crossing). What the others give the player:
+
+| building | |
+|---|---|
+| `townHall` | the lord receives the party here, and gives it errands |
+| `fortress` | the same in a town without a town hall. A town needs one of the two |
+| `cathedral` | Mass, a priest, and a place to give a relic |
+| `monastery` | the monks pray, heal, find teachers, and have a library of saints |
+| `university` | teachers, saints, formulas and rare materials |
+| `pawnshop` | a shop at the market that deals in nearly everything |
+| `barracks` | one more kind of work for a party that stays to earn money. No menu leads inside |
+| `slum` | the poor quarter: rumours, and a cheap room |
+| `mint` | nothing in the game itself. Your cards can ask for it, as for any building: `hasBuilding(Mint)` |
+
+A `blacksmith`, a `swordsmith`, an `armourer` and a `bowyer` are there when `shops` names them. The `merchant`, the `artificer` and the `clothmaker` are in every town, because the
+game's menus offer them without asking: one you do not name is as good as 25. So are foreign traders, the pharmacists, the banks of the Fugger and the Medici and
+the Hansa's hall, and, though not always in a smaller town, a physician and an alchemist; these have no word here. The number is how good the shop is: a better one has better goods and asks more.
+17 is poor, 25 ordinary, 31 good, 39 very good, 49 superb; the game's own are between 13 and 53. No menu of the game leads to a gunsmith or a jeweller, so a map has no word for them.
+
+With `like`, a town begins as one of the game's and each field you write takes the place of that town's. `buildings` and `shops` are whole lists then too: what yours
+do not name is not there. A file with `like` and none of these fields works as it always has.
 
 **The land** is a text file: one letter for each square, one line for each row, all lines of the same length. It has at least 24 columns and
 60 rows, and at most 2000 rows. It can be 1470 columns wide at most, and less where the land changes often (the last point below). Squares are counted from 0: `[0, 0]` is the first letter of the first line.
@@ -1882,8 +1916,8 @@ the game begins in its own lands.
 * **A row may change from one land to another at most about 210 times.** The game has no room for more. A stretch of the same land counts once for
   every 7 squares, so even a row of open sea ends at 1470. Only a very wide map comes near it.
 
-**In the Workshop.** The sidebar's **New in this mod › Maps** makes a new map, with a coast, two towns and a road, or brings one
-you have into the mod, and shows it whole and close up with what the check finds at each place. Towns, places, gates and ships are put down, dragged and taken out on it, with their names and the rest in a panel; the page writes
+**In the Workshop.** The sidebar's **New in this mod › Maps** makes a new map, which begins empty (sea or grassland, to be painted) or ready made with a coast,
+two towns and a road, or brings one you have into the mod, and shows it whole and close up with what the check finds at each place. Towns, places, gates and ships are put down, dragged and taken out on it, with their names and the rest in a panel; the page writes
 only what you change into `world.json` and the land's file. It starts the game on the map too ([the guide's chapter](workshop/14-maps.md)). The land itself
 is painted there with brushes, or drawn in a text editor: the brushes change nothing in its file but the letters they paint.
 
@@ -2043,6 +2077,9 @@ towns and places.) In the row of the icons the number is the place's:
 
 * **The size**: a tile is four wide to three high, 16 by 12 at the least and 512 a side at the most. 64 by 48 is good. The program makes the small picture for the 1992 look
   itself. A tile larger than the square is not laid over its neighbours: it is shown in its square. How large the squares are is the player's choice.
+* **The ground** is a diamond at the foot of the picture, not in its middle. Of a tile of 16 by 12 the game's own fills the rows 5 to 11, counted from 0 at the top: row 8 is as wide
+  as the picture, and each row above and below it is four pixels narrower. In a larger picture it is the same, larger. The five rows above are for what stands on the ground, a tree
+  or a roof. Yours joins the game's tiles when its ground lies there too; the Workshop's *A sheet to draw on…* has its outline.
 * **See-through** pixels show what is beneath, as at the ragged edge of a wood: the rows further down lie over those further up.
 * **A whole sheet** may be one picture, `PICS/MAPICONS.PIC.png` or `PICS/MAPICON2.PIC.png`: sixteen tiles across and sixteen down, 256 by 192 pixels, or two, three and up to sixteen
   times as large. Leave a tile wholly see-through to have the game's there. A single picture comes before the same tile of the sheet. On a sheet for a season

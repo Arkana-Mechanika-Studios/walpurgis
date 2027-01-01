@@ -20,6 +20,11 @@ public sealed partial class ModFolder
     /// </summary>
     public IReadOnlyList<(string Map, MapFinding Finding)> MapFindings { get; private init; } = [];
 
+    /// <summary>
+    /// The pictures of every map mod.json names, by its id, those of a map that cannot be used too (<see cref="MapOwnPictures"/>).
+    /// </summary>
+    public IReadOnlyDictionary<string, MapOwnPictures> PicturesOfMaps { get; private init; } = new Dictionary<string, MapOwnPictures>();
+
     private static readonly string[] MapKeys = ["newGame", "gameQuests"];
 
     /// <summary>The game's own quests by the words an author switches them with.</summary>
@@ -37,8 +42,9 @@ public sealed partial class ModFolder
     /// <param name="unsaved">Texts in place of the maps' files (<see cref="Content.ModManifest.Unsaved"/>), or null.</param>
     /// <param name="named">Receives the id of every map mod.json names, those with problems too.</param>
     /// <param name="findings">Receives the same lines as the last two, each with its map and what it is about.</param>
+    /// <param name="pictures">Receives each map's own pictures.</param>
     private static List<ModMap> ReadMaps(JsonElement root, string id, string folder, IReadOnlyDictionary<string, string>? unsaved, HashSet<string> named,
-        List<(string Map, MapFinding Finding)> findings, List<string> problems, List<string> warnings)
+        List<(string Map, MapFinding Finding)> findings, Dictionary<string, MapOwnPictures> pictures, List<string> problems, List<string> warnings)
     {
         var maps = new List<ModMap>();
         if (!root.TryGetProperty("maps", out var all))
@@ -74,6 +80,10 @@ public sealed partial class ModFolder
                 var no = new MapFinding($"it must be an object in \"maps\", {{ }} at the least", IsProblem: true);
                 problems.Add(where + no.Words);
                 findings.Add((entry.Name, no));
+                // (its files are there all the same)
+                var unread = new MapFindings();
+                ModMapReader.Read(folder, id, entry.Name, unread, unsaved);
+                pictures[entry.Name] = unread.Pictures;
                 continue;
             }
             var found = new MapFindings();
@@ -83,7 +93,7 @@ public sealed partial class ModFolder
                 found.Warning($"\"maps\" in {ManifestName} has \"{name}\" for it, which this program does not read");
             }
             var switchedOff = ReadGameQuests(entry.Value, found);
-            if (map?.SmallMap is { } picture && ModFigures.ReadPng is { } read)
+            if (found.Pictures.SmallMap is { } picture && ModFigures.ReadPng is { } read)
             {
                 // read once, as the game reads it: a broken file is told here rather than in play
                 try
@@ -95,9 +105,11 @@ public sealed partial class ModFolder
                     found.Topic = MapTopic.SmallMap;
                     found.Warning($"the picture for the small map, \"{Path.GetFileName(picture)}\", cannot be read ({e.Message}); the program draws the small map itself");
                     found.Topic = MapTopic.None;
-                    map = map with { SmallMap = null };
+                    found.Pictures = found.Pictures with { SmallMap = null };
+                    map = map is null ? null : map with { SmallMap = null };
                 }
             }
+            pictures[entry.Name] = found.Pictures;
             if (map is not null)
             {
                 map = map with { NewGame = ReadNewGame(entry.Value, map, found), SwitchedOff = switchedOff };

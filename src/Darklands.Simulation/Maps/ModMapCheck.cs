@@ -79,7 +79,9 @@ public sealed class ModMapCheck
         {
             if (_map.NewGame is null && _voyages.Count == 0)
             {
+                _found.Topic = MapTopic.Unfinished;
                 _found.Problem("nobody can come here: give the map a crossing in \"crossings\", a card that leads here with \"sail\", or a \"newGame\" in mod.json");
+                _found.Topic = MapTopic.None;
             }
             else if (_voyages.Count > 0)
             {

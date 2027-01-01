@@ -577,7 +577,7 @@ public sealed partial class CardExpression
 
         /// <summary>
         /// The buildings <c>hasBuilding(...)</c> names, with the game's <c>place-query</c> code of each (the city's building bits,
-        /// <see cref="Core.World.CityContents"/>; the two bits whose meaning is not known are left out).
+        /// <see cref="Core.World.CityContents"/>).
         /// </summary>
         private static readonly Dictionary<string, int> Buildings = new(StringComparer.Ordinal)
         {

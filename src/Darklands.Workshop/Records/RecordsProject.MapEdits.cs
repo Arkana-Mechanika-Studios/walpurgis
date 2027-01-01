@@ -245,7 +245,8 @@ internal sealed partial class RecordsProject
         _drafts = new Dictionary<string, MapDraft>(_drafts) { [id] = done.Draft! };
         _story = done.Story ?? _story;
         var after = ReadMaps(saved: false).Maps.First(m => m.Id == id);
-        List<string> Mistakes(OwnMap of) => [.. of.Findings.Where(f => f.IsProblem).Select(f => f.Words)];
+        // (a map may be unfinished: that is none)
+        List<string> Mistakes(OwnMap of) => [.. of.Findings.Where(f => f.IsProblem && !MapSteps.IsUnfinished(f)).Select(f => f.Words)];
         var (had, has) = (Mistakes(map), Mistakes(after));
         if (has.Count > had.Count)
         {

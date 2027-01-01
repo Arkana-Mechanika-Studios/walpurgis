@@ -153,6 +153,10 @@ internal sealed partial class MapPanel
             ToolTip.SetShowOnDisabled(start, true);
             start.HorizontalAlignment = HorizontalAlignment.Left;
             body.Children.Add(start);
+            if (page.SailingDay(() => page.CrossingScenario(home).Scenario) is { } day)
+            {
+                body.Children.Add(Words($"In {page.HomeName(home)} it is {day}, when the ship sails, unless you choose a day.", 12.5, WorkshopTheme.Muted));
+            }
         }
     }
 
@@ -264,7 +268,7 @@ internal sealed partial class MapPanel
         var land = map.Land!;
         var named = CardPhrases.Str(map.Json?["smallMap"]);
         RgbaImage? own = null;
-        if (map.Sound?.SmallMap is { } picture)
+        if (map.Pictures.SmallMap is { } picture)
         {
             try
             {

@@ -194,16 +194,17 @@ internal sealed partial class RecordsView
             Picked = place.Square,
             // (two places of the mod may share the square: a mill, then its ruin)
             Standing = place.Name,
+            Own = (place.Icon, place.Picture),
             Check = Check,
             // after the click is done with: the form, and the map with it, is drawn anew
             OnPicked = (column, row) => Avalonia.Threading.Dispatcher.UIThread.Post(() => SetNewPlace(place.Key, "at", new JsonArray(column, row))),
             Within = place.Notice > 0 ? place.Notice : null,
             Marks = [.. others.Select(p => new MapMark(p.X, p.Y, Colors.White, Filled: false))],
-            Looking = old?.View.Looking ?? (place.Square is var (x, y) ? (x, y, 0.9) : null),
+            Looking = old?.View.Looking ?? (place.Square is var (x, y) ? (x, y, WorldMapView.Near) : null),
             Hint = "Click where the place stands. Drag the map to move it, turn the wheel to zoom. Dark squares cannot be picked: water, another place, or land the party cannot walk to."
                 + (others.Count > 0 ? " Outlined in white: the mod's other places." : ""),
             Height = 340,
-        });
+        }, name => OwnMapPicture.FileOf(project.Folder, project.Id, name));
         _placePicker = (place.Id, picker);
         return picker;
     }

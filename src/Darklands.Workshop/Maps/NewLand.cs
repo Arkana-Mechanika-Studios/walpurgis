@@ -8,6 +8,12 @@ namespace Darklands.Workshop.Maps;
 /// <summary>What a new land is to begin with.</summary>
 internal enum NewLandShape
 {
+    /// <summary>Nothing but sea: the author paints the land on it.</summary>
+    Sea,
+
+    /// <summary>Open grassland with the sea along the map's edges: the author paints on it, and cuts his coast out of it.</summary>
+    Grass,
+
     /// <summary>An island with much sea round it.</summary>
     Island,
 
@@ -22,7 +28,8 @@ internal enum NewLandShape
 /// </summary>
 /// <remarks>
 /// The land is the height of soft noise less its distance from the middle, and everything above nought is dry. Bays and woods grow with the
-/// map, so that no row changes its land too often for the game (<see cref="LandRoom"/>), and the edges are always sea.
+/// map, so that no row changes its land too often for the game (<see cref="LandRoom"/>), and the edges are always sea. An empty land
+/// (<see cref="IsEmpty"/>) is one letter but for those edges, without a town or a road.
 /// </remarks>
 // Not in the original: the Workshop's page of maps.
 internal sealed class NewLand
@@ -80,10 +87,16 @@ internal sealed class NewLand
         });
     }
 
-    /// <summary>The town by the sea, and the one a walk inland.</summary>
+    /// <summary>Whether a beginning is empty: no coast, no woods and no towns are made, and the author makes all of it himself.</summary>
+    public static bool IsEmpty(NewLandShape shape) => shape is NewLandShape.Sea or NewLandShape.Grass;
+
+    /// <summary>The squares of its towns, the harbour first; none on an empty land.</summary>
+    public IReadOnlyList<(int Column, int Row)> Towns => IsEmpty(_shape) ? [] : [Harbour, Town];
+
+    /// <summary>The town by the sea; on an empty land it means nothing.</summary>
     public (int Column, int Row) Harbour { get; private set; }
 
-    /// <summary>The town a walk from the harbour.</summary>
+    /// <summary>The town a walk from the harbour; on an empty land it means nothing.</summary>
     public (int Column, int Row) Town { get; private set; }
 
     /// <summary>The gate of a town that stands on a square.</summary>
@@ -108,6 +121,11 @@ internal sealed class NewLand
         ArgumentOutOfRangeException.ThrowIfGreaterThan(columns, MostColumns);
         ArgumentOutOfRangeException.ThrowIfLessThan(rows, LeastRows);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(rows, MostRows);
+        if (IsEmpty(shape))
+        {
+            // (the same whatever the seed is)
+            return new NewLand(columns, rows, shape, seed);
+        }
         for (uint i = 0; i < Tries; i++)
         {
             // (far from the seeds "Another shape" gives next, which are to be other lands)
@@ -127,6 +145,10 @@ internal sealed class NewLand
         if (column < EdgeColumns || column >= _columns - EdgeColumns || row < EdgeRows || row >= _rows - EdgeRows)
         {
             return LandBrush.Sea;
+        }
+        if (IsEmpty(_shape))
+        {
+            return _shape == NewLandShape.Sea ? LandBrush.Sea : Plain;
         }
         // where the square lies on the screen, and between the edges, from -1 to 1
         var (x, y) = (LandShapes.Half((column, row)) * 8.0, row * 4.0);

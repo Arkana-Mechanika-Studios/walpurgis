@@ -52,7 +52,10 @@ internal sealed class GuideShots
         NeutralPaths(window);
         _ = window.CaptureRenderedFrame();
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-        window.CaptureRenderedFrame()?.Save(Path.Combine(_folder!, name + ".png"));
+        var frame = window.CaptureRenderedFrame();
+        frame?.Save(Path.Combine(_folder!, name + ".png"));
+        // held until it is written: collected before, its pixels go while they are read, and the whole test run with them
+        GC.KeepAlive(frame);
     }
 
     // the picture shows a player's folders, never this machine's: only the words on screen change, right before the picture
@@ -236,8 +239,9 @@ internal sealed class GuideShots
         }
         finally
         {
-            // a page may have asked for more work as the run ended (the page of maps checks a map a moment after a change): the session does it
-            //   on its own thread after the run was told to be over. An empty run waits for that, else a file could be open as the folder goes
+            // a page may have asked for more work as the run ended (the page of maps checks a map a moment after a change): the session does
+            // it on its own thread after the run was told to be over. An empty run waits for that, else a file could be open as the folder
+            // goes
             await WorkshopWindowTests.Session.Value.Dispatch(() => { }, CancellationToken.None);
             (WorkshopApp.GameProgramFolder, WorkshopSettings.Folder) = (programBefore, settingsBefore);
             Directory.Delete(root, recursive: true);

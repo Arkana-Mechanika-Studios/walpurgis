@@ -340,6 +340,7 @@ internal sealed class WorkshopWindow : Window
             Mods = mods,
             Examples = Shell.ModCatalog.Examples(WorkshopApp.ExamplesFolder),
             NewMod = () => ShowShell(shell => _ = shell.AskNewMod()),
+            NewMap = () => ShowShell(shell => _ = shell.AskNewMod(withMap: true)),
             OpenModFolder = () => ShowShell(shell => _ = shell.AskOpenMod()),
             OpenMod = folder => ShowShell(shell => shell.LeaveFor(() => shell.OpenMod(folder))),
             OpenExample = example => ShowShell(shell => shell.LeaveFor(() => shell.OpenMod(Shell.ModCatalog.CopyOfExample(example, RecordsPage.RecordsView.DefaultModsFolder)))),

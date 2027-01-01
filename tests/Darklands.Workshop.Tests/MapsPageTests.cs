@@ -334,6 +334,19 @@ public sealed class MapsPageTests
             var town = page.Map!.Spots[1];
             Assert.StartsWith("The game starts", page.TrySpot(town, docks: false));
             Assert.StartsWith("The game starts", page.TrySpot(town, docks: true));
+            // the docks on the first day a ship sails, which the panel names; at the gate any day will do
+            Assert.Equal(RecordsTry.FirstDayOfYear, started[0].DayOfYear);
+            Assert.InRange(started[1].DayOfYear!.Value, RecordsTry.FirstDayOfYear, RecordsTry.FirstDayOfYear + 4);
+            page.Choose(town.Number, centre: false);
+            Settle();
+            var day = $"At the docks it is {started[1].DayOfYear - 120} May, when a ship sails, unless you choose a day.";
+            Assert.Contains(day, MapsPageStoryTests.Texts(window));
+            // a day the author chooses stays, whether a ship sails or not
+            foreach (var chosen in new[] { 200, 201, 202 })
+            {
+                page.Time = new MapTryTime(DayOfYear: chosen);
+                Assert.Equal(chosen, page.ScenarioOf(town, docks: true).DayOfYear);
+            }
             page.Time = new MapTryTime(Night: true, DayOfYear: 40);
             var place = page.Map.Spots.First(s => s.Kind == "castle");
             Assert.StartsWith("The game starts", page.TrySpot(place, docks: false));
@@ -598,15 +611,13 @@ public sealed class MapsPageTests
         page.View.Look((60, 200));
         Save("new-place");
         page.View.Held = null;
-        page.NamesOpen = true;
         page.Choose(1, centre: false);
         Settle();
-        var fields = page.GetVisualDescendants().OfType<ScrollViewer>().First(s => s.IsEffectivelyVisible && s.GetVisualDescendants().OfType<Expander>().Any());
+        var fields = page.GetVisualDescendants().OfType<ScrollViewer>().First(s => s.IsEffectivelyVisible && s.GetVisualDescendants().OfType<CheckBox>().Any(c => Avalonia.Automation.AutomationProperties.GetName(c) == "university"));
         fields.Offset = new Vector(0, 420);
         Save("fields");
         fields.Offset = new Vector(0, 100000);
         Save("fields-end");
-        page.NamesOpen = false;
         for (var i = 0; i < 3; i++)
         {
             shell.Undo();

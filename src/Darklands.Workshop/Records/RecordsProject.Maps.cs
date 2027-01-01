@@ -27,8 +27,9 @@ internal sealed partial class RecordsProject
     }
 
     /// <summary>The maps as the game makes them, and what its check finds on them.</summary>
+    /// <param name="Game">The player's game with the sound maps; null: there are none.</param>
     /// <param name="Worlds">The world of each sound map, by the map's code.</param>
-    private sealed record MapWalk(IReadOnlyDictionary<string, WorldData> Worlds, IReadOnlyList<(string Map, MapFinding Finding)> Findings);
+    private sealed record MapWalk(GameData? Game, IReadOnlyDictionary<string, WorldData> Worlds, IReadOnlyList<(string Map, MapFinding Finding)> Findings);
 
     // the maps as last read: with the changes not saved yet, and as mod.json on disk names them (for Check)
     private MapReading? _mapsHeld, _mapsSaved;
@@ -70,6 +71,9 @@ internal sealed partial class RecordsProject
     /// <summary>The walk over the maps as they stand is done: <see cref="MapWorld"/> answers at once.</summary>
     public bool MapsWalked => Walk(ReadMaps(saved: false)).IsCompleted;
 
+    /// <summary>The game with the mod's maps in it, as it plays them; null while there is no sound map.</summary>
+    public GameData? GameWithMaps => Walk(ReadMaps(saved: false)).GetAwaiter().GetResult().Game;
+
     /// <summary>The world of a map as the game makes it, with the player's own copy of the game; null while the map has mistakes.</summary>
     public WorldData? MapWorld(string id) => Walk(ReadMaps(saved: false)).GetAwaiter().GetResult().Worlds.GetValueOrDefault(id);
 
@@ -83,6 +87,17 @@ internal sealed partial class RecordsProject
     // a finding on a map as the check tells it; the problems panel goes to the town or place it is about
     private static RecordFinding OnMap((string Map, MapFinding Finding) found) =>
         new($"{ModMapReader.Folder}/{found.Map}/{ModMapReader.FileName}", "", found.Finding.Words) { Map = found.Map, OnMap = found.Finding };
+
+    // what the saved map still lacks, in the page's own words for it
+    private RecordFinding Unfinished((string Map, MapFinding Finding) found) =>
+        OnMap(found) with { Message = ReadMaps(saved: true).Maps.FirstOrDefault(m => m.Id == found.Map) is { } map && MapSteps.NextTown(map) is { } next ? next : MapSteps.Way };
+
+    /// <summary>
+    /// Why the mod is not played yet though nothing in it is wrong: the maps among <paramref name="findings"/> that are not finished, each
+    /// with what comes next on it. Null: there is none, or a mistake is among them.
+    /// </summary>
+    public string? NotFinished(IReadOnlyList<RecordFinding> findings) => findings.Count == 0 || findings.Any(f => !MapSteps.IsUnfinished(f.OnMap)) ? null
+        : string.Join(' ', findings.Select(f => $"The map {Maps.FirstOrDefault(m => m.Id == f.Map)?.Name ?? f.Map} is not finished. {f.Message}"));
 
     /// <summary>What the check finds on the maps that keeps no mod from being played: about a town or place, or about the map as a whole.</summary>
     public IReadOnlyList<RecordFinding> MapWarnings() => [.. SavedMapFindings().Where(f => !f.Finding.IsProblem).Select(OnMap)];
@@ -112,23 +127,8 @@ internal sealed partial class RecordsProject
         var mod = ModFolder.From(manifest);
         var named = saved ? CardEditor.StoryWays.Of(DiskManifest())["maps"] as JsonObject : _story["maps"] as JsonObject;
         return kept = new MapReading(from, mod, [.. (named ?? []).Select(m => m.Key).Where(ModMapReader.IsValidId).Select(id =>
-            WithTiles(OwnMap.Of(drafts.TryGetValue(id, out var draft) ? draft : MapDraft.Read(Folder, MapFolder(id), id), mod.Maps.FirstOrDefault(m => m.Id == id),
-                [.. mod.MapFindings.Where(f => f.Map == id).Select(f => f.Finding)]), manifest.Unsaved))]);
-    }
-
-    // a map the game would not play has its tiles all the same, for the page that shows them
-    private OwnMap WithTiles(OwnMap map, IReadOnlyDictionary<string, string>? unsaved)
-    {
-        if (map.Sound is { } sound)
-        {
-            map.Tiles = sound.Tiles;
-        }
-        else if (map.Json?[TilesWord] is { } named)
-        {
-            using var word = System.Text.Json.JsonDocument.Parse(named.ToJsonString());
-            map.Tiles = MapTileReader.Read(Folder, $"{ModMapReader.Folder}/{map.Id}", word.RootElement, new MapFindings(), unsaved);
-        }
-        return map;
+            OwnMap.Of(drafts.TryGetValue(id, out var draft) ? draft : MapDraft.Read(Folder, MapFolder(id), id), mod.Maps.FirstOrDefault(m => m.Id == id),
+                [.. mod.MapFindings.Where(f => f.Map == id).Select(f => f.Finding)], mod.PicturesOfMaps.GetValueOrDefault(id)))]);
     }
 
     /// <summary>
@@ -188,9 +188,10 @@ internal sealed partial class RecordsProject
         {
             var worlds = new Dictionary<string, WorldData>(StringComparer.Ordinal);
             var found = new List<(string, MapFinding)>();
+            GameData? game = null;
             if (maps.Count > 0)
             {
-                var game = GameData.With(files, [new ModRecords(id, "", "", patches) { Maps = maps }]);
+                game = GameData.With(files, [new ModRecords(id, "", "", patches) { Maps = maps }]);
                 foreach (var map in maps)
                 {
                     // (what only the pictures themselves tell: how large they are, whether one is clear)
@@ -208,7 +209,7 @@ internal sealed partial class RecordsProject
                         + $"to \"{map.Cities[crossing.City].Id}\": the docks there have no line left", IsProblem: false, crossing.City)));
                 }
             }
-            return new MapWalk(worlds, found);
+            return new MapWalk(game, worlds, found);
         });
     }
 

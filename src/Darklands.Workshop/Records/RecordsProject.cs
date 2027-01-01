@@ -121,6 +121,10 @@ internal sealed partial class RecordsProject
         {
             throw new IOException($"\"{id}\" cannot be a mod's id, and a mod's folder is named as its id: choose a folder named with 3 to 40 lowercase letters, digits or '-' (as wayside-shrine)");
         }
+        if (ModInfo.IsGamesOwnWord(id))
+        {
+            throw new IOException($"the word \"{id}\" is kept for the game itself, so no mod may have it as its id: name the folder otherwise (as {NewModDialog.ProposedId(id)})");
+        }
         if (NewFolderProblem(folder) is { } problem)
         {
             throw new IOException(problem);
@@ -656,7 +660,7 @@ internal sealed partial class RecordsProject
         }
         findings.AddRange(PlaceFindings(mod));
         findings.AddRange(SpotsAtHome(mod).Problems.Select(p => AtItsCard(mod, p)));
-        findings.AddRange(SavedMapFindings().Where(f => f.Finding.IsProblem).Select(OnMap));
+        findings.AddRange(SavedMapFindings().Where(f => f.Finding.IsProblem).Select(f => Darklands.Workshop.Maps.MapSteps.IsUnfinished(f.Finding) ? Unfinished(f) : OnMap(f)));
         if (findings.Count == 0 && mod.Cards.Count == 0 && !mod.HasDatedStates && mod.Places.Count == 0 && mod.Maps.Count == 0 && _values.Count == 0 && _newItems.Count == 0 && _newEnemies.Count == 0 && _newSaints.Count == 0 && _newPotions.Count == 0)
         {
             findings.Add(new RecordFinding(ModFolders.ManifestName, "", HoldsNothing));

@@ -97,6 +97,8 @@ beta until the specification's review ends):
 What modders find missing; more of Restored as each item is researched; more platforms as they become ready
 (Linux is tested; the Steam Deck still needs testers).
 
+**A possibility for the Workshop**: a new map that begins with the real geography of a region.
+
 **DARK and the Workshop brought together.** DARK is our separate toolkit for the original game's files: it shows its
 pictures, battle sprites, sequences and sounds, and edits its saved games. How the two will meet is not decided yet.
 

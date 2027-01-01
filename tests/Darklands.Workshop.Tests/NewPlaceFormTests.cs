@@ -220,6 +220,12 @@ public sealed class NewPlaceFormTests
                     Assert.Equal(2, window.GetVisualDescendants().OfType<Border>().Count(b => b.Tag as string == "map-preview"));
                     GuideShots.Reveal(window, "a picture of my own", top: false);
                     shots.Save(window, "new-place-own-picture");
+                    var near = records.NewPlacePicker!.View;
+                    near.ZoomBy(2.5);
+                    near.Look((Place().Square!.Value.Column + 2, Place().Square!.Value.Row + 3));
+                    shots.Save(window, "new-place-own-picture-near");
+                    near.ShowWhole();
+                    shots.Save(window, "new-place-own-picture-far");
 
                     // another kind keeps it; the game's icons take it out again; the mod still holds the file to pick
                     Assert.Null(records.SetNewPlace("old-mill", "kind", JsonValue.Create("town")));

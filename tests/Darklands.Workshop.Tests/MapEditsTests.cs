@@ -191,7 +191,14 @@ public sealed class MapEditsTests
         Assert.Contains("of the hills */", now, StringComparison.Ordinal);
         Assert.DoesNotContain('*', Text(Bytes(folder).Land).Split("\r\n")[40][..30]);
         Assert.DoesNotContain(MapOf(project).Findings, f => f.IsProblem);
-        Assert.Contains("two towns at least", Refused(project, m => MapEdits.TakeOut(m, 0, [], project.Story)), StringComparison.Ordinal);
+        // the last but one goes too: the map is unfinished then, and says what comes next
+        Done(project, m => MapEdits.TakeOut(m, 0, [], project.Story));
+        Assert.Equal(MapSteps.OneTown, MapSteps.NextTown(MapOf(project)));
+        Done(project, m => MapEdits.TakeOut(m, 0, [], project.Story));
+        Assert.Equal(MapSteps.TwoTowns, MapSteps.NextTown(MapOf(project)));
+        project.Undo();
+        project.Undo();
+        Assert.Null(MapSteps.NextTown(MapOf(project)));
     });
 
     [Fact]

@@ -114,7 +114,8 @@ public static class ModCityStates
             {
                 known.Add($"{where}: the lord of {string.Join(", ", same.Select(n => $"{n.Place} ({n.City.ShortName})"))} has the same title before and after, "
                     + "so only the gossip and the news of the city tell of the change; a \"lord\" gives the new one a name"
-                    + (same.Any(n => n.Place.Map is not null) ? ", and in a city of your map so does \"changesHands\" with a \"leader\" and a \"ruler\" in its \"names\"" : ""));
+                    + (same.Any(n => n.Place.Map is not null) ? ", and in a city of your map so does a \"rule\" of \"council\" or \"bailiff\", "
+                        + "or \"changesHands\" with a \"leader\" and a \"ruler\" in its \"names\"" : ""));
             }
             if (places.Contains(CardPlace.Here))
             {

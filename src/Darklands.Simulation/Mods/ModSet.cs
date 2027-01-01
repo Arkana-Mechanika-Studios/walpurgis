@@ -194,6 +194,11 @@ public sealed class ModSet
             {
                 problems.Add($"{mod.Source.Id}: \"{mod.Source.Id}\" is a kind of record, which no mod may take as its id; rename the folder");
             }
+            if (ModInfo.IsGamesOwnWord(mod.Source.Id))
+            {
+                problems.Add($"{mod.Source.Id}: the word \"{ModInfo.GamesOwnWord}\" is kept for the game itself, so no mod may have it as its id; give the mod's folder "
+                    + $"and its \"id\" another name, as \"{ModInfo.GamesOwnWord}-mod\"");
+            }
             if (problems.Count > 0)
             {
                 foreach (var problem in problems)

@@ -323,7 +323,8 @@ the release candidates of 1.3.0 apart: take the Workshop and the game of the sam
   What the check finds is marked at its place, and the game starts at any town, place or square of it.
   The cards name its places like the game's own: wherever the card editor asks for a place, you choose the land and then the name, or click it on that land's map.
   Its panel says who can come and which of the game's quests run there, and every *Try* can start on it.
-  *Make a new map…* makes one from nothing, an island or a wide land with two towns and a road that the party can walk on at once; *Paint the land* puts sea,
+  *Make a new map…* begins one with an empty sea or grassland that you paint yourself, or ready made, with two towns and a road that the party can walk on
+  at once. In a town's panel you choose its size and its fair, and tick its buildings and shops. *Paint the land* puts sea,
   woods, hills, rivers and roads on it with a brush, a line or a fill, and *Tiles…* gives it a look of its own from your pictures.
 - **Companions on a form**: who joins the party, the figure in battle, the age, the attributes and the skills.
 - **Your work is kept.** Changes made to the mod's files in a text editor are read again and never written over without asking; if the Workshop meets a

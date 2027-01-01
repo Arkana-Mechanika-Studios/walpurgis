@@ -51,6 +51,12 @@ internal sealed class MapPick
     /// <summary>Other marks to draw, such as where the game has the place.</summary>
     public IReadOnlyList<MapMark> Marks { get; init; } = [];
 
+    /// <summary>
+    /// The place that stands on <see cref="Picked"/>, where the land has it not: the number of the game's icon it has, and the name of the
+    /// mod's own picture (null: none). Close up it is drawn there (null: nothing is).
+    /// </summary>
+    public (int Icon, string? Picture)? Own { get; init; }
+
     /// <summary>A sentence over the map (null: how to use it).</summary>
     public string? Hint { get; init; }
 
@@ -85,8 +91,11 @@ internal sealed class WorldMapPicker : UserControl
     private int? _within;
     private (int Column, int Row)? _refused;
 
-    /// <summary>The picker on <paramref name="game"/>'s map (its places where that data has them), for <paramref name="pick"/>.</summary>
-    public WorldMapPicker(GameData game, MapPick pick) : this(MapGround.Of(game), pick)
+    /// <summary>
+    /// The picker on <paramref name="game"/>'s map (its places where that data has them), for <paramref name="pick"/>;
+    /// <paramref name="pictureFile"/> finds the mod's own pictures of places.
+    /// </summary>
+    public WorldMapPicker(GameData game, MapPick pick, Func<string, string?>? pictureFile = null) : this(MapGround.Of(game, pictureFile), pick)
     {
     }
 
@@ -96,9 +105,15 @@ internal sealed class WorldMapPicker : UserControl
         (_ground, _pick, _within) = (ground, pick, pick.Within);
         var places = ground.Shown;
         View = new WorldMapView(ground.Squares, places) { Marks = pick.Marks, Height = pick.Height, Start = pick.Looking };
+        var tiles = ground.Tiles();
+        if (pick is { Own: var (icon, own), Picked: var (column, row) })
+        {
+            tiles?.Stand(column, row, icon, own is null ? null : ground.PictureFile?.Invoke(own));
+        }
+        View.UseTiles(tiles);
         AutomationProperties.SetName(View, "The travel map. The arrow keys move over it, Enter picks the square, plus and minus zoom.");
         View.Show(pick.Picked, _within);
-        View.Chosen += (column, row) => Choose(column, row);
+        View.Chosen += (c, r) => Choose(c, r);
         View.LookedChanged += Say;
         if (pick is { OnPicked: not null, Shaded: true })
         {

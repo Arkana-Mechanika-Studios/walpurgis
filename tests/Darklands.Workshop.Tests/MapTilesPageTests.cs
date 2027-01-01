@@ -50,8 +50,11 @@ public sealed class MapTilesPageTests
         return file;
     }
 
+    // the middle of a tile's ground, as a part of its picture's height
+    private const double Middle = Darklands.Workshop.MapPicker.TileDiamond.DownInPicture / 12;
+
     private static uint Painted(double x, double y, uint colour, int seed) =>
-        Math.Abs(x - 0.5) * 2 + Math.Abs(y - 0.5) * 3 <= 1.15 ? 0xFF000000u | colour + (uint)(seed * 48271 >> 4 & 0x0F0F0F) : 0;
+        Math.Abs(x - 0.5) * 2 + Math.Abs(y - Middle) * 3 <= 1.15 ? 0xFF000000u | colour + (uint)(seed * 48271 >> 4 & 0x0F0F0F) : 0;
 
     // a whole sheet, each row of another colour
     internal static string Sheet(string folder, string name, int scale = 1)
@@ -782,7 +785,9 @@ public sealed class MapTilesPageTests
         for (var i = 0; i < pixels.Length; i++)
         {
             var (column, row) = (i % (Width * 16), i / (Width * 16));
-            var (x, y) = ((column % Width + 0.5) / Width, (row % Height + 0.5) / Height);
+            // (what is on a tile is measured from the middle of its ground, here 0.5)
+            var (x, at) = ((column % Width + 0.5) / Width, (row % Height + 0.5) / Height);
+            var y = at - Middle + 0.5;
             var (ground, on, shape) = kinds[row / Height];
             if (column < Width && row / Height == (sheet == 0 ? 2 : 14))
             {
@@ -814,7 +819,7 @@ public sealed class MapTilesPageTests
             };
             pixels[i] = stands ? 0xFF000000u | on + (x + y * 0.5 > 0.8 ? 0u : 0x0A0A0Au)
                 // (a dark line where the land ends)
-                : Painted(x, y, !ends ? ground : inside > 0.26 ? ground >> 1 & 0x7F7F7F : Plain, i);
+                : Painted(x, at, !ends ? ground : inside > 0.26 ? ground >> 1 & 0x7F7F7F : Plain, i);
         }
         var file = Path.Combine(folder, sheet == 0 ? "MAPICONS.PIC.png" : "MAPICON2.PIC.png");
         PngCodec.Write(new RgbaImage(Width * 16, Height * 16, pixels), file);

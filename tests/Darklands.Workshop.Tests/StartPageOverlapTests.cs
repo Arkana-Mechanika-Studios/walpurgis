@@ -9,7 +9,7 @@ namespace Darklands.Workshop.Tests;
 /// <summary>
 /// No words of the start page are drawn over other words, or past the page's edge, whatever the window's width: the language packs and
 /// the samples stand in half the page (the door "Translate the game"), where a column too narrow for its words once let them run into
-/// the next one (the language's name over the pack's).
+/// the next one (the language's name over the pack's). In a narrow window the doors stand one under the other, and nothing is cut off.
 /// </summary>
 [Collection(WorkshopWindowTests.Collection)]
 public sealed class StartPageOverlapTests
@@ -34,6 +34,10 @@ public sealed class StartPageOverlapTests
     ];
 
     [Theory]
+    [InlineData(640)]
+    [InlineData(820)]
+    [InlineData(1219)]
+    [InlineData(1220)]
     [InlineData(1100)]
     [InlineData(1280)]
     [InlineData(1500)]
@@ -94,6 +98,20 @@ public sealed class StartPageOverlapTests
                         {
                             wrong.Add($"\"{words[a].Text}\" over \"{words[b].Text}\" ({both.Width:0} pixels)");
                         }
+                    }
+                }
+                // no words are cut off at their door's edge, or left without room; no button runs over it
+                foreach (var part in window.GetVisualDescendants().OfType<Control>().Where(c => c is TextBlock { Text.Length: > 0 } or Button && c.IsEffectivelyVisible))
+                {
+                    if (part.GetVisualAncestors().OfType<Border>().FirstOrDefault(b => b.Padding.Left > 20) is { } door
+                        && part.TranslatePoint(new Point(part.Bounds.Width, 0), door)!.Value.X is var end && end > door.Bounds.Width - 20)
+                    {
+                        wrong.Add($"\"{(part as TextBlock)?.Text ?? "a button"}\" ends at {end:0} in a door {door.Bounds.Width:0} wide");
+                    }
+                    if (part is TextBlock { TextTrimming: var trimming } text && (text.Bounds.Width < 30 && text.Text!.Length > 8
+                        || trimming == Avalonia.Media.TextTrimming.None && text.TextLayout.Width > text.Bounds.Width + 2))
+                    {
+                        wrong.Add($"\"{text.Text}\" has {text.Bounds.Width:0} pixels");
                     }
                 }
                 // the filter ends where the list under it ends (the sample's last button, inside the list's margin of 16 and its line)

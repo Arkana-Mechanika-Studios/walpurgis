@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Darklands.Core;
+using Darklands.Core.Time;
 using Darklands.Core.World;
 
 namespace Darklands.Content.Maps;
@@ -40,7 +41,7 @@ public sealed partial class ModMapReader
 
     private static readonly string[] MapKeys = ["id", "number", "name", "about", "map", "smallMap", "tiles", "crossings", "cities", "places"];
     private static readonly string[] CityKeys =
-        ["id", "name", "fullName", "like", "x", "y", "exit", "size", "docks", "description", "names", "changesHands"];
+        ["id", "name", "fullName", "like", "x", "y", "exit", "size", "rule", "fair", "buildings", "shops", "docks", "description", "names", "changesHands"];
     private static readonly string[] PlaceKeys = ["id", "name", "kind", "x", "y", "size"];
 
     /// <summary>The largest picture for the small map, a side: eight times the frame it is shown in.</summary>
@@ -189,8 +190,17 @@ public sealed partial class ModMapReader
             CheckName(name, "", "name", ModMapBuilder.MostLongName);
         }
         var terrain = ReadTerrain(root);
+        // (before anything can end the reading: these are shown, and judged, for a map that is not finished too)
+        _found.Pictures = new MapOwnPictures(terrain is null ? null : ReadSmallMap(root, terrain), ReadTiles(root));
         var cities = List(root, "cities");
-        if (cities.Count is < LeastCities or > MostCities)
+        if (cities.Count < LeastCities)
+        {
+            // (read on: the author mends what else is wrong before he has all his towns)
+            _found.Topic = MapTopic.Unfinished;
+            _found.Problem($"it is not finished: it has {(cities.Count == 0 ? "no town" : "only one town")} yet, and a map needs at least two");
+            _found.Topic = MapTopic.None;
+        }
+        else if (cities.Count > MostCities)
         {
             _found.Problem($"a map has {LeastCities} to {MostCities} cities; this one has {cities.Count}");
             return null;
@@ -224,7 +234,7 @@ public sealed partial class ModMapReader
             _found.Warning($"city \"{city.Id}\" has \"changesHands\", but its \"names\" have no {(city.Names[0] is null ? "\"leader\"" : "\"ruler\"")}: the texts then say "
                 + $"\"{CityNames.All[city.Names[0] is null ? 0 : 1].Plain}\"", i);
         }
-        return new ModMap($"{modId}:{id}", id, number, name!, terrain, readCities!, readPlaces!, crossings) { SmallMap = ReadSmallMap(root, terrain), Tiles = ReadTiles(root) };
+        return new ModMap($"{modId}:{id}", id, number, name!, terrain, readCities!, readPlaces!, crossings) { SmallMap = _found.Pictures.SmallMap, Tiles = _found.Pictures.Tiles };
     }
 
     // reads one city or place: what is found meanwhile is about it
@@ -359,7 +369,7 @@ public sealed partial class ModMapReader
         CheckName(name, where, "name", ModMapBuilder.MostName);
         var fullName = e.TryGetProperty("fullName", out _) ? Text(e, "fullName", where) ?? "" : name;
         CheckName(fullName, where, "fullName", ModMapBuilder.MostLongName);
-        var like = Number(e, "like", where, 0, Location.CityCount - 1, "a number from 0 to 91, a city of the game") ?? 0;
+        int? like = e.TryGetProperty("like", out _) ? Number(e, "like", where, 0, Location.CityCount - 1, "a number from 0 to 91, a city of the game") : null;
         var (x, y) = Square(e, where);
         var (exitX, exitY) = Exit(e, where);
         var size = e.TryGetProperty("size", out _) ? Number(e, "size", where, SmallestCity, LargestSize, $"a whole number from {SmallestCity} to {LargestSize}") : null;
@@ -371,7 +381,103 @@ public sealed partial class ModMapReader
         }
         var description = e.TryGetProperty("description", out _) ? Text(e, "description", where) ?? "" : "";
         CheckName(description, where, "description", ModMapBuilder.MostDescription);
-        return new ModMapCity(id, name, fullName, like, x, y, exitX, exitY, size, docks, description, ReadNames(e, where), Flag(e, "changesHands", where));
+        var (own, changesHands) = (ReadTownSet(e, where), Flag(e, "changesHands", where));
+        if (changesHands && own.Rule is not (null or TownRule.Named))
+        {
+            _found.Warning($"{where}: with \"changesHands\" the texts call its lord by the names you give, so its \"rule\" has no use");
+        }
+        return new ModMapCity(id, name, fullName, like, x, y, exitX, exitY, size, docks, description, ReadNames(e, where), changesHands, own);
+    }
+
+    // what the author says himself of its rule, its fair, its buildings and its shops
+    private TownSet ReadTownSet(JsonElement e, string where)
+    {
+        TownRule? rule = null;
+        if (e.TryGetProperty("rule", out _) && Text(e, "rule", where) is { } said)
+        {
+            rule = TownSet.RuleWords.Where(r => r.Word == said).Select(r => (TownRule?)r.Rule).FirstOrDefault();
+            if (rule is null)
+            {
+                _found.Problem($"{where}: no \"rule\" is called \"{said}\"; it can be {string.Join(", ", TownSet.RuleWords.Select(r => r.Word))}");
+            }
+        }
+        int? fair = e.TryGetProperty("fair", out _)
+            ? Number(e, "fair", where, TownSet.NoFair, GameDate.MonthsPerYear, "the month of its fair, a whole number from 1 to 12, or 0 for a town without one") : null;
+        return new(rule, fair, ReadBuildings(e, where), ReadShops(e, where));
+    }
+
+    private CityContents? ReadBuildings(JsonElement e, string where)
+    {
+        if (!e.TryGetProperty("buildings", out var list))
+        {
+            return null;
+        }
+        if (list.ValueKind != JsonValueKind.Array || list.EnumerateArray().Any(b => b.ValueKind != JsonValueKind.String))
+        {
+            _found.Problem($"{where}: \"buildings\" must be a list of words, [\"townHall\", \"university\"]");
+            return null;
+        }
+        var (has, sound) = (default(CityContents), true);
+        foreach (var word in list.EnumerateArray().Select(b => b.GetString()!))
+        {
+            if (TownSet.BuildingWords.FirstOrDefault(b => b.Word == word) is { Word: not null } known)
+            {
+                has |= known.Building;
+            }
+            else if (TownSet.Everywhere.Contains(word))
+            {
+                _found.Warning($"{where}: every town has a market, a square, a church and an inn, so \"buildings\" need not say \"{word}\"");
+            }
+            else if (word == "docks")
+            {
+                _found.Warning($"{where}: \"buildings\" says docks, but a town has them by its ships: with a city in its \"docks\", or a crossing from it");
+            }
+            else
+            {
+                sound = false;
+                _found.Problem($"{where}: no building is called \"{word}\"; it can be {string.Join(", ", TownSet.BuildingWords.Select(b => b.Word))}");
+            }
+        }
+        // (with a word wrong, what is missing may be the one meant)
+        if (sound && TownSet.WhyNot(has) is { } why)
+        {
+            _found.Problem($"{where}: {why}");
+        }
+        return has;
+    }
+
+    private Dictionary<CityShop, int>? ReadShops(JsonElement e, string where)
+    {
+        if (!e.TryGetProperty("shops", out var given))
+        {
+            return null;
+        }
+        if (given.ValueKind != JsonValueKind.Object)
+        {
+            _found.Problem($"{where}: \"shops\" must be an object, {{ \"blacksmith\": {TownSet.UsualQuality} }}");
+            return null;
+        }
+        var shops = new Dictionary<CityShop, int>();
+        foreach (var word in given.EnumerateObject().Select(p => p.Name).Where(n => n != "//").Distinct(StringComparer.Ordinal))
+        {
+            if (TownSet.ShopWords.FirstOrDefault(s => s.Word == word) is { Word: not null } known)
+            {
+                if (Number(given, word, $"{where}, \"shops\"", TownSet.WorstShop, TownSet.BestShop,
+                    $"how good it is, a whole number from {TownSet.WorstShop} to {TownSet.BestShop}" + (known.Always ? "" : "; for a town without one, leave it out")) is { } quality)
+                {
+                    shops[known.Shop] = quality;
+                }
+            }
+            else if (word is "gunsmith" or "jeweller")
+            {
+                _found.Warning($"{where}: no menu of the game leads to a {word}, so \"shops\" need not say it");
+            }
+            else
+            {
+                _found.Problem($"{where}: no shop is called \"{word}\"; it can be {string.Join(", ", TownSet.ShopWords.Select(s => s.Word))}");
+            }
+        }
+        return shops;
     }
 
     private List<int> ReadDocks(JsonElement e, string where, string own, Dictionary<string, int> numbers)

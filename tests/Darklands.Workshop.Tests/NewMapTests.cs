@@ -38,7 +38,7 @@ public sealed class NewMapTests(ITestOutputHelper output)
     [InlineData(1200, 2000, 1)]
     public void ALandIsMadeOfEverySize(int columns, int rows, int seeds)
     {
-        foreach (var shape in Enum.GetValues<NewLandShape>())
+        foreach (var shape in new[] { NewLandShape.Island, NewLandShape.Coast })
         {
             var (dry, least) = (new List<int>(), int.MaxValue);
             var clock = System.Diagnostics.Stopwatch.StartNew();
@@ -133,7 +133,7 @@ public sealed class NewMapTests(ITestOutputHelper output)
         // every answer is there already, and nothing is written yet
         Assert.Equal("", form.Why);
         Assert.False(Directory.Exists(Path.Combine(page.Project.Folder, "world")));
-        form.Answer(name: "The Salt Isles", harbour: "Gullwick", town: "Fernholt");
+        form.Answer(name: "The Salt Isles", shape: NewLandShape.Island, harbour: "Gullwick", town: "Fernholt");
         await form.Ready;
         form.Make();
         await Walked(page);
@@ -165,7 +165,7 @@ public sealed class NewMapTests(ITestOutputHelper output)
         shell.Undo();
         Assert.Null(page.Map);
         page.MakeNew();
-        page.Making!.Answer(name: "The Salt Isles");
+        page.Making!.Answer(name: "The Salt Isles", shape: NewLandShape.Island);
         await page.Making.Ready;
         page.Making.Make();
         await Walked(page);
@@ -189,7 +189,7 @@ public sealed class NewMapTests(ITestOutputHelper output)
         {
             page.MakeNew();
             var way = ways[i % ways.Length];
-            page.Making!.Answer(name: $"Land {i}", own: sizes[i / 2], shape: (NewLandShape)(i % 2), seed: (uint)(i + 3), way: way);
+            page.Making!.Answer(name: $"Land {i}", own: sizes[i / 2], shape: i % 2 == 0 ? NewLandShape.Island : NewLandShape.Coast, seed: (uint)(i + 3), way: way);
             await page.Making.Ready;
             Assert.Equal("", page.Making.Why);
             page.Making.Make();
@@ -221,7 +221,7 @@ public sealed class NewMapTests(ITestOutputHelper output)
             form.Make();
             Assert.Same(form, page.Making);
         }
-        form.Answer(name: " ");
+        form.Answer(name: " ", shape: NewLandShape.Island);
         Says("Give the map a name");
         form.Answer(name: "L\u0416", harbour: "Gullwick", town: "Gullwick");
         Says("cannot show");
@@ -242,8 +242,8 @@ public sealed class NewMapTests(ITestOutputHelper output)
     });
 
     /// <summary>
-    /// Nothing of the game's own land comes into a new one: the maker is given a size, a shape and a number, and "like" writes a number
-    /// alone.
+    /// Nothing of the game's own land comes into a new one: the maker is given a size, a shape and a number, and each town says itself what
+    /// it has.
     /// </summary>
     [Fact]
     public void NoLandOfTheGamesIsRead()
@@ -251,9 +251,10 @@ public sealed class NewMapTests(ITestOutputHelper output)
         var makers = typeof(NewLand).GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
             .Where(m => m.ReturnType == typeof(NewLand)).ToList();
         Assert.Equal([typeof(int), typeof(int), typeof(NewLandShape), typeof(uint)], Assert.Single(makers).GetParameters().Select(p => p.ParameterType));
-        var map = new NewMap("Land", 80, 240, NewLandShape.Island, 1, new("Gullwick", 3), new("Fernholt", 12), 3, true);
+        var map = new NewMap("Land", 80, 240, NewLandShape.Island, 1, "Gullwick", "Fernholt", 3, true);
         var world = map.World(map.Land(), "land", 1);
-        Assert.Contains("\"like\": 3,", world, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"like\"", world, StringComparison.Ordinal);
+        Assert.Equal(2, world.Split("\"buildings\": [\"townHall\", ").Length - 1);
         Assert.DoesNotContain("fullName", world, StringComparison.Ordinal);
     }
 
@@ -269,7 +270,7 @@ public sealed class NewMapTests(ITestOutputHelper output)
         {
             rows[row] = string.Concat(Enumerable.Repeat("~_", row < 12 ? 97 : 93)).PadRight(300, '~');
         }
-        var map = new NewMap("Land", 300, 200, NewLandShape.Island, 2, new("Gullwick", 3), new("Fernholt", 12), Harbour, true);
+        var map = new NewMap("Land", 300, 200, NewLandShape.Island, 2, "Gullwick", "Fernholt", Harbour, true);
         Directory.CreateDirectory(author);
         File.WriteAllText(Path.Combine(author, NewMap.LandFile), string.Join('\n', rows));
         File.WriteAllText(Path.Combine(author, ModMapReader.FileName), map.World(land, "land", 1));
@@ -292,7 +293,10 @@ public sealed class NewMapTests(ITestOutputHelper output)
 
     // ---- pictures ----
 
-    /// <summary>The picture of the guide: the form with a land it made; nothing of the game's is in it. Saved only when asked for.</summary>
+    /// <summary>
+    /// The pictures of the guide: the form as it opens, and the questions about the towns of a ready-made land; no picture of the game's is
+    /// in them. Saved only when asked for.
+    /// </summary>
     [Fact]
     public Task TheGuidesPicture() => OnNewMod("dl-guide-new", async (shell, window, _) =>
     {
@@ -300,9 +304,13 @@ public sealed class NewMapTests(ITestOutputHelper output)
         shell.Save();
         var page = shell.Maps!;
         page.MakeNew();
-        page.Making!.Answer(name: "The Salt Isles", harbour: "Gullwick", town: "Fernholt");
+        page.Making!.Answer(name: "The Salt Isles");
         await page.Making.Ready;
         new GuideShots().Save(window, "14-new");
+        page.Making.Answer(shape: NewLandShape.Island, harbour: "Gullwick", town: "Fernholt");
+        await page.Making.Ready;
+        GuideShots.Reveal(page, "In a new game that begins here only");
+        new GuideShots().Save(window, "14-new-towns");
     });
 
     /// <summary>The form and what comes of it, to be looked at: saved only when asked for (<see cref="GuideShots"/>).</summary>
@@ -319,9 +327,7 @@ public sealed class NewMapTests(ITestOutputHelper output)
         page.MakeNew();
         await page.Making!.Ready;
         shots.Save(window, $"4f-{width}-new");
-        void Shape(string words) => page.Making!.GetLogicalDescendants().OfType<Button>().First(b => b.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text == words))
-            .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-        Shape("Wide land with a coast around");
+        page.Making.Answer(shape: NewLandShape.Coast);
         foreach (var (size, name) in new[] { (0, "wide-small"), (2, "wide-large") })
         {
             foreach (var seed in new uint[] { 1, 2, 5 })
@@ -331,8 +337,7 @@ public sealed class NewMapTests(ITestOutputHelper output)
                 shots.Save(window, $"4f-{width}-{name}-{seed}");
             }
         }
-        Shape("An island in the sea");
-        page.Making.Answer(size: 0, seed: 1);
+        page.Making.Answer(size: 0, shape: NewLandShape.Island, seed: 1);
         await page.Making.Ready;
         page.Making.Make();
         await Walked(page);

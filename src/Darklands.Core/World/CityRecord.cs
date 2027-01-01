@@ -93,10 +93,13 @@ public enum CityShop
 [Flags]
 public enum CityContents
 {
-    Unknown0 = 0x0001,
+    /// <summary>The square, from which the town hall is entered (<c>place-query</c> 16). One town of the game has none.</summary>
+    Square = 0x0001,
     TownHall = 0x0002,
     Fortress = 0x0004,
-    Unknown3 = 0x0008,
+
+    /// <summary>The market in the middle of the city (<c>place-query</c> 17). Every town of the game has one.</summary>
+    Market = 0x0008,
     Cathedral = 0x0010,
     Barracks = 0x0020,
     Slums = 0x0040,

@@ -33,7 +33,7 @@ stay.
 
 ## The start page
 
-The start page has a banner, and below it **two doors**.
+The start page has a banner, and below it **two doors** (in a narrow window the second stands under the first).
 
 ![The start page with its two doors](images/01-start-page.png)
 
@@ -42,6 +42,7 @@ The start page has a banner, and below it **two doors**.
 This is the door for this guide. It holds:
 
 * **New mod…**: makes a new, empty mod and opens it (below).
+* **New map…**: makes a new mod in the same way, then goes straight to making [a land of your own](14-maps.md) in it.
 * **Open a mod…**: opens a mod you have already, from its folder (the folder that holds a `mod.json`).
 * **The mods you made or opened lately**, newest first. Each line shows the mod's name, its folder and version, and when it
   last changed. One click opens it.

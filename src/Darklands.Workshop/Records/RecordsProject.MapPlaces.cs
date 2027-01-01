@@ -46,13 +46,13 @@ internal sealed partial class RecordsProject
     {
         if (land == PlaceLand.Home)
         {
-            return MapGround.Of(MapFor(null));
+            return MapGround.Of(MapFor(null), name => OwnMapPicture.FileOf(Folder, Id, name));
         }
         if (Maps.FirstOrDefault(m => m.Id == land) is not { } map)
         {
             return null;
         }
-        if (!_grounds.TryGetValue(map, out var ground) && (ground = MapGround.Of(map)) is not null)
+        if (!_grounds.TryGetValue(map, out var ground) && (ground = MapGround.Of(map, Game.Files)) is not null)
         {
             _grounds.Add(map, ground);
         }

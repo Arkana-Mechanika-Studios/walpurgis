@@ -28,24 +28,22 @@ internal sealed record NewMapSize(string Words, int Columns, int Rows)
     }
 }
 
-/// <summary>A town of a new map: its name and the number of the game's town it is like.</summary>
-internal sealed record NewMapTown(string Name, int Like);
-
 /// <summary>
 /// What the author chose for a new map, and how it becomes one: the two files of a map (docs/MODS.md "A map of your own"), written like those
-/// an author writes, and brought into the mod as any other map (<see cref="MapSource"/>).
+/// an author writes, and brought into the mod as any other map (<see cref="MapSource"/>). One that begins empty has no towns yet and no
+/// ships: what was chosen for them counts for nothing, and the page of maps says what it still lacks (<see cref="MapSteps"/>).
 /// </summary>
 /// <param name="Name">The map's name.</param>
 /// <param name="Columns">How many squares it is wide.</param>
 /// <param name="Rows">How many rows it has.</param>
 /// <param name="Shape">What the land is to begin with.</param>
 /// <param name="Seed">Which of the lands of that shape.</param>
-/// <param name="Harbour">The town by the sea.</param>
-/// <param name="Town">The town a walk inland.</param>
+/// <param name="Harbour">The name of the town by the sea.</param>
+/// <param name="Town">The name of the town a walk inland.</param>
 /// <param name="HomeCity">The harbour of the game's lands from which ships sail there; null: none.</param>
 /// <param name="NewGame">A new game may begin in the harbour town.</param>
 // Not in the original: the Workshop's page of maps.
-internal sealed record NewMap(string Name, int Columns, int Rows, NewLandShape Shape, uint Seed, NewMapTown Harbour, NewMapTown Town, int? HomeCity, bool NewGame)
+internal sealed record NewMap(string Name, int Columns, int Rows, NewLandShape Shape, uint Seed, string Harbour, string Town, int? HomeCity, bool NewGame)
 {
     /// <summary>The name of the land's file.</summary>
     public const string LandFile = "land.txt";
@@ -71,6 +69,9 @@ internal sealed record NewMap(string Name, int Columns, int Rows, NewLandShape S
         bool IsTaken(string id) => project.MapIds.Contains(id) || project.IsTakenOut(id) || Path.Exists(Path.Combine(project.Folder, ModMapReader.Folder, id));
     }
 
+    /// <summary>The land begins empty: its author puts down the towns himself.</summary>
+    public bool IsEmpty => NewLand.IsEmpty(Shape);
+
     /// <summary>Why the map cannot be made so, in words, or null.</summary>
     public string? Refused =>
         Name.Trim().Length == 0 ? "Give the map a name."
@@ -79,9 +80,13 @@ internal sealed record NewMap(string Name, int Columns, int Rows, NewLandShape S
             ? string.Create(CultureInfo.InvariantCulture, $"A map made here is {NewLand.LeastColumns} to {NewLand.MostColumns} squares wide ")
                 + string.Create(CultureInfo.InvariantCulture, $"and has {NewLand.LeastRows} to {NewLand.MostRows} rows.")
             : null)
-        ?? (Harbour.Name.Trim().Length == 0 || Town.Name.Trim().Length == 0 ? "Give each of the two towns a name." : null)
-        ?? WhyNoName("The harbour's name", Harbour.Name, ModMapBuilder.MostName) ?? WhyNoName("The other town's name", Town.Name, ModMapBuilder.MostName)
-        ?? (Harbour.Name.Trim() == Town.Name.Trim() ? "Give the two towns different names." : null)
+        ?? (IsEmpty ? null : WhyNoTowns);
+
+    // why the two towns of a ready-made land cannot be so, or the way there
+    private string? WhyNoTowns =>
+        (Harbour.Trim().Length == 0 || Town.Trim().Length == 0 ? "Give each of the two towns a name." : null)
+        ?? WhyNoName("The harbour's name", Harbour, ModMapBuilder.MostName) ?? WhyNoName("The other town's name", Town, ModMapBuilder.MostName)
+        ?? (Harbour.Trim() == Town.Trim() ? "Give the two towns different names." : null)
         ?? (HomeCity is null && !NewGame ? "Choose how the party comes there." : null);
 
     private static string? WhyNoName(string whose, string name, int most) =>
@@ -91,11 +96,11 @@ internal sealed record NewMap(string Name, int Columns, int Rows, NewLandShape S
     /// <summary>The land of these choices.</summary>
     public NewLand Land() => NewLand.Of(Columns, Rows, Shape, Seed);
 
-    /// <summary>world.json for <paramref name="land"/>, as an author writes it by hand: a town a line.</summary>
+    /// <summary>world.json for <paramref name="land"/>, as an author writes it by hand.</summary>
     public string World(NewLand land, string code, int number)
     {
-        var harbour = PlaceEdits.KeyOf(Harbour.Name, _ => false);
-        var town = PlaceEdits.KeyOf(Town.Name, key => key == harbour);
+        var harbour = PlaceEdits.KeyOf(Harbour, _ => false);
+        var town = PlaceEdits.KeyOf(Town, key => key == harbour);
         var text = new StringBuilder();
         void Line(FormattableString line) => text.Append(line.ToString(CultureInfo.InvariantCulture)).Append('\n');
         Line($"{{");
@@ -104,6 +109,13 @@ internal sealed record NewMap(string Name, int Columns, int Rows, NewLandShape S
         Line($"  \"name\": {Quoted(Name.Trim())},");
         Line($"  // the land, one letter for each square");
         Line($"  \"map\": \"{LandFile}\",");
+        if (IsEmpty)
+        {
+            Line($"  \"cities\": [],");
+            Line($"  \"places\": []");
+            Line($"}}");
+            return text.ToString();
+        }
         if (HomeCity is { } home)
         {
             Line($"  \"crossings\": [");
@@ -111,18 +123,26 @@ internal sealed record NewMap(string Name, int Columns, int Rows, NewLandShape S
             Line($"  ],");
         }
         Line($"  \"cities\": [");
-        City(harbour, Harbour, land.Harbour, ",");
-        City(town, Town, land.Town, "");
+        City(harbour, Harbour, land.Harbour, TownLook.New(0, harbour: true), ",");
+        City(town, Town, land.Town, TownLook.New(1, harbour: false), "");
         Line($"  ],");
         Line($"  \"places\": []");
         Line($"}}");
         return text.ToString();
 
-        void City(string id, NewMapTown city, (int Column, int Row) at, string end)
+        void City(string id, string called, (int Column, int Row) at, TownLook look, string end)
         {
             var gate = NewLand.GateOf(at);
-            var name = Quoted(city.Name.Trim());
-            Line($"    {{ \"id\": \"{id}\", \"name\": {name}, \"like\": {city.Like}, \"x\": {at.Column}, \"y\": {at.Row}, \"exit\": [{gate.Column}, {gate.Row}] }}{end}");
+            var what = new JsonObject();
+            look.WriteInto(what);
+            Line($"    {{ \"id\": \"{id}\", \"name\": {Quoted(called.Trim())}, \"x\": {at.Column}, \"y\": {at.Row}, \"exit\": [{gate.Column}, {gate.Row}],");
+            Line($"      \"size\": {look.Size}, \"rule\": {Spaced("rule")}, \"fair\": {look.Fair},");
+            Line($"      \"buildings\": {Spaced("buildings")},");
+            Line($"      \"shops\": {Spaced("shops")} }}{end}");
+
+            // on one line, with the spaces an author puts there
+            string Spaced(string field) => what[field] is JsonArray list ? "[" + string.Join(", ", list.Select(w => w!.ToJsonString())) + "]"
+                : what[field] is JsonObject shops ? "{ " + string.Join(", ", shops.Select(s => $"\"{s.Key}\": {s.Value!.ToJsonString()}")) + " }" : what[field]!.ToJsonString();
         }
     }
 
@@ -151,7 +171,8 @@ internal sealed record NewMap(string Name, int Columns, int Rows, NewLandShape S
             File.WriteAllText(Path.Combine(folder, LandFile), land.Text);
             File.WriteAllText(Path.Combine(folder, ModMapReader.FileName), World(land, code, number));
             var source = MapSource.Of(project, folder);
-            var start = NewGame ? JsonValue.Create(PlaceEdits.KeyOf(Harbour.Name, _ => false)) : null;
+            // (a new game may begin in any town of a land that begins empty: so it can be played as soon as it has two)
+            var start = IsEmpty ? JsonValue.Create(true) : NewGame ? JsonValue.Create(PlaceEdits.KeyOf(Harbour, _ => false)) : null;
             return source.Bring(project, code, start, made: true);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)

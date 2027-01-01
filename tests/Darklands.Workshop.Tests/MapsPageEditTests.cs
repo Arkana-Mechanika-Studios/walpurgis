@@ -331,7 +331,7 @@ public sealed class MapsPageEditTests
         Type(window, Named<TextBox>(page, "Read at its gate"), "Smoke hangs over the roofs.");
         Assert.Equal("Smoke hangs over the roofs.", (string?)Town()["description"]);
 
-        // its size from a list, and back to its model's
+        // its size from a list
         var size = Choices(page).First(c => c.Items.OfType<string>().Contains("a large city"));
         size.SelectedItem = "a large city";
         Settle();
@@ -339,13 +339,11 @@ public sealed class MapsPageEditTests
         size = Choices(page).First(c => c.Items.OfType<string>().Contains("a large city"));
         size.SelectedIndex = 0;
         Settle();
-        Assert.Null(Town()["size"]);
+        Assert.Equal(3, (int?)Town()["size"]);
 
-        // the names of its buildings stay unfolded while they are typed one after the other
-        page.GetVisualDescendants().OfType<Expander>().First(e => e.Header is TextBlock { Text: var t } && t!.StartsWith("Names of", StringComparison.Ordinal)).IsExpanded = true;
-        Settle();
-        var building = Darklands.Content.Maps.CityNames.All.First(n => n.Word is not null);
-        var called = MapWords.Building(building.Word!);
+        // the keyboard stays in the field of a building's name when it was typed
+        var building = Darklands.Content.Maps.CityNames.All.First(n => n.Word == "market");
+        var called = "Name of the " + MapWords.Building(building.Word!);
         Type(window, Named<TextBox>(page, called), "The Old House");
         Assert.Equal("The Old House", (string?)Town()["names"]![building.Word!]);
         Assert.Equal("The Old House", Named<TextBox>(page, called).Text);
@@ -364,7 +362,7 @@ public sealed class MapsPageEditTests
         Assert.Null(page.TryWhyNot);
         var saved = File.ReadAllText(Path.Combine(shell.Project!.Folder, "world", "northland", "world.json"));
         Assert.Contains("\"description\": \"Smoke hangs over the roofs.\"", saved, StringComparison.Ordinal);
-        Assert.DoesNotContain("\"size\"", KeptJson.Parse(saved)!["cities"]![1]!.ToJsonString(), StringComparison.Ordinal);
+        Assert.Equal(3, (int?)KeptJson.Parse(saved)!["cities"]![1]!["size"]);
     });
 
     [Fact]

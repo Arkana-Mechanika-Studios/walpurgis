@@ -12,7 +12,8 @@ do not have to play for twenty minutes to reach your card.
 * It starts the game **beside the Workshop**, with your mod switched on, at a place made for the test. The game's program must
   be in the game's folder, the one the Workshop folder is in. If not, the Workshop says where it looked.
 * Your own saved games are **not touched**. The games a Try saves go to the Workshop's own folder (`workshop-data`, under
-  `try`), apart from yours. A Try starts on 24 May, the first day a new game may start on.
+  `try`), apart from yours. A Try starts on 24 May, the first day a new game may start on
+  (at the docks, for a ship to or from [your own map](14-maps.md#trying-it), on the next day it sails).
 * Close the game window when you are done, and you are back in the Workshop. Change, and try again.
 
 ## Where the Try buttons are

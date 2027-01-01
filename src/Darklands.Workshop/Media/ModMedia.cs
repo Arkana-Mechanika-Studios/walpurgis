@@ -86,10 +86,10 @@ public sealed class ModMedia
         var stateUses = mod.CityStates.SelectMany(s => s.Pictures.DistinctBy(p => p.Name).Select(p => (s.Title, Use: p))).ToList();
         var mapUses = mod.Places.Where(p => p.PictureFile is not null).Select(p => (Use: $"the place {p.Name}", p.PictureFile!.Path))
             .Concat(mod.MapEvents.Where(e => e.MarkPicture is not null).Select(e => (Use: $"the mark of map event \"{e.Id}\"", e.MarkPicture!.Path))).ToList();
-        // the tiles and the small map of the mod's maps are not the cards' pictures: the page of maps shows them, and the map's check judges
-        // them
-        var smallMaps = mod.Maps.Select(m => m.SmallMap).OfType<string>().Select(Path.GetFullPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var tiles = mod.Maps.Select(m => m.Tiles?.Folder).OfType<string>().Select(t => Path.GetFullPath(t) + Path.DirectorySeparatorChar).ToList();
+        // the tiles and the small map of the mod's maps, finished or not, are not the cards' pictures: the page of maps shows them, and the
+        // map's check judges them
+        var smallMaps = mod.PicturesOfMaps.Values.Select(m => m.SmallMap).OfType<string>().Select(Path.GetFullPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var tiles = mod.PicturesOfMaps.Values.Select(m => m.Tiles?.Folder).OfType<string>().Select(t => Path.GetFullPath(t) + Path.DirectorySeparatorChar).ToList();
         var picturePaths = files.Where(f => ModFileNames.PictureExtensions.Contains(Path.GetExtension(f).ToLowerInvariant()))
             .Where(f => !smallMaps.Contains(Path.GetFullPath(f)) && !tiles.Any(t => Path.GetFullPath(f).StartsWith(t, StringComparison.OrdinalIgnoreCase)))
             .Concat(uses.Select(u => u.Use).Concat(stateUses.Select(u => u.Use)).SelectMany(u => new[] { u.Path, u.SmallPath }).OfType<string>())

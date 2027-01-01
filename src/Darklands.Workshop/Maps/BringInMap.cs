@@ -323,12 +323,13 @@ internal sealed class BringInMap : UserControl
         {
             var list = new StackPanel { Spacing = 4 };
             list.Children.Add(Words(found.Any(f => f.IsProblem)
-                ? "The game could not play it as it is. You can bring it in all the same and mend it: the page shows each of these at its place."
+                ? found.All(f => !f.IsProblem || MapSteps.IsUnfinished(f)) ? "It is not finished yet. You can bring it in and go on with it here:"
+                : "The game could not play it as it is. You can bring it in all the same and mend it: the page shows each of these at its place."
                 : "Good to know:", 13));
             foreach (var finding in found.Take(Lines))
             {
                 var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-                row.Children.Add(ShellUi.LevelMark(finding.IsProblem ? MessageLevel.Mistake : MessageLevel.Note, 14));
+                row.Children.Add(ShellUi.LevelMark(MapSteps.IsUnfinished(finding) ? MessageLevel.Warning : finding.IsProblem ? MessageLevel.Mistake : MessageLevel.Note, 14));
                 var words = Words(char.ToUpperInvariant(finding.Words[0]) + finding.Words[1..] + ".", 13);
                 words.MaxWidth = 660;
                 row.Children.Add(words);

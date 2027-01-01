@@ -1141,9 +1141,9 @@ internal sealed partial class RecordsView : UserControl
         string said;
         try
         {
-            if (project.Check().Count > 0)
+            if (project.Check() is { Count: > 0 } found)
             {
-                return "The check found mistakes: the game would not play the mod.";
+                return project.NotFinished(found) is { } unfinished ? $"Not started. {unfinished}" : "The check found mistakes: the game would not play the mod.";
             }
             said = RecordsTry.Start(scenario(), project.Folder, _gameFolder);
         }
@@ -1281,8 +1281,10 @@ internal sealed partial class RecordsView : UserControl
             : unsaved ? new ShellMessage("The files as last saved pass the game's check; the changes not saved yet are not in them and were not checked.", MessageLevel.Quiet)
                 : placeholders.Count > 0 ? new ShellMessage($"The check of the files as saved found no mistake, but {Counted.Of(placeholders.Count, "text is still the editor's placeholder", "texts are still the editor's placeholders")}: write your own before you share the mod.", MessageLevel.Quiet)
                 : new ShellMessage("The check of the files as saved found nothing: the game plays the mod.", MessageLevel.Done)
-            : new ShellMessage($"The check of the files as saved found {Counted.Of(findings.Count, "mistake")}: the game would not play the mod.", MessageLevel.Quiet));
-        messages.AddRange(findings.Select(f => Problem(f, MessageLevel.Mistake, project.Id)));
+            : new ShellMessage(project.NotFinished(findings)
+                ?? $"The check of the files as saved found {Counted.Of(findings.Count(f => !Maps.MapSteps.IsUnfinished(f.OnMap)), "mistake")}: the game would not play the mod.", MessageLevel.Quiet));
+        // (what a map still lacks is something to do, and no mistake)
+        messages.AddRange(findings.Select(f => Maps.MapSteps.IsUnfinished(f.OnMap) ? Problem(f, MessageLevel.Warning, project.Id, "To do: ") : Problem(f, MessageLevel.Mistake, project.Id)));
         messages.AddRange(placeholders.Concat(project.UnchosenItems()).Concat(project.UnsafeTitles()).Select(p => new ShellMessage("Warning: " + p.Words, MessageLevel.Warning, p.Place)));
         // the mod's own pictures and sounds (the Pictures and Sounds pages check them the same way)
         var (media, notes) = project.CheckMedia();
@@ -1379,7 +1381,9 @@ internal sealed partial class RecordsView : UserControl
             return null;
         }
         Say(zip is not null ? [($"Packed: {zip}", WorkshopTheme.Ok), .. project.ChangeList().Select(l => ("  " + l, WorkshopTheme.Muted))]
-            : [($"Not packed: the check found {Counted.Of(findings.Count, "mistake")}.", WorkshopTheme.Bad), .. findings.Select(f => (f.ToString(), WorkshopTheme.Bad))]);
+            : project.NotFinished(findings) is { } unfinished ? [($"Not packed. {unfinished}", WorkshopTheme.Bad)]
+            : [($"Not packed: the check found {Counted.Of(findings.Count(f => !Maps.MapSteps.IsUnfinished(f.OnMap)), "mistake")}.", WorkshopTheme.Bad),
+                .. findings.Select(f => (f.ToString(), WorkshopTheme.Bad))]);
         ModHasChanged();
         return zip;
     }

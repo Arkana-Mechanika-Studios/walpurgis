@@ -189,6 +189,33 @@ public sealed class ModMapTests
         Assert.DoesNotContain("LineNumber", problem, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// A mod whose map is not finished is left out, and says why in plain words; what else is wrong in its file is told too. Nothing is
+    /// thrown, whatever "newGame" says, and the other mods play.
+    /// </summary>
+    [Theory]
+    [InlineData("{ }")]
+    [InlineData("{ \"newGame\": true }")]
+    [InlineData("{ \"newGame\": \"harbour\" }")]
+    public void AnUnfinishedMapKeepsOnlyItsOwnModFromBeingPlayed(string entry)
+    {
+        var land = string.Join("\n", Enumerable.Repeat(new string('~', 40), 60)) + "\n";
+        const string World = """{ "id": "northland", "number": 1, "name": "N", "map": "terrain.txt", "cities": [], "places": [{ "name": "P", "kind": "nothing", "x": 5, "y": 9 }] }""";
+        var unfinished = ModFolders.Read(MadeUpMap.Write(World.Replace("\"kind\": \"nothing\"", "\"kind\": \"cave\"", StringComparison.Ordinal), land, MadeUpMap.Manifest(entry)));
+        const string Says = "test-land: map \"northland\": it is not finished: it has no town yet, and a map needs at least two";
+        Assert.Equal(Says, Assert.Single(ModFolder.From(unfinished).Problems));
+        Assert.Equal(2, ModOf(MadeUpMap.Write(World, land, MadeUpMap.Manifest(entry))).Problems.Count);
+
+        var other = new ModManifest("x", "story", """{ "name": "Story", "version": "1", "cards": [{ "number": 366, "savesAs": 12, "pages": [{ "id": "a", "text": "A.", "next": 12 }] }] }""", null);
+        Assert.Empty(ModFolder.From(other).Problems);
+        foreach (var mods in new[] { new[] { unfinished, other }, [other, unfinished] })
+        {
+            var set = ModSet.Load(mods);
+            Assert.Equal(["story"], set.Played.Select(m => m.Source.Id));
+            Assert.Contains(set.Mods.Single(m => m.Source.Id == "test-land").Problems.Concat(set.Log), l => l.Contains(Says, StringComparison.Ordinal));
+        }
+    }
+
     [Fact]
     public void AMapHasTwoToNinetyTwoCitiesAndAtMost322Places()
     {
@@ -201,7 +228,8 @@ public sealed class ModMapTests
                 """;
             return string.Join("|", ModOf(MadeUpMap.Write(world, manifest: MadeUpMap.Manifest("{ }"))).Problems);
         }
-        Assert.Equal("test-land: map \"northland\": a map has 2 to 92 cities; this one has 1", Said(1, 0));
+        Assert.Equal("test-land: map \"northland\": it is not finished: it has no town yet, and a map needs at least two", Said(0, 0));
+        Assert.Equal("test-land: map \"northland\": it is not finished: it has only one town yet, and a map needs at least two", Said(1, 0));
         Assert.Equal("test-land: map \"northland\": a map has 2 to 92 cities; this one has 93", Said(93, 0));
         Assert.Equal("test-land: map \"northland\": a map has at most 322 places besides its cities; this one has 323", Said(2, 323));
         Assert.Equal("", Said(92, 322));

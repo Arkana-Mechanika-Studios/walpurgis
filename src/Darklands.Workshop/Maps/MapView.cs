@@ -37,14 +37,10 @@ internal sealed record MapHold(MapHoldKind What, string Kind, int? Number);
 // Not in the original: the Workshop's page of maps.
 internal sealed partial class MapView : WorldMapView
 {
-    /// <summary>The zoom from which the land is drawn in the game's tiles (1: the game's own size).</summary>
-    public const double TilesFrom = 0.75;
-
     // the zooms from which towns' and places' names are written, and how near a click must come to a mark
     private const double TownNamesFrom = 0.3, PlaceNamesFrom = 0.95, Reach = 11;
 
     private OwnMap _map;
-    private readonly MapTiles? _tiles;
     private readonly Dictionary<(string Name, bool Strong), FormattedText> _names = [];
     private int? _chosen;
 
@@ -52,13 +48,10 @@ internal sealed partial class MapView : WorldMapView
     public MapView(OwnMap map, Content.GameFiles files) : base(map.Land!.Columns, map.Land.Rows, map.Ground!.TerrainAt, map.Places)
     {
         _map = map;
-        _tiles = MapTiles.Of(map.Ground!, files);
-        _tiles?.UseTiles(map.Id, map.Tiles);
+        UseTiles(MapTiles.Of(map.Ground!, files));
+        Tiles?.UseTiles(map.Id, map.Tiles);
         UseLand(TerrainNow);
     }
-
-    /// <summary>The land in the game's tiles, or null: the player's files cannot be read (the tests).</summary>
-    public MapTiles? Tiles => _tiles;
 
     /// <summary>The number of the town or place chosen, or null.</summary>
     public int? ChosenSpot
@@ -105,8 +98,8 @@ internal sealed partial class MapView : WorldMapView
         var seen = _stroke is not { } stroke ? null : letters.Union(stroke.Squares).Select(s => (Square: s, Code: TerrainNow(s.Column, s.Row))).ToList();
         ForgetStroke();
         _map = map;
-        _tiles?.Use(map.Ground!);
-        _tiles?.UseTiles(map.Id, map.Tiles);
+        Tiles?.Use(map.Ground!);
+        Tiles?.UseTiles(map.Id, map.Tiles);
         LandChanged(seen is null ? letters : [.. seen.Where(s => TerrainNow(s.Square.Column, s.Square.Row) != s.Code).Select(s => s.Square)]);
         LandChanged([.. changed.Select(c => (c.Column, c.Row)).Distinct()]);
         InvalidateVisual();
@@ -529,35 +522,6 @@ internal sealed partial class MapView : WorldMapView
     }
 
     // ---- drawing ----
-
-    /// <inheritdoc/>
-    public override void LandChanged(IReadOnlyCollection<(int Column, int Row)> squares)
-    {
-        _tiles?.Changed(squares);
-        base.LandChanged(squares);
-    }
-
-    protected override void DrawLand(DrawingContext context, Rect view)
-    {
-        if (_tiles is null || Zoom < TilesFrom)
-        {
-            return;
-        }
-        // the squares' own area: the tiles of the first and last rows reach over it, and odd rows half a square further right
-        var land = new Rect(Offset, new Size((_map.Land!.Columns + 0.5) * WorldMap.TileWidth * Zoom, _map.Land.Rows * WorldMap.RowHeight * Zoom)).Intersect(view);
-        if (land.Width <= 0 || land.Height <= 0)
-        {
-            return;
-        }
-        using (context.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = Zoom < 1 ? BitmapInterpolationMode.MediumQuality : BitmapInterpolationMode.None }))
-        {
-            _tiles.Draw(context, Offset, Zoom, land);
-        }
-        if (_tiles.Unfinished)
-        {
-            Avalonia.Threading.Dispatcher.UIThread.Post(InvalidateVisual, Avalonia.Threading.DispatcherPriority.Background);
-        }
-    }
 
     // the marks and names, the chosen one's first, then those with trouble, the towns and the places in the file's order; what would lie on
     //   another is made a small dot, or its name left out until it is pointed at

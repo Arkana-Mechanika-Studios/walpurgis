@@ -11,8 +11,11 @@ says how it is written.
 
 ## From nothing to a land you can walk on, in ten minutes
 
-1. **Make it.** Press **Make a new map…**. Every question has an answer already. Type a name for the map, leave it at **Small**, and press **Another shape** until you like
-   the picture. Then press **Make the map**. You have a land with a harbour, a town inland, and a road between them.
+This is the quick way, with a land that is made for you. You can also [begin with an empty sea](#from-an-empty-sea) and make all of it yourself.
+
+1. **Make it.** On the start page press **New map…** and give the mod a name. (In a mod you have open, go to **New in this mod › Maps** and press **Make a new map…**.)
+   Type a name for the map, choose **An island, ready made**, and press **Another shape** until you like the picture. Leave the other
+   answers as they are and press **Make the map**. You have a land with a harbour, a town inland, and a road between them.
 2. **Walk on it.** Click the mark of the harbour, then press `T`. (That is the button **Try at its gate**, further down in the panel: turn the wheel over it.) The game starts
    there: follow the road to the other town. Then come back to the Workshop.
 3. **Paint a wood.** Press **Paint the land** and turn the wheel over the map until you see the squares well. Choose **Woods**, make the brush **5** wide, and drag beside the
@@ -25,22 +28,48 @@ says how it is written.
 That is a land. From here on it only grows: more towns, [ships](#putting-down-moving-taking-out), [stories](#stories-on-your-map), and
 [tiles of your own](#tiles-of-your-own) if you like to draw.
 
+### From an empty sea
+
+1. **Make it.** Press **New map…** or **Make a new map…** as above, type a name, leave **Empty sea** chosen and press **Make the map**. The whole map is sea, and the brush is in your hand with
+   **Plain** on it.
+2. **Paint an island.** Hold the left button and draw on the sea. You can also draw only its coast, all round, then choose **Fill** and click inside.
+3. **Put down two towns.** Press **Put down a town** in the line above the map, click a square near the coast, and give the town its name in the panel. Do the same once
+   more. Now you can try your map: choose a town and press `T`.
+4. **Lay a road between them**, and paint the woods, hills and rivers, as in steps 3 to 6 above.
+5. **Let ships come.** Press **About the map**. Under **Who can come here** you choose the harbour of the game from which ships sail to your town by the sea. A new
+   game can begin in your towns already.
+
+![An island painted on an empty sea, with one town; the line above the map says what comes next](images/14-empty.png)
+
+**The line above the map** says what a map still lacks before you can try it, one thing at a time. **Try**, **Check** and **Pack to share…** say the same. Take your time: you
+can save an unfinished map, close the Workshop and go on another day. Until it is finished the game leaves the mod out and says why. Your other mods play.
+
 ## Making a map
 
-![The page that makes a new map, with the land it made](images/14-new.png)
+![The page that makes a new map: an empty sea is chosen](images/14-new.png)
 
 * **What is it called?** The name the player reads, 31 letters at most. The map's **code** is made from it (Köln gives `koeln`). Your stories and saved games know the map by its code, so the code stays when you change
   the name later.
+* **What is the land to begin with?** Four pictures to choose from.
+  * **Empty sea**: you paint the land on it.
+  * **Empty grassland**: open land, on which you paint the rest and cut your coast.
+  * **An island, ready made**, or **Wide land, ready made** with a coast around: each has woods, hills, two towns and a road. **Another shape** gives the next one, with other
+    bays and woods, as often as you like. The Workshop makes up each of these lands by itself. None is taken from the game's own map.
+
+  The edges of the map are sea on all four, so the party never comes to its end.
 * **How large is it?** Beside each size stands how many days a party walks across it, and how freely you can paint it. **Small** and **Medium** take anything. A wider map
   can change its land less often along a row: [more on that below](#a-land-has-room-for-so-much). The size is the one thing you cannot change later, so begin rather small: a small
   map is still nine days wide. **My own numbers** go from 24 by 60 to 1200 by 2000 squares.
-* **What is the land to begin with?** An island with much sea round it, or wide land with a coast around. **Another shape** gives the next one, with other bays, woods and
-  hills, as often as you like. The edges of the map are always sea, so the party never comes to its end. The Workshop makes up each of these lands by itself. None is taken from
-  the game's own map.
-* **Its two towns.** A map has two towns at least. One is a harbour, and the other lies about a day inland. Each has the shops and prices of the town of the game it is **like**.
+
+Only a ready-made land asks the last two questions:
+
+* **Its two towns.** One is a harbour, and the other lies about a day inland. You give each a name. They begin small; you choose their
+  size, buildings and shops [in the town's panel](#what-a-town-has) once the map is made.
 * **How does the party come there?** By ship from one of the game's harbours, in a new game that begins in your harbour, or both.
 
-**Make the map** writes it into the mod, and you can try it at once. **Undo** takes it out of the mod again, with its files: they go to the Workshop's own folder, under
+![The questions about the two towns of a ready-made land](images/14-new-towns.png)
+
+**Make the map** writes it into the mod. You can try a ready-made one at once; on an empty one you begin to paint. **Undo** takes it out of the mod again, with its files: they go to the Workshop's own folder, under
 `put-aside`, and **Redo** brings them back. Once you have saved the mod with the map, its files go there with the next **Save** after the Undo. For a second map press **Another map…**, then **Make a new map…**.
 
 ## Bringing a map in
@@ -96,8 +125,7 @@ Click a mark, and the panel on the right tells about it and has its fields. What
 * **Name**: 20 letters at most, those the game's own letters can write. A new town or place takes its **code** from its first name. The code is what your
   stories and the players' saved games know it by, so once you have saved it, it stays when you change the name. **Change the code…** is there for the
   rare case you want another: in games begun with the old one, the town or place is then a new one.
-* A town: **its shops, buildings and prices are those of** one of the game's own towns. Type "harbour" or "university" to find one that has it. Under that are
-  how large it is, its ships, a line of yours read at its gate, and the names of its buildings and lords. What you leave empty is as the game has it.
+* A town: [**what it has**](#what-a-town-has), its ships, and a line of yours read at its gate.
 * A place: **what it is**. A village, a mine or a monastery does what the game's own do.
 
 **As the file has it** shows its lines in the file. You may write there too, and **Use this text** puts it into the map. **Open world.json** opens the
@@ -107,6 +135,28 @@ With nothing chosen (or with **About the map**), the panel tells about the whole
 of the game's quests run here, the small map the player sees with F6, and the map's files. More of that is [below](#the-story-of-the-map).
 
 In a narrow window the panel lies over the map and comes when you choose something, and the map moves aside if it must; **×** or Esc closes it.
+
+## What a town has
+
+![The panel of a town, with its buildings and shops](images/14-town.png)
+
+A new town is a small one. In its panel you make it what you want. Point at a word to read what the player gets from it.
+
+* **How large it is**, from a small town to one of the greatest cities. Prices, tolls and pay go by it.
+* **Who rules it**: its own council, a lord's bailiff, or a lord you name.
+* **Its fair**: the month in which a yearly fair fills the market, or none.
+* **Buildings**: a tick for each. Beside it you can give it a name of its own. The marketplace, the main square, the church and the inn are in every town, so their ticks stay. Its
+  lord needs a seat: the last of town hall and fortress stays too. The **harbour** is ticked while ships sail from the town: choose them under **Ships**.
+* **Shops**: a tick for each, and how good it is, from poor to superb. The number beside it is the exact one, if you want it. The goods merchant, the
+  artificer and the clothmaker are in every town.
+
+The game's menus offer a few more without asking, so they have no tick: foreign traders, the pharmacists, the banks of the Fugger and the Medici, and the Hansa's
+hall are at every market. A physician and an alchemist are in the crafts' streets, though not always in a smaller town.
+
+**Take over from a town of the game…** sets all of this at once as it is in one of the game's own towns. The list says how large each is, what it has and which shops it
+lacks: type "harbour", "university" or "no bowyer" to find one. You can change everything afterwards. Its names are not taken.
+
+A game saved in a town goes on there when you change what the town has.
 
 ## Putting down, moving, taking out
 
@@ -135,6 +185,9 @@ with an arrow when there is no way back. **Ships to the game's lands…** gives 
 to your map. Ships from one harbour can sail to four others at most.
 
 A town or place that one of your stories names is not taken out: the page says which one names it. Take it out of the story first.
+
+A map needs two towns before it can be played. You may take out the last ones all the same, to put others in their place: the line above the map then says
+what is missing.
 
 Two towns or places may have the same code by mistake, when one was copied by hand in the file. Choose the one that is to have another, and press **Change the
 code…**: only that one changes. Where ships or stories name the code, the page asks which of the two they mean.
@@ -241,15 +294,16 @@ On the left stands every kind of land, those on your map first. Choose one: a sm
 pictures**. Which of them a square gets depends on the squares at its four corners. The gold dots say at which corners the same land goes on. Click a square of the
 sample land, and its picture is chosen: it is marked among the sixteen, and wherever it stands on the land.
 
-A tile is a **diamond** in the middle of its picture, which is four wide to three high, with nothing round it: leave that see-through. A tree or a roof may stand up
-out of the diamond.
+A tile's picture is four wide to three high. Its ground is a **diamond** at the **foot** of the picture, as wide as the picture and reaching down to its lower edge; its
+middle is a little over two thirds of the way down. The room above is for what stands on the ground: a tree or a roof may reach up out of the diamond. Leave the rest
+see-through. Fill the diamond to its edge, or a little over it: the squares in front cover what is too much, and what is too little shows as a gap.
 
 * **One picture**: drop a PNG on one of the sixteen, or choose it and press **Choose a picture…**. It has 16 by 12 pixels at the least; 64 by 48 is a good size.
 * **Several at once**: drop them anywhere on the page. A picture that has the name of a tile goes to its place by itself.
 * **A whole sheet**: drop it on the page, or press **Choose a whole sheet…**. The folder of a [picture pack](../PACKS.md#the-travel-map) can be dropped as well.
   A place you leave clear (see-through) on a sheet stays the game's own; one with anything on it is yours, the ground as well. On a sheet for one season a clear
   place shows your own picture for all the year, and the game's only where you have none.
-* **A sheet to draw on…** saves an empty sheet with a thin line round every tile, and round its diamond. It has none of the game's pictures on it. In your drawing
+* **A sheet to draw on…** saves an empty sheet with a thin line round every tile, and round its diamond, which lies where the game's own tiles have it. It has none of the game's pictures on it. In your drawing
   program, draw on a new layer **under** the lines, then hide the layer with the lines and save: a sheet that still has them is not taken.
 * **Summer**, **Autumn**, **Winter** and **Spring** show the land in that season. A picture dropped while one of them is chosen counts for that season only; those
   for summer count all the year, wherever a season has none. If the file's own name says a season (`…#r14c15.winter.png`), it is for that one, and the pictures of a
@@ -280,10 +334,13 @@ to the Workshop, and the page reads it again by itself. After each change the pa
 ## Trying it
 
 * **Try at its gate** starts the game before the gate of the town chosen, and **At the docks** where its ships are.
+  Each ship sails every third day, so the docks begin on the first day from 24 May on which one does; the words under the buttons name it.
+  A day you choose yourself stays.
 * **Try beside it** starts the game on the map, a few steps from the place chosen.
 * A click with the **right button** on any square starts the game there.
 * **By day**, **At night** and **On another day of the year** say when. The land looks different in winter.
-* **Try the crossing**, in the map's own panel, starts at the docks at home from which ships sail to it.
+* **Try the crossing**, in the map's own panel, starts at the docks at home from which ships sail to it,
+  on the first day from 24 May on which the ship sails.
 * The Try of a **card** starts at a town or place of your map too: choose it under **Where**. A line, a meeting or a date that counts only on your map starts there by
   itself. For a quest you may choose where it leads, in any land.
 

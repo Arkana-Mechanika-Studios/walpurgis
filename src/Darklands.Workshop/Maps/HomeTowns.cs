@@ -1,3 +1,4 @@
+using Darklands.Content.Maps;
 using Darklands.Core.World;
 using Darklands.Workshop.RecordsPage;
 
@@ -17,14 +18,21 @@ internal static class HomeTowns
     /// <summary>Whether a town has docks.</summary>
     public static bool IsHarbour(RecordsProject project, int city) => ContentsOf(project, city).HasFlag(CityContents.Docks);
 
-    /// <summary>A town with what it has that not all have, for the choice of one: "Hamburg: harbour, cathedral".</summary>
+    /// <summary>
+    /// A town with its size, what it has that not all have, and what it lacks: "Hamburg: a large city, harbour; no bowyer".
+    /// </summary>
     public static string Words(RecordsProject project, int city, string name)
     {
-        var contents = ContentsOf(project, city);
-        var has = string.Join(", ", new[] { (CityContents.Docks, "harbour"), (CityContents.University, "university"), (CityContents.Cathedral, "cathedral"),
-            (CityContents.Mint, "mint") }
-            .Where(c => contents.HasFlag(c.Item1)).Select(c => c.Item2));
-        return has.Length > 0 ? $"{name}: {has}" : name;
+        if (CityFile.Read(project.Game.World, city, null) is not { } record)
+        {
+            return name;
+        }
+        var look = TownLook.Of(record);
+        List<string> has = [MapWords.Size(look.Size)];
+        has.AddRange(new[] { (CityContents.Docks, "harbour"), (CityContents.University, "university"), (CityContents.Cathedral, "cathedral"), (CityContents.Mint, "mint") }
+            .Where(c => ((CityContents)record.Contents).HasFlag(c.Item1)).Select(c => c.Item2));
+        var lacks = TownSet.ShopWords.Where(s => !look.Shops.ContainsKey(s.Shop)).Select(s => "no " + MapWords.Shop(s.Word)).ToList();
+        return $"{name}: {string.Join(", ", has)}{(lacks.Count > 0 ? "; " + string.Join(", ", lacks) : "")}";
     }
 
     private static CityContents ContentsOf(RecordsProject project, int city) => (CityContents)(CityFile.Read(project.Game.World, city, null)?.Contents ?? 0);

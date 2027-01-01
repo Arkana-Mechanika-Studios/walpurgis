@@ -1,7 +1,13 @@
+using Darklands.Cards;
+using Darklands.Cards.Scripts;
 using Darklands.Content;
 using Darklands.Content.Maps;
+using Darklands.Core;
+using Darklands.Core.Time;
 using Darklands.Core.World;
+using Darklands.Presentation;
 using Darklands.Simulation;
+using Darklands.Simulation.Maps;
 using Darklands.Simulation.Overland;
 using Darklands.Workshop.MapPicker;
 using Darklands.Workshop.Maps;
@@ -27,6 +33,51 @@ internal static partial class RecordsTry
 
     /// <summary>Whether a town of a map has docks: its own ships sail, or one from or to the game's lands.</summary>
     public static bool HasDocks(ModMap map, int town) => map.Cities[town].Docks.Count > 0 || map.Crossings.Any(c => c.City == town);
+
+    /// <summary>
+    /// <paramref name="docks"/>, a Try at the docks of a town, on a day when the ship it is for sails: the first from the Try's usual day on.
+    /// A day the author chose stays. So does the usual one when no such ship sails all year: no line of the docks is free for it, or what
+    /// the story asks for does not hold.
+    /// </summary>
+    /// <param name="docks">The scenario, at home or on a map.</param>
+    /// <param name="game">The game with the mod's maps.</param>
+    /// <param name="passages">What the story asks before ships sail to a map.</param>
+    /// <param name="to">The map the ship goes to, by its full name; null: any ship of the town, which is then one of a map.</param>
+    /// <remarks>
+    /// The docks themselves are asked, in the very game the Try begins (always the same party, so the same days). Each ship sails every third
+    /// day.
+    /// </remarks>
+    public static GameScenario WhenAShipSails(GameScenario docks, GameData game, IReadOnlyList<PassageEntry> passages, string? to = null)
+    {
+        if (docks.DayOfYear is not null)
+        {
+            return docks;
+        }
+        var state = StartAt.FromScenario(docks with { DayOfYear = FirstDayOfYear }).NewState(game.World, onMap: made =>
+        {
+            if (docks.Map is { } map)
+            {
+                MapStart.Put(made, game.MapWorld(map)!, docks.Place);
+            }
+        });
+        // (the passages are there in every rule set that plays a map)
+        state.Behaviour = OriginalBehaviour.Of(RulePreset.Fixed);
+        // what a passage waits for is read from the game alone: nothing is shown, so there is no screen
+        var context = new CardContext(state, (WorldData)state.Data, null!);
+        var ports = to is null ? game.ModMaps.First(m => m.FullName == docks.Map).Cities[docks.Place!.Value].Docks.Count : 0;
+        for (var day = 0; day < GameDate.DaysPerYear; day++)
+        {
+            // (asked each day: a passage may wait for a month)
+            var passing = Crossings.At(state, game, open: map => ModArrivals.IsOpen(passages, context, map))
+                .Where(c => to is null || c.To.Data.Map?.FullName == to).Select(c => c.Line);
+            if (Enumerable.Range(0, ports).Concat(passing).Any(line => Docks.SailsToday(state, line)))
+            {
+                return docks with { DayOfYear = state.Date.DayOfYear };
+            }
+            state.Date = state.Date.AddHours(GameDate.HoursPerDay);
+        }
+        return docks;
+    }
 
     /// <summary>The scenario of a town of a map: before its gate, or at its docks.</summary>
     public static GameScenario MapTown(OwnMap map, OwnSpot town, bool docks, MapTryTime time, string mod) => new()

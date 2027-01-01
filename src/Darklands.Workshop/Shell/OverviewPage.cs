@@ -140,6 +140,13 @@ internal static class OverviewPage
             Item(MessageLevel.Warning, ProblemsPanel.CheckTime(project.CheckedAt, changedSince: true) + " the problems listed may be out of date.",
                 checkAgain, "Check again");
         }
+        foreach (var map in project.Maps)
+        {
+            if (Maps.MapSteps.Next(project, map) is { } next)
+            {
+                Item(MessageLevel.Warning, $"The map {map.Name} is not finished. {next}", () => go(ShellPart.MapsKey), "Go there");
+            }
+        }
         var mistakes = problems.Count(p => p.Level == MessageLevel.Mistake);
         if (mistakes > 0)
         {

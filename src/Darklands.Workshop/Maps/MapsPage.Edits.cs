@@ -23,6 +23,29 @@ namespace Darklands.Workshop.Maps;
 // Not in the original: the Workshop's page of maps.
 internal sealed partial class MapsPage
 {
+    // who ruled each town before another lord could take it, by the codes of its map and the town, for as long as the page is open
+    private readonly Dictionary<(string Map, string? Town), string> _rulesBefore = [];
+
+    /// <summary>
+    /// Who ruled a town before another lord could take it, in the file's word; null: nothing was there, or it is not known.
+    /// </summary>
+    internal string? RuleBefore(OwnSpot town) => _rulesBefore.GetValueOrDefault((_shown ?? "", town.Id));
+
+    /// <summary>
+    /// Keeps who rules a town, before the word goes because another lord may take it (<see cref="MapEdits.ChangesHands"/>).
+    /// </summary>
+    internal void KeepRule(OwnSpot town)
+    {
+        ForgetRule(town);
+        if (MapEdits.RuleWithoutUse(town) is { } rule)
+        {
+            _rulesBefore[(_shown ?? "", town.Id)] = rule;
+        }
+    }
+
+    /// <summary>Forgets it: the town has been made like another since.</summary>
+    internal void ForgetRule(OwnSpot town) => _rulesBefore.Remove((_shown ?? "", town.Id));
+
     /// <summary>How long after a change the game's walk over the map begins: a row of changes asks for one walk.</summary>
     private static readonly TimeSpan CheckAfter = TimeSpan.FromMilliseconds(400);
 
@@ -62,6 +85,7 @@ internal sealed partial class MapsPage
             ShowPanel();
             return refused;
         }
+        var unfinished = NextStep is not null;
         if (said.Length > 0)
         {
             _say(said + (said.Contains("Took out", StringComparison.Ordinal) ? " Ctrl+Z puts it back." : ""));
@@ -75,6 +99,10 @@ internal sealed partial class MapsPage
         else
         {
             Refresh();
+        }
+        if (unfinished && said.Length > 0 && NextStep is null)
+        {
+            _say($"{said} The map can be tried now.");
         }
         Changed?.Invoke();
         return null;
@@ -92,9 +120,6 @@ internal sealed partial class MapsPage
             : MapEdit.No($"The map's files were changed in another program, and {about.Name} is not where it was in them. Look at the map again, and make the change once more.");
 
     private static bool SameSpot(OwnSpot? now, OwnSpot was) => now is not null && now.IsTown == was.IsTown && (was.Id is not null ? now.Id == was.Id : now.Text == was.Text);
-
-    /// <summary>The names of a town's buildings are unfolded: they stay so from town to town, and while they are typed.</summary>
-    internal bool NamesOpen { get; set; }
 
     /// <summary>The map was changed by the panel itself: shown again, and the mod told.</summary>
     internal void Changes()
@@ -249,6 +274,11 @@ internal sealed partial class MapsPage
         if (WhyNoChange is { } why)
         {
             _say(why);
+            return;
+        }
+        if (_drawn is { } map && !MapSteps.HasLand(map))
+        {
+            _say("There is no land to put it on yet: paint some first.");
             return;
         }
         Paint(false);

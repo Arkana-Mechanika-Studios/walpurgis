@@ -134,13 +134,21 @@ internal sealed class NewModDialog : Window
         return plain.Length <= 40 ? plain : plain[..40].TrimEnd('-');
     }
 
+    /// <summary>
+    /// The id the form proposes for a mod named <paramref name="name"/>: <see cref="IdFrom"/>, with "-mod" behind it where the word alone
+    /// is kept for the game or is a kind of record ("Game" → game-mod).
+    /// </summary>
+    public static string ProposedId(string name) =>
+        IdFrom(name) is var id && (ModInfo.IsGamesOwnWord(id) || RecordCatalogue.Kind(id) is not null) ? $"{id}-mod" : id;
+
     /// <summary>The new mod's folder: <paramref name="parent"/>/<paramref name="id"/> (empty while either is missing).</summary>
     public static string Place(string parent, string id) => parent.Length == 0 || id.Length == 0 ? "" : Path.Combine(parent, id);
 
     /// <summary>
     /// Why a mod named <paramref name="name"/> with id <paramref name="id"/> cannot be made in <paramref name="parent"/>, or null:
-    /// a name and an id are needed; the id must be one (mod spec §3.1) and not a kind of record (reserved); the folder it goes in must
-    /// be given and must not be a mod itself; and the mod's own folder must be new or empty (<see cref="RecordsProject.NewFolderProblem"/>).
+    /// a name and an id are needed; the id must be one (mod spec §3.1) and neither a kind of record nor the word kept for the game; the
+    /// folder it goes in must be given and must not be a mod itself; and the mod's own folder must be new or empty
+    /// (<see cref="RecordsProject.NewFolderProblem"/>).
     /// </summary>
     public static string? Refusal(string name, string id, string parent)
     {
@@ -155,6 +163,10 @@ internal sealed class NewModDialog : Window
         if (RecordCatalogue.Kind(id) is not null)
         {
             return $"\"{id}\" is a kind of record, which no mod may take as its id: choose another.";
+        }
+        if (ModInfo.IsGamesOwnWord(id))
+        {
+            return $"The word \"{id}\" is kept for the game itself, so no mod may have it as its id: choose another, as {ProposedId(id)}.";
         }
         if (parent.Length == 0)
         {
@@ -172,7 +184,7 @@ internal sealed class NewModDialog : Window
     {
         if ((_id.Text ?? "") == _idWritten)
         {
-            _id.Text = _idWritten = IdFrom(_name.Text ?? "");
+            _id.Text = _idWritten = ProposedId(_name.Text ?? "");
         }
         Validate();
     }

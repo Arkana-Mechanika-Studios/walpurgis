@@ -102,20 +102,7 @@ internal sealed class PlacePreview
         // a picture of the mod's own as the game makes it, read anew each time: the modder may be drawing it
         IndexedImage? Own(string name)
         {
-            if (fileOf?.Invoke(name) is not { } file || MapPicture.Check(file, out _) is null)
-            {
-                return null;
-            }
-            try
-            {
-                var image = PngCodec.Read(file);
-                var size = MapPicture.SizeOn(TileGeometry.Original, image.Width, image.Height);
-                return new IndexedImage(size.Width, size.Height, MapPicture.Reduce(image.Width, image.Height, image.Argb, size, colours, _steady ??= MapPicture.SteadyColours(colours)));
-            }
-            catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
-            {
-                return null;
-            }
+            return fileOf?.Invoke(name) is { } file ? OwnMapPicture.Read(file, colours, ref _steady) : null;
         }
     }
 

@@ -122,7 +122,8 @@ internal static class MapEdits
 
     /// <summary>
     /// A new town or place of <paramref name="kind"/> on a square, last in its list as the game's order counts; <paramref name="number"/> is
-    /// the number it got. A town is like the one nearest to it, until its author says otherwise. Its code is made from its name, and none of
+    /// the number it got. A town begins small, with the little nearly every town has (<see cref="TownLook.New"/>). Its code is made from its
+    /// name, and none of
     /// <paramref name="used"/>, those saved games may know.
     /// </summary>
     public static MapEdit PutDown(OwnMap map, string kind, (int Column, int Row) at, IReadOnlySet<string> used, out int number)
@@ -149,13 +150,12 @@ internal static class MapEdits
         JsonObject json;
         if (town)
         {
-            var near = map.Spots.Where(s => s.IsTown && s.At is not null && CardPhrases.Int(s.Json["like"]) is not null).MinBy(s => Far(s.At!.Value, at));
             var (column, row) = stand.GateFor(at)!.Value;
             json = new JsonObject
             {
-                ["id"] = id, ["name"] = name, ["like"] = near is null ? 0 : CardPhrases.Int(near.Json["like"]), ["x"] = at.Column, ["y"] = at.Row,
-                ["exit"] = new JsonArray(column, row),
+                ["id"] = id, ["name"] = name, ["x"] = at.Column, ["y"] = at.Row, ["exit"] = new JsonArray(column, row),
             };
+            TownLook.New(count, harbour: false).WriteInto(json);
         }
         else
         {
@@ -170,8 +170,8 @@ internal static class MapEdits
         (a.Column - b.Column) * (a.Column - b.Column) * 16 + (a.Row - b.Row) * (a.Row - b.Row);
 
     /// <summary>
-    /// A town or place taken out, with the ships that sail to it. Refused while a story names it (<paramref name="named"/> says where), and
-    /// when only two towns are left.
+    /// A town or place taken out, with the ships that sail to it. Refused while a story names it (<paramref name="named"/> says where). With
+    /// fewer than two towns left the map is unfinished again, and the page says so (<see cref="MapSteps"/>).
     /// </summary>
     public static MapEdit TakeOut(OwnMap map, int number, IReadOnlyList<string> named, JsonObject story)
     {
@@ -184,10 +184,6 @@ internal static class MapEdits
         if (named.Count > 0 && twins.Count == 0)
         {
             return MapEdit.No($"The mod still names {spot.Name}, in {MapWords.List(named)}. Change that first.");
-        }
-        if (spot.IsTown && map.Spots.Count(s => s.IsTown) <= 2)
-        {
-            return MapEdit.No("A map has two towns at least: the game always looks for the nearest other town.");
         }
         var world = map.Draft.World!;
         var ships = 0;
@@ -414,6 +410,102 @@ internal static class MapEdits
         Put(names, word, name is { Length: > 0 } ? JsonValue.Create(name) : null);
         return Set(map, number, "names", names.Count > 0 ? names : null, "Names of the buildings");
     }
+
+    /// <summary>
+    /// Whether another lord may take a town. While he may, the texts call its lords by their names and the file's word on who rules it has no
+    /// use: it goes in the same step. Without him, <paramref name="rule"/>, the word that went, is written again; null where none did.
+    /// </summary>
+    public static MapEdit ChangesHands(OwnMap map, int number, bool on, string? rule)
+    {
+        if (map.Spot(number) is not { } town)
+        {
+            return MapEdit.No("It is not on the map any more.");
+        }
+        return new MapEdit(map.Draft.WithWorld(Changed(map.Draft.World!, town, json =>
+        {
+            Put(json, "changesHands", on ? JsonValue.Create(true) : null);
+            if (on && RuleWithoutUse(town) is not null)
+            {
+                json.Remove("rule");
+            }
+            else if (!on && rule is not null)
+            {
+                json["rule"] = rule;
+            }
+        })), null, $"Whether another lord may take {town.Name}");
+    }
+
+    /// <summary>
+    /// The word on who rules a town that has no use once another lord may take it, or null. That it has a lord with a name is said by both.
+    /// </summary>
+    public static string? RuleWithoutUse(OwnSpot town) => CardPhrases.Str(town.Json["rule"]) is { } rule && rule != TownSet.RuleWords.First(r => r.Rule == TownRule.Named).Word ? rule : null;
+
+    /// <summary>
+    /// A building of a town ticked or not. A list in the file gets or loses this one word and keeps its comments and whatever else it says;
+    /// without a list all the town has, <paramref name="has"/>, is written out. Refused where the town cannot do without it.
+    /// </summary>
+    public static MapEdit Buildings(OwnMap map, int number, CityContents has, CityContents building, bool on)
+    {
+        has = on ? has | building : has & ~building;
+        var word = TownSet.BuildingWords.First(b => b.Building == building).Word;
+        var what = MapWords.Building(word);
+        var list = TownLook.Written(has);
+        if (map.Spot(number)?.Json["buildings"] is JsonArray written)
+        {
+            list = [.. written.Where(b => on || CardPhrases.Str(b) != word).Select(b => b?.DeepClone())];
+            if (on)
+            {
+                list.Insert(PlaceFor([.. list.Select(CardPhrases.Str)], [.. TownSet.BuildingWords.Select(b => b.Word)], word), word);
+            }
+        }
+        return !on && TownSet.WhyNot(has) is not null ? MapEdit.No($"The {what}{MapWords.Needed(building)["It".Length..]}")
+            : Ticked(Set(map, number, "buildings", list, "Buildings"), map, number, what, on);
+    }
+
+    /// <summary>
+    /// How good a shop of a town is, 0 for none. What the file says of other shops stays as it is written; where it says nothing of shops,
+    /// all the town has, <paramref name="has"/>, are written out.
+    /// </summary>
+    public static MapEdit Shop(OwnMap map, int number, IReadOnlyDictionary<CityShop, int> has, CityShop shop, int quality)
+    {
+        var word = TownSet.ShopWords.First(s => s.Shop == shop).Word;
+        var what = MapWords.Shop(word);
+        var was = has.ContainsKey(shop);
+        var shops = map.Spot(number)?.Json["shops"] is JsonObject written ? (JsonObject)written.DeepClone() : TownLook.Written(has);
+        if (quality > 0 && !shops.ContainsKey(word))
+        {
+            shops.Insert(PlaceFor([.. shops.Select(s => s.Key)], [.. TownSet.ShopWords.Select(s => s.Word)], word), word, quality);
+        }
+        Put(shops, word, quality > 0 ? JsonValue.Create(quality) : null);
+        var edit = Set(map, number, "shops", shops, $"How good the {what} is:");
+        return was == quality > 0 ? edit : Ticked(edit, map, number, what, quality > 0);
+    }
+
+    // where a new word goes in a list: before the first that comes after it in the order the guide and the panel have
+    private static int PlaceFor(List<string?> list, List<string> order, string word) =>
+        list.FindIndex(w => w is not null && order.IndexOf(w) > order.IndexOf(word)) is >= 0 and var at ? at : list.Count;
+
+    // what the Undo button says of a tick
+    private static MapEdit Ticked(MapEdit edit, OwnMap map, int number, string what, bool on) =>
+        edit.Label.Length == 0 || map.Spot(number) is not { } town ? edit : edit with { Label = on ? $"Gave {town.Name} {OneOf(what)}" : $"Took the {what} from {town.Name}" };
+
+    // "a blacksmith", "an armourer"; a university begins with the sound of "you"
+    private static string OneOf(string what) => (what[0] is 'a' or 'e' or 'i' or 'o' ? "an " : "a ") + what;
+
+    /// <summary>
+    /// A town made like town <paramref name="home"/> of the game: its file names that town, and says nothing of its own any more of size,
+    /// rule, fair, buildings and shops. So the mod holds nothing of the game; the names stay as they are.
+    /// </summary>
+    public static MapEdit TakeOver(OwnMap map, int number, int home, string homeName) =>
+        map.Spot(number) is not { IsTown: true } town ? MapEdit.No("It is not on the map any more.")
+        : new MapEdit(map.Draft.WithWorld(Changed(map.Draft.World!, town, json =>
+        {
+            foreach (var own in new[] { "size", "rule", "fair", "buildings", "shops" })
+            {
+                json.Remove(own);
+            }
+            json["like"] = home;
+        })), null, $"Made {town.Name} like {homeName}", $"{town.Name} has now what {homeName} has in the game. You can change it in the panel.");
 
     /// <summary>
     /// Its text in the file as its author wrote it by hand. The code is not changed this way: <see cref="ChangeId"/> asks what goes with it.

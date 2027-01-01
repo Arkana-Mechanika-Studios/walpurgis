@@ -12,6 +12,7 @@ using Darklands.Presentation;
 using Darklands.Presentation.Graphics;
 using Darklands.Rendering;
 using Darklands.Simulation.Overland;
+using Darklands.Workshop.MapPicker;
 
 namespace Darklands.Workshop.Maps;
 
@@ -36,6 +37,9 @@ internal sealed class MapTiles
     private const int TileAbove = WorldMap.RowHeight;
 
     private const int June = 5;
+
+    /// <summary>What lies over a square that cannot be picked (premultiplied ARGB).</summary>
+    public const uint ShadeColour = 0xB0141418;
 
     private WorldMap _map;
     private readonly OverlandTiles _tiles;
@@ -95,6 +99,41 @@ internal sealed class MapTiles
         _old.Clear();
     }
 
+    private Func<int, int, bool>? _shaded;
+
+    /// <summary>
+    /// Darkens the squares <paramref name="shaded"/> names, each as the diamond it is (null: none). It is asked for squares past the edge
+    /// too.
+    /// </summary>
+    public void Shade(Func<int, int, bool>? shaded)
+    {
+        _shaded = shaded;
+        _old.UnionWith(_blocks.Keys);
+    }
+
+    // what stands on a square besides what the map has there: the terrain or icon drawn, and a picture of the mod's own over it
+    private readonly Dictionary<(int Column, int Row), (int Code, IndexedImage? Picture)> _stands = [];
+
+    /// <summary>
+    /// Puts a place on a square of the picture with the game's <paramref name="icon"/>, or with a picture of the mod's own from
+    /// <paramref name="file"/>, when it can be read: then it stands on the land, as the game draws it.
+    /// </summary>
+    public void Stand(int column, int row, int icon, string? file)
+    {
+        if (_map.Has(column, row))
+        {
+            var own = file is null ? null : OwnMapPicture.Read(file, _unseasoned, ref _steady);
+            _stands[(column, row)] = (own is null ? Terrain.PlaceIconCode(icon) : _map.TerrainCell(column, row), own);
+            Changed(column, row);
+        }
+    }
+
+    private IReadOnlyList<byte>? _steady;
+
+    /// <summary>Whether a square shows a town's or a place's picture.</summary>
+    public bool Shows(int column, int row) =>
+        _map.Has(column, row) && (_stands.ContainsKey((column, row)) || _map.HasIcon(column, row) || _map.TerrainCell(column, row) == Terrain.City);
+
     /// <summary>
     /// The land painted and not put in place yet: a square's code, or null where the map says it. The icons of the places stay over it.
     /// </summary>
@@ -103,6 +142,10 @@ internal sealed class MapTiles
     // what stands on a square; past the edge the land goes on, as the game draws a mod's map
     private int CellAt(int column, int row)
     {
+        if (_stands.Count > 0 && _stands.TryGetValue((column, row), out var stand))
+        {
+            return stand.Code;
+        }
         if (Painted is { } painted)
         {
             var (c, r) = (Math.Clamp(column, 0, _map.Width - 1), Math.Clamp(row, 0, _map.Height - 1));
@@ -242,7 +285,7 @@ internal sealed class MapTiles
         Array.Fill(pixels, _background);
         var (firstColumn, firstRow) = (blockColumn * BlockColumns, blockRow * BlockRows);
         Func<int, int, int> cell = CellAt;
-        for (var row = firstRow - 2; row < firstRow + BlockRows + 2; row++)
+        for (var row = firstRow - 2; row < firstRow + BlockRows + 2 + OwnAfterRows; row++)
         {
             for (var column = firstColumn - 1; column <= firstColumn + BlockColumns; column++)
             {
@@ -256,8 +299,40 @@ internal sealed class MapTiles
                 var (x, y) = WorldMap.PixelOf(column - firstColumn, row - firstRow + BlockRows);
                 Put(pixels, tile, x, y - BlockRows * WorldMap.RowHeight - TileAbove);
             }
+            for (var column = firstColumn - 1; _stands.Count > 0 && column <= firstColumn + BlockColumns; column++)
+            {
+                if (_stands.GetValueOrDefault((column, row - OwnAfterRows)).Picture is { } own)
+                {
+                    // in the middle of its tile, its foot on the tile's (as OverlandMark)
+                    var (x, y) = WorldMap.PixelOf(column - firstColumn, row - OwnAfterRows - firstRow + BlockRows);
+                    Put(pixels, own, x + (WorldMap.TileWidth - own.Width) / 2, y - BlockRows * WorldMap.RowHeight - TileAbove + TileHeight - own.Height);
+                }
+            }
+        }
+        if (_shaded is { } shaded)
+        {
+            Darken(pixels, firstColumn, firstRow, shaded);
         }
         return pixels;
+    }
+
+    // a tile's height, and how many rows below its own are drawn before a place's own picture, which stays whole (as OverlandPage draws it)
+    private const int TileHeight = 12, OwnAfterRows = 2;
+
+    // the shade over the diamonds of the squares that have it, pixel by pixel
+    private static void Darken(uint[] pixels, int firstColumn, int firstRow, Func<int, int, bool> shaded)
+    {
+        for (var i = 0; i < pixels.Length; i++)
+        {
+            // (a block begins with an even row, so its squares lie as the land's first ones do)
+            var (column, row) = TileDiamond.SquareAt(i % BlockSide + 0.5, i / BlockSide + 0.5);
+            if (shaded(firstColumn + column, firstRow + row))
+            {
+                pixels[i] = 0xFF000000u | Under(pixels[i], 16) | Under(pixels[i], 8) | Under(pixels[i], 0);
+            }
+        }
+
+        static uint Under(uint land, int shift) => (land >> shift & 0xFF) * (255 - (ShadeColour >> 24)) / 255 + (ShadeColour >> shift & 0xFF) << shift;
     }
 
     // one tile, its colour 0 left as it is

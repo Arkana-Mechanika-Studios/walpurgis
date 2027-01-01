@@ -368,7 +368,7 @@ internal sealed partial class CardEditorView
             // after the click is done with: the form, and the map with it, is drawn anew
             OnPicked = (column, row) => Dispatch(() => EditStory(s => StoryWays.SetMapEvent(s, index, "at", StoryWays.SpotAt(land, column, row)))),
             Marks = others,
-            Looking = old?.View.Looking ?? (at is { } spot ? (spot.Column, spot.Row, 0.9) : null),
+            Looking = old?.View.Looking ?? (at is { } spot ? (spot.Column, spot.Row, WorldMapView.Near) : null),
             Hint = "Click where the card comes up. Drag the map to move it, turn the wheel to zoom. The circle: how near the party must come. Dark squares cannot be picked: the party never comes near them."
                 + (others.Count > 0 ? " Outlined in white: the mod's other spots." : ""),
             Height = 340,

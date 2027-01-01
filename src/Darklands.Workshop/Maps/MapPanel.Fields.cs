@@ -136,27 +136,16 @@ internal sealed partial class MapPanel
         var json = town.Json;
         fields.Children.Add(NameField(town));
 
-        // like which town of the game
-        var like = CardPhrases.Int(json["like"]);
-        var names = TownsAtHome();
-        var pick = new SearchPick([.. names.Select(c => new HelpOption(N(c.Number), HomeTowns.Words(_project, c.Number, c.Name)))],
-            like is int number ? N(number) : "", "Choose a town…",
-            value => Set(town, "like", JsonValue.Create(I(value)), "Shops and buildings")) { IsEnabled = CanChange };
-        fields.Children.Add(Field("Its shops, buildings and prices are those of",
-            Tips.Set(pick, "One of the game's own towns. Type part of a name, or \"harbour\" or \"university\", to find one.")));
-
-        var likeName = like is int city ? page.HomeName(city) : "that town";
-        var sizes = Enumerable.Range(ModMapReader.SmallestCity, ModMapReader.LargestSize - ModMapReader.SmallestCity + 1).ToList();
-        var size = CardPhrases.Int(json["size"]);
-        fields.Children.Add(Field("How large it is", Choice([$"as large as {likeName}", .. sizes.Select(MapWords.Size)], size is int s ? sizes.IndexOf(s) + 1 : 0,
-            at => Set(town, "size", at == 0 ? null : JsonValue.Create(sizes[at - 1]), "Size"),
-            "How large the game takes it to be: its prices, its guards, and what a merchant has.")));
+        fields.Children.Add(WhatItHas(town));
 
         fields.Children.Add(Ships(town));
 
         fields.Children.Add(Field("Read at its gate", Box("Read at its gate", CardPhrases.Str(json["description"]) ?? "", "nothing of its own",
             text => Set(town, "description", Written(text), "Words at the gate"),
             $"A line of your own the player reads on coming to the gate; {N(ModMapBuilder.MostDescription)} letters at most.")));
+
+        fields.Children.Add(Field("Its long name", Box("Its long name", CardPhrases.Str(json["fullName"]) ?? "", town.Name,
+            text => Set(town, "fullName", Written(text), "Long name"), "The name some texts write out. Empty: its name.")));
 
         if (town.Exit is { } exit)
         {
@@ -170,12 +159,8 @@ internal sealed partial class MapPanel
                 "Takes the gate in hand: click its new square, or go there with the arrows and press Enter. (G)"));
             fields.Children.Add(Field("The party comes out below its gate: close up, the small gateway under the town.", gate));
         }
-        fields.Children.Add(BuildingNames(town));
         return fields;
     }
-
-    // the game's own towns by name
-    private IEnumerable<(string Name, int Number)> TownsAtHome() => HomeTowns.Of(_project);
 
     private ComboBox Choice(IReadOnlyList<string> words, int chosen, Action<int> choose, string tip)
     {
@@ -190,43 +175,6 @@ internal sealed partial class MapPanel
             }
         };
         return Tips.Set(box, tip);
-    }
-
-    // the names of its lords and buildings, and whether another lord may take it, whose texts need two of them
-    private Expander BuildingNames(OwnSpot town)
-    {
-        var given = town.Json["names"] as JsonObject;
-        var all = CityNames.All.Where(n => n.Word is not null).ToList();
-        var count = all.Count(n => CardPhrases.Str(given?[n.Word!]) is { Length: > 0 });
-        var list = new StackPanel { Spacing = 6 };
-        if (CardPhrases.Str(town.Json["name"]) is { } name)
-        {
-            list.Children.Add(Field("Its long name", Box("Its long name", CardPhrases.Str(town.Json["fullName"]) ?? "", name,
-                text => Set(town, "fullName", Written(text), "Long name"), "The name some texts write out; empty: its name.")));
-        }
-        foreach (var building in all)
-        {
-            var word = building.Word!;
-            var what = MapWords.Building(word);
-            list.Children.Add(Field(char.ToUpperInvariant(what[0]) + what[1..], Box(what, CardPhrases.Str(given?[word]) ?? "", building.Plain,
-                text => Edit(town, m => MapEdits.Building(m, town.Number, word, text)), $"The name the game's texts write; empty: they say \"{building.Plain}\".")));
-        }
-        var hands = new CheckBox { Content = Words("Another lord may take it in a story", 13), IsChecked = town.Json["changesHands"]?.ToString() == "true", IsEnabled = CanChange };
-        hands.IsCheckedChanged += (_, _) => Set(town, "changesHands", hands.IsChecked == true ? JsonValue.Create(true) : null, "Whether another lord may take it:");
-        list.Children.Add(Tips.Set(hands, "The cards of your stories may then give the town another lord and another ruler."));
-        var fold = new Expander
-        {
-            Header = new TextBlock { Text = $"Names of its buildings: {N(count)} of {N(all.Count)}", FontSize = 13 }, Content = list,
-            HorizontalAlignment = HorizontalAlignment.Stretch, IsExpanded = page.NamesOpen,
-        };
-        fold.PropertyChanged += (_, e) =>
-        {
-            if (e.Property == Expander.IsExpandedProperty)
-            {
-                page.NamesOpen = fold.IsExpanded;
-            }
-        };
-        return fold;
     }
 
     // where a town's ships sail: on the map, both ways or one, and to the game's lands
@@ -363,6 +311,20 @@ internal sealed partial class MapPanel
                 "What the player reads as the name of the land.")));
         }
         return fields;
+    }
+
+    // the first ships from the game's own lands, to a town that lies near the sea: the form for a new map does not ask for them when the map
+    // begins empty. More of them, and others, are in the towns' panels
+    private Control FirstShips()
+    {
+        if (LandReach.Harbours(map) is not [var town, ..])
+        {
+            return Line("No ship sails here from the game's own lands. For that the map needs a town near the sea: put one down, and choose its ships here.");
+        }
+        var pick = new SearchPick([.. HomeTowns.Harbours(_project).Select(c => new HelpOption(N(c.Number), c.Name))], "", "None yet: choose a harbour…",
+            value => Edit(town, m => MapEdits.HomeShips(m, town.Number, I(value), page.HomeName(I(value)), sail: true)), optional: true) { IsEnabled = CanChange };
+        return Field($"Ships sail to {town.Name}, and back, from the game's harbour of",
+            Tips.Set(pick, "A harbour of the game's own lands: the party takes ship there to your map. A town's own panel gives it more ships."));
     }
 
     // where a new game may begin

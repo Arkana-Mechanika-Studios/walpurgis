@@ -48,6 +48,17 @@ public sealed record ModInfo
     /// <summary>Whether a text can be a mod's id (and so its folder's name): 3 to 40 lowercase letters, digits or <c>-</c>.</summary>
     public static bool IsValidId(string id) => IdForm.IsMatch(id);
 
+    /// <summary>
+    /// The word no mod may have as its id: it is kept for a name of the game's own cards, as <c>game:cityGate</c>, which a mod of that id
+    /// would make mean two things.
+    /// </summary>
+    public const string GamesOwnWord = "game";
+
+    /// <summary>
+    /// Whether <paramref name="id"/> is <see cref="GamesOwnWord"/>, in any capitals: an older mod's id is its folder's name as it stands.
+    /// </summary>
+    public static bool IsGamesOwnWord(string id) => id.Equals(GamesOwnWord, StringComparison.OrdinalIgnoreCase);
+
     /// <summary>0 for an older mod.json without <c>spec</c>, else the spec it is written for.</summary>
     public int Spec { get; init; }
 

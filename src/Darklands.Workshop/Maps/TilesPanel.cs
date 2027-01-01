@@ -459,10 +459,11 @@ internal sealed class TilesPanel : UserControl
 
     private static Control Diamond(double x, double y, Color colour)
     {
-        const double wide = TileLook.Width * SampleScale, high = TileLook.Height * SampleScale, half = 4 * TileLook.Scale * SampleScale;
+        const double wide = TileLook.Width * SampleScale, half = TileDiamond.HalfHeight * TileLook.Scale * SampleScale;
+        var middle = y + TileDiamond.DownInPicture * TileLook.Scale * SampleScale;
         Avalonia.Controls.Shapes.Polygon Line(Color of, double thick) => new()
         {
-            Points = [new(x, y + high / 2), new(x + wide / 2, y + high / 2 - half), new(x + wide, y + high / 2), new(x + wide / 2, y + high / 2 + half)],
+            Points = [new(x, middle), new(x + wide / 2, middle - half), new(x + wide, middle), new(x + wide / 2, middle + half)],
             Stroke = B(of), StrokeThickness = thick, IsHitTestVisible = false,
         };
         // (dark beneath, or it would not be seen on snow)

@@ -305,6 +305,7 @@ internal static class Tips
 
     public const string ModDoor = "Make a mod: new things for the game, or changes to its numbers. Your mods live in their own folders; the game's files are never changed.";
     public const string TranslateDoor = "Translate the game: a language pack holds every text of the game in your language, and the Workshop shows each one as the game draws it.";
+    public const string StartNewMap = "Makes a new mod with a land of your own: you give the mod a name, then say how the land begins. You paint it, or take one ready made.";
     public const string StartOpenMod = "Opens a mod folder you made or copied, to go on with it.";
     public const string Example = "Opens your own copy of this example mod, to look at and change. The example itself never changes.";
     public const string NewPack = "Starts a translation of the game into a language you choose: the Workshop makes its folder and opens it.";

@@ -7,6 +7,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Darklands.Core.World;
 using Darklands.Simulation.Overland;
+using Darklands.Workshop.Maps;
 using Location = Darklands.Core.World.Location;
 
 namespace Darklands.Workshop.MapPicker;
@@ -15,11 +16,12 @@ namespace Darklands.Workshop.MapPicker;
 internal sealed record MapMark(int Column, int Row, Color Colour, bool Filled);
 
 /// <summary>
-/// The whole travel map, drawn as the game lays it out (squares four times as wide as high, every other row half a square to the right):
-/// drag to move it, the wheel zooms about the pointer, a click picks a square. With the keyboard: the arrows move the square looked
-/// at (Shift: ten at a time), Enter or Space picks it, + and − zoom, 0 shows the whole map, Home goes back to the picked square.
-/// Squares that cannot be picked are shaded. <see cref="WorldMapPicker"/> puts the words, the search and the buttons around it; the page of a
-/// mod's own maps shows its maps with a view made from this one (<see cref="Maps.MapView"/>).
+/// The whole travel map, drawn as the game lays it out (every other row half a square to the right): far out each square a block of one
+/// colour, close up the game's own tiles from the player's copy (<see cref="UseTiles"/>), and there a square is the diamond of its tile: drag
+/// to move it, the wheel zooms about the pointer, a click picks a square. With the keyboard: the arrows move the square looked at (Shift: ten
+/// at a time), Enter or Space picks it, + and − zoom, 0 shows the whole map, Home goes back to the picked square. Squares that cannot be
+/// picked are shaded. <see cref="WorldMapPicker"/> puts the words, the search and the buttons around it; the page of a mod's own maps shows
+/// its maps with a view made from this one (<see cref="MapView"/>).
 /// </summary>
 // Not in the original: the Workshop's map picker.
 internal class WorldMapView : Control
@@ -31,8 +33,14 @@ internal class WorldMapView : Control
     /// <summary>The largest zoom: a game's pixel as this many of the screen's.</summary>
     private const double MostZoom = 3;
 
+    /// <summary>The zoom from which the land is drawn in the game's tiles (1: the game's own size).</summary>
+    public const double TilesFrom = 0.75;
+
+    /// <summary>The zoom a square is gone to at: the game's own size, its tiles as sharp as in the game.</summary>
+    public const double Near = 1;
+
     /// <summary>The zooms from which the cities', and every place's, names are written.</summary>
-    private const double CityNamesFrom = 0.3, PlaceNamesFrom = 0.95;
+    private const double CityNamesFrom = 0.3, PlaceNamesFrom = 1.15;
 
     /// <summary>A land with no more towns than this has their names at every zoom, each where it covers no other.</summary>
     private const int FewTowns = 30;
@@ -42,6 +50,7 @@ internal class WorldMapView : Control
     private readonly IReadOnlyList<Location> _places;
     private readonly WriteableBitmap _land;
     private WriteableBitmap? _shade;
+    private bool[]? _refused;
     private Point _offset;
     private double _zoom;
     private Point? _dragFrom;
@@ -66,6 +75,22 @@ internal class WorldMapView : Control
         Cursor = new Cursor(StandardCursorType.Cross);
         RenderOptions.SetBitmapInterpolationMode(this, BitmapInterpolationMode.None);
     }
+
+    /// <summary>
+    /// The land in the game's tiles, or null: the player's files cannot be read, and the coloured squares stay at every zoom.
+    /// </summary>
+    public MapTiles? Tiles { get; private set; }
+
+    /// <summary>Draws the land close up in <paramref name="tiles"/> from now on.</summary>
+    public void UseTiles(MapTiles? tiles)
+    {
+        Tiles = tiles;
+        Tiles?.Shade(_refused is null ? null : IsRefused);
+        InvalidateVisual();
+    }
+
+    /// <summary>The land is shown in tiles now: a square is a diamond, for the eye and for the pointer.</summary>
+    protected bool Tiled => Tiles is not null && _zoom >= TilesFrom;
 
     /// <summary>The picked square, or null.</summary>
     public (int Column, int Row)? Picked { get; private set; }
@@ -105,9 +130,15 @@ internal class WorldMapView : Control
     /// <summary>Shades every square <paramref name="refused"/> says cannot be picked.</summary>
     public void Shade(Func<int, int, bool> refused)
     {
-        _shade = Picture((column, row) => refused(column, row) ? 0xB0141418u : 0u);
+        var shaded = new bool[_columns * _rows];
+        _shade = Picture((column, row) => (shaded[row * _columns + column] = refused(column, row)) ? MapTiles.ShadeColour : 0u);
+        _refused = shaded;
+        Tiles?.Shade(IsRefused);
         InvalidateVisual();
     }
+
+    // (what is seen of the squares past the land's edge cannot be picked either)
+    private bool IsRefused(int column, int row) => !OnMap((column, row)) || _refused![row * _columns + column];
 
     /// <summary>Another land of the same size, its changed squares told one by one (<see cref="LandChanged"/>).</summary>
     protected void UseLand(Func<int, int, int> terrainAt) => _terrainAt = terrainAt;
@@ -116,8 +147,9 @@ internal class WorldMapView : Control
     public void LandChanged(int column, int row) => LandChanged([(column, row)]);
 
     /// <summary>Draws squares of the land anew: their terrain has changed.</summary>
-    public virtual void LandChanged(IReadOnlyCollection<(int Column, int Row)> squares)
+    public void LandChanged(IReadOnlyCollection<(int Column, int Row)> squares)
     {
+        Tiles?.Changed(squares);
         if (squares.Count == 0)
         {
             return;
@@ -163,13 +195,14 @@ internal class WorldMapView : Control
 
     private double MapWidth => (_columns * SquarePixels + SquarePixels / 2) * GamePixels;
 
-    private double MapHeight => _rows * WorldMap.RowHeight;
+    // (the diamonds of the last row reach below it)
+    private double MapHeight => _rows * WorldMap.RowHeight + (Tiled ? TileDiamond.HalfHeight : 0);
 
     /// <summary>Where the map's corner is in the view.</summary>
     protected Point Offset => _offset;
 
     /// <summary>The smallest zoom: the whole map in the view.</summary>
-    private double WholeZoom => Bounds.Width <= 0 ? 0.1 : Math.Min(Bounds.Width / MapWidth, Bounds.Height / MapHeight);
+    private double WholeZoom => Bounds.Width <= 0 ? 0.1 : Math.Min(Bounds.Width / MapWidth, Bounds.Height / (_rows * WorldMap.RowHeight));
 
     /// <summary>Shows the whole map.</summary>
     public void ShowWhole()
@@ -180,7 +213,7 @@ internal class WorldMapView : Control
     }
 
     /// <summary>Puts a square in the middle, zoomed in to at least <paramref name="zoom"/>.</summary>
-    public void Centre(int column, int row, double zoom = 0.9)
+    public void Centre(int column, int row, double zoom = Near)
     {
         _zoom = Math.Clamp(Math.Max(_zoom, zoom), WholeZoom, MostZoom);
         var at = Middle(column, row);
@@ -210,15 +243,23 @@ internal class WorldMapView : Control
     private void Moved()
     {
         static double Kept(double offset, double view, double map) => map <= view ? (view - map) / 2 : Math.Clamp(offset, view - map, 0);
-        _offset = new Point(Kept(_offset.X, Seen.Width, MapWidth * _zoom), Kept(_offset.Y, Seen.Height, MapHeight * _zoom));
+        // (on whole pixels, so that what is marked lies on the tiles, which are drawn on them)
+        _offset = new Point(Math.Round(Kept(_offset.X, Seen.Width, MapWidth * _zoom)), Math.Round(Kept(_offset.Y, Seen.Height, MapHeight * _zoom)));
         InvalidateVisual();
     }
 
-    /// <summary>The map square at a point of the view (it may lie off the map).</summary>
+    /// <summary>
+    /// The map square at a point of the view (it may lie off the map): the one seen there, a diamond where the tiles are shown, else a block
+    /// of one colour.
+    /// </summary>
     public (int Column, int Row) SquareAt(Point at)
     {
         var x = (at.X - _offset.X) / _zoom;
         var y = (at.Y - _offset.Y) / _zoom;
+        if (Tiled)
+        {
+            return TileDiamond.SquareAt(x, y);
+        }
         var row = (int)Math.Floor(y / WorldMap.RowHeight);
         return ((int)Math.Floor((x - Shift(row)) / WorldMap.TileWidth), row);
     }
@@ -228,9 +269,9 @@ internal class WorldMapView : Control
 
     private static double Shift(int row) => row % 2 == 1 ? WorldMap.TileWidth / 2 : 0;
 
-    // the middle of a square, in the game's pixels
-    private static Point Middle(int column, int row) =>
-        new(column * WorldMap.TileWidth + Shift(row) + WorldMap.TileWidth / 2.0, (row + 0.5) * WorldMap.RowHeight);
+    // the middle of a square as it is seen, in the game's pixels: of its tile's diamond, or of a block of one colour
+    private Point Middle(int column, int row) =>
+        new(column * WorldMap.TileWidth + Shift(row) + WorldMap.TileWidth / 2.0, row * WorldMap.RowHeight + (Tiled ? TileDiamond.Down : WorldMap.RowHeight / 2.0));
 
     /// <summary>Whether a square is one of the map's.</summary>
     protected bool OnMap((int Column, int Row) square) => square is { Column: >= 0, Row: >= 0 } && square.Column < _columns && square.Row < _rows;
@@ -423,7 +464,7 @@ internal class WorldMapView : Control
         base.Render(context);
         var view = new Rect(Bounds.Size);
         context.FillRectangle(WorkshopTheme.Brush(WorkshopTheme.Bg), view);
-        var whole = new Rect(_offset, new Size(MapWidth * _zoom, MapHeight * _zoom));
+        var whole = new Rect(_offset, new Size(MapWidth * _zoom, _rows * WorldMap.RowHeight * _zoom));
         // smaller than drawn, the picture is smoothed, or thin rivers and roads would break up
         using (context.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = _zoom * GamePixels < 1 ? BitmapInterpolationMode.HighQuality : BitmapInterpolationMode.None }))
         {
@@ -433,7 +474,7 @@ internal class WorldMapView : Control
                 context.DrawImage(_shade, whole);
             }
         }
-        DrawLand(context, view);
+        DrawTiles(context, view);
         DrawPlaces(context, view);
         foreach (var mark in Marks)
         {
@@ -446,8 +487,10 @@ internal class WorldMapView : Control
                 var reach = (within + 0.5) * WorldMap.TileWidth * _zoom;
                 context.DrawEllipse(new SolidColorBrush(WorkshopTheme.Accent, 0.18), new Pen(WorkshopTheme.Brush(WorkshopTheme.Accent), 2), PointOf(picked.Column, picked.Row), reach, reach);
             }
-            DrawPin(context, PointOf(picked.Column, picked.Row));
-            DrawSquare(context, picked.Column, picked.Row, WorkshopTheme.Accent, filled: true);
+            // (a place seen there stays in sight: the pin stands on its picture, not before it)
+            var pictured = Tiled && Tiles!.Shows(picked.Column, picked.Row);
+            DrawSquare(context, picked.Column, picked.Row, WorkshopTheme.Accent, filled: !pictured);
+            DrawPin(context, PointOf(picked.Column, picked.Row) - new Vector(0, pictured ? (TileDiamond.Down + WorldMap.RowHeight) * _zoom : 0));
         }
         if (Looked is { } looked)
         {
@@ -459,12 +502,33 @@ internal class WorldMapView : Control
         }
     }
 
-    /// <summary>Draws something over the coloured land, below the places and marks: here nothing.</summary>
-    protected virtual void DrawLand(DrawingContext context, Rect view)
+    // the land in the game's tiles over the coloured one, which is seen until they are drawn
+    private void DrawTiles(DrawingContext context, Rect view)
     {
+        if (!Tiled)
+        {
+            return;
+        }
+        // the squares' own area: the tiles of the first and last rows reach over it, and odd rows half a square further right
+        var land = new Rect(_offset, new Size(MapWidth * _zoom, MapHeight * _zoom)).Intersect(view);
+        if (land.Width <= 0 || land.Height <= 0)
+        {
+            return;
+        }
+        using (context.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = _zoom < 1 ? BitmapInterpolationMode.MediumQuality : BitmapInterpolationMode.None }))
+        {
+            Tiles!.Draw(context, _offset, _zoom, land);
+        }
+        if (Tiles.Unfinished)
+        {
+            Avalonia.Threading.Dispatcher.UIThread.Post(InvalidateVisual, Avalonia.Threading.DispatcherPriority.Background);
+        }
     }
 
-    /// <summary>The places as dark dots, the cities' red ground being on the map; the names once there is room for them.</summary>
+    /// <summary>
+    /// The places as dark dots, the cities' red ground being on the map, or close up as the tiles show them; the names once there is room for
+    /// them.
+    /// </summary>
     protected virtual void DrawPlaces(DrawingContext context, Rect view)
     {
         var dot = Math.Clamp(3 * _zoom, 1.2, 5);
@@ -478,13 +542,18 @@ internal class WorldMapView : Control
             {
                 continue;
             }
-            context.DrawEllipse(WorkshopTheme.Brush(city ? Color.FromRgb(0xC8, 0x3A, 0x30) : Color.FromRgb(0x3A, 0x2A, 0x1A)), new Pen(Brushes.White, city ? 1 : 0.6), at, city ? dot + 1.5 : dot, city ? dot + 1.5 : dot);
+            var pictured = Tiled && Tiles!.Shows(place.X, place.Y);
+            var beside = pictured ? WorldMap.TileWidth / 2 * _zoom : dot + 5;
+            if (!pictured)
+            {
+                context.DrawEllipse(WorkshopTheme.Brush(city ? Color.FromRgb(0xC8, 0x3A, 0x30) : Color.FromRgb(0x3A, 0x2A, 0x1A)), new Pen(Brushes.White, city ? 1 : 0.6), at, city ? dot + 1.5 : dot, city ? dot + 1.5 : dot);
+            }
             var room = _zoom >= (city ? CityNamesFrom : PlaceNamesFrom);
             if (room || (city && few))
             {
                 var name = new FormattedText(place.Name, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(WorkshopTheme.UiFont, weight: city ? FontWeight.SemiBold : FontWeight.Normal),
                     city ? 12 : 11, Brushes.White);
-                var corner = new Point(at.X + dot + 5, at.Y - name.Height / 2);
+                var corner = new Point(at.X + beside, at.Y - name.Height / 2);
                 var ground = new Rect(corner.X - 2, corner.Y, name.Width + 4, name.Height);
                 if (!room && written.Any(w => w.Intersects(ground)))
                 {
@@ -497,9 +566,41 @@ internal class WorldMapView : Control
         }
     }
 
-    /// <summary>One square, its four corners where the rows' stagger puts them; never smaller than can be seen.</summary>
+    /// <summary>
+    /// The outline of a square where it is seen: the diamond of its tile, or null where a square is a block of one colour.
+    /// </summary>
+    protected StreamGeometry? DiamondOf(int column, int row)
+    {
+        if (!Tiled)
+        {
+            return null;
+        }
+        var middle = PointOf(column, row);
+        double wide = TileDiamond.HalfWidth * _zoom, high = TileDiamond.HalfHeight * _zoom;
+        var shape = new StreamGeometry();
+        using (var draw = shape.Open())
+        {
+            draw.BeginFigure(middle - new Vector(wide, 0), isFilled: true);
+            draw.LineTo(middle - new Vector(0, high));
+            draw.LineTo(middle + new Vector(wide, 0));
+            draw.LineTo(middle + new Vector(0, high));
+            draw.EndFigure(isClosed: true);
+        }
+        return shape;
+    }
+
+    /// <summary>
+    /// One square as it is seen: a diamond, its tile seen through it, or far out a block of colour never smaller than can be seen.
+    /// </summary>
     protected void DrawSquare(DrawingContext context, int column, int row, Color colour, bool filled)
     {
+        if (DiamondOf(column, row) is { } diamond)
+        {
+            // dark under the line: it is seen on snow as on woods
+            context.DrawGeometry(null, new Pen(new SolidColorBrush(Colors.Black, 0.7), 3.5), diamond);
+            context.DrawGeometry(filled ? new SolidColorBrush(colour, 0.5) : null, new Pen(WorkshopTheme.Brush(colour), 1.5), diamond);
+            return;
+        }
         var at = PointOf(column, row);
         var (width, height) = (Math.Max(WorldMap.TileWidth * _zoom, 4), Math.Max(WorldMap.RowHeight * _zoom, 3));
         var square = new Rect(at.X - width / 2, at.Y - height / 2, width, height);

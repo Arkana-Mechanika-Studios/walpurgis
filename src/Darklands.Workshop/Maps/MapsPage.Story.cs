@@ -100,7 +100,10 @@ internal sealed partial class MapsPage
         // of several ways to open the passage the first the Try can make true
         var ways = StoryWays.PassagesTo(_project.Story, _drawn!.Id, _project.Id).Select(p => p.Passage["if"]).ToList();
         var way = ways.FirstOrDefault(w => w is null || RecordsTry.CanHold(w)) ?? ways.FirstOrDefault();
-        return (RecordsTry.FromHome(_drawn, home, HomeName(home), way, Time, _project.Id), way is null || RecordsTry.CanHold(way) ? ""
+        var start = RecordsTry.FromHome(_drawn, home, HomeName(home), way, Time, _project.Id);
+        // (without a sound map no ship sails: nothing is tried then)
+        return (_project.GameWithMaps is not { } game ? start
+            : RecordsTry.WhenAShipSails(start, game, _project.MapStory.Passages, $"{_project.Id}:{_drawn.Id}"), way is null || RecordsTry.CanHold(way) ? ""
             : " Your condition for the ships asks for more than a yes-or-no value or a quest, which the Try cannot set: the ship is there only if it holds as the game starts.");
     }
 
@@ -112,12 +115,7 @@ internal sealed partial class MapsPage
     internal SmallMapPreview? SmallMaps => _smallMaps ??= SmallMapPreview.From(_project.Game.Files);
 
     /// <summary>How large the game takes a town to be: its own size, or that of the game's town it is like.</summary>
-    internal int SizeOf(OwnSpot town) => CardPhrases.Int(town.Json["size"])
-        ?? (CardPhrases.Int(town.Json["like"]) is int like && like >= 0 && like < Core.World.Location.CityCount ? HomeLocations[like].Size : 0);
-
-    private IReadOnlyList<Core.World.Location>? _homeLocations;
-
-    private IReadOnlyList<Core.World.Location> HomeLocations => _homeLocations ??= _project.Game.World.CreateLocations();
+    internal int SizeOf(OwnSpot town) => TownLook.Of(town.Json, city => Core.World.CityFile.Read(_project.Game.World, city, null)).Size;
 
     /// <summary>
     /// Takes a PNG of the author's as the map's small map: copied into the map's folder (a name another picture there has gets a number) and

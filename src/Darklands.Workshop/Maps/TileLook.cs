@@ -5,6 +5,7 @@ using Darklands.Presentation;
 using Darklands.Presentation.Graphics;
 using Darklands.Rendering;
 using Darklands.Simulation.Overland;
+using Darklands.Workshop.MapPicker;
 using Darklands.Workshop.Cards;
 
 namespace Darklands.Workshop.Maps;
@@ -144,32 +145,12 @@ internal sealed class TileLook
     /// <summary>Where the picture of a square's tile begins in the sample land's picture.</summary>
     public static (int X, int Y) At(int column, int row) => WorldMap.PixelOf(column, row) is var (x, y) ? (x * Scale, y * Scale) : default;
 
-    /// <summary>
-    /// The square whose diamond a point of the sample land's picture is in, or null outside the land. The squares lie in rows of diamonds
-    /// that reach into each other, each half a tile wide of its neighbours above and below.
-    /// </summary>
+    /// <summary>The square whose diamond a point of the sample land's picture is in, or null outside the land.</summary>
     public static (int Column, int Row)? SquareAt(double x, double y)
     {
-        (int, int)? best = null;
-        var least = double.MaxValue;
-        var middle = (int)(y / Scale / WorldMap.RowHeight) - 1;
-        for (var row = middle - 1; row <= middle + 2; row++)
-        {
-            for (var column = (int)(x / Width) - 1; column <= (int)(x / Width) + 1; column++)
-            {
-                if (column is < 0 or >= SampleLand.Columns || row is < 0 or >= SampleLand.Rows)
-                {
-                    continue;
-                }
-                var (left, top) = At(column, row);
-                var far = Math.Abs(x - left - Width / 2.0) / (Width / 2.0) + Math.Abs(y - top - Height / 2.0) / (4.0 * Scale);
-                if (far <= 1 && far < least)
-                {
-                    (best, least) = ((column, row), far);
-                }
-            }
-        }
-        return best;
+        // (the picture begins a row above the land: where the first row's tiles do)
+        var (column, row) = TileDiamond.SquareAt(x / Scale, y / Scale - WorldMap.RowHeight);
+        return column is < 0 or >= SampleLand.Columns || row is < 0 or >= SampleLand.Rows ? null : (column, row);
     }
 
     /// <summary>A sample land in these tiles, drawn row by row from the top as the game draws its map.</summary>

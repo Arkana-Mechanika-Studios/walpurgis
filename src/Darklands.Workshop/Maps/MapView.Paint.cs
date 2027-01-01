@@ -169,9 +169,9 @@ internal sealed partial class MapView
         {
             LeftOut = [];
             _stroke = new LandStroke(_map, _keep!, _hand!);
-            if (_tiles is not null)
+            if (Tiles is not null)
             {
-                _tiles.Painted = _stroke.Painted;
+                Tiles.Painted = _stroke.Painted;
             }
         }
         LandChanged(_stroke.To(at));
@@ -205,9 +205,9 @@ internal sealed partial class MapView
     private void ForgetStroke()
     {
         (_stroke, _byKeys) = (null, false);
-        if (_tiles is not null)
+        if (Tiles is not null)
         {
-            _tiles.Painted = null;
+            Tiles.Painted = null;
         }
     }
 
@@ -400,7 +400,7 @@ internal sealed partial class MapView
 
     // ---- drawing ----
 
-    // the squares the brush would paint, each with its four corners, and in red those where something stays; round a stroke only the latter
+    // the squares the brush would paint, and in red those where something stays; round a stroke only the latter
     private void DrawBrush(DrawingContext context, Rect view)
     {
         if (_hand is null || _keep is null)
@@ -437,7 +437,7 @@ internal sealed partial class MapView
             context.DrawEllipse(WorkshopTheme.Brush(WorkshopTheme.Accent), new Pen(Brushes.Black, 1), PointOf(start.Column, start.Row), 4, 4);
         }
 
-        // a square as its tile lies: a lozenge as wide as the square and as high as two rows
+        // a square as it is seen: the diamond of its tile, or far out a block of one colour
         void Mark((int Column, int Row) at, IBrush fill, IPen line)
         {
             var middle = PointOf(at.Column, at.Row);
@@ -445,23 +445,13 @@ internal sealed partial class MapView
             {
                 return;
             }
-            double wide = Math.Max(WorldMap.TileWidth * Zoom / 2, 2), high = Math.Max(WorldMap.RowHeight * Zoom, 1.5);
-            if (wide < 4)
+            if (DiamondOf(at.Column, at.Row) is { } diamond)
             {
-                // too small for its corners to be seen
-                context.FillRectangle(fill, new Rect(middle.X - wide, middle.Y - high / 2, wide * 2, high));
+                context.DrawGeometry(fill, line, diamond);
                 return;
             }
-            var shape = new StreamGeometry();
-            using (var draw = shape.Open())
-            {
-                draw.BeginFigure(middle - new Vector(wide, 0), isFilled: true);
-                draw.LineTo(middle - new Vector(0, high));
-                draw.LineTo(middle + new Vector(wide, 0));
-                draw.LineTo(middle + new Vector(0, high));
-                draw.EndFigure(isClosed: true);
-            }
-            context.DrawGeometry(fill, line, shape);
+            double wide = Math.Max(WorldMap.TileWidth * Zoom, 4), high = Math.Max(WorldMap.RowHeight * Zoom, 1.5);
+            context.DrawRectangle(fill, high < 4 ? null : line, new Rect(middle.X - wide / 2, middle.Y - high / 2, wide, high));
         }
     }
 }

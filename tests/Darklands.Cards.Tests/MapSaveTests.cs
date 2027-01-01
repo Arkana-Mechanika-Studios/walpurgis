@@ -414,6 +414,29 @@ public sealed class MapSaveTests
         Assert.Equal(before.Order(), Told(Load(saves, Mods(Northland), "DKSAVE1.SAV").State).Order());
     }
 
+    /// <summary>
+    /// A game saved in a town goes on there when the author has given the town other buildings and shops since: it has what the map says now,
+    /// with the party's standing and all else as it was. A town written with "like" before says it all itself now.
+    /// </summary>
+    [Theory]
+    [InlineData("\"rule\": \"named\", \"fair\": 0, \"buildings\": [\"fortress\"], \"shops\": {},")]
+    [InlineData("\"size\": 8, \"rule\": \"council\", \"fair\": 4, \"buildings\": [\"townHall\", \"university\"], \"shops\": { \"bowyer\": 51 },")]
+    public void ATownWithAnotherSetKeepsItsGames(string fields)
+    {
+        var s = OnTheMap();
+        s.Here!.Reputation = 27;
+        var saves = Folder(Mods(Northland));
+        saves.Save(s, Comment, true, true);
+        var changed = MadeUpMap.Finished(MadeUpMap.Read(MadeUpMap.Write(MadeUpMap.World()
+            .Replace("\"name\": \"Hill Town\", \"like\": 12,", "\"name\": \"Hill Town\", " + fields, StringComparison.Ordinal))));
+        var loaded = Load(saves, Mods(changed));
+        Assert.Null(loaded.Mods.Map!.Why);
+        Assert.Empty(loaded.Mods.Notes);
+        Assert.Equal((MadeUpMap.Hill, 27), (loaded.State.CurrentLocation, loaded.State.Here!.Reputation));
+        Assert.Equal(changed.LoadCity(MadeUpMap.Hill).ToArray(), loaded.State.Data.LoadCity(MadeUpMap.Hill).ToArray());
+        Assert.Equal(Told(s).Order(), Told(loaded.State).Order());
+    }
+
     /// <summary>A party whose place is gone, or whose square is the sea now, is in the nearest city, in its main street.</summary>
     [Theory]
     [InlineData(true)]

@@ -26,7 +26,7 @@ public sealed class NewMapCareTests
     private static async Task Make(MapsPage page, string name, (int, int)? own = null, string? town = null)
     {
         page.MakeNew();
-        page.Making!.Answer(name: name, own: own, town: town);
+        page.Making!.Answer(name: name, own: own, shape: NewLandShape.Island, town: town);
         await page.Making.Ready;
         page.Making.Make();
         await Walked(page);
@@ -110,7 +110,7 @@ public sealed class NewMapCareTests
     {
         for (uint seed = 1; seed <= seeds; seed++)
         {
-            foreach (var shape in Enum.GetValues<NewLandShape>())
+            foreach (var shape in new[] { NewLandShape.Island, NewLandShape.Coast })
             {
                 var text = LandText.Of(NewLand.Of(columns, rows, shape, seed).Text);
                 bool IsSea(int half, int row) => half >= 0 && row >= 0 && row < rows
@@ -289,8 +289,8 @@ public sealed class NewMapCareTests
 
     /// <summary>
     /// A map brought in with the code of one that has left the mod is the one shown and saved; nothing is asked of another program's changes.
-    /// It is its author's: when its bringing in is undone, before a Save or after it, its files stay and are offered; only an Undo to the moment
-    /// after he took a map of that code out has it out as well, and the next Save puts it aside.
+    /// It is its author's: when its bringing in is undone, before a Save or after it, its files stay and are offered; only an Undo to the
+    /// moment after he took a map of that code out has it out as well, and the next Save puts it aside.
     /// </summary>
     [Theory]
     [InlineData(false, false)]
@@ -453,7 +453,7 @@ public sealed class NewMapCareTests
         var page = shell.Maps!;
         page.MakeNew();
         var form = page.Making!;
-        form.Answer(name: "The Wide", own: (900, 1200));
+        form.Answer(name: "The Wide", own: (900, 1200), shape: NewLandShape.Island);
         form.Make();
         Assert.Contains("a moment", form.Why, StringComparison.Ordinal);
         Assert.False(Directory.Exists(World(page)));
@@ -508,7 +508,7 @@ public sealed class NewMapCareTests
     {
         for (uint seed = 1; seed <= seeds; seed++)
         {
-            foreach (var shape in Enum.GetValues<NewLandShape>())
+            foreach (var shape in new[] { NewLandShape.Island, NewLandShape.Coast })
             {
                 var land = NewLand.Of(columns, rows, shape, seed);
                 var text = LandText.Of(land.Text);
@@ -581,8 +581,9 @@ public sealed class NewMapCareTests
     });
 
     /// <summary>
-    /// On a large land the check comes later: the second of two quick strokes is not blamed for what the first cut off. Which comes first, the
-    /// second stroke or the check of the first, is up to the computer: a cut told before the second stroke is told of the first, and not again.
+    /// On a large land the check comes later: the second of two quick strokes is not blamed for what the first cut off. Which comes first,
+    /// the second stroke or the check of the first, is up to the computer: a cut told before the second stroke is told of the first, and not
+    /// again.
     /// </summary>
     [Theory]
     [InlineData(false)]

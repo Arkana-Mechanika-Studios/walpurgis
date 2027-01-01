@@ -2,6 +2,7 @@ using Darklands.Core;
 using Darklands.Core.Characters;
 using Darklands.Core.Economy;
 using Darklands.Core.Lands;
+using Darklands.Core.Rules;
 
 namespace Darklands.Cards.Scripts;
 
@@ -70,7 +71,7 @@ public sealed class Docks : Card
         {
             for (var k = 0; k < 5; k++)
             {
-                sails[k] = (c.HereQuery(0x21) + c.State.Date.Day + k) % 4 == 0;
+                sails[k] = SailsToday(c.State, k);
             }
             for (var k = 0; k < 5; k++)
             {
@@ -84,7 +85,7 @@ public sealed class Docks : Card
         {
             for (var k = 0; k < 5; k++)
             {
-                sails[k] = (c.HereQuery(0x21) + c.State.Date.Day + k) % 3 == 0;
+                sails[k] = SailsToday(c.State, k);
             }
         }
         for (var k = 0; k < 4; k++)
@@ -158,6 +159,13 @@ public sealed class Docks : Card
             }
         }
     }
+
+    /// <summary>
+    /// Whether the ship of a line of the docks (0 to 4) sails today from the city the party is in: each on every third day, by the city and
+    /// the party's seed, and on every fourth while the city is besieged. (The Workshop's Try asks it too, for a day on which one sails.)
+    /// </summary>
+    public static bool SailsToday(GameState s, int line) =>
+        (LocationRules.Query(s, s.CurrentLocation, 0x21) + s.Date.Day + line) % ((LocationRules.Query(s, s.CurrentLocation, 0x20) & 1) != 0 ? 4 : 3) == 0;
 
     /// <summary>The chance of not being caught at the quay of a hostile city: 100 − a local danger (50 at most, at least 10).</summary>
     // C: thunk 09C0:20E9(0x32, 5, 0x0A): LocalPrice's middle argument is unused; it draws.

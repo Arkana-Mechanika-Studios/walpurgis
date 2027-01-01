@@ -70,8 +70,13 @@ internal sealed class OwnMap
     /// <summary>The map as the game plays it, or null: it has mistakes the game would refuse.</summary>
     public ModMap? Sound { get; init; }
 
-    /// <summary>The map's own tiles, saved or not; null: it has none.</summary>
-    public MapTileFiles? Tiles { get; set; }
+    /// <summary>
+    /// The map's own picture for the small map and its own tiles, saved or not, those of a map the game would not play yet too.
+    /// </summary>
+    public MapOwnPictures Pictures { get; init; } = new(null, null);
+
+    /// <summary>The map's own tiles; null: it has none.</summary>
+    public MapTileFiles? Tiles => Pictures.Tiles;
 
     /// <summary>What the game's reader has to say of the files and of the map's lines in mod.json.</summary>
     public IReadOnlyList<MapFinding> Findings { get; init; } = [];
@@ -89,9 +94,9 @@ internal sealed class OwnMap
 
     /// <summary>
     /// The map the texts of <paramref name="draft"/> hold; <paramref name="sound"/> and <paramref name="findings"/> are what the game's
-    /// reader makes of the same.
+    /// reader makes of the same, and <paramref name="pictures"/> the map's own ones it found.
     /// </summary>
-    public static OwnMap Of(MapDraft draft, ModMap? sound, IReadOnlyList<MapFinding> findings)
+    public static OwnMap Of(MapDraft draft, ModMap? sound, IReadOnlyList<MapFinding> findings, MapOwnPictures? pictures = null)
     {
         var json = draft.Json;
         var map = new OwnMap(draft.Id, draft.Folder)
@@ -104,6 +109,7 @@ internal sealed class OwnMap
             Spots = json is null ? [] : [.. SpotsOf(json, draft.World!, "cities", 0, Location.CityCount),
                 .. SpotsOf(json, draft.World!, "places", Location.CityCount, Location.GameCount)],
             Sound = sound,
+            Pictures = pictures ?? new(null, null),
             Findings = json is null && draft.World is { } text && WrittenTwice(text) is { } twice ? [new MapFinding(twice, IsProblem: false), .. findings] : findings,
         };
         map.LayOut();

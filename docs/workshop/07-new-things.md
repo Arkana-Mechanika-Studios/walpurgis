@@ -20,7 +20,8 @@ cards. Press **New place…**, type its name, say what it is, and press **Add th
 
 * **Name**: up to 20 letters. The small name beside it (`old-mill:mill`) is what your story and saved games know the place by; it stays the
   same when you change the name.
-* **Where**: the whole travel map. Drag it, turn the wheel to zoom, and click where the place stands. Dark squares cannot be picked. Under
+* **Where**: the whole travel map. Drag it, turn the wheel to zoom, and click where the place stands. Close up you see the land as the player does, in the game's own pictures,
+  with your place on it; far out each square is a dot of colour. Dark squares cannot be picked. Under
   the map, *Picked* names the square where the place stands, and a second line the square under the pointer, or why your click was refused. Your other places are outlined in white.
 * **What it is**, and how it looks on the map. Choose **one of the game's icons** and click a small picture: they come from your own copy of
   the game, and the player sees them from theirs; your mod holds none. Or choose **a picture of my own** ([below](#a-picture-of-your-own)). Under

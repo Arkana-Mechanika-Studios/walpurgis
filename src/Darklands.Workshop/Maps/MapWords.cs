@@ -1,6 +1,7 @@
 using System.Globalization;
 using Avalonia.Media;
 using Darklands.Content.Maps;
+using Darklands.Core.Time;
 using Darklands.Core.World;
 
 namespace Darklands.Workshop.Maps;
@@ -84,13 +85,66 @@ internal static class MapWords
     /// </summary>
     public static string Building(string word) => word switch
     {
-        "leader" => "council",
-        "ruler" => "lord",
+        "leader" => "lord",
+        "ruler" => "other lord",
+        "market" => "marketplace",
         "square" => "main square",
         "townHall" => "town hall",
         "slum" => "poor quarter",
         _ => word,
     };
+
+    /// <summary>Who rules a town.</summary>
+    public static string Rule(TownRule rule) => rule switch
+    {
+        TownRule.Council => "its own council",
+        TownRule.Bailiff => "a lord's bailiff",
+        _ => "a lord you name",
+    };
+
+    /// <summary>A shop by the word of the file.</summary>
+    public static string Shop(string word) => word == "merchant" ? "goods merchant" : word;
+
+    /// <summary>What the player gets from a building or a shop of a town, by the word of the file: what the game's cards do there.</summary>
+    public static string WhatFor(string word) => word switch
+    {
+        "market" => "The merchants, and the pawnshop if there is one.",
+        "church" => "Mass, and a priest to talk to.",
+        "inn" => "A bed, news, work by the day, and a place to wait.",
+        "square" => "Notices and gossip, the prison, and the way into the town hall.",
+        "townHall" => "The lord of the town receives the party here, and gives it errands.",
+        "fortress" => "In a town without a town hall the lord sits here: he receives the party and gives it errands. With a town hall it is only seen from outside.",
+        "cathedral" => "Mass, a priest to talk to, and a place to give a relic.",
+        "monastery" => "The monks pray for the party and tend its wounds, find it teachers, and have a library with the lives of saints.",
+        "university" => "The party finds teachers here, learns of saints and formulas, and buys rare materials.",
+        "pawnshop" => "A shop at the market that deals in goods of nearly every kind, none of them very good.",
+        "barracks" => "One more kind of work for a party that stays in town to earn money. The game leads nobody inside.",
+        "slum" => "Rumours, and a cheap room for the night, not without danger.",
+        "mint" => "The game itself does nothing with it. A card of yours can ask whether a town has one, with hasBuilding(Mint) in its \"if\".",
+        "blacksmith" => "Arms and armour of nearly every kind, in the smiths' quarter.",
+        "swordsmith" => "Arms and armour in their own quarter, and hand weapons in the street of the crafts.",
+        "armourer" => "Arms and armour in their own quarter, and metal armour and shields in the street of the crafts.",
+        "bowyer" => "Bows, crossbows and handguns, and what they shoot.",
+        "merchant" => "Lights, tools and other goods at the market.",
+        "artificer" => "Fine metalwork, maces, flails and polearms.",
+        "clothmaker" => "Armour of cloth and leather. By day he is open with the Restored rules only.",
+        _ => "",
+    };
+
+    /// <summary>Why a building of a town stays, when the town cannot do without it (<see cref="TownSet.WhyNot"/>).</summary>
+    public static string Needed(CityContents building) => building switch
+    {
+        CityContents.TownHall => "It stays while the town has no fortress: its lord needs one of the two.",
+        CityContents.Fortress => "It stays while the town has no town hall: its lord needs one of the two.",
+        _ => "",
+    };
+
+    /// <summary>How good a shop is, in words, and the number each stands for. The game's own shops are mostly between 21 and 33.</summary>
+    public static readonly IReadOnlyList<(string Words, int Quality)> Qualities =
+        [("poor", 17), ("modest", 21), ("ordinary", 25), ("good", 31), ("very good", 39), ("superb", 49)];
+
+    /// <summary>The place in <see cref="Qualities"/> of the words nearest to a number.</summary>
+    public static int QualityOf(int quality) => Enumerable.Range(0, Qualities.Count).MinBy(i => Math.Abs(Qualities[i].Quality - quality));
 
     /// <summary>The game's own quests by the words of mod.json (<c>gameQuests</c>).</summary>
     public static string Quest(string word) => word switch
@@ -109,6 +163,16 @@ internal static class MapWords
 
     /// <summary>A square as the file writes it: "[35, 30]".</summary>
     public static string Square((int Column, int Row) at) => string.Create(CultureInfo.InvariantCulture, $"[{at.Column}, {at.Row}]");
+
+    /// <summary>The date of a day of the year, 1 to 365, in no year.</summary>
+    public static GameDate DateOf(int dayOfYear) => new GameDate(0, 1, 0, 0).AddHours((dayOfYear - 1) * GameDate.HoursPerDay);
+
+    /// <summary>A day of the year: "24 May".</summary>
+    public static string Day(int dayOfYear)
+    {
+        var date = DateOf(dayOfYear);
+        return $"{date.Day} {CardEditor.EventWords.Month(date.Month + 1)}";
+    }
 
     /// <summary>Words one after another: "a, b and c".</summary>
     public static string List(IReadOnlyList<string> words) => words.Count switch

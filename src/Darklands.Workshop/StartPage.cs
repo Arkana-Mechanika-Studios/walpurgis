@@ -15,7 +15,7 @@ namespace Darklands.Workshop;
 
 /// <summary>
 /// The Workshop's start page (W-0 polish; release 1.3, the review's §4.4): the project's banner (its emblem, the launcher's painting
-/// and wordmark, the version, its links), then two doors side by side. "Make a mod": New mod…, Open a mod…, the mods opened lately
+/// and wordmark, the version, its links), then two doors side by side. "Make a mod": New mod…, New map…, Open a mod…, the mods opened lately
 /// and those in the game's mods folder, and the example mods to learn from (opened as a copy). "Translate the game": the translation
 /// packs found on this computer with their progress, the last one opened first, and the actions (filter, open another folder, new
 /// pack), then the samples. Under both, "Look around the game": the game's cards and its records, read only. With no game
@@ -89,6 +89,9 @@ internal sealed class StartPage
     /// <summary>New mod…: the form, then the mod made and opened.</summary>
     public Action? NewMod { get; init; }
 
+    /// <summary>New map…: as <see cref="NewMod"/>, then the page that makes a map in it.</summary>
+    public Action? NewMap { get; init; }
+
     /// <summary>Open a mod…: a folder with a mod.json, opened.</summary>
     public Action? OpenModFolder { get; init; }
 
@@ -99,7 +102,7 @@ internal sealed class StartPage
     public Action<string>? OpenExample { get; init; }
 
     /// <summary>
-    /// The page's buttons by name, for the tests: "New mod", "Open a mod", "Cards", "Records", "mod:&lt;folder&gt;",
+    /// The page's buttons by name, for the tests: "New mod", "New map", "Open a mod", "Cards", "Records", "mod:&lt;folder&gt;",
     /// "example:&lt;folder&gt;".
     /// </summary>
     internal Dictionary<string, Button> ToolButtons { get; } = [];
@@ -132,12 +135,13 @@ internal sealed class StartPage
         {
             body.Children.Add(Callout("Update the game to play your pack", older, "Open the releases page", () => Link(ProjectLinks.Releases), Shell.Tips.Releases));
         }
-        // the two doors side by side, as tall as the taller
-        var doors = new Grid { ColumnDefinitions = new ColumnDefinitions("*,24,*") };
+        // the two doors side by side, as tall as the taller; one under the other in a narrow window
+        var doors = new Grid();
         var translate = Shell.Tips.Set(Door("globe", "Translate the game", "A language pack: every card, screen and name of the game in your language, with a preview as the game draws it.", TranslateContent()), Shell.Tips.TranslateDoor);
-        Grid.SetColumn(translate, 2);
-        doors.Children.Add(Shell.Tips.Set(Door("cards", "Make a mod", "New items, saints and enemies, cards with their own story, pictures and sounds; or change the game's prices and bands.", ModContent()), Shell.Tips.ModDoor));
+        doors.Children.Add(Shell.Tips.Set(Door("cards", "Make a mod", "New items, saints and enemies, cards with their own story, pictures and sounds, or a land of your own; or change the game's prices and bands.", ModContent()), Shell.Tips.ModDoor));
         doors.Children.Add(translate);
+        StandDoors(doors, sideBySide: true);
+        body.SizeChanged += (_, e) => StandDoors(doors, e.NewSize.Width >= SideBySide);
         body.Children.Add(doors);
         if (OpenCards is not null || OpenRecords is not null)
         {
@@ -149,6 +153,25 @@ internal sealed class StartPage
         page.Children.Add(banner);
         page.Children.Add(new ScrollViewer { Content = body });
         return page;
+    }
+
+    /// <summary>
+    /// The room the two doors need to stand side by side: in less, the packs' table had no place left for the languages, and lines and
+    /// buttons ended behind the door's edge.
+    /// </summary>
+    private const double SideBySide = 1140;
+
+    // the doors beside one another, or the second under the first
+    private static void StandDoors(Grid doors, bool sideBySide)
+    {
+        if (doors.ColumnDefinitions.Count == (sideBySide ? 3 : 1))
+        {
+            return;
+        }
+        doors.ColumnDefinitions = new ColumnDefinitions(sideBySide ? "*,24,*" : "*");
+        doors.RowDefinitions = new RowDefinitions(sideBySide ? "Auto" : "Auto,24,Auto");
+        Grid.SetColumn(doors.Children[1], sideBySide ? 2 : 0);
+        Grid.SetRow(doors.Children[1], sideBySide ? 0 : 2);
     }
 
     // one door: its icon and title, a line on what it makes, its content
@@ -179,20 +202,26 @@ internal sealed class StartPage
         },
     };
 
-    // Make a mod: New mod…, Open a mod…; the mods; the examples to learn from
+    // Make a mod: New mod…, New map…, Open a mod…; the mods; the examples to learn from
     private Control ModContent()
     {
         var create = WorkshopTheme.Primary(WorkshopTheme.IconText("plus", "New mod…", 15));
         create.IsEnabled = _game is not null && NewMod is not null;
         create.Click += (_, _) => NewMod?.Invoke();
         Shell.Tips.Set(create, Shell.Tips.NeedsGame(Shell.Tips.MenuNewMod, _game is not null));
+        var map = WorkshopTheme.Outline(WorkshopTheme.IconText("map", "New map…", 15));
+        map.IsEnabled = _game is not null && NewMap is not null;
+        map.Click += (_, _) => NewMap?.Invoke();
+        Shell.Tips.Set(map, Shell.Tips.NeedsGame(Shell.Tips.StartNewMap, _game is not null));
         var open = WorkshopTheme.Outline(WorkshopTheme.IconText("folder", "Open a mod…", 15));
         open.IsEnabled = _game is not null && OpenModFolder is not null;
         open.Click += (_, _) => OpenModFolder?.Invoke();
         Shell.Tips.Set(open, Shell.Tips.NeedsGame(Shell.Tips.StartOpenMod, _game is not null));
         ToolButtons["New mod"] = create;
+        ToolButtons["New map"] = map;
         ToolButtons["Open a mod"] = open;
-        var content = new StackPanel { Children = { new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { create, open } } } };
+        // (in a narrow window they stand in two rows)
+        var content = new StackPanel { Children = { new WrapPanel { ItemSpacing = 10, LineSpacing = 8, Children = { create, map, open } } } };
         var rows = new StackPanel { Margin = new Thickness(0, 16, 0, 0) };
         for (var k = 0; k < Mods.Count; k++)
         {
@@ -201,12 +230,12 @@ internal sealed class StartPage
         }
         if (Mods.Count == 0)
         {
-            rows.Children.Add(new TextBlock { Text = "No mod yet: New mod… makes one, or learn from an example.", FontSize = 14, Foreground = WorkshopTheme.Brush(WorkshopTheme.Helper), Margin = new Thickness(0, 4) });
+            rows.Children.Add(new TextBlock { Text = "No mod yet: New mod… makes one, or learn from an example.", FontSize = 14, TextWrapping = TextWrapping.Wrap, Foreground = WorkshopTheme.Brush(WorkshopTheme.Helper), Margin = new Thickness(0, 4) });
         }
         content.Children.Add(new Border { BorderBrush = WorkshopTheme.Brush(WorkshopTheme.Line), BorderThickness = new Thickness(0, 1, 0, 0), Margin = new Thickness(0, 16, 0, 0), Child = rows });
         if (Examples.Count > 0)
         {
-            content.Children.Add(new TextBlock { Text = "Learn from an example (opened as a copy, yours to change):", FontSize = 14, Foreground = WorkshopTheme.Brush(WorkshopTheme.Muted), Margin = new Thickness(0, 20, 0, 10) });
+            content.Children.Add(new TextBlock { Text = "Learn from an example (opened as a copy, yours to change):", FontSize = 14, TextWrapping = TextWrapping.Wrap, Foreground = WorkshopTheme.Brush(WorkshopTheme.Muted), Margin = new Thickness(0, 20, 0, 10) });
             var chips = new WrapPanel { ItemSpacing = 8, LineSpacing = 8 };
             foreach (var example in Examples)
             {
@@ -447,7 +476,8 @@ internal sealed class StartPage
                 {
                     new TextBlock { Text = _packs.Count == 0 ? "No translation pack yet" : "No pack matches the filter", FontSize = 13, FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Center },
                     new TextBlock { Text = _packs.Count == 0 ? "Start one with New pack: choose a language, and the Workshop makes the folder." : "Clear the filter to see all your packs.",
-                        FontSize = 12, Foreground = WorkshopTheme.Brush(WorkshopTheme.Muted), Margin = new Thickness(0, 4, 0, 0), HorizontalAlignment = HorizontalAlignment.Center },
+                        FontSize = 12, Foreground = WorkshopTheme.Brush(WorkshopTheme.Muted), Margin = new Thickness(0, 4, 0, 0), HorizontalAlignment = HorizontalAlignment.Center,
+                        TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center },
                 },
             });
             return;
@@ -755,7 +785,7 @@ internal sealed class StartPage
         button.IsVisible = action is not null;
         button.Click += (_, _) => run();
         ToolButtons[title] = button;
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { button } };
+        var buttons = new WrapPanel { ItemSpacing = 8, LineSpacing = 8, Children = { button } };
         buttons.Children.AddRange(others);
         return new Border
         {

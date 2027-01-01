@@ -566,7 +566,8 @@ internal sealed partial class ModShell : UserControl
         var pageHasTry = _page.Content == Records ? Records.TryContent() is not null
             : _maps is not null && _page.Content == _maps ? _maps.TryWhyNot is null
             : _editor is not null && _page.Content == _editor && _editor.HasTry;
-        _try.IsEnabled = mod && pageHasTry;
+        // (on a map that is not finished it says what comes next)
+        _try.IsEnabled = mod && (pageHasTry || _maps?.NextStep is not null && _page.Content == _maps);
         // each says what it does, or why it is greyed (the user's review of phase 1)
         Tips.Set(_save, Tips.Save(mod, Project?.Dirty == true));
         Tips.Set(_undo, Tips.Undo(mod, Project?.UndoLabel));
@@ -1079,7 +1080,8 @@ internal sealed partial class ModShell : UserControl
     {
         if (CurrentTry() is not { } content)
         {
-            _status.Text = "This page has no Try: choose a record (an item, a city, an enemy type …) or the new items.";
+            _status.Text = _maps is not null && _page.Content == _maps ? _maps.TryWhyNot
+                : "This page has no Try: choose a record (an item, a city, an enemy type …) or the new items.";
             return;
         }
         var flyout = new Flyout { Content = new Border { Padding = new Thickness(6), MaxWidth = 760, Child = content }, Placement = PlacementMode.BottomEdgeAlignedRight };
@@ -1155,8 +1157,11 @@ internal sealed partial class ModShell : UserControl
         _editor?.Refresh();
     }
 
-    /// <summary>New mod…: the form (name, id, place), then the mod made where it says.</summary>
-    internal async Task AskNewMod()
+    /// <summary>
+    /// New mod…: the form (name, id, place), then the mod made where it says. With <paramref name="withMap"/> (the start page's New map…)
+    /// the page that makes a map comes up in it; who leaves that page has the new mod, empty.
+    /// </summary>
+    internal async Task AskNewMod(bool withMap = false)
     {
         if (TopLevel.GetTopLevel(this) is not Window owner)
         {
@@ -1167,7 +1172,15 @@ internal sealed partial class ModShell : UserControl
         {
             return;
         }
-        LeaveFor(() => NewMod(dialog.Folder, dialog.ModName));
+        LeaveFor(() =>
+        {
+            NewMod(dialog.Folder, dialog.ModName);
+            if (withMap)
+            {
+                Show(ShellPart.MapsKey);
+                _maps?.MakeNew();
+            }
+        });
     }
 
     /// <summary>

@@ -4,6 +4,10 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
+using Darklands.Content.Formats.Graphics;
+using Darklands.Content.Maps;
+using Darklands.Platform;
+using Darklands.Presentation;
 using Darklands.Presentation.Graphics;
 using Darklands.Rendering;
 using Darklands.Simulation.Mods;
@@ -27,6 +31,29 @@ internal static class OwnMapPicture
 
     /// <summary>The file a picture's name stands for in the mod (there or not), or null: it is no name of this mod's.</summary>
     public static string? FileOf(string folder, string id, string name) => ModFileNames.Resolve(folder, id, name, ModFileNames.PictureExtensions, out _)?.Path;
+
+    /// <summary>
+    /// The picture of a file as the game draws it on the map, in the map's palette <paramref name="colours"/>; null when it cannot stand
+    /// there or cannot be read. <paramref name="steady"/>: the colours no season changes, reckoned once for a palette.
+    /// </summary>
+    public static IndexedImage? Read(string file, uint[] colours, ref IReadOnlyList<byte>? steady)
+    {
+        if (MapPicture.Check(file, out _) is null)
+        {
+            return null;
+        }
+        try
+        {
+            var image = PngCodec.Read(file);
+            var size = MapPicture.SizeOn(TileGeometry.Original, image.Width, image.Height);
+            steady ??= MapPicture.SteadyColours(colours);
+            return new IndexedImage(size.Width, size.Height, MapPicture.Reduce(image.Width, image.Height, image.Argb, size, colours, steady));
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
 
     /// <summary>Copies a PNG that can stand on the map into the mod's pictures folder and gives its name in mod.json, or why it cannot be used.</summary>
     public static (string? Name, string? Refused) Bring(string folder, string id, string file) =>

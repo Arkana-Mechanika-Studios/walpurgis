@@ -33,7 +33,10 @@ public static class ModMapBuilder
 
     // a city's record (DARKLAND.CTY): a count of one byte, then these
     private const int CityFullName = 0x20, CitySize = 0x40, CityX = 0x42, CityY = 0x44, CityExitX = 0x46, CityExitY = 0x48, CityPorts = 0x4A, CityLordType = 0x58, CityOtherLordType = 0x5A,
-        CityPortWords = 5, CityNumber = 0x56, CityContentsWord = 0x5E, CityNamesStart = 0x6E, CityNameSize = 0x20;
+        CityPortWords = 5, CityPortsGiven = 0x54, CityNumber = 0x56, CityContentsWord = 0x5E, CityFestivalDay = 0x6C, CityNamesStart = 0x6E, CityNameSize = 0x20;
+
+    // the word after the ports: the same in every city of the game, and never read
+    private const int PortsGiven = 4;
 
     // a city's line (DARKLAND.DSC): a count of one byte, then these
     private const int DescriptionSize = 0x50;
@@ -60,10 +63,30 @@ public static class ModMapBuilder
         for (var i = 0; i < map.Cities.Count; i++)
         {
             var record = file.AsSpan(1 + i * CityRecord.Size, CityRecord.Size);
-            GameCity(gameCities, map.Cities[i].Like).CopyTo(record);
+            Base(record, gameCities, map.Cities[i].Like);
             Write(record, map.Cities[i], i, map.Crossings.Any(c => c.City == i));
         }
         return file;
+    }
+
+    // what a city has before its author's own words: all of the game's city it is like, or else the little every town has
+    private static void Base(Span<byte> record, byte[] gameCities, int? like)
+    {
+        if (like is { } city)
+        {
+            GameCity(gameCities, city).CopyTo(record);
+            return;
+        }
+        record.Clear();
+        Word(record, CitySize, TownSet.UsualSize);
+        Word(record, CityPortsGiven, PortsGiven);
+        // (every town of the game has a jeweller, though no menu leads to one)
+        record[(int)CityShop.Jeweler] = TownSet.UsualQuality;
+        foreach (var (_, shop, _) in TownSet.ShopWords.Where(s => s.Always))
+        {
+            record[(int)shop] = TownSet.UsualQuality;
+        }
+        Write(record, TownSet.Usual);
     }
 
     private static ReadOnlySpan<byte> GameCity(byte[] gameCities, int city) => gameCities.AsSpan(1 + city * CityRecord.Size, CityRecord.Size);
@@ -88,6 +111,7 @@ public static class ModMapBuilder
         }
         // the number that makes the city's people, teachers and stocks its own: two cities like the same one are no twins
         Word(record, CityNumber, number);
+        Write(record, city.Own);
         var contents = (CityContents)BinaryPrimitives.ReadUInt16LittleEndian(record[CityContentsWord..]);
         Word(record, CityContentsWord, (int)(city.Docks.Count > 0 || hasCrossing ? contents | CityContents.Docks : contents & ~CityContents.Docks));
         // the game's texts name the lord by his title, or, with both words 0, by the first name of the record and in an uprising by the second
@@ -100,6 +124,36 @@ public static class ModMapBuilder
         for (var i = 0; i < CityNames.All.Count; i++)
         {
             Name(record.Slice(CityNamesStart + i * CityNameSize, CityNameSize), city.Names[i] ?? CityNames.All[i].Plain);
+        }
+    }
+
+    // the author's own words for what the city has; where they say nothing, the record stays as it is
+    private static void Write(Span<byte> record, TownSet own)
+    {
+        if (own.Rule is { } rule)
+        {
+            // the lord after an uprising is of the other kind, so that the texts tell of a change; a named one is followed by a named one
+            Word(record, CityLordType, (int)rule);
+            Word(record, CityOtherLordType, (int)(rule switch { TownRule.Bailiff => TownRule.Council, TownRule.Council => TownRule.Bailiff, _ => TownRule.Named }));
+        }
+        if (own.Fair is { } month)
+        {
+            Word(record, CityFestivalDay, TownSet.FairDay(month));
+        }
+        if (own.Buildings is { } buildings)
+        {
+            Word(record, CityContentsWord, (int)(buildings | TownSet.InEveryTown));
+        }
+        if (own.Shops is { } shops)
+        {
+            foreach (var (_, shop, always) in TownSet.ShopWords)
+            {
+                // (a shop every town has is never missing: not named, it stays as good as it was)
+                if (shops.TryGetValue(shop, out var quality) || !always)
+                {
+                    record[(int)shop] = (byte)quality;
+                }
+            }
         }
     }
 
@@ -127,7 +181,7 @@ public static class ModMapBuilder
         for (var i = 0; i < map.Cities.Count; i++)
         {
             var city = map.Cities[i];
-            var size = city.Size ?? BinaryPrimitives.ReadUInt16LittleEndian(GameCity(gameCities, city.Like)[CitySize..]);
+            var size = city.Size ?? (city.Like is { } like ? BinaryPrimitives.ReadUInt16LittleEndian(GameCity(gameCities, like)[CitySize..]) : TownSet.UsualSize);
             Write(Open(i, Icons.City), city.Name, city.X, city.Y, size);
         }
         for (var i = 0; i < map.Places.Count; i++)

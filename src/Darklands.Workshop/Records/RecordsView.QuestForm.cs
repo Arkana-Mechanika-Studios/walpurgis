@@ -289,7 +289,9 @@ internal sealed partial class RecordsView
     }
 
     // a land as the quests' forms show it: at home with the mod's changed and new places
-    private static MapGround? GroundOfQuest(RecordsProject project, string land) => land == PlaceLand.Home ? MapGround.Of(project.Layered) : project.GroundOf(land);
+    private static MapGround? GroundOfQuest(RecordsProject project, string land) => land == PlaceLand.Home
+        ? MapGround.Of(project.Layered, name => OwnMapPicture.FileOf(project.Folder, project.Id, name))
+        : project.GroundOf(land);
 
     // the map open on a quest's form (its quest; for a spot, or for a place), and where it looked last
     private (string Quest, bool Spot)? _questMap;
@@ -341,7 +343,7 @@ internal sealed partial class RecordsView
                     Keep(new JsonObject { ["place"] = values[near.Index] });
                 }
             },
-            Looking = _questPicker?.View.Looking ?? (picked is var (x, y) ? (x, y, 0.9) : (from.X, from.Y, 0.9)),
+            Looking = _questPicker?.View.Looking ?? (picked is var (x, y) ? (x, y, WorldMapView.Near) : (from.X, from.Y, WorldMapView.Near)),
             NonePicked = spot ? "No spot is picked here yet." : "No place is picked yet.",
             Hint = spot ? "Click the empty spot the quest leads to. Drag the map to move it, turn the wheel to zoom. Dark squares cannot be picked: water, a place or right beside one, or land the party cannot walk to."
                 : "Click the city, village, castle, monastery or mine the quest leads to. Drag the map to move it, turn the wheel to zoom.",
