@@ -100,6 +100,24 @@ public sealed class OverlandScreen(GameUi ui, PartyPanel panel, WorldMap map)
     // Not in the original: the mods' new places (docs/MODS.md "New places").
     public Func<bool>? RefreshNewPlaces { get; init; }
 
+    /// <summary>
+    /// The borders of the played mods' maps in the land the party is in, or null: there are none, and the map is the original's.
+    /// </summary>
+    // Not in the original: the 1.3 mods' borders between lands.
+    public Simulation.Maps.LandBorders? Borders { get; init; }
+
+    /// <summary>
+    /// Asks the player at a border and takes the party over it. True: it is in the other land, where the game goes on with a travel map made
+    /// for it; false: it stays on this side.
+    /// </summary>
+    public Func<Simulation.Maps.BorderWay, bool>? AtBorder { get; init; }
+
+    /// <summary>
+    /// The party comes from a border, or a scenario names its square: it stands on that very square near an edge of a map too, where the game
+    /// puts a party some squares further east or south (<see cref="Placing"/>).
+    /// </summary>
+    public bool StandsExactly { get; init; }
+
     // ---- Walking on (the Interface switch on Comfort, GameUi.ComfortInterface). Not in the original. ----
     // A direction key tapped twice (two make codes within KeyboardDirections.DoubleTapMilliseconds, let go in between) or pressed with
     // Shift (the map's key cases do not tell Shift from no Shift: the BIOS gives the grey keys' same codes, the keyboard interrupt's
@@ -240,6 +258,7 @@ public sealed class OverlandScreen(GameUi ui, PartyPanel panel, WorldMap map)
         travel.ModMapEvents = ModMapEvents;
         travel.ModEvents = ModEvents;
         travel.ArrivalInstead = ArrivalInstead;
+        travel.Borders = Borders;
         travel.MapMessage = message =>
         {
             StopWalking("a map message");
@@ -402,6 +421,10 @@ public sealed class OverlandScreen(GameUi ui, PartyPanel panel, WorldMap map)
                         {
                             return inPlace.Card;
                         }
+                        if (inPlace.Outcome == StepOutcome.Border && CrossesBorder(state, travel))
+                        {
+                            return Simulation.CardDispatcher.OverlandMap;
+                        }
                     }
                     else if (travel.DueEvent(_markerX, _markerY) is { } standing)
                     {
@@ -465,6 +488,15 @@ public sealed class OverlandScreen(GameUi ui, PartyPanel panel, WorldMap map)
             else if (result is { Outcome: StepOutcome.Arrived or StepOutcome.Encounter, Card: > 0 } r)
             {
                 return r.Card;
+            }
+            else if (result.Outcome == StepOutcome.Border)
+            {
+                // Not in the original: the player is asked, and the party that stays stands still
+                target = null;
+                if (CrossesBorder(state, travel))
+                {
+                    return Simulation.CardDispatcher.OverlandMap;
+                }
             }
             else if (result.Outcome == StepOutcome.Walked && travel.DueEvent(_markerX, _markerY) is { } onTheWay)
             {
@@ -604,6 +636,24 @@ public sealed class OverlandScreen(GameUi ui, PartyPanel panel, WorldMap map)
         return travel.AmbushInCamp() is { } card and > 0 ? card : travel.DueEvent(_markerX, _markerY);
     }
 
+    /// <summary>Asks at the border the last step met. True: the party has crossed it, and this map is left.</summary>
+    // Not in the original: the 1.3 mods' borders between lands. The card is opened from the map as the camp is.
+    private bool CrossesBorder(GameState state, OverlandTravel travel)
+    {
+        FreeBuffer(state, "S");
+        DrawTheHandWhereTheMouseActs(state);
+        ui.Canvas.Screen.MapLayer = null;
+        if (AtBorder?.Invoke(travel.BorderMet!) == true)
+        {
+            return true;
+        }
+        DrawTheHandAsTheMapDoes();
+        UseMapPalette(state);
+        // a direction still held as the card came up would walk the party on over the square
+        ui.Directions.ClearForTheMap();
+        return false;
+    }
+
     private static bool IsRestKey(int key) => key == Keys.F7 || Keys.IsLetter(key, 'a') && (key >> 8) == 0x1E;
 
     private static bool IsCampKey(int key) => key == Keys.F8 || Keys.IsLetter(key, 'c') && (key >> 8) == 0x2E;
@@ -680,8 +730,30 @@ public sealed class OverlandScreen(GameUi ui, PartyPanel panel, WorldMap map)
     //   Decision: later, an optional fixed rule after 1.0.
     private void PlaceParty(GameState state)
     {
-        var (column, row) = (state.MapPosition.X, state.MapPosition.Y);
         state.CurrentLocation = GameState.Wilderness;
+        (_viewColumn, _viewTop, _viewRows, var markerX, var markerY) = Placing(map.Width, map.Height, state.MapPosition.X, state.MapPosition.Y, StandsExactly);
+        _markerX = _originX + markerX;
+        _markerY = _originY + markerY;
+        var (cellColumn, cellRow) = WorldMap.CellAt(_markerX, _markerY);
+        state.MapPosition = new Core.World.MapPosition(cellColumn, cellRow);
+        _markerFrame = 0;
+        _markerDirection = 0;
+    }
+
+    /// <summary>
+    /// Where the map's view begins, its first shown row in the rows read from <paramref name="Top"/> on, and the marker's pixel in it.
+    /// </summary>
+    public readonly record struct PartyView(int ViewColumn, int Top, int Rows, int MarkerX, int MarkerY);
+
+    /// <summary>
+    /// The view and the marker's pixel in it for a party put at a square of a map of that size: it then stands one row below. Near the west
+    /// and the north edge the game puts it elsewhere, unless it is to stand <paramref name="exactly"/> there.
+    /// </summary>
+    // BUG: rows below 0 become 0 with the marker still at 0x40: a party put above row 16 stands on row 17, whatever its row was. In the
+    // shipped data that is who leaves Vordingborg (exit row 13, DARKLAND.CTY): on row 17 instead of 14. Reproduced as the original,
+    // but for a party that stands exactly.
+    public static PartyView Placing(int width, int height, int column, int row, bool exactly)
+    {
         var top = Math.Max(row / 100 - 1, 0) * 100;
         var rows = row - top - 0x10;
         var markerY = 0x40;
@@ -690,34 +762,32 @@ public sealed class OverlandScreen(GameUi ui, PartyPanel panel, WorldMap map)
             top += 0x18;
             rows = row - top - 0x10;
         }
-        if (map.Height - top - 0x30 < rows)
+        if (height - top - 0x30 < rows)
         {
-            markerY = (top - map.Height + rows + 0x40) * 4;
-            top = map.Height - 0x83;
+            markerY = (top - height + rows + 0x40) * 4;
+            top = height - 0x83;
             rows = 0x53;
+        }
+        if (exactly && rows < 1)
+        {
+            // (Not in the original: the exact square. The view begins with row 1, as when the party has walked up there: Scroll)
+            (markerY, rows) = (markerY + (rows - 1) * WorldMap.RowHeight, 1);
         }
         rows = Math.Max(rows, 0);
         var markerX = 0x82;
         var viewColumn = column - 8;
-        if (viewColumn > map.Width - 0x11)
+        if (viewColumn > width - 0x11)
         {
-            markerX = (viewColumn - map.Width) * 16 + 0x192;
-            viewColumn = map.Width - 0x11;
+            markerX = (viewColumn - width) * 16 + 0x192;
+            viewColumn = width - 0x11;
         }
         else if (viewColumn <= 0)
         {
-            markerX = 0x82 - viewColumn;
+            // (Not in the original: the exact square)
+            markerX = exactly ? column * WorldMap.TileWidth + 2 : 0x82 - viewColumn;
             viewColumn = 0;
         }
-        _viewColumn = viewColumn;
-        _viewTop = top;
-        _viewRows = rows;
-        _markerX = _originX + markerX;
-        _markerY = _originY + markerY;
-        var (cellColumn, cellRow) = WorldMap.CellAt(_markerX, _markerY);
-        state.MapPosition = new Core.World.MapPosition(cellColumn, cellRow);
-        _markerFrame = 0;
-        _markerDirection = 0;
+        return new PartyView(viewColumn, top, rows, markerX, markerY);
     }
 
     /// <summary>The view jumps when the party comes near its edge; the marker keeps its place on the map but at the map's borders.</summary>
@@ -828,8 +898,8 @@ public sealed class OverlandScreen(GameUi ui, PartyPanel panel, WorldMap map)
         var firstRow = _viewTop + _viewRows;
         // Not in the original: the marks of the played mods' map events and the mods' own pictures of their places; when they change, the
         //   map's pictures are drawn anew (the cells the steps read are left as they are)
-        var marksChanged = (ModMapEvents is not null || RefreshNewPlaces is not null) && MarksMayHaveChanged(state)
-            && _page.Mark(OverlandMarks.Of(map, state.Locations, ModMapEvents, name => ui.MapPictures.Find(name, _page.Geometry, _unseasoned ?? ui.Canvas.Screen.Palette)));
+        var marksChanged = (ModMapEvents is not null || RefreshNewPlaces is not null || Borders is not null) && MarksMayHaveChanged(state)
+            && _page.Mark(OverlandMarks.Of(map, state.Locations, ModMapEvents, name => ui.MapPictures.Find(name, _page.Geometry, _unseasoned ?? ui.Canvas.Screen.Palette), Borders));
         // Not in the original: the tiles this map brings, if any, as they look now; a new step of the year is drawn at once in the same way
         var step = MapSeasons.StepOf(state.Date.Month, state.Date.Day);
         var own = ui.MapTilesets.Of(state.Data.Map?.FullName);

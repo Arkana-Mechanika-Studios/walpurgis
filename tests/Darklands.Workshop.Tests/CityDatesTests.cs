@@ -254,6 +254,9 @@ public sealed class CityDatesTests
         Assert.Equal("1600", Assert.Single(Years()).Text);
         Year(0, "1401");
         Year(1, "1404");
+        // a first year so late that the last one would be after 1600: the last stops there
+        Year(0, "1598");
+        Assert.Equal("""{"from":{"day":5,"month":9,"year":1598},"until":{"day":20,"month":6,"year":1600}}""", Span());
         Choose("only once", "every year");
         Assert.Equal("""{"from":{"day":5,"month":9},"until":{"day":20,"month":6}}""", Span());
 

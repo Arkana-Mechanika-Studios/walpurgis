@@ -4,9 +4,10 @@ using Darklands.Core.World;
 namespace Darklands.Core.Lands;
 
 /// <summary>
-/// The party goes from one land to another: the one step behind a ship's passage, a saved game taken up on a map, and a new game begun on
-/// one. The land it leaves is put away whole (<see cref="LandAway"/>), the other is brought in, and what happened there meanwhile is caught
-/// up (<see cref="CatchUp"/>). The party itself, its goods and its own events (<see cref="TravellingEvents"/>) go with it.
+/// The party goes from one land to another: the one step behind a ship's passage, a border crossed on foot, a saved game taken up on a map,
+/// and a new game begun on one. The land it leaves is put away whole (<see cref="LandAway"/>), the other is brought in, and what happened
+/// there meanwhile is caught up (<see cref="CatchUp"/>). The party itself, its goods and its own events (<see cref="TravellingEvents"/>) go
+/// with it.
 /// </summary>
 // Not in the original: the 1.3 mods' second map.
 public static class LandChange
@@ -20,21 +21,39 @@ public static class LandChange
     /// having left from.</param>
     public static IReadOnlyList<GameMessage> Sail(GameState s, LandFiles to, int city, int? homeHarbour = null)
     {
+        ArgumentNullException.ThrowIfNull(to);
+        if (city < 0 || city >= (to.Data.Map?.CityCount ?? Location.CityCount))
+        {
+            throw new ArgumentOutOfRangeException(nameof(city), city, "no such city there");
+        }
+        return Go(s, to, city, null, homeHarbour);
+    }
+
+    /// <summary>
+    /// Brings the party on foot to a square of the travel map of another land, in no place. All else is as by ship (<see cref="Sail"/>): at
+    /// home the party counts as having left from the city nearest to where it stood, and as having come back to the one nearest to the
+    /// square.
+    /// </summary>
+    public static IReadOnlyList<GameMessage> Walk(GameState s, LandFiles to, MapPosition square)
+    {
         ArgumentNullException.ThrowIfNull(s);
         ArgumentNullException.ThrowIfNull(to);
+        return Go(s, to, GameState.Wilderness, square, s.Data.Map is null ? Rules.LocationRules.NearestCity(s, s.MapPosition.X, s.MapPosition.Y) : null);
+    }
+
+    // into the city of that number, or onto the square on the road
+    private static IReadOnlyList<GameMessage> Go(GameState s, LandFiles to, int city, MapPosition? onTheRoad, int? homeHarbour)
+    {
+        ArgumentNullException.ThrowIfNull(s);
         var map = to.Data.Map;
         if (map?.FullName == s.Data.Map?.FullName)
         {
             throw new ArgumentException($"the party is in {map?.FullName ?? "the game's own lands"} already", nameof(to));
         }
-        if (city < 0 || city >= (map?.CityCount ?? Location.CityCount))
-        {
-            throw new ArgumentOutOfRangeException(nameof(city), city, "no such city there");
-        }
         // everything that is read from files is read before anything is changed
         var known = s.Lands.Of(map?.FullName);
         var next = known ?? LandAway.Fresh(to, s.Date, map is null ? [] : ModStates.TakeAhead(s, map));
-        var harbour = next.Places[city].Position;
+        var arrival = onTheRoad ?? next.Places[city].Position;
         var left = LandAway.Of(s);
         var (log, date, record) = (s.Events.Contents(), s.Date, s.City);
         var putBack = known?.Remember() + Remember(s);
@@ -45,10 +64,10 @@ public static class LandChange
             next.BringInto(s);
             if (known is not null)
             {
-                unseen = CatchUp.Run(s, known.LeftOn, harbour);
+                unseen = CatchUp.Run(s, known.LeftOn, arrival);
             }
             TakeAlong(s, party);
-            (s.CurrentLocation, s.MapPosition) = (city, harbour);
+            (s.CurrentLocation, s.MapPosition) = (city, arrival);
         }
         catch
         {
@@ -60,7 +79,7 @@ public static class LandChange
         }
         if (map is null)
         {
-            left.Harbour = city;
+            left.Harbour = city >= 0 ? city : Rules.LocationRules.NearestCity(s, arrival.X, arrival.Y);
         }
         else if (left.Map is not null)
         {

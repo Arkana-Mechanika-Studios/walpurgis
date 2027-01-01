@@ -16,17 +16,20 @@ public sealed record MediaPicture(string Name, string Path, IReadOnlyList<(int C
     /// <summary>The mod's city states that put it behind a menu, by title (and what goes with it there).</summary>
     public IReadOnlyList<(string State, ModPicture Use)> States { get; init; } = [];
 
+    /// <summary>The cards at the mod's borders that show it, in words ("the card at border 1 of The Northland").</summary>
+    public IReadOnlyList<(string Border, ModPicture Use)> Borders { get; init; } = [];
+
     /// <summary>What it is on the travel map, in words ("the place Old Mill", "the mark of map event \"hermit\"").</summary>
     public IReadOnlyList<string> OnTheMap { get; init; } = [];
 
     /// <summary>A card, a city state or the travel map shows it.</summary>
-    public bool IsUsed => Cards.Count + States.Count + OnTheMap.Count > 0;
+    public bool IsUsed => Cards.Count + States.Count + Borders.Count + OnTheMap.Count > 0;
 
     /// <summary>It is shown on the travel map and nowhere else: a card picture's size and proportions are not asked of it.</summary>
-    public bool OnlyOnTheMap => OnTheMap.Count > 0 && Cards.Count + States.Count == 0;
+    public bool OnlyOnTheMap => OnTheMap.Count > 0 && Cards.Count + States.Count + Borders.Count == 0;
 
     /// <summary>What goes with it where it is shown, or null: nothing shows it.</summary>
-    public ModPicture? Use => Cards.Select(c => c.Use).Concat(States.Select(s => s.Use)).FirstOrDefault();
+    public ModPicture? Use => Cards.Select(c => c.Use).Concat(States.Select(s => s.Use)).Concat(Borders.Select(b => b.Use)).FirstOrDefault();
 }
 
 /// <summary>One of a mod's sound files and where its cards play it.</summary>
@@ -85,7 +88,10 @@ public sealed class ModMedia
         var uses = mod.Cards.Where(c => c.PictureFile is not null).Select(c => (c.Number, Use: c.PictureFile!)).ToList();
         var stateUses = mod.CityStates.SelectMany(s => s.Pictures.DistinctBy(p => p.Name).Select(p => (s.Title, Use: p))).ToList();
         var mapUses = mod.Places.Where(p => p.PictureFile is not null).Select(p => (Use: $"the place {p.Name}", p.PictureFile!.Path))
-            .Concat(mod.MapEvents.Where(e => e.MarkPicture is not null).Select(e => (Use: $"the mark of map event \"{e.Id}\"", e.MarkPicture!.Path))).ToList();
+            .Concat(mod.MapEvents.Where(e => e.MarkPicture is not null).Select(e => (Use: $"the mark of map event \"{e.Id}\"", e.MarkPicture!.Path)))
+            .Concat(mod.Borders.Where(b => b.MarkPicture is not null).Select(b => (Use: $"the mark of {BorderWords(b)}", b.MarkPicture!.Path))).ToList();
+        string BorderWords(Darklands.Simulation.Maps.LandBorder border) => $"border {border.Number} of {mod.Maps.First(m => m.FullName == border.Here.Land).Name}";
+        var borderUses = mod.Borders.SelectMany(b => b.Ways.Where(w => w.From.Card.PictureFile is not null).Select(w => (Use: $"the card at {BorderWords(b)}", File: w.From.Card.PictureFile!))).ToList();
         // the tiles and the small map of the mod's maps, finished or not, are not the cards' pictures: the page of maps shows them, and the
         // map's check judges them
         var smallMaps = mod.PicturesOfMaps.Values.Select(m => m.SmallMap).OfType<string>().Select(Path.GetFullPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -93,12 +99,13 @@ public sealed class ModMedia
         var picturePaths = files.Where(f => ModFileNames.PictureExtensions.Contains(Path.GetExtension(f).ToLowerInvariant()))
             .Where(f => !smallMaps.Contains(Path.GetFullPath(f)) && !tiles.Any(t => Path.GetFullPath(f).StartsWith(t, StringComparison.OrdinalIgnoreCase)))
             .Concat(uses.Select(u => u.Use).Concat(stateUses.Select(u => u.Use)).SelectMany(u => new[] { u.Path, u.SmallPath }).OfType<string>())
-            .Concat(mapUses.Select(u => u.Path))
+            .Concat(mapUses.Select(u => u.Path)).Concat(borderUses.Select(u => u.File.Path))
             .Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(p => p, StringComparer.OrdinalIgnoreCase);
         var pictures = picturePaths.Select(p => new MediaPicture(NameOf(p), p,
             uses.Where(u => string.Equals(Path.GetFullPath(u.Use.Path), p, StringComparison.OrdinalIgnoreCase)).Select(u => (u.Number, u.Use)).ToList())
         {
             States = [.. stateUses.Where(u => string.Equals(Path.GetFullPath(u.Use.Path), p, StringComparison.OrdinalIgnoreCase)).Select(u => (u.Title, u.Use))],
+            Borders = [.. borderUses.Where(u => string.Equals(Path.GetFullPath(u.File.Path), p, StringComparison.OrdinalIgnoreCase)).Select(u => (u.Use, u.File))],
             OnTheMap = [.. mapUses.Where(u => string.Equals(Path.GetFullPath(u.Path), p, StringComparison.OrdinalIgnoreCase)).Select(u => u.Use)],
         }).ToList();
 
@@ -161,6 +168,7 @@ public sealed class ModMedia
     private static List<string> WithWords(MediaPicture picture, bool white) =>
     [
         .. picture.Cards.Where(c => c.Use.LightText == white).Select(c => $"card {c.Card}"), .. picture.States.Where(s => s.Use.LightText == white).Select(s => $"city state \"{s.State}\""),
+        .. picture.Borders.Where(b => b.Use.LightText == white).Select(b => b.Border),
     ];
 
     /// <summary>
@@ -188,7 +196,8 @@ public sealed class ModMedia
         var problems = new List<RecordFinding>();
         var notes = new List<RecordFinding>();
         var used = picture.IsUsed;
-        var where = string.Join(", ", picture.Cards.Select(c => $"card {c.Card}").Concat(picture.States.Select(s => $"city state \"{s.State}\"")).Concat(picture.OnTheMap));
+        var where = string.Join(", ", picture.Cards.Select(c => $"card {c.Card}").Concat(picture.States.Select(s => $"city state \"{s.State}\"")).Concat(picture.Borders.Select(b => b.Border))
+            .Concat(picture.OnTheMap));
         string? why;
         if ((picture.OnTheMap.Count > 0 ? MapPicture.Check(picture.Path, out why) : ModPictures.Check(picture.Path, out why)) is not { } size)
         {

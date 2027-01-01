@@ -28,7 +28,7 @@ internal sealed record MapEdit(MapDraft? Draft, string? Refused, string Label, s
 /// here: its own reader looks at the result (<see cref="RecordsProject.EditMap"/>).
 /// </summary>
 // Not in the original: the Workshop's page of maps.
-internal static class MapEdits
+internal static partial class MapEdits
 {
     private const string Cities = "cities", Places = "places", Crossings = "crossings", Docks = "docks";
 

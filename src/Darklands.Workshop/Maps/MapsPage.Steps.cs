@@ -49,7 +49,7 @@ internal sealed partial class MapsPage
             row.Children.Add(next switch
             {
                 MapSteps.Land => StepButton("brush", "Paint the land", PaintNew, "Takes the brush in hand. (P)"),
-                MapSteps.Way => StepButton("eye", "Show me where", ShowAboutMap, "Shows what the map's own panel asks: ships from the game's lands, and new games."),
+                MapSteps.Way => StepButton("eye", "Show me where", ShowAboutMap, "Shows what the map's own panel asks: ships from the game's lands, borders, and new games."),
                 _ => StepButton("plus", "Put down a town", () => Begin(OwnSpot.Town), "Takes a new town in hand: click the square of the map where it is to stand."),
             });
         }

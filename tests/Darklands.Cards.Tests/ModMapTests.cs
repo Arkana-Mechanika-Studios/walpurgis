@@ -364,7 +364,7 @@ public sealed class ModMapTests
     [Fact]
     public void AMapNeedsAWayInAndItsShipsAHarbour()
     {
-        Assert.Equal("nobody can come here: give the map a crossing in \"crossings\", a card that leads here with \"sail\", or a \"newGame\" in mod.json",
+        Assert.Equal("nobody can come here: give the map a crossing in \"crossings\", a border in \"borders\", a card that leads here with \"sail\", or a \"newGame\" in mod.json",
             Assert.Single(Check(manifest: MadeUpMap.Manifest("{ }")).Problems));
         Assert.Empty(Check(Crossing("{ \"city\": \"harbour\", \"homeCity\": 12 }"), manifest: MadeUpMap.Manifest("{ }")).Problems);
         Assert.Equal("a crossing leads to the game's city 13, Home13, which has no docks; choose a city with a harbour",

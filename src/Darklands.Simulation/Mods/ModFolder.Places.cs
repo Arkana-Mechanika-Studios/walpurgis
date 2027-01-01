@@ -10,8 +10,9 @@ public sealed partial class ModFolder
     /// <summary>The places the mod adds to the travel map, in the order written.</summary>
     public IReadOnlyList<ModPlaceEntry> Places { get; private init; } = [];
 
-    /// <summary>The mod's own pictures on the travel map: its places' and its map events' marks'.</summary>
-    public IEnumerable<ModPicture> MapPictures => Places.Select(p => p.PictureFile).Concat(MapEvents.Select(e => e.MarkPicture)).OfType<ModPicture>();
+    /// <summary>The mod's own pictures on the travel map: its places', and the marks of its map events and its borders.</summary>
+    public IEnumerable<ModPicture> MapPictures => Places.Select(p => p.PictureFile).Concat(MapEvents.Select(e => e.MarkPicture))
+        .Concat(Borders.Select(b => b.MarkPicture)).OfType<ModPicture>();
 
     // a picture of the mod's own on the travel map, by its name in mod.json; the file is looked at when the map shows it
     private static ModPicture? MapPictureOf(string folder, string id, string named, out string? problem) =>

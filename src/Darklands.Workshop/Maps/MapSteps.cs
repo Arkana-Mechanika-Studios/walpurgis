@@ -20,7 +20,7 @@ internal static class MapSteps
     /// <summary>There is one town.</summary>
     public const string OneTown = "Put down one more town, and you can try your map.";
 
-    /// <summary>There are towns, and neither a ship nor a new game leads to them.</summary>
+    /// <summary>There are towns, and neither a ship nor a border nor a new game leads to them.</summary>
     public const string Way = "Say how the party comes here, and you can try your map.";
 
     /// <summary>The next thing to do on a map of <paramref name="project"/> as it stands now, or null: it has all it needs.</summary>
@@ -56,11 +56,19 @@ internal static class MapSteps
         return false;
     }
 
-    /// <summary>Whether anything leads to the map: ships from the game's own lands, a card that sails there, or a new game.</summary>
-    public static bool Comes(RecordsProject project, OwnMap map)
+    /// <summary>
+    /// Whether anything leads to the map: ships from the game's own lands, a card that sails there, a new game, or a border with a land the
+    /// party comes to.
+    /// </summary>
+    public static bool Comes(RecordsProject project, OwnMap map) => Comes(project, map, [map.Id]);
+
+    // (seen: the maps asked already; two that are joined only to each other are out of reach)
+    private static bool Comes(RecordsProject project, OwnMap map, HashSet<string> seen)
     {
         var full = $"{project.Id}:{map.Id}";
-        return MapEdits.CrossingsOf(map).Any() || project.MapEntry(map.Id)?["newGame"] is { } start && start.ToString() != "false"
+        return OwnBorder.On(project.Maps, map.Id, project.Id).Any(b => b.Beyond == CardEditor.PlaceLand.Home || b.LeadsToAnotherMod
+                || seen.Add(b.Beyond) && project.Maps.FirstOrDefault(m => m.Id == b.Beyond) is { } beyond && Comes(project, beyond, seen))
+            || MapEdits.CrossingsOf(map).Any() || project.MapEntry(map.Id)?["newGame"] is { } start && start.ToString() != "false"
             || project.MapStory.Voyages.Any(v => v.Map == full);
     }
 

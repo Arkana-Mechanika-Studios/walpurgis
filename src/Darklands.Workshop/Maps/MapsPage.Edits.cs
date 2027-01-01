@@ -187,6 +187,7 @@ internal sealed partial class MapsPage
         view.ShipsHome = [.. MapEdits.CrossingsOf(map).Select(c => (Town: map.Spots.FirstOrDefault(s => s.IsTown && s.Id == c.Town), c.Home)).Where(c =>
             c is { Town: not null, Home: not null })
             .Select(c => (c.Town!.Number, HomeName(c.Home!.Value)))];
+        ShowBorders();
     }
 
     /// <summary>Why nothing on the map can be changed here, or null.</summary>
@@ -214,7 +215,12 @@ internal sealed partial class MapsPage
             {
                 TakeOut(spot);
             }
+            else if (ChosenBorder is { } border)
+            {
+                TakeOutBorder(border);
+            }
         };
+        view.BorderChosen += border => ChooseBorder(border, centre: false);
     }
 
     private string? WhyNot(MapHold held, (int Column, int Row) at)
@@ -222,6 +228,10 @@ internal sealed partial class MapsPage
         if (_drawn is not { } map || map.Draft.Land is not { } land)
         {
             return "there is no land";
+        }
+        if (held.What == MapHoldKind.Border)
+        {
+            return WhyNoBorder(at);
         }
         if (held.What == MapHoldKind.Ships)
         {
@@ -252,6 +262,8 @@ internal sealed partial class MapsPage
                     : Edit(about: _drawn?.Spot(held.Number!.Value), edit: m => Sailing(m, held.Number!.Value, to) is (true, true)
                         ? MapEdit.No($"Ships sail between {m.Spot(held.Number.Value)!.Name} and {m.Spot(to)!.Name} already.")
                         : MapEdits.Ships(m, held.Number.Value, to, there: true, back: true)) is null;
+            case MapHoldKind.Border:
+                return PutBorder(at);
             case MapHoldKind.Gate:
                 return Edit(m => MapEdits.Gate(m, held.Number!.Value, at), about: _drawn?.Spot(held.Number!.Value)) is null;
             default:
@@ -321,6 +333,10 @@ internal sealed partial class MapsPage
     // what the line under the map says of what is held
     private string HeldWords(MapHold held, MapView view)
     {
+        if (held.What == MapHoldKind.Border)
+        {
+            return HeldBorderWords(view);
+        }
         var name = held.Number is { } number ? _drawn!.Spot(number)?.Name ?? "" : held.Kind == OwnSpot.Town ? "The new town" : $"The new {MapWords.Kind(held.Kind)}";
         const string Keys = "Click or Enter puts it down, Esc lets go of it.";
         if (view.Looked is not var (column, row))
@@ -408,6 +424,10 @@ internal sealed partial class MapsPage
             takeOut.Click += (_, _) => TakeOut(here);
             menu.Items.Add(move);
             menu.Items.Add(takeOut);
+            return;
+        }
+        if (AddBorderChanges(menu, at))
+        {
             return;
         }
         void Here(string kind) => Put(new MapHold(MapHoldKind.New, kind, null), at);

@@ -1056,7 +1056,8 @@ public sealed partial class DarklandsGame
 
     /// <summary>Leaves the current place for the open country and travels until something happens.</summary>
     // orig: world-map-entry R030+0x0000 (1462:0000) draft (bytes match): from a city (location-now < 92) the party starts at the city's exit point, from another place at its position, in the wilderness where it is; then `if (event-begun-flag(0x47)) return following-card = 0xf1;` and `if (!event-begun-flag(0x63)) { copy-protection-overlay-entry(); event-here-test(0x63, 0x3e80); }` before world-map-start
-    private int Travel(GameState state, PartyPanel panel, Action<int> sheet, Action<int> camp, Cards.CardContext context, Simulation.Mods.ModEvents? events)
+    private int Travel(GameState state, PartyPanel panel, Action<int> sheet, Action<int> camp, Cards.CardContext context, Simulation.Mods.ModEvents? events,
+        Simulation.Maps.LandBorders? borders)
     {
         // the map's buffers are the program's; its place icons are laid at every visit from the game being played (OverlandScreen)
         // Not in the original: a mod's map has land of its own, so the buffers and the last view are made anew when a game is on another map
@@ -1105,9 +1106,39 @@ public sealed partial class DarklandsGame
             ModMapEvents = _mods.MapEvents is { Count: > 0 } mapEvents ? new Simulation.Mods.ModMapEvents(mapEvents, context) : null,
             ModEvents = events,
             ArrivalInstead = context.ArrivalInstead,
+            // Not in the original: the borders of the played mods' maps; none without such a map
+            Borders = borders, AtBorder = way => CrossesBorder(state, context, borders!, way), StandsExactly = TakeStandsExactly(),
             // Not in the original: the played mods' new places, opened and closed by the story; none without such a mod
             RefreshNewPlaces = atHome && _mods.NewPlaces.Count > 0 ? () => Simulation.Mods.ModNewPlaces.Refresh(context) : null,
         }.Travel(state);
+    }
+
+    // the party came over a border, or a scenario names its square: the travel map that opens next puts it on that very square
+    private bool _standsExactly;
+
+    private bool TakeStandsExactly()
+    {
+        var exactly = _standsExactly;
+        _standsExactly = false;
+        return exactly;
+    }
+
+    /// <summary>Asks the player at a border and takes the party over it; false: it stays on this side.</summary>
+    // Not in the original: the 1.3 mods' borders between lands.
+    private bool CrossesBorder(GameState state, Cards.CardContext context, LandBorders borders, BorderWay way)
+    {
+        if (!new BorderQuestion(_ui).Ask(state, WorldOf(state), way.From, context.LandNamed(way.To.Land) ?? "", context.Screens))
+        {
+            borders.Stay(way);
+            return false;
+        }
+        // (the travel map puts a party one row below the square it is given: OverlandScreen.PlaceParty)
+        if (borders.FilesOf(way) is { } there && borders.ComesOutAt(way) is var (column, row) && context.WalkTo(there, new Core.World.MapPosition(column, row - 1)))
+        {
+            return _standsExactly = true;
+        }
+        borders.Shut(way, new InvalidOperationException("the party could not come into that land"));
+        return false;
     }
 
     /// <summary>Event 0x47 (a member has left; Type = member) shows card 0xF1 instead of the map.</summary>
@@ -1319,6 +1350,7 @@ public sealed partial class DarklandsGame
         var land = state.Data.Map?.FullName;
         // a place of home is named on a map as at home, in the language played
         context.HomePlaceShown = _ui.PlaceName;
+        LandBorders? borders = null;
         // the passages between the lands; without a mod's map the docks ask nothing
         if (GameData.For(_files) is { ModMaps.Count: > 0 } withMaps)
         {
@@ -1328,8 +1360,13 @@ public sealed partial class DarklandsGame
             context.Charts = map => withMaps.MapWorld(map)?.Map;
             context.Voyage = (map, town) => Crossings.Voyage(state, withMaps, map, town);
             context.ArrivalInstead = _mods.Arrivals is { Count: > 0 } arrivals ? new ModArrivals(arrivals, context).At : null;
-            context.NotSailed = e => Log?.Invoke($"no ship sails to the other land: {e.GetType().Name}: {e.Message}; the party stays where it is");
-            context.Sailed = unseen => Log?.Invoke($"the party comes to {_ui.PlaceName(state.Here!)}, "
+            context.NotSailed = e => Log?.Invoke($"the party does not come to the other land: {e.GetType().Name}: {e.Message}; it stays where it is");
+            if (_mods.Borders is { Count: > 0 } withBorders)
+            {
+                borders = new LandBorders(withBorders, state, withMaps, map => ModArrivals.IsOpen(_mods.Passages, context, map),
+                    (to, e) => Log?.Invoke($"a border to {to} is closed: {e.GetType().Name}: {e.Message}"));
+            }
+            context.Sailed = unseen => Log?.Invoke($"the party comes to {(state.Here is { } town ? _ui.PlaceName(town) : $"[{state.MapPosition.X}, {state.MapPosition.Y}]")}, "
                 + $"{Core.Lands.LandNames.Of(state.Data.Map, _ui.Words, ModTextShown)}" + (unseen.Count > 0 ? $"; not shown of what ended there meanwhile: {string.Join(", ", unseen.Select(m => m.ToString()))}" : ""));
         }
         if (state.Data.Map is { } modMap)
@@ -1450,6 +1487,7 @@ public sealed partial class DarklandsGame
             if (_starting is { } at)
             {
                 _starting = null;
+                _standsExactly = at.Scenario?.MapSquare is not null;
                 OpenFirst(at, state, context, screen, panel, battles);
                 // Not in the original: a scenario's battle (the Records page's Try against an enemy, release 1.3 step R3), ordered as a
                 //   card's battle is (battle-driver), before the game goes on at the scenario's card
@@ -1484,7 +1522,7 @@ public sealed partial class DarklandsGame
                     // orig: the map is card 0x0C of the table: root 03A1:000A ends its pass as any card's (03A1:0442..0463): the previous-screen
                     //   word becomes 0x0C only after the map returns (a game saved on the map keeps the card before), then pass-hours(0)
                     _ui.CardShown(card);
-                    var afterMap = Travel(state, panel, context.Screens.CharacterSheet, screens.CampInTheWild, context, events);
+                    var afterMap = Travel(state, panel, context.Screens.CharacterSheet, screens.CampInTheWild, context, events, borders);
                     if (CardDispatcher.IsBattle(afterMap))
                     {
                         CardDispatcher.FinishPass(state, FightTheBattle(state, context, battles, afterMap));

@@ -168,7 +168,7 @@ with, the guild master's "rebel" and "conservative", and the names cards copy (i
 dwarfs' and titles' names of the EXE); in 1.2 also the rules-kept notice's preset name and the notice of a saved game whose rules cannot be read
 (`id:rw.save.rules-unreadable.1`, `.2`) or holds rules this version does not have (`id:rw.save.rules-unknown.1` to `.3`), in 1.3 the notices that a game saved on a mod's own map goes on at home, each with
 its reason (`id:rw.save.map.…`; a whole sentence or more, which the program breaks into lines), and the question where a new game begins (`id:rw.new-game.where`, its first line `id:rw.new-game.home`, and what Shift says:
-`id:rw.new-game.home.hint`, `id:rw.new-game.map.hint`; `id:rw.new-game.original-rules.1` to `.3` when a map is chosen with the Original rules), the docks' destinations
+`id:rw.new-game.home.hint`, `id:rw.new-game.map.hint`; `id:rw.new-game.original-rules.1` to `.3` when a map is chosen with the Original rules), the question at a border between two lands (`id:rw.border.text`, `.cross`, `.stay`, and what Shift says: `.cross.hint`, `.stay.hint`), the docks' destinations
 (`loc:<n>.name`, GitHub issue 5), the traders' titles and the personal names the cards make up (the EXE's first names,
 surnames and merchant families; a member who joins keeps the original's name, which the saved game stores) and the burnt
 ship's name for its saint (`exe:DS:6967`), and two new texts of the Fixed rules (1.2: the monastery's tutors each name their own

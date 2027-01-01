@@ -210,9 +210,9 @@ Comments (`//`, `/* */`) and trailing commas are allowed. Since 1.3 a mod.json i
 A **range** is `*` (any version) or comparisons joined by spaces, all of which must hold: `>=1.3.0 <2.0.0`, `>2.0.0`,
 `<=1.5.0`, `=1.2.0` (or `1.2.0` alone).
 
-Name the version that knows the words you use. An older program does not know [companions](#companions), [`saintHelps`](#a-saints-help), a city state's `dates`, `otherLord` and `lord`, the words for [a map](#naming-a-land-and-a-place) (`world`, `arrivals`, `passages`, `sail`), or more than 64 values of
+Name the version that knows the words you use. An older program does not know [companions](#companions), [`saintHelps`](#a-saints-help), a city state's `dates`, `otherLord` and `lord`, the words for [a map](#naming-a-land-and-a-place) (`world`, `arrivals`, `passages`, `sail`), a map's [`borders`](#borders-between-the-lands), or more than 64 values of
 [`state`](#mod-state): it would call them mistakes instead of saying that it is too old. With any of them write `"engine": ">=1.3.0 <2.0.0"`; the mod check says so when yours lets an older program in.
-The test versions 1.3.0-rc1 and 1.3.0-rc2 call themselves 1.3.0 too: they try such a mod and call the new words mistakes. Tell whoever tries your mod to take 1.3.0-rc3 or later.
+The test versions 1.3.0-rc1 and 1.3.0-rc2 call themselves 1.3.0 too: they try such a mod and call the new words mistakes. Tell whoever tries your mod to take 1.3.0-rc3 or later. 1.3.0-rc3 does not know `borders` yet: a mod with them needs a later one.
 
 Keys a spec-1 mod.json does not know are reported by the mod check and not read. A mod's folder may also hold `README.md`,
 `LICENSE` and `tests/` for people; files the game does not know are reported as a warning and not read.
@@ -1845,6 +1845,7 @@ the game begins in its own lands.
 | `cities` | required | 2 to 92 cities; with fewer the map is not finished, and the mod is not played |
 | `places` | | at most 322 other places |
 | `crossings` | | the ships to the game's own lands and back, a list: `[{ "city": "harbour", "homeCity": 12 }]`, a city of your map and the number of one of the game's cities, which must have docks ([below](#ships-between-the-lands)) |
+| `borders` | | the squares from which the party walks over into another land, a list of at most 16 ([below](#borders-between-the-lands)) |
 
 | field of a city | | |
 |---|---|---|
@@ -1919,7 +1920,7 @@ do not name is not there. A file with `like` and none of these fields works as i
   every 7 squares, so even a row of open sea ends at 1470. Only a very wide map comes near it.
 
 **In the Workshop.** The sidebar's **New in this mod › Maps** makes a new map, which begins empty (sea or grassland, to be painted) or ready made with a coast,
-two towns and a road, or brings one you have into the mod, and shows it whole and close up with what the check finds at each place. Towns, places, gates and ships are put down, dragged and taken out on it, with their names and the rest in a panel; the page writes
+two towns and a road, or brings one you have into the mod, and shows it whole and close up with what the check finds at each place. Towns, places, gates, ships and borders are put down, dragged and taken out on it, with their names and the rest in a panel; the page writes
 only what you change into `world.json` and the land's file. It starts the game on the map too ([the guide's chapter](workshop/14-maps.md)). The land itself
 is painted there with brushes, or drawn in a text editor: the brushes change nothing in its file but the letters they paint.
 
@@ -1940,7 +1941,44 @@ pfennigs a head, every third day a ship, two to four days at sea.
   `docks` lead to that harbour, helps; the check says so.
 * **If the map cannot be made** (a file that is gone, say), the docks leave its line out: the player sees no ship to it, and only the log says why. When
   it fails later, as the party asks for the passage, the card says that no ship sails. The party stays and pays nothing, and the log says why.
-* **A map needs a way in:** a crossing, a `newGame`, or a card that [sails](#a-voyage-a-card-orders) there. With `newGame` alone it is a world of its own, and no ship leads home.
+* **A map needs a way in:** a crossing, a [border](#borders-between-the-lands) with a land the party can come to, a `newGame`, or a card that [sails](#a-voyage-a-card-orders) there. With `newGame` alone it is a world of its own, and no ship leads home.
+
+#### Borders between the lands
+
+A border is a pair of squares, one on each of two lands. The party that walks onto one is asked whether it crosses, and comes out on foot beside the other. It works both ways.
+
+```json
+"borders": [
+  { "at": [40, 31], "to": [152, 410] },
+  { "at": [12, 60], "to": { "world": "southland", "square": [71, 12] },
+    "mark": "mod:my-mod/pictures/stone.png",
+    "card": { "text": "The road climbs to a pass. Beyond it lies $land.", "cross": "...go over the pass.", "stay": "...turn back." },
+    "cardBack": { "text": "Snow lies on the pass to $land." } }
+]
+```
+
+| field | | |
+|---|---|---|
+| `at` | required | the square on this map, column and row |
+| `to` | required | the square on the other side. `[152, 410]` is one of the game's own lands; `{ "world": "southland", "square": [71, 12] }` is one of another map of the mod, and `"world": "other-mod:land"` of a mod in [`requires`](#modjson) |
+| `mark` | the red pennant | what the player sees on both squares: `false` for nothing, or a picture of the mod's own, as for a [map event](#map-events) |
+| `card` | the game's words | what the player is asked on this map's side: `text`, `cross`, `stay`, `picture` and `lightText`, each only if you want it |
+| `cardBack` | the game's words | the same on the other side |
+
+Write a border once. One with the game's own lands stands in your map's file, one between two of your maps in either of the two.
+
+* **The question.** Without words of yours the card says "You have come to a border. Beyond it lies (the land).", with the lines "...cross the border." and "...stay on this side.",
+  over mountains far off by day and a dark wood by night. `$land` in your words is the name of the land beyond.
+* **Who stays** stands where the party came from, and may then walk over the square freely. The card comes again once the party has left the square and steps on it anew.
+* **Where the party comes out:** on the nearest free land beside the other square, at most three steps from it, on a road if there is one. It is never another border, water or the ground of a
+  town or place, so the party is not sent straight back.
+* **What goes with the party** is what goes with it by ship: quests, companions, standing and the days. Crossing takes no time but the step itself.
+* **A place or a [map event](#map-events) on the same square comes first.** After its card the border asks at the next step onto the square. Two mods may want the same square: the one played first has it while its border is open, and the other is named in the log and in the list of mods.
+* **For your story** a [passage](#passages-that-open) closes the border too: until its `if` holds, the square is plain land without a mark.
+* **With the Original rules** there are no borders, as there are no ships. When the other map cannot be made, the border is plain land and the log says why.
+
+The check refuses a border in water, at the rim of the map, on the ground of a town or place, one neither of whose squares can be walked to from a town, one with no free land beside it, and two borders on one square. It warns
+when no town can be reached on foot on one of the two sides.
 
 #### Naming a land and a place
 
@@ -1991,13 +2029,13 @@ any more. A village that is burnt and a place the game's own story holds keep th
 
 #### Passages that open
 
-Without more words the ships of your `crossings` sail from the first day. With a passage they wait for your story:
+Without more words the ships of your `crossings` sail, and your [borders](#borders-between-the-lands) are open, from the first day. With a passage they wait for your story:
 
 ```json
 "passages": [ { "to": "northland", "if": "quest.letter.active" } ]
 ```
 
-Until the `if` holds, the docks have no line for that map, and the player sees no ship he cannot take. With several entries for one map, one that holds is enough. **A map the party has been to stays open**, whatever the `if` says later,
+Until the `if` holds, the docks have no line for that map, and the player sees no ship he cannot take; a border to it is plain land without a mark. With several entries for one map, one that holds is enough. **A map the party has been to stays open**, whatever the `if` says later,
 and the way home is never closed. Another mod may have passages too: `"to": "other-mod:northland"`.
 
 #### A voyage a card orders

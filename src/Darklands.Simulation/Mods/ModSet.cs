@@ -29,7 +29,7 @@ namespace Darklands.Simulation.Mods;
 /// the earlier mod's card, or the game's (D5).
 /// </para>
 /// </remarks>
-public sealed class ModSet
+public sealed partial class ModSet
 {
     private readonly List<ModFolder> _mods = [];
     private readonly List<ModFolder> _played = [];
@@ -146,9 +146,10 @@ public sealed class ModSet
             if (game is not null && mod.Maps.Count > 0 && problems.Count == 0)
             {
                 var withMaps = GameData.With(game.Files, [new ModRecords(mod.Source.Id, "", "", patches) { Maps = mod.Maps }]);
+                var around = BordersAround(mod, patches, withMaps, game, [.. written.Select(m => m.Mod)]);
                 foreach (var map in mod.Maps)
                 {
-                    var (refused, known) = Maps.ModMapCheck.Check(map, withMaps.MapWorld(map.FullName)!, withMaps.World, voyages);
+                    var (refused, known) = Maps.ModMapCheck.Check(map, withMaps.MapWorld(map.FullName)!, withMaps.World, voyages, around);
                     ownMaps.Add(withMaps.MapWorld(map.FullName)!);
                     var (refusedEvents, knownEvents) = ModMapEvents.CheckOnMap(mod.MapEvents, ownMaps[^1], mod.Quests);
                     problems.AddRange(refused.Select(r => $"{mod.Source.Id}: map \"{map.Id}\": {r}").Concat(refusedEvents));
@@ -486,6 +487,14 @@ public sealed class ModSet
                 Write(warning);
             }
         }
+        if (game is not null && candidates.Any(m => m.Borders.Count > 0))
+        {
+            foreach (var (mod, warning) in BordersTogether(candidates, changes, game))
+            {
+                mod.Warn(warning);
+                Write(warning);
+            }
+        }
         set.Cards.Logger = Write;
         // the names the cards' texts are found by: two mods' cards may have the same one (the Workshop's $Mod366), so a later one's is told apart
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -614,6 +623,7 @@ public sealed class ModSet
     /// </summary>
     public IReadOnlyDictionary<string, ModPicture> Pictures =>
         _played.SelectMany(m => m.Cards).Select(c => c.PictureFile).OfType<ModPicture>().Concat(CityStates.SelectMany(s => s.Pictures))
+            .Concat(Borders.SelectMany(b => b.Ways).Select(w => w.From.Card.PictureFile).OfType<ModPicture>())
             .GroupBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
@@ -691,6 +701,11 @@ public sealed class ModSet
 
     /// <summary>The played mods' cards on coming to places of a map (docs/MODS.md "Arrivals"), in play order and each mod's own order.</summary>
     public IReadOnlyList<Maps.ArrivalEntry> Arrivals => [.. _played.SelectMany(m => m.Arrivals)];
+
+    /// <summary>
+    /// The borders of the played mods' maps (docs/MODS.md "Borders between the lands"), in play order and the order of each map's file.
+    /// </summary>
+    public IReadOnlyList<Maps.LandBorder> Borders => [.. _played.SelectMany(m => m.Borders)];
 
     /// <summary>What the played mods say of the passages to maps (docs/MODS.md "Passages").</summary>
     public IReadOnlyList<Maps.PassageEntry> Passages => [.. _played.SelectMany(m => m.Passages)];

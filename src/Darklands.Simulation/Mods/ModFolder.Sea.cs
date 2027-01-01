@@ -115,16 +115,17 @@ public sealed partial class ModFolder
             }
             else if (!e.TryGetProperty("if", out _))
             {
-                problems.Add($"{where} needs an \"if\": when ships sail there (without a passage in the list they always do)");
+                problems.Add($"{where} needs an \"if\": when ships sail there and its borders are open (without a passage in the list they always are)");
             }
             else if (ReadIf(e, where, conditions, problems, out var condition))
             {
                 read.Add(new(id, map, condition!));
             }
         }
-        foreach (var closed in read.Where(p => lands.Maps.FirstOrDefault(m => m.FullName == p.To) is { Crossings.Count: 0 }).Select(p => p.To).Distinct())
+        foreach (var closed in read.Where(p => lands.Maps.FirstOrDefault(m => m.FullName == p.To) is { Crossings.Count: 0, Borders.Count: 0 })
+            .Select(p => p.To).Where(to => !lands.Maps.SelectMany(m => m.Borders).Any(b => b.ToLand == to)).Distinct())
         {
-            conditions.Shared.Notes.Add($"{id}: \"passages\" speaks of {closed}, which has no \"crossings\": no ship is offered there anyway, only a card's \"sail\" leads there");
+            conditions.Shared.Notes.Add($"{id}: \"passages\" speaks of {closed}, which has no \"crossings\" and no \"borders\": no way is offered there anyway, only a card's \"sail\" leads there");
         }
         return read;
     }

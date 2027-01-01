@@ -116,6 +116,18 @@ internal static partial class RecordsTry
     };
 
     /// <summary>
+    /// The scenario of a border: the travel map of the land <paramref name="from"/>, by its code, with the party a few steps before the
+    /// border's square, from where it can walk onto it.
+    /// </summary>
+    public static GameScenario AtBorder(RecordsProject project, MapGround ground, string from, string fromName, (int Column, int Row) at, string beyond, MapTryTime time) =>
+        MapEventIn(project, from, at, 0, time.Night, from == CardEditor.PlaceLand.Home ? CameFrom(ground.Squares, at, ground.Squares.OutsideCity) : 0)! with
+        {
+            Title = $"before the border between {fromName} and {beyond}, with the mod {project.Id}",
+            DayOfYear = time.DayOfYear,
+            Notes = ["Started by the Workshop (Try): the party stands a few steps from the border; walk onto its square, and the game asks whether it crosses."],
+        };
+
+    /// <summary>
     /// The scenario of the crossing: the docks of a harbour at home, by day, from which ships sail to <paramref name="map"/>;
     /// <paramref name="passage"/>, what the story asks before they do, is made to hold (<see cref="Holding"/>).
     /// </summary>

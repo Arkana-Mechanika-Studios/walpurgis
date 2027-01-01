@@ -10,11 +10,12 @@ using Darklands.Workshop.MapPicker;
 namespace Darklands.Workshop.Maps;
 
 /// <summary>
-/// What of a map can be held: a town or place that stands on it, a town's gate, ships from a town to another, or something new.
+/// What of a map can be held: a town or place that stands on it, a town's gate, ships from a town to another, something new, or a border with
+/// another land: the chosen one, or a new one when none is chosen.
 /// </summary>
 internal enum MapHoldKind
 {
-    Spot, Gate, Ships, New,
+    Spot, Gate, Ships, New, Border,
 }
 
 /// <summary>What is held over the map.</summary>
@@ -187,6 +188,10 @@ internal sealed partial class MapView : WorldMapView
     // what can be taken hold of at a point: the gate of the town chosen, its anchor, or the town or place itself
     private MapHold? HoldAt(Point at)
     {
+        if (_chosenBorder is { } border && BorderAt(at) == border)
+        {
+            return HoldBorder;
+        }
         if (!CanChange || _chosen is not { } number || _map.Spot(number) is not { } spot)
         {
             return null;
@@ -343,6 +348,12 @@ internal sealed partial class MapView : WorldMapView
     /// </summary>
     public bool Take(MapHoldKind what)
     {
+        if (what == MapHoldKind.Spot && HoldBorder is { } border)
+        {
+            Look(_chosenBorder!.At);
+            Held = border;
+            return true;
+        }
         if (!CanChange || _chosen is not { } number || _map.Spot(number) is not { } spot || !spot.IsTown && what != MapHoldKind.Spot)
         {
             return false;
@@ -410,7 +421,12 @@ internal sealed partial class MapView : WorldMapView
         }
         if (button == MouseButton.Right)
         {
-            MenuAsked?.Invoke(SpotAt(at)?.At ?? square);
+            MenuAsked?.Invoke(BorderBefore(at)?.At ?? SpotAt(at)?.At ?? square);
+            return;
+        }
+        if (BorderBefore(at) is { } border)
+        {
+            BorderChosen?.Invoke(border);
             return;
         }
         SpotChosen?.Invoke(SpotAt(at)?.Number);
@@ -457,7 +473,7 @@ internal sealed partial class MapView : WorldMapView
             case Key.M or Key.G or Key.S when e.KeyModifiers == KeyModifiers.None
                 && Take(e.Key == Key.M ? MapHoldKind.Spot : e.Key == Key.G ? MapHoldKind.Gate : MapHoldKind.Ships):
                 break;
-            case Key.Delete when CanChange && _chosen is not null:
+            case Key.Delete when CanChange && (_chosen is not null || _chosenBorder is not null):
                 TakeOutAsked?.Invoke();
                 break;
             case Key.Left when shift:
@@ -472,19 +488,27 @@ internal sealed partial class MapView : WorldMapView
             case Key.Down when shift:
                 MoveBy(new Vector(0, -Push));
                 break;
-            case Key.Tab when (e.KeyModifiers & ~KeyModifiers.Shift) == 0 && Next(shift) is { } next:
+            case Key.Tab when (e.KeyModifiers & ~KeyModifiers.Shift) == 0 && _chosenBorder is null && Next(shift) is { } next:
                 SpotChosen?.Invoke(next);
                 break;
-            case Key.Enter or Key.Space when Looked is { } square && Under(square) is var under && under != _chosen:
+            case Key.Tab when (e.KeyModifiers & ~KeyModifiers.Shift) == 0 && (_chosenBorder is not null || !shift) && GoToBorder(shift):
+                break;
+            case Key.Enter or Key.Space when Looked is { } on && Borders.Select(b => b.Border).FirstOrDefault(b => b.At == on) is { } border && border != _chosenBorder:
+                BorderChosen?.Invoke(border);
+                break;
+            case Key.Enter or Key.Space when Looked is { } square && Under(square) is var under && under != _chosen && (under is not null || _chosenBorder is null):
                 SpotChosen?.Invoke(under);
                 break;
-            case Key.Enter or Key.Space when _chosen is not null:
+            case Key.Enter or Key.Space when _chosen is not null || _chosenBorder is not null:
                 PanelAsked?.Invoke();
                 break;
             case Key.Home when _chosen is { } number && _map.Spot(number)?.At is var (column, row):
                 Centre(column, row);
                 break;
-            case Key.Escape when _chosen is not null:
+            case Key.Home when _chosenBorder is { } chosen:
+                Centre(chosen.At.Column, chosen.At.Row);
+                break;
+            case Key.Escape when _chosen is not null || _chosenBorder is not null:
                 SpotChosen?.Invoke(null);
                 break;
             default:
@@ -544,6 +568,7 @@ internal sealed partial class MapView : WorldMapView
             marks.Add((spot, at, letter));
             taken.Add(letter ? whole : new Rect(at.X - 3, at.Y - 3, 6, 6));
         }
+        DrawBorders(context, view, taken);
         foreach (var (spot, at, letter) in marks)
         {
             var first = spot.Number == _chosen || spot.Number == pointed;
@@ -731,6 +756,11 @@ internal sealed partial class MapView : WorldMapView
             var pen = new Pen(Brushes.White, 3.5);
             context.DrawLine(pen, at + new Vector(-6, -6), at + new Vector(6, 6));
             context.DrawLine(pen, at + new Vector(-6, 6), at + new Vector(6, -6));
+            return;
+        }
+        if (held.What == MapHoldKind.Border)
+        {
+            DrawBorderSign(context, at, chosen: false, colour);
             return;
         }
         context.DrawEllipse(WorkshopTheme.Brush(MapWords.GroupOf(held.Kind).Colour), new Pen(WorkshopTheme.Brush(colour), 4), at, 14, 14);

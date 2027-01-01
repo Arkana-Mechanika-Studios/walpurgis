@@ -33,13 +33,16 @@ public sealed partial class ModMapReader
     /// <summary>The ports a city of the game may offer: its ships' and the passages to the game's own lands together.</summary>
     public const int MostPorts = 4;
 
+    /// <summary>The most borders the file of a map may have.</summary>
+    public const int MostBorders = 16;
+
     /// <summary>The game's sizes: a city's.</summary>
     public const int SmallestCity = 3, LargestSize = 8;
 
     // and of any other place, up to the same
     private const int SmallestPlace = 1;
 
-    private static readonly string[] MapKeys = ["id", "number", "name", "about", "map", "smallMap", "tiles", "crossings", "cities", "places"];
+    private static readonly string[] MapKeys = ["id", "number", "name", "about", "map", "smallMap", "tiles", "crossings", "borders", "cities", "places"];
     private static readonly string[] CityKeys =
         ["id", "name", "fullName", "like", "x", "y", "exit", "size", "rule", "fair", "buildings", "shops", "docks", "description", "names", "changesHands"];
     private static readonly string[] PlaceKeys = ["id", "name", "kind", "x", "y", "size"];
@@ -223,6 +226,7 @@ public sealed partial class ModMapReader
         }
         _found.About = null;
         var crossings = ReadCrossings(root, numbers);
+        var borders = ReadBorders(root, modId, id, terrain);
         var readCities = cities.Select((c, i) => About(i, () => ReadCity(c, i, numbers, crossings))).ToList();
         var readPlaces = places.Select((p, i) => About(Location.CityCount + i, () => ReadPlace(p, i))).ToList();
         if (_found.Problems > 0 || terrain is null)
@@ -234,7 +238,10 @@ public sealed partial class ModMapReader
             _found.Warning($"city \"{city.Id}\" has \"changesHands\", but its \"names\" have no {(city.Names[0] is null ? "\"leader\"" : "\"ruler\"")}: the texts then say "
                 + $"\"{CityNames.All[city.Names[0] is null ? 0 : 1].Plain}\"", i);
         }
-        return new ModMap($"{modId}:{id}", id, number, name!, terrain, readCities!, readPlaces!, crossings) { SmallMap = _found.Pictures.SmallMap, Tiles = _found.Pictures.Tiles };
+        return new ModMap($"{modId}:{id}", id, number, name!, terrain, readCities!, readPlaces!, crossings)
+        {
+            SmallMap = _found.Pictures.SmallMap, Tiles = _found.Pictures.Tiles, Borders = borders,
+        };
     }
 
     // reads one city or place: what is found meanwhile is about it

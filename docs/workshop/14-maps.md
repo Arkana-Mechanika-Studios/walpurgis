@@ -167,6 +167,7 @@ A game saved in a town goes on there when you change what the town has.
 | Move one | choose it, then drag its mark | `M`, the arrows, Enter |
 | Move a town's gate | close up, drag its sign, the small **gateway** under the town | `G`, the arrows, Enter |
 | Ships between two towns | choose one, drag from the **anchor** beside it to the other | `S`, Tab to the other, Enter |
+| A border with another land | **+ Border**, click its square, then the square on the other land | then the arrows and Enter |
 | Take it out | **Take it out** in its panel | Delete |
 | Let go without a change | right button | Esc |
 
@@ -183,6 +184,17 @@ gap. Roads you [paint yourself](#painting-the-land): a town you have moved needs
 **Ships** between two towns sail both ways; the list in the panel says so, and there you can have them sail one way only. The map shows them as dashed lines,
 with an arrow when there is no way back. **Ships to the game's lands…** gives a town a passage to one of the game's harbours, and that is how the party comes
 to your map. Ships from one harbour can sail to four others at most.
+
+**Borders** let the party walk from one land into another. Press **+ Border** and click a square of your map. The page then asks **Where does the border lead?** and shows the other land:
+the game's own, or another map of your mod. Click the square there and press **The border leads here**. Dark squares cannot be picked: water, or the ground of a town or place.
+
+![A border with another land: its sign on the map, and its panel beside it](images/14-border.png)
+
+* The sign with the red flag stands on both maps. Drag it, or press `M`, to move that side. **Go there** shows the other side, and **Another square…** leads the border elsewhere.
+* The yellow square is where the party comes out. It is never on the border itself, so nobody is sent straight back.
+* **The border is marked** puts a small red pennant on both squares for the player, or a picture of yours. Without the tick the player finds the border by walking onto it.
+* **What the player is asked here** is a small card with two lines, cross or stay, drawn as the game shows it. Its words are the game's own until you write yours, and so is its
+  picture. The card of the way back is folded in below.
 
 A town or place that one of your stories names is not taken out: the page says which one names it. Take it out of the story first.
 
@@ -276,6 +288,7 @@ These stand in the panel of the Maps page, beside the map itself.
 * **Who can come here** says from which harbours ships sail. **Only once…** keeps them away until a condition holds, such as a quest done: until then the docks
   at home have no line for your map. A second condition is another way to open the passage: one that holds is enough. A crossing is like any voyage of the
   game, with the game's own fare, days and dangers. **Try the crossing** starts the game at the docks at home, with the passage open.
+  Borders are listed there too, and **Only once…** closes them in the same way: until then the square is plain land without a mark.
 * **The game's quests here** has a tick for each kind of quest the game begins by itself: dragons, robber knights, the mines, the Wild Hunt, errands and the main
   story. Each says what it needs on the map and whether it is there; **Put one on the map** gives you the missing place in hand.
 * **The small map (F6)** shows the picture the player sees. The game draws it from your land. For a picture of your own, press **Save a sheet to draw on…**: you get a
@@ -337,6 +350,7 @@ to the Workshop, and the page reads it again by itself. After each change the pa
   Each ship sails every third day, so the docks begin on the first day from 24 May on which one does; the words under the buttons name it.
   A day you choose yourself stays.
 * **Try beside it** starts the game on the map, a few steps from the place chosen.
+* **Try it from here** and **From the other side**, in the panel of a border, start the game a few steps from it.
 * A click with the **right button** on any square starts the game there.
 * **By day**, **At night** and **On another day of the year** say when. The land looks different in winter.
 * **Try the crossing**, in the map's own panel, starts at the docks at home from which ships sail to it,

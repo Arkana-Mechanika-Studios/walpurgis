@@ -325,7 +325,7 @@ a spare word of the event of the goodbye (0x47), where the game writes 0 for its
 
 So a game goes on without the mod with a hired member whose time runs out, and the mod knows him or her again when it is back. A number that a mod left out of this game remembers is given to nobody else.
 `endedStates` is for [city states by the calendar](MODS.md#city-states): where a card ended one before its day, and the hour it did, counted from the year 0 (here
-14:00 on 10 July 1410). The span of days begun by then is over there, a later one is not. Everything else of such a state follows from the date and is not saved.
+14:00 on 10 July 1410). The span of days begun by then is over there, a later one is not. An entry is kept for good, as a span may last several years. Everything else of such a state follows from the date and is not saved.
 
 Since 1.3.0-rc2 it also holds the **names the player typed** with a translation pack on (`names`; GitHub issue 20,
 [LOCALISATION.md](LOCALISATION.md#party-names-and-typing)): a name with letters the record cannot hold (a Cyrillic name) is

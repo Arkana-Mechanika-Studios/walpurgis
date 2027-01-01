@@ -648,6 +648,10 @@ internal static class ModCardCheck
                 yield return text;
             }
         }
+        foreach (var text in ModTextKeys.OfBorders(mod.Borders))
+        {
+            yield return text;
+        }
         foreach (var quest in mod.Quests)
         {
             yield return (ModTextKeys.QuestTitle(mod.Source.Id, quest.Id), $"quest \"{quest.Id}\", title", quest.Title);

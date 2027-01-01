@@ -286,6 +286,7 @@ public sealed partial class ModFolder
         var cityStates = ReadCityStates(root, id, cityStateNames, cards, Reader(), problems, warnings);
         var arrivals = ReadArrivals(root, id, cards, Reader(), problems);
         var passages = ReadPassages(root, id, Reader(), problems);
+        var borders = ReadBorders(id, folder, maps, Reader(), problems, mapFindings);
         problems.AddRange(shared.Lands.NamesOfTwoPlaces(places).Select(p => $"{id}: {p}"));
         CheckLands(id, info, shared, newRecordsNamed, attachments, encounters, events, mapEvents, warnings);
         warnings.AddRange(StandingsAtHome(id, cards, [.. attachments.Where(a => CountsOnAMap(a.If)).Select(a => a.Card),
@@ -300,14 +301,15 @@ public sealed partial class ModFolder
         }
         CheckEngine(id, info, shared, warnings);
         warnings.AddRange(shared.Notes.Distinct(StringComparer.Ordinal));
-        var held = ModContents.Held(folder, root, cards, cityStates, onTheMap: places.Any(p => p.PictureFile is not null) || mapEvents.Any(e => e.MarkPicture is not null));
+        var held = ModContents.Held(folder, root, cards, cityStates, onTheMap: places.Any(p => p.PictureFile is not null) || mapEvents.Any(e => e.MarkPicture is not null)
+            || borders.Any(b => b.MarkPicture is not null || b.Ways.Any(w => w.From.Card.PictureFile is not null)));
         ModContents.CheckFolder(folder, id, info, held, mapsNamed, problems, warnings);
         // a mod without cards that holds a translation or fonts, with a pack.json saying which: a language or font pack too (step L2)
         var pack = cards.Count == 0 && (held.Contains("text") || held.Contains("fonts")) ? ModPacks.Read(folder, evenWithManifest: true) : null;
         return new ModFolder(folder, new CardSource(id, name, version), description, cards, problems, [.. state.Values], [.. quests.Values], newRecordsNamed,
             info, warnings, held, encounters, attachments) { Pack = pack is { Language: not null } or { Fonts: true } ? pack : null, MapEvents = mapEvents, Places = places,
             MapFindings = mapFindings, PicturesOfMaps = mapPictures, Maps = maps, Events = events, CityStates = cityStates,
-            Companions = [.. shared.Companions.Values], Arrivals = arrivals, Passages = passages, MapPlacesNamed = shared.Lands.PlacesNamed };
+            Companions = [.. shared.Companions.Values], Arrivals = arrivals, Passages = passages, Borders = borders, MapPlacesNamed = shared.Lands.PlacesNamed };
     }
 
     /// <summary>
@@ -2372,7 +2374,10 @@ public sealed partial class ModFolder
         }
 
         /// <summary>A text as the card font's bytes: printable ASCII and line breaks; $Name inserts a value as in the game's texts.</summary>
-        private byte[]? Bytes(string text, string where)
+        private byte[]? Bytes(string text, string where) => WhyNotShown(text) is { } why ? Fail<byte[]>($"{where}: {why}") : Encoding.ASCII.GetBytes(text);
+
+        /// <summary>Why a card cannot show a text, or null: it can.</summary>
+        public static string? WhyNotShown(string text)
         {
             var at = text.AsSpan().IndexOfAnyExceptInRange(' ', '~');
             while (at >= 0 && text[at] == '\n')
@@ -2380,11 +2385,7 @@ public sealed partial class ModFolder
                 var rest = text.AsSpan(at + 1).IndexOfAnyExceptInRange(' ', '~');
                 at = rest < 0 ? -1 : at + 1 + rest;
             }
-            if (at >= 0)
-            {
-                return Fail<byte[]>($"{where}: the text may hold printable ASCII and line breaks only, not U+{(int)text[at]:X4}");
-            }
-            return Encoding.ASCII.GetBytes(text);
+            return at < 0 ? null : $"the text may hold printable ASCII and line breaks only, not U+{(int)text[at]:X4}";
         }
 
         private T? Fail<T>(string why) where T : class

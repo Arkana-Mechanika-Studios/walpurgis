@@ -55,7 +55,7 @@ the game is included.
   - give the party **a saint's help** without a prayer, a game saint's or one of its own making;
   - have a city's state come **by the calendar**, from one day to another, every year, or once and then for several years if wanted;
   - put a city under **its other lord**, as after a rising, or under one the mod names;
-  - bring **a second map**: a land of its own with cities, villages, castles and a coast, to which the party sails from a harbour of the game, or where a
+  - bring **a second map**: a land of its own with cities, villages, castles and a coast, to which the party sails from a harbour of the game or walks over a border, or where a
     new game begins. The game's quests and its main story can run there too, each land with a story of its own; the mod's cards name both lands,
     open a passage when their story wants it, take the party over the sea, and meet it as it comes ashore. A village there that a mod's story
     needs is not lost: the dragon does not burn it, nor does a brew that explodes at its inn, and no witch cult holds it. F6 shows the land the party is in. At its edge the
@@ -320,6 +320,7 @@ the release candidates of 1.3.0 apart: take the Workshop and the game of the sam
   rarity, from the game's own shop table.
 - **Maps**: *New in this mod › Maps* brings a second map into the mod and shows it, the whole land or close up as the player sees it. Towns, villages,
   castles and the rest are put down, dragged and taken out on it, ships are drawn from town to town, and a panel has their names and what they are like.
+  A border with another land is put down with two clicks, one on each map: the party walks over it once the player says so on a small card, whose words you may change.
   What the check finds is marked at its place, and the game starts at any town, place or square of it.
   The cards name its places like the game's own: wherever the card editor asks for a place, you choose the land and then the name, or click it on that land's map.
   Its panel says who can come and which of the game's quests run there, and every *Try* can start on it.

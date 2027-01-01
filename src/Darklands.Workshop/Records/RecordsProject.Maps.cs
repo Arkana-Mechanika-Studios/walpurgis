@@ -183,7 +183,7 @@ internal sealed partial class RecordsProject
             return begun;
         }
         var (files, id, patches, maps, voyages) = (Game.Files, Id, Patches, reading.Mod.Maps, reading.Mod.Voyages.ToList());
-        var (events, quests, home) = (reading.Mod.MapEvents, reading.Mod.Quests, Game.World);
+        var (events, quests, home, mod, lands) = (reading.Mod.MapEvents, reading.Mod.Quests, Game.World, reading.Mod, Game);
         return reading.Walk = Task.Run(() =>
         {
             var worlds = new Dictionary<string, WorldData>(StringComparer.Ordinal);
@@ -192,12 +192,14 @@ internal sealed partial class RecordsProject
             if (maps.Count > 0)
             {
                 game = GameData.With(files, [new ModRecords(id, "", "", patches) { Maps = maps }]);
+                // (the lands beyond the borders; another mod's map is looked at when the game plays both)
+                var around = ModSet.BordersAround(mod, patches, game, lands, [mod]);
                 foreach (var map in maps)
                 {
                     // (what only the pictures themselves tell: how large they are, whether one is clear)
                     found.AddRange((map.Tiles is null ? [] : MapTileCheck.Find(map.Tiles)).Select(f => (map.Id, f)));
                     var world = worlds[map.Id] = game.MapWorld(map.FullName)!;
-                    found.AddRange(ModMapCheck.Find(map, world, game.World, voyages, goOn: true).All.Select(f => (map.Id, f)));
+                    found.AddRange(ModMapCheck.Find(map, world, game.World, voyages, goOn: true, around).All.Select(f => (map.Id, f)));
                     // the squares of the cards' events and of the quests on this map
                     found.AddRange(ModMapEvents.FindOnMap(events, world, quests).Select(f => (map.Id, new MapFinding(f.Line[(id.Length + 2)..], f.IsProblem, Square: f.Square))));
                 }

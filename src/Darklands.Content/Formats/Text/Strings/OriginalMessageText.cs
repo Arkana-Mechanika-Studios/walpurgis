@@ -98,6 +98,12 @@ public sealed class OriginalMessageText(DarklandsExecutable exe)
         ["id:rw.save.rules-unknown.1"] = _ => "This game was saved with rules",
         ["id:rw.save.rules-unknown.2"] = _ => "this version does not have. It goes",
         ["id:rw.save.rules-unknown.3"] = _ => "on without them. Press a key.",
+        // the card at a mod's border with another land
+        ["id:rw.border.text"] = t => $"You have come to a border. Beyond it lies {t.Word("land")}.",
+        ["id:rw.border.cross"] = _ => "...cross the border.",
+        ["id:rw.border.stay"] = _ => "...stay on this side.",
+        ["id:rw.border.cross.hint"] = _ => "The party walks on into the other land.",
+        ["id:rw.border.stay.hint"] = _ => "The party stays where it is.",
         // the question of a new game when a mod's map can be chosen (BeginningMenu): the question, the line of the game's own lands, and what
         //   Shift says over the lines
         ["id:rw.new-game.where"] = _ => "Where does the adventure begin?",
@@ -376,6 +382,11 @@ public sealed class OriginalMessageText(DarklandsExecutable exe)
         ["id:rw.quests.word.someone"] = "a mod's quest before it starts: stands in a card's text for the name of who gives it",
         ["id:rw.quests.word.a-place"] = "a mod's quest before it starts: stands in a card's text for the name of a place",
         ["id:rw.quests.word.a-reward"] = "a mod's quest before it starts: stands in a card's text for what is promised",
+        ["id:rw.border.text"] = "the card a travelling party sees as it steps onto a border between two lands of a mod; $land is the name of the land beyond, e.g. rw.lands.home",
+        ["id:rw.border.cross"] = "an answer on the card at a border (rw.border.text)",
+        ["id:rw.border.stay"] = "an answer on the card at a border (rw.border.text)",
+        ["id:rw.border.cross.hint"] = "what Shift shows over the answer rw.border.cross",
+        ["id:rw.border.stay.hint"] = "what Shift shows over the answer rw.border.stay",
         ["id:rw.new-game.where"] = "asked once after a new party is made, when a mod has a map of its own; each place is a line below it",
         ["id:rw.new-game.home"] = "an answer to Where does the adventure begin?: the map the game has always had",
         ["id:rw.places.arrived"] = "the party enters a place a mod added to the travel map: $place is its name (a village, a cave, a castle)",

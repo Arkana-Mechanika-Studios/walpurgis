@@ -16,7 +16,10 @@ namespace Darklands.Battles.Tests;
 /// </summary>
 public sealed class RcPlayTests
 {
-    /// <summary>A host with no window: a script of keys (k:name, c:hexcode), waits (w:frames) and pointer moves (m:x,y), then an optional generator.</summary>
+    /// <summary>
+    /// A host with no window: a script of keys (k:name, c:hexcode), waits (w:frames), pointer moves (m:x,y) and left clicks there (l:), then
+    /// an optional generator.
+    /// </summary>
     internal sealed class RcHost : IHost, IVideo, IInput, IClock
     {
         private readonly Queue<string> _script;
@@ -63,7 +66,7 @@ public sealed class RcPlayTests
         public IClock Clock => this;
         public bool QuitRequested { get; private set; }
         public MouseState Mouse { get; private set; } = new(160, 100, MouseButtons.None);
-        public bool ShiftHeld => false;
+        public bool ShiftHeld { get; set; }
         public long Milliseconds => _now;
 
         /// <summary>The last frame handed to the display: its pixels and palette (copies).</summary>
@@ -189,6 +192,11 @@ public sealed class RcPlayTests
                     case 'm':
                         var xy = value.Split(',');
                         Mouse = Mouse with { X = int.Parse(xy[0], System.Globalization.CultureInfo.InvariantCulture), Y = int.Parse(xy[1], System.Globalization.CultureInfo.InvariantCulture) };
+                        break;
+                    case 'l':
+                        // (the button is let go of before the next step)
+                        Mouse = Mouse with { Buttons = MouseButtons.Left };
+                        _idle = 4;
                         break;
                 }
                 return;

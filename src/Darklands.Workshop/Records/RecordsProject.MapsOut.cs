@@ -168,7 +168,8 @@ internal sealed partial class RecordsProject
     }
 
     /// <summary>What of the mod names a map or something on it, in words (<see cref="MapEdits.Named"/>).</summary>
-    public IReadOnlyList<string> NamesOfMap(string map) => MapEdits.Named(UnsavedManifest() ?? _story, Id, map, null);
+    public IReadOnlyList<string> NamesOfMap(string map) => [.. MapEdits.Named(UnsavedManifest() ?? _story, Id, map, null),
+        .. Maps.Where(m => m.Id != map && OwnBorder.In(m, Id).Any(b => b.Beyond == map)).Select(m => $"the borders of {m.Name}")];
 
     // what Check says of a name in the story ("northland:isle") that is of a map this mod had: taken out here, or lying in its folder without
     // a word in mod.json. Null: it is of no such map

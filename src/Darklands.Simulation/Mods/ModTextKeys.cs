@@ -41,6 +41,24 @@ public static class ModTextKeys
     public static string MapName(Content.Maps.ModMap map) => map.NameKey;
 
     /// <summary>
+    /// The key of the card that asks at a border, by the square its map's file has it on: <c>mod:my-mod/map-northland-border-40-31</c>, on
+    /// the other side <c>...-40-31-back</c>. Its two lines have the key with <c>-cross</c> and <c>-stay</c>.
+    /// </summary>
+    public static string Border(string mod, string map, int column, int row, bool back) =>
+        string.Create(CultureInfo.InvariantCulture, $"{Prefix}{mod}/map-{map}-border-{column}-{row}{(back ? "-back" : "")}");
+
+    /// <summary>The texts a mod's author wrote for the cards at its borders, each with its key, where it stands and the words.</summary>
+    public static IEnumerable<(string Key, string Where, string Words)> OfBorders(IEnumerable<Maps.LandBorder> borders) =>
+        from border in borders
+        from way in border.Ways
+        let side = way.From
+        let spot = string.Create(CultureInfo.InvariantCulture, $"border at {side.Land ?? "home"} [{side.Column}, {side.Row}], ")
+        from text in new[] { (Key: side.Key, Where: spot + "text", Words: side.Card.Text),
+            (Key: side.Key + "-cross", Where: spot + "cross", Words: side.Card.Cross), (Key: side.Key + "-stay", Where: spot + "stay", Words: side.Card.Stay) }
+        where text.Words is not null
+        select (text.Key, text.Where, text.Words!);
+
+    /// <summary>
     /// Every text of a map a translation may give: its cities' names, descriptions and the names of their buildings, and its places' names, each
     /// with its key, where it stands and the author's words. A city's full name is not among them: no text of the game shows it.
     /// </summary>

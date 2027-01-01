@@ -118,8 +118,8 @@ internal sealed partial class MapsPage : UserControl
     /// <summary>The form that makes a new map, while it is open.</summary>
     public NewMapForm? Making { get; private set; }
 
-    // one of the two forms stands in the place of the map
-    private bool InForm => BringingIn is not null || Making is not null;
+    // a form stands in the place of the map
+    private bool InForm => BringingIn is not null || Making is not null || AskingWhere is not null;
 
     /// <summary>When a Try begins.</summary>
     public MapTryTime Time { get; set; } = new();
@@ -207,7 +207,7 @@ internal sealed partial class MapsPage : UserControl
             if (InForm)
             {
                 // the form stands where the map is to be: it goes, and the map is drawn anew
-                (BringingIn, Making, _drawn, View) = (null, null, null, null);
+                (BringingIn, Making, AskingWhere, _drawn, View) = (null, null, null, null, null);
             }
             _shown = id;
         }
@@ -344,7 +344,7 @@ internal sealed partial class MapsPage : UserControl
         // (after a stroke of the brush it may have been waited for, and be shown already)
         if (ReferenceEquals(map, _drawn) && !_walked)
         {
-            Found(map, [.. found.Where(f => f.Map == map.Id).Select(f => f.Finding)]);
+            Found(map, [.. found.Where(f => f.Map == map.Id).Select(f => f.Finding), .. FoundBeyond(map.Id, found)]);
         }
     }
 
@@ -392,7 +392,7 @@ internal sealed partial class MapsPage : UserControl
         var page = new StackPanel { Spacing = 14, Margin = new Thickness(28, 22), MaxWidth = 720, HorizontalAlignment = HorizontalAlignment.Left };
         page.Children.Add(new TextBlock { Text = "Maps", FontSize = 22, FontWeight = FontWeight.SemiBold });
         page.Children.Add(Words("A map of your own is a new land beside the game's: its towns, villages and castles, its roads and seas. "
-            + "Ships sail there from the game's harbours, or a new game begins there.", 14));
+            + "Ships sail there from the game's harbours, a border leads there on foot, or a new game begins there.", 14));
         page.Children.Add(new WrapPanel { ItemSpacing = 10, LineSpacing = 8, Children = { make, bring } });
         var words = new WrapPanel { Orientation = Orientation.Horizontal };
         words.Children.Add(Words("Its land is painted here with a brush, or drawn in a text editor, one letter for each square.", 13, WorkshopTheme.Muted, wrap: false));
@@ -544,6 +544,7 @@ internal sealed partial class MapsPage : UserControl
             {
                 tools.Children.Add(NewTown());
                 tools.Children.Add(NewPlace());
+                tools.Children.Add(NewBorder());
                 tools.Children.Add(PaintButton());
             }
         }
@@ -690,6 +691,7 @@ internal sealed partial class MapsPage : UserControl
         }
         KeepTyped();
         view.ChosenSpot = number;
+        (view.ChosenBorder, view.ComesOut) = (null, null);
         _panelOpen = number is not null;
         CoverMap();
         if (number is { } n && map.Spot(n)?.At is var (column, row))
@@ -763,6 +765,7 @@ internal sealed partial class MapsPage : UserControl
         }
         _looked.Text = Painting ? BrushWords(view) : view.Held is { } held ? HeldWords(held, view) : view.Looked is var (column, row)
             ? $"{SpotWords.Of(ground, map.Places, column, row)} {MapWords.Square((column, row))}"
+            : ChosenBorder is { } border && view.CanChange ? $"Drag the border with {LandName(border.Beyond)} to move it. The yellow square is where the party comes out that crosses to here."
             : Chosen is { } spot && view.CanChange ? $"Drag {spot.Name} to move it. Beside the marks a drag moves the map; the right button tells what can be done on a square."
             : "Click a mark to read about it; drag to move, wheel to zoom, right button to start the game there.";
     }
@@ -795,17 +798,18 @@ internal sealed partial class MapsPage : UserControl
         var keyboard = _panel.IsKeyboardFocusWithin;
         var stop = keyboard ? Stops.FindIndex(s => s.IsFocused) : -1;
         var named = stop >= 0 ? (Stops[stop].GetType(), AutomationProperties.GetName(Stops[stop])) : default;
-        var place = _panelOf == (map.Id, Chosen?.Number) ? _panelScroll.Offset : default;
-        _panelOf = (map.Id, Chosen?.Number);
+        var of = (map.Id, Chosen?.Number, ChosenBorder is { } its ? (its.File, its.Index) : ((string, int)?)null);
+        var place = _panelOf == of ? _panelScroll.Offset : default;
+        _panelOf = of;
         _panelWaits = false;
         CoverMap();
         OpenBoxes.Close(_panelScroll);
-        _panelScroll.Content = new Border { Padding = new Thickness(16, 14), Child = Chosen is { } spot ? panel.OfSpot(spot) : panel.OfMap() };
+        _panelScroll.Content = new Border { Padding = new Thickness(16, 14), Child = Chosen is { } spot ? panel.OfSpot(spot) : ChosenBorder is { } border ? panel.OfBorder(border) : panel.OfMap() };
         // beside the map while there is room; else over its right side, and only when asked for
         ShowOrHidePanel();
         Grid.SetColumn(_panel, IsNarrow ? 0 : 1);
         _panel.HorizontalAlignment = IsNarrow ? HorizontalAlignment.Right : HorizontalAlignment.Stretch;
-        _aboutMap?.SetCurrentValue(IsVisibleProperty, IsNarrow || Chosen is not null);
+        _aboutMap?.SetCurrentValue(IsVisibleProperty, IsNarrow || Chosen is not null || ChosenBorder is not null);
         _panelScroll.UpdateLayout();
         _panelScroll.Offset = place;
         if (keyboard && !_panelScroll.IsKeyboardFocusWithin)
@@ -831,8 +835,8 @@ internal sealed partial class MapsPage : UserControl
     // on a narrow page the panel lies over the map: only with something chosen, and not while a square of the map is looked for
     private void ShowOrHidePanel() => _panel.IsVisible = !Painting && (!IsNarrow || View is null || _panelOpen && View.Held is null);
 
-    // the map and the town or place the panel was made for
-    private (string Map, int? Number)? _panelOf;
+    // the map and the town, place or border the panel was made for
+    private (string Map, int? Number, (string File, int Index)? Border)? _panelOf;
 
     /// <summary>Closes the panel of what is chosen: the map's own shows again, or none on a narrow page (x, Esc).</summary>
     public void ClosePanel()
@@ -842,7 +846,7 @@ internal sealed partial class MapsPage : UserControl
     }
 
     /// <summary>Whether the panel shows a way to close it.</summary>
-    public bool CanClosePanel => Chosen is not null || IsNarrow;
+    public bool CanClosePanel => Chosen is not null || ChosenBorder is not null || IsNarrow;
 
     private bool? _wasNarrow;
 
@@ -898,8 +902,8 @@ internal sealed partial class MapsPage : UserControl
                 find.Flyout?.ShowAt(find);
                 break;
             // only with the map in the keyboard's hands: elsewhere on the page a letter must not save the mod and start the game
-            case Key.T when View is { IsFocused: true } view && (Chosen is not null || view.Looked is not null):
-                _say(Chosen is { } spot ? TrySpot(spot, docks: false) : TrySquare(view.Looked!.Value));
+            case Key.T when View is { IsFocused: true } view && (Chosen is not null || ChosenBorder is not null || view.Looked is not null):
+                _say(Chosen is { } spot ? TrySpot(spot, docks: false) : ChosenBorder is { } border ? TryBorder(border, beyond: false) : TrySquare(view.Looked!.Value));
                 break;
             case Key.T when View is { IsFocused: true } && NextStep is { } next:
                 _say(next);
@@ -936,7 +940,7 @@ internal sealed partial class MapsPage : UserControl
 
     /// <summary>The page's Try, as the toolbar shows it: the one of what is chosen, or how to choose; null when there is none.</summary>
     public Control? TryContent() => _drawn is not { } map || TryWhyNot is not null ? null
-        : Panel("Try in the game", new MapPanel(this, map, _findings).Try(Chosen));
+        : Panel("Try in the game", new MapPanel(this, map, _findings) is var panel && ChosenBorder is { } border ? panel.TryBorder(border) : panel.Try(Chosen));
 
     /// <summary>Starts the game at a town's gate or docks, or beside a place; returns what happened, in words.</summary>
     public string TrySpot(OwnSpot spot, bool docks)

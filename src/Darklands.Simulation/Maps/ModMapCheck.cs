@@ -32,15 +32,27 @@ public sealed class ModMapCheck
     private readonly IReadOnlyList<CardAction.Sail> _voyages;
     private readonly bool _sailsHome;
 
-    private ModMapCheck(ModMap map, MapSquares squares, IReadOnlyList<CardAction.Sail> voyages) =>
-        (_map, _squares, _voyages, _sailsHome) = (map, squares, [.. voyages.Where(v => v.Map == map.FullName)], voyages.Any(v => v.Map is null));
+    // the other lands, and the squares the party stands on when it comes here over a border
+    private readonly LandsAround _around;
+    private readonly List<(int Column, int Row)> _comesOut;
+
+    // whether the party can come here over a border at all
+    private readonly bool _hasBorderIn;
+
+    private ModMapCheck(ModMap map, MapSquares squares, IReadOnlyList<CardAction.Sail> voyages, LandsAround around)
+    {
+        (_map, _squares, _voyages, _sailsHome, _around) = (map, squares, [.. voyages.Where(v => v.Map == map.FullName)], voyages.Any(v => v.Map is null), around);
+        var here = LandBorders.SquaresIn(around.Borders, map.FullName);
+        _comesOut = [.. here.Where(s => BorderSquare.WhyNot(squares, s.Column, s.Row, here) is null).Select(s => LandBorders.ComesOut(squares, s, here)!.Value)];
+        _hasBorderIn = here.Count > 0 && around.ComesTo(map.FullName, voyages);
+    }
 
     /// <summary>
     /// What there is to say of <paramref name="map"/>, whose finished world is <paramref name="world"/>; <paramref name="home"/> are the game's
     /// own lands, with the mod's changes, whose harbours its ships sail to; <paramref name="voyages"/> what the mods' cards say with <c>sail</c>.
     /// </summary>
-    public static (IReadOnlyList<string> Problems, IReadOnlyList<string> Warnings) Check(ModMap map, WorldData world, WorldData home, IReadOnlyList<CardAction.Sail>? voyages = null) =>
-        Find(map, world, home, voyages).Words();
+    public static (IReadOnlyList<string> Problems, IReadOnlyList<string> Warnings) Check(ModMap map, WorldData world, WorldData home, IReadOnlyList<CardAction.Sail>? voyages = null,
+        LandsAround? around = null) => Find(map, world, home, voyages, goOn: false, around).Words();
 
     /// <summary>The same with what each sentence is about, for the Workshop to show it there.</summary>
     /// <param name="map">The map as its file has it.</param>
@@ -48,12 +60,15 @@ public sealed class ModMapCheck
     /// <param name="home">The game's own lands.</param>
     /// <param name="voyages">What the mods' cards say with <c>sail</c>.</param>
     /// <param name="goOn">Goes on after a problem with what can still be told of the others: the author mends them all in one go.</param>
-    public static MapFindings Find(ModMap map, WorldData world, WorldData home, IReadOnlyList<CardAction.Sail>? voyages = null, bool goOn = false)
+    /// <param name="around">The other lands and the borders between them all; null for a mod without borders.</param>
+    public static MapFindings Find(ModMap map, WorldData world, WorldData home, IReadOnlyList<CardAction.Sail>? voyages = null, bool goOn = false,
+        LandsAround? around = null)
     {
         ArgumentNullException.ThrowIfNull(map);
         ArgumentNullException.ThrowIfNull(home);
-        var check = new ModMapCheck(map, MapSquares.OfMap(world), voyages ?? []);
+        var check = new ModMapCheck(map, MapSquares.OfMap(world), voyages ?? [], around ?? new LandsAround([], [map], _ => null));
         check.CheckCrossings(home);
+        check.CheckBorders();
         check.CheckSquares();
         // the ways between places that stand in the sea or off the map say nothing
         if (check._found.Problems == 0 || goOn)
@@ -77,10 +92,19 @@ public sealed class ModMapCheck
     {
         if (_map.Crossings.Count == 0)
         {
+            // over a border the party comes and goes
+            if (_hasBorderIn)
+            {
+                if (!_sailsHome && !_around.LeadsHome(_map.FullName))
+                {
+                    _found.Warning("the borders of this map lead to other maps only, and nothing leads from there to the game's own lands: the party never comes home");
+                }
+                return;
+            }
             if (_map.NewGame is null && _voyages.Count == 0)
             {
                 _found.Topic = MapTopic.Unfinished;
-                _found.Problem("nobody can come here: give the map a crossing in \"crossings\", a card that leads here with \"sail\", or a \"newGame\" in mod.json");
+                _found.Problem("nobody can come here: give the map a crossing in \"crossings\", a border in \"borders\", a card that leads here with \"sail\", or a \"newGame\" in mod.json");
                 _found.Topic = MapTopic.None;
             }
             else if (_voyages.Count > 0)
@@ -102,10 +126,64 @@ public sealed class ModMapCheck
         }
         var harbours = _map.Crossings.Select(c => c.City).Distinct().ToList();
         // a party that is not welcome in the one harbour could not leave
-        if (harbours is [var only] && !_map.Cities.Any(c => c.Docks.Contains(only)))
+        if (!_hasBorderIn && harbours is [var only] && !_map.Cities.Any(c => c.Docks.Contains(only)))
         {
             _found.Warning($"the party can leave this map from \"{_map.Cities[only].Id}\" only, and no ship of the map sails there; "
                 + "a second crossing, or docks in another city, help a party that is not welcome there");
+        }
+    }
+
+    // ---- the borders with other lands ----
+
+    // each side of each border of this map's file; what another map's file says is told there
+    private void CheckBorders()
+    {
+        var ours = _around.Borders.Where(b => b.Here.Land == _map.FullName).ToList();
+        var mine = _around.Borders.Where(b => b.Mod == _map.FullName.Split(':')[0]).ToList();
+        foreach (var border in ours)
+        {
+            var (here, there) = (border.Here, border.There);
+            var at = (here.Column, here.Row);
+            var what = $"border {border.Number}";
+            var problems = _found.Problems;
+            void Side(MapSquares? squares, BorderSide side, string name)
+            {
+                if (squares is not null && BorderSquare.WhyNot(squares, side.Column, side.Row, LandBorders.SquaresIn(_around.Borders, side.Land)) is { } why)
+                {
+                    _found.Problem($"{what}: {name} is {why}", square: at);
+                }
+            }
+            var far = _around.Squares(there.Land);
+            Side(_squares, here, $"the square [{here.Column}, {here.Row}]");
+            Side(far, there, $"its other square, {BorderSquare.Name(there.Land, there.Column, there.Row)},");
+            foreach (var side in new[] { here, there })
+            {
+                // (of two on one square the first in the order of the files has it)
+                var first = mine.First(b => b.Ways.Any(w => (w.From.Land, w.From.Column, w.From.Row) == (side.Land, side.Column, side.Row)));
+                if (first != border)
+                {
+                    _found.Problem($"{what}: another border of this mod is on {BorderSquare.Name(side.Land, side.Column, side.Row)} already", square: at);
+                }
+            }
+            if (_found.Problems > problems)
+            {
+                continue;
+            }
+            var (near, beyond) = (_squares.WayTo(here.Column, here.Row), far?.WayTo(there.Column, there.Row));
+            if (near == SquareWay.None && beyond == SquareWay.None)
+            {
+                _found.Problem($"{what}: the party can walk to neither of its squares from any town", square: at);
+                continue;
+            }
+            if (near == SquareWay.None)
+            {
+                _found.Warning($"{what}: on this side the party comes to no town on foot, only back over the border", square: at);
+            }
+            if (beyond is { } way && way != SquareWay.OnFoot)
+            {
+                _found.Warning(way == SquareWay.None ? $"{what}: on the other side the party comes to no town on foot, only back over the border"
+                    : $"{what}: on the other side the party is on an island, which it leaves by ship only", square: at);
+            }
         }
     }
 
@@ -270,8 +348,8 @@ public sealed class ModMapCheck
         {
             foreach (var city in start.City is { } named ? [named] : Enumerable.Range(0, _map.Cities.Count))
             {
-                // (one with a crossing leads to the game's own lands)
-                if (Reached([city]).Cities.Count == 1 && !_map.Crossings.Any(c => c.City == city))
+                // (a crossing or a border leads to other lands)
+                if (Reached([city]) is { Cities.Count: 1, GoesAbroad: false })
                 {
                     var name = _map.Cities[city].Id;
                     if (start.City is not null)
@@ -285,11 +363,13 @@ public sealed class ModMapCheck
                 }
             }
         }
-        // from where the party first comes: the city a new game begins in, else the ports from the game's own lands, else the largest land
+        // from where the party first comes: the city a new game begins in, else the ports from the game's own lands and the borders, else the
+        // largest land
+        var onFoot = _map.NewGame?.City is null && _hasBorderIn;
         var first = _map.NewGame?.City is { } begin ? [begin]
-            : _map.Crossings.Count > 0 || Landings.Count > 0 ? _map.Crossings.Select(c => c.City).Concat(Landings).Distinct().ToList()
+            : onFoot || _map.Crossings.Count > 0 || Landings.Count > 0 ? _map.Crossings.Select(c => c.City).Concat(Landings).Distinct().ToList()
             : Enumerable.Range(0, _map.Cities.Count).Where(c => _squares.OutsideCity(c) is var (x, y) && _squares.CanWalkTo(x, y, _squares.MainLand)).ToList();
-        var (cities, places, lands) = Reached(first);
+        var (cities, places, lands, _) = Reached(first, onFoot);
         for (var i = 0; i < _map.Cities.Count; i++)
         {
             if (!cities.Contains(i))
@@ -318,39 +398,67 @@ public sealed class ModMapCheck
     // the towns the cards' voyages name
     private List<int> Landings => [.. _voyages.Select(v => v.Town is { } town ? _map.CityNumber(town.Id) : -1).Where(c => c >= 0)];
 
-    // the cities and places the party comes to from the cities given, walking and sailing, and a square of each land it walks on
-    private (HashSet<int> Cities, HashSet<int> Places, List<(int Column, int Row)> Lands) Reached(IReadOnlyList<int> from)
+    // the cities and places the party comes to from the cities given, or over the borders, walking and sailing; a square of each land it
+    // walks on; and whether it can leave the map
+    private (HashSet<int> Cities, HashSet<int> Places, List<(int Column, int Row)> Lands, bool GoesAbroad) Reached(IReadOnlyList<int> from, bool overTheBorders = false)
     {
         var cities = new HashSet<int>(from);
         var places = new HashSet<int>();
-        var lands = new List<(int, int)>();
+        var lands = new List<(int Column, int Row)>();
         var open = new Queue<int>(cities);
+        var abroad = false;
+        // by way of the other lands, every harbour with a crossing and every border leads to every other
+        void GoAbroad()
+        {
+            if (abroad)
+            {
+                return;
+            }
+            abroad = true;
+            foreach (var city in _map.Crossings.Select(c => c.City).Where(cities.Add))
+            {
+                open.Enqueue(city);
+            }
+            foreach (var square in _comesOut.Where(s => !lands.Any(l => _squares.CanWalkTo(s.Column, s.Row, l))).ToList())
+            {
+                Walk(square);
+            }
+        }
+        void Walk((int Column, int Row) square)
+        {
+            lands.Add(square);
+            var walked = _squares.PlacesFrom(square);
+            places.UnionWith(walked);
+            foreach (var city in walked.Where(p => p < Location.CityCount && cities.Add(p)).ToList())
+            {
+                open.Enqueue(city);
+            }
+            if (_comesOut.Any(s => _squares.CanWalkTo(s.Column, s.Row, square)))
+            {
+                GoAbroad();
+            }
+        }
+        if (overTheBorders)
+        {
+            GoAbroad();
+        }
         while (open.TryDequeue(out var city))
         {
             // one walk for each land: a city walked to from another shares its walk
-            IEnumerable<int> next = _map.Cities[city].Docks;
-            // by way of the game's own lands, every harbour with a crossing leads to every other
             if (_map.Crossings.Any(c => c.City == city))
             {
-                next = next.Concat(_map.Crossings.Select(c => c.City));
+                GoAbroad();
             }
             if (!places.Contains(city))
             {
-                var outside = _squares.OutsideCity(city);
-                lands.Add(outside);
-                var walked = _squares.PlacesFrom(outside);
-                places.UnionWith(walked);
-                next = next.Concat(walked.Where(p => p < Location.CityCount));
+                Walk(_squares.OutsideCity(city));
             }
-            foreach (var other in next)
+            foreach (var other in _map.Cities[city].Docks.Where(cities.Add))
             {
-                if (cities.Add(other))
-                {
-                    open.Enqueue(other);
-                }
+                open.Enqueue(other);
             }
         }
-        return (cities, places, lands);
+        return (cities, places, lands, abroad);
     }
 
     // ---- the kinds of places ----

@@ -17,6 +17,9 @@ namespace Darklands.Content.Maps;
 public sealed record ModMap(string FullName, string Id, int Number, string Name, MapTerrain Terrain, IReadOnlyList<ModMapCity> Cities,
     IReadOnlyList<ModMapPlace> Places, IReadOnlyList<ModMapCrossing> Crossings)
 {
+    /// <summary>Its borders with other lands, which the party crosses on foot, in the author's order.</summary>
+    public IReadOnlyList<ModMapBorder> Borders { get; init; } = [];
+
     /// <summary>Where a new game may begin on this map (<c>newGame</c> in mod.json), or null: only testers can begin here.</summary>
     public ModMapStart? NewGame { get; init; }
 
@@ -109,6 +112,44 @@ public sealed record ModMapPlace(string? Id, string Name, MapPlaceKind Kind, int
 
 /// <summary>A sea passage: from a city of the map (its number) to a city of the game's own lands (0 to 91).</summary>
 public sealed record ModMapCrossing(int City, int HomeCity);
+
+/// <summary>
+/// A border between two lands as the file of one of them has it (<c>borders</c>): a square on each, and the party that steps onto one comes
+/// out beside the other.
+/// </summary>
+/// <param name="X">The column of the square on this map.</param>
+/// <param name="Y">Its row.</param>
+/// <param name="ToLand">The other land: a mod's map by its full name, or null, the game's own lands.</param>
+/// <param name="ToX">The column of the square there.</param>
+/// <param name="ToY">Its row.</param>
+public sealed record ModMapBorder(int X, int Y, string? ToLand, int ToX, int ToY)
+{
+    /// <summary>Whether the travel map marks both squares.</summary>
+    public bool HasMark { get; init; } = true;
+
+    /// <summary>The mod's own picture for the mark, as its author names it, or null: the red pennant.</summary>
+    public string? Mark { get; init; }
+
+    /// <summary>What the player is asked on this map's side.</summary>
+    public ModMapBorderCard Card { get; init; } = ModMapBorderCard.Plain;
+
+    /// <summary>What the player is asked on the other side.</summary>
+    public ModMapBorderCard CardBack { get; init; } = ModMapBorderCard.Plain;
+}
+
+/// <summary>
+/// The small card that asks whether the party crosses a border, as its author wrote it; null for what the program says itself.
+/// </summary>
+/// <param name="Text">The words before the two lines.</param>
+/// <param name="Cross">The line that crosses.</param>
+/// <param name="Stay">The line that stays.</param>
+/// <param name="Picture">One of the game's pictures, by its number or name, or one of the mod's own by its name.</param>
+/// <param name="LightText">Whether the words are white, for a dark picture of the mod's own.</param>
+public sealed record ModMapBorderCard(string? Text, string? Cross, string? Stay, string? Picture, bool LightText)
+{
+    /// <summary>A card of which the author wrote nothing.</summary>
+    public static readonly ModMapBorderCard Plain = new(null, null, null, null, false);
+}
 
 /// <summary>A kind of place a map may have: the author's word and the game's icon for it.</summary>
 public sealed record MapPlaceKind(string Word, int Icon)

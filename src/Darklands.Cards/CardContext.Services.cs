@@ -140,17 +140,31 @@ public sealed partial class CardContext
     public bool SailTo(Core.Lands.Crossing passage)
     {
         ArgumentNullException.ThrowIfNull(passage);
+        return ComeTo(() => Core.Lands.LandChange.Sail(State, passage.To, passage.City, passage.HomeHarbour), () => passage.City);
+    }
+
+    /// <summary>
+    /// The party walks over a border into another land and stands on <paramref name="square"/> of its travel map. As with
+    /// <see cref="SailTo"/>, this context still belongs to the land it left.
+    /// </summary>
+    // Not in the original: the 1.3 mods' borders between lands.
+    public bool WalkTo(Core.Lands.LandFiles to, Core.World.MapPosition square) =>
+        ComeTo(() => Core.Lands.LandChange.Walk(State, to, square), () => Core.Rules.LocationRules.NearestCity(State, square.X, square.Y));
+
+    // the one way into another land, by ship or on foot; the game keeps the record of a city also on the road: that of the nearest one
+    private bool ComeTo(Func<IReadOnlyList<Core.GameMessage>> go, Func<int> city)
+    {
         IReadOnlyList<Core.GameMessage> unseen;
         try
         {
-            unseen = Core.Lands.LandChange.Sail(State, passage.To, passage.City, passage.HomeHarbour);
+            unseen = go();
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
             NotSailed?.Invoke(e);
             return false;
         }
-        LoadCity(passage.City);
+        LoadCity(city());
         // (before anything asks which card the party sees there)
         if (CityStatesHere is { } states)
         {

@@ -47,8 +47,8 @@ internal sealed class MapSource
     /// <summary>Why the map cannot come in, whatever its code; null: it can.</summary>
     public string? Refused { get; private init; }
 
-    /// <summary>Whether the map has a ship from the game's lands; without one, or a new game there, nobody comes to it.</summary>
-    public bool HasCrossing => Map.Json?["crossings"] is JsonArray { Count: > 0 };
+    /// <summary>Whether a ship or a border of the map's own file leads to it; without one, or a new game there, nobody comes to it.</summary>
+    public bool HasWayIn => Map.Json?["crossings"] is JsonArray { Count: > 0 } || Map.Json?[OwnBorder.List] is JsonArray { Count: > 0 };
 
     /// <summary>Reads the map of a world.json, or of a folder that has one, for <paramref name="project"/>'s mod.</summary>
     public static MapSource Of(RecordsProject project, string path)
@@ -284,7 +284,8 @@ internal sealed class BringInMap : UserControl
     public string Why => _why.Text ?? "";
 
     /// <summary>
-    /// Where a new game begins on it: the place in the list, 0 nowhere, 1 in any town, then the towns; not asked while a ship sails there.
+    /// Where a new game begins on it: the place in the list, 0 nowhere, 1 in any town, then the towns; not asked while a ship or a border
+    /// leads there.
     /// </summary>
     public ComboBox Start => _start;
 
@@ -293,7 +294,8 @@ internal sealed class BringInMap : UserControl
         var map = Source.Map;
         var about = new StackPanel { Spacing = 8, MaxWidth = 380 };
         about.Children.Add(Words($"{MapWords.Holds(map.Spots.Count(s => s.IsTown), map.Spots.Count(s => !s.IsTown))}"
-            + (map.Json?["crossings"] is JsonArray { Count: > 0 and var ships } ? $", {Counted.Of(ships, "ship passage")} to the game's lands." : "."), 14));
+            + (map.Json?["crossings"] is JsonArray { Count: > 0 and var ships } ? $", {Counted.Of(ships, "ship passage")} to the game's lands" : "")
+            + (map.Json?[OwnBorder.List] is JsonArray { Count: > 0 and var borders } ? $", {Counted.Of(borders, "border")} to cross on foot." : "."), 14));
         about.Children.Add(Words("Bring in only a map that is yours, or that you may use.", 13, WorkshopTheme.Muted));
         IReadOnlyList<string> copied = Source.Tiles is { } tiles ? [.. Source.Files, $"the folder {tiles} with the map's own tiles"] : Source.Files;
         about.Children.Add(Words($"Copied unchanged: {MapWords.List(copied)}.", 13, WorkshopTheme.Muted));
@@ -358,10 +360,10 @@ internal sealed class BringInMap : UserControl
             page.Children.Add(code);
         }
 
-        if (!Source.HasCrossing && map.Json is not null)
+        if (!Source.HasWayIn && map.Json is not null)
         {
             var start = new StackPanel { Spacing = 4 };
-            start.Children.Add(Words("No ship sails to this map, so a party can only be there from the start. A new game may begin:", 13));
+            start.Children.Add(Words("No ship and no border leads to this map, so a party can only be there from the start. A new game may begin:", 13));
             _start.ItemsSource = new[] { "nowhere yet (nobody can come to the map)", "in any of its towns" }.Concat(Towns.Select(t => "in " + t.Name)).ToList();
             _start.SelectedIndex = 1;
             Tips.Set(_start, "Written into the mod's mod.json (newGame), not into the map's own files.");

@@ -97,13 +97,11 @@ internal sealed partial class MapsPage
     /// <summary>The scenario of <see cref="TryCrossing"/> (the tests read it too), and what it cannot do, in words after the rest.</summary>
     internal (Simulation.GameScenario Scenario, string Said) CrossingScenario(int home)
     {
-        // of several ways to open the passage the first the Try can make true
-        var ways = StoryWays.PassagesTo(_project.Story, _drawn!.Id, _project.Id).Select(p => p.Passage["if"]).ToList();
-        var way = ways.FirstOrDefault(w => w is null || RecordsTry.CanHold(w)) ?? ways.FirstOrDefault();
+        var (way, can) = WayToOpen(_drawn!.Id);
         var start = RecordsTry.FromHome(_drawn, home, HomeName(home), way, Time, _project.Id);
         // (without a sound map no ship sails: nothing is tried then)
         return (_project.GameWithMaps is not { } game ? start
-            : RecordsTry.WhenAShipSails(start, game, _project.MapStory.Passages, $"{_project.Id}:{_drawn.Id}"), way is null || RecordsTry.CanHold(way) ? ""
+            : RecordsTry.WhenAShipSails(start, game, _project.MapStory.Passages, $"{_project.Id}:{_drawn.Id}"), can ? ""
             : " Your condition for the ships asks for more than a yes-or-no value or a quest, which the Try cannot set: the ship is there only if it holds as the game starts.");
     }
 

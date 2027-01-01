@@ -201,6 +201,7 @@ internal sealed partial class MapPanel(MapsPage page, OwnMap map, IReadOnlyList<
             var town = map.Spots.FirstOrDefault(s => s.IsTown && s.Id == group.Key);
             body.Children.Add(Line($"Ships sail from {MapWords.List([.. group.Select(c => c.Home is int home ? page.HomeName(home) : "a harbour that is not known")])} to {town?.Name ?? $"\"{group.Key}\", a town the map does not have"} and back."));
         }
+        ways += BordersIn(body);
         var story = _project.MapStory;
         var full = $"{_project.Id}:{map.Id}";
         Passages(body);
@@ -215,9 +216,9 @@ internal sealed partial class MapPanel(MapsPage page, OwnMap map, IReadOnlyList<
             body.Children.Add(FirstShips());
         }
         body.Children.Add(NewGame());
-        if (ways == 0)
+        if (ways == 0 || !MapSteps.Comes(_project, map))
         {
-            body.Children.Add(Line("So nobody can come here yet. Let ships sail here from the game's lands, or let a new game begin here."));
+            body.Children.Add(Line("So nobody can come here yet. Let ships sail here from the game's lands, put down a border, or let a new game begin here."));
         }
     }
 
@@ -307,7 +308,7 @@ internal sealed partial class MapPanel(MapsPage page, OwnMap map, IReadOnlyList<
         var head = new DockPanel();
         if (page.CanClosePanel)
         {
-            var close = WorkshopTheme.Ghost(WorkshopIcons.Make("x", 14), page.Chosen is null ? "Closes this panel. (Esc)" : "Lets go of it. (Esc)");
+            var close = WorkshopTheme.Ghost(WorkshopIcons.Make("x", 14), page.Chosen is null && page.ChosenBorder is null ? "Closes this panel. (Esc)" : "Lets go of it. (Esc)");
             close.VerticalAlignment = VerticalAlignment.Top;
             close.Click += (_, _) => page.ClosePanel();
             DockPanel.SetDock(close, Dock.Right);

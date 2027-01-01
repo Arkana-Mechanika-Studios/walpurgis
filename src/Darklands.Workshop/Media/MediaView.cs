@@ -365,6 +365,10 @@ internal sealed class MediaView : UserControl
         {
             uses.Children.Add(Words($"Behind a menu while the city state “{state}” lasts (Story › City states)", 12.5));
         }
+        foreach (var (border, _) in picture.Borders)
+        {
+            uses.Children.Add(Words($"Behind {border} (New in this mod › Maps)", 12.5));
+        }
         foreach (var (number, entry) in picture.Cards)
         {
             uses.Children.Add(Words($"Card {number}: fallback {(entry.Fallback.Length > 0 ? "the game's picture " + entry.Fallback : "none (a blank card)")}; "

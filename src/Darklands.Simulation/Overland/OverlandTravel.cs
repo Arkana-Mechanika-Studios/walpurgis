@@ -21,6 +21,12 @@ public enum StepOutcome
 
     /// <summary>Something happened on the road; the result carries the encounter card (or 0 for none).</summary>
     Encounter,
+
+    /// <summary>
+    /// Not in the original: the step leads onto a border with another land (<see cref="OverlandTravel.BorderMet"/>); it is not taken, and
+    /// the player is asked.
+    /// </summary>
+    Border,
 }
 
 /// <summary>What a step did; Card is the card to run for an arrival or an encounter, 0 otherwise.</summary>
@@ -124,6 +130,7 @@ public sealed class OverlandTravel(GameState state, WorldMap map, Func<int, bool
         var (column, row) = (state.MapPosition.X, state.MapPosition.Y);
         // C: at the start the row buffer was just read for the view (RowBuffer.Open): the buffer holds the map's own cells
         PartyTerrain = FreshTerrainUnderMarker(column, row);
+        Borders?.Begin(column, row);
     }
 
     /// <summary>The party moves onto the cell under map pixel (x, y).</summary>
@@ -146,6 +153,7 @@ public sealed class OverlandTravel(GameState state, WorldMap map, Func<int, bool
         {
             return new StepResult(StepOutcome.Blocked);
         }
+        var stoodOn = PartyTerrain;
         PartyTerrain = terrain;
         // orig: DS:8672 += R030+0x2AC8(t) = Terrain.MinutesPerStep (checked: all 18 terrain cases and the default 9 of R030+0x2AC8 agree with the table)
         // the rules' step minutes (RuleParameters.StepMinutes): the original's at its default, a scaled step at least a minute
@@ -198,6 +206,12 @@ public sealed class OverlandTravel(GameState state, WorldMap map, Func<int, bool
                 return new StepResult(StepOutcome.Encounter, mapEvent.Card);
             }
             (state.MapPosition, state.CurrentLocation) = (before, at);
+        }
+        // Not in the original: a border with another land, after the events there; null without a played mod that has one in this land
+        if (Borders?.At(column, row) is { } border)
+        {
+            (BorderMet, PartyTerrain) = (border, stoodOn);
+            return new StepResult(StepOutcome.Border);
         }
         // C: the danger counter DS:E488 rises with probability 10/500 per step while it is below 10: roll-below(500) <= 9 is drawn only then.
         if (_dangerCounter < 10 && state.Random.Below(500) <= 9)
@@ -386,6 +400,15 @@ public sealed class OverlandTravel(GameState state, WorldMap map, Func<int, bool
     /// </summary>
     // Not in the original: the 1.3 mods' arrivals.
     public Func<int, int?>? ArrivalInstead { get; set; }
+
+    /// <summary>
+    /// The borders of the played mods' maps in the land the party is in, or null: there are none, and no step asks anything.
+    /// </summary>
+    // Not in the original: the 1.3 mods' borders between lands.
+    public Maps.LandBorders? Borders { get; set; }
+
+    /// <summary>The border the last step with <see cref="StepOutcome.Border"/> led onto.</summary>
+    public Maps.BorderWay? BorderMet { get; private set; }
 
     /// <summary>The played mods' events on a date (docs/MODS.md "Events on a date"), or null: without them the map asks nothing more.</summary>
     // Not in the original: the mods' events on a date.

@@ -119,13 +119,19 @@ internal sealed partial class MapPanel
     private void Passages(StackPanel body)
     {
         var passages = StoryWays.PassagesTo(_project.Story, map.Id, _project.Id);
-        if (passages.Count == 0 && !MapEdits.CrossingsOf(map).Any())
+        var (ships, borders) = (MapEdits.CrossingsOf(map).Any(), page.BordersHere.Count > 0);
+        if (passages.Count == 0 && !ships && !borders)
         {
             return;
         }
-        const string Tip = "Until it holds, the docks at home have no line for this map, and the player sees no ship to it.";
+        var tip = !borders ? "Until it holds, the docks at home have no line for this map, and the player sees no ship to it."
+            : ships ? "Until it holds, the docks at home have no line for this map, and a border to it is plain land without a mark."
+            : "Until it holds, a border to this map is plain land without a mark, and the party walks over it.";
+        var (open, once) = !borders ? ("The ships sail from the first day.", "The ships sail only once this holds:")
+            : ships ? ("The ships sail and the borders are open from the first day.", "The ships sail and the borders open only once this holds:")
+            : ("The way over the border is open from the first day.", "The way over the border opens only once this holds:");
         string? Add(JsonNode? value) => value is null ? null : _project.EditStory(s => StoryWays.AddPassage(s, map.Id, value));
-        body.Children.Add(Line(passages.Count == 0 ? "The ships sail from the first day." : "The ships sail only once this holds:"));
+        body.Children.Add(Line(passages.Count == 0 ? open : once));
         for (var i = 0; i < passages.Count; i++)
         {
             var index = passages[i].Index;
@@ -134,13 +140,17 @@ internal sealed partial class MapPanel
                 body.Children.Add(Line("or once this holds:"));
             }
             body.Children.Add(Condition(() => StoryWays.PassagesTo(_project.Story, map.Id, _project.Id)
-                .FirstOrDefault(p => p.Index == index).Passage?["if"], "Add a condition", Tip, value => _project.EditStory(s => StoryWays.SetPassage(s, index, value))));
+                .FirstOrDefault(p => p.Index == index).Passage?["if"], "Add a condition", tip, value => _project.EditStory(s => StoryWays.SetPassage(s, index, value))));
         }
         body.Children.Add(Condition(() => null, passages.Count == 0 ? "Only once…" : "or once…",
-            passages.Count == 0 ? Tip : "Another way to open the passage: one that holds is enough.", Add));
+            passages.Count == 0 ? tip : "Another way to open the passage: one that holds is enough.", Add));
         if (passages.Count > 0)
         {
             body.Children.Add(Words("A land the party has been to stays open, and the way home is never closed.", 12.5, WorkshopTheme.Muted));
+        }
+        if (!ships)
+        {
+            return;
         }
         // the crossing itself is one of the game's voyages: there is nothing to set
         body.Children.Add(Words("A crossing is like any voyage of the game: its fare, its days at sea and its dangers are the game's own.", 12.5, WorkshopTheme.Muted));

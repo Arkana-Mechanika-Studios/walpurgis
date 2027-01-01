@@ -129,9 +129,10 @@ internal sealed partial class RecordsView
             // what is wrong is shown as it is written. (days of the last year that go over New Year end in one that cannot be written)
             var ends = CitySpanDays.Wrong(span, saints) is not null ? CardPhrases.Int(until?["year"]) : least is > LastYear ? null : later ?? least;
             parts.Add(FormWords(ends is null ? "in" : "from"));
-            // the number of years stays
-            parts.Add(FormNumber(only, (FirstYear, LastYear), n => edit(s => StoryWays.SetCitySpanYear(s, id, index, n,
-                later + n - only is <= LastYear and var moved ? moved : null))));
+            // the number of years stays, as far as the last one goes
+            int? Moved(int first) => later is { } end && Math.Min(end + first - only, LastYear) is var moved && moved > (CitySpanDays.FirstEnd(span, first, saints) ?? first)
+                ? moved : null;
+            parts.Add(FormNumber(only, (FirstYear, LastYear), n => edit(s => StoryWays.SetCitySpanYear(s, id, index, n, Moved(n)))));
             if (ends is { } last)
             {
                 parts.Add(FormWords("to"));

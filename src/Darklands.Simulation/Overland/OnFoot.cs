@@ -33,6 +33,17 @@ public static class OnFoot
     public static MapSquares? SquaresOf(GameState state) =>
         MapOf(state) is { } map ? new MapSquares(map, state.Locations, city => ExitOf(state, city)) : null;
 
+    /// <summary>
+    /// The squares of a land the party is not in, as <paramref name="places"/>, its places, stand there; null without the map's file.
+    /// </summary>
+    public static MapSquares? SquaresOf(IGameData land, IReadOnlyList<Location> places)
+    {
+        ArgumentNullException.ThrowIfNull(land);
+        ArgumentNullException.ThrowIfNull(places);
+        return land.WorldMapFile() is not { } file ? null
+            : new MapSquares(new WorldMap(Decoded.GetValue(file, f => WorldMapData.Decode(f)), places), places, city => ExitOf(land, places, city));
+    }
+
     /// <summary>The point the party leaves from: out of the place it is in, or where it is on the road.</summary>
     public static MapPosition LeavingFrom(GameState state)
     {
@@ -60,6 +71,8 @@ public static class OnFoot
         MapOf(state) is { } map && column >= 0 && row >= 0 && column < map.Width && row < map.Height ? SpotLook.Of(map, state.Locations, column, row) : null;
 
     // a city has an exit of its own in its record; without one it is left at its own square, as every other place
-    private static (int X, int Y) ExitOf(GameState state, int city) =>
-        state.Data.LoadCity(city) is { ExitX: > 0 } record ? (record.ExitX, record.ExitY) : (state.Locations[city].X, state.Locations[city].Y);
+    private static (int X, int Y) ExitOf(GameState state, int city) => ExitOf(state.Data, state.Locations, city);
+
+    private static (int X, int Y) ExitOf(IGameData land, IReadOnlyList<Location> places, int city) =>
+        land.LoadCity(city) is { ExitX: > 0 } record ? (record.ExitX, record.ExitY) : (places[city].X, places[city].Y);
 }
