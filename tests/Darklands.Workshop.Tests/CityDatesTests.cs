@@ -162,7 +162,7 @@ public sealed class CityDatesTests
         // a year and a day after, said of every year
         Show("""{ "day": 1, "month": 5, "year": 1410 }""", """{ "day": 1, "month": 5, "year": 1411 }""");
         Assert.Contains("365 days, 1 May to 30 April", Said(), StringComparison.Ordinal);
-        Choose("only in the year", "every year");
+        Choose("only once", "every year");
         Assert.Equal("""{"from":{"day":1,"month":5},"days":365}""", Span().ToJsonString());
 
         // both years and a saint's day, the last before the first: the check's words and no number, also none to go over to
@@ -171,11 +171,104 @@ public sealed class CityDatesTests
         Assert.DoesNotContain("included", Said(), StringComparison.Ordinal);
         Assert.Equal(["until"], List("until").ItemsSource!.Cast<string>());
         Show("""{ "day": 15, "month": 5, "year": 1410 }""", $$"""{ "feast": "{{saint.Id}}", "year": 1411 }""");
-        Assert.Contains("This is longer than a year; write it as two spans", Said(), StringComparison.Ordinal);
+        Assert.Contains("430 days, 15 May 1410 to 18 July 1411, the last one included.", Said(), StringComparison.Ordinal);
         // written by hand without a last day: no number is made up
         Show("""{ "day": 1, "month": 2 }""", "null");
         Assert.Contains("The last day is not written", Said(), StringComparison.Ordinal);
         Assert.DoesNotContain("included", Said(), StringComparison.Ordinal);
+    });
+
+    /// <summary>
+    /// Days over several years are made with the two boxes of the years, and stay as long when a day or the first year is changed; a year
+    /// that says no more than the first such day is not written.
+    /// </summary>
+    [Fact]
+    public Task TheFormMakesSpansOfSeveralYears() => MapsPageTests.OnNewMod("dl-city-years", async (shell, window, _) =>
+    {
+        await Task.CompletedTask.ConfigureAwait(true);
+        var project = shell.Project!;
+        IEnumerable<Avalonia.Visual> Line() =>
+            window.GetVisualDescendants().OfType<StackPanel>().Single(p => p.Tag as string == "state-days").GetVisualDescendants();
+        string Said() => string.Join(" ", Line().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text));
+        string Span() => StoryWays.CitySpans(StoryWays.CityState(project.Story, Id))[0].ToJsonString();
+        List<TextBox> Years() => [.. Line().OfType<TextBox>().Where(b => b.Text?.Length == 4)];
+        void Year(int box, string year)
+        {
+            var typed = Years()[box];
+            typed.Focus();
+            typed.Text = year;
+            typed.RaiseEvent(new Avalonia.Input.KeyEventArgs { RoutedEvent = Avalonia.Input.InputElement.KeyDownEvent, Key = Avalonia.Input.Key.Enter });
+            GuideShots.Settle();
+        }
+        void Click(int button, int day)
+        {
+            var open = Line().OfType<Button>().Where(b => b.Tag as string == "state-day").ElementAt(button);
+            Assert.IsType<DayCalendar>(((Flyout)open.Flyout!).Content).Children.OfType<Panel>().Last().Children.OfType<Button>().ElementAt(day - 1)
+                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            GuideShots.Settle();
+        }
+        void Choose(string now, string then)
+        {
+            var list = Line().OfType<ComboBox>().First(c => c.SelectedItem as string == now);
+            list.SelectedIndex = list.ItemsSource!.Cast<string>().ToList().IndexOf(then);
+            GuideShots.Settle();
+        }
+        Assert.Null(project.EditStory(_ => new StoryEdit(JsonNode.Parse($$"""
+            { "cityStates": { "{{Id}}": { "title": "A siege", "in": ["city:12"],
+                "dates": [ { "from": { "day": 1, "month": 9 }, "until": { "day": 26, "month": 6 } } ] } } }
+            """)!.AsObject(), null, "Days")));
+        shell.Show(ShellPart.CitiesKey);
+        shell.Records.ShowCityStates();
+        GuideShots.Settle();
+
+        // once: over New Year, so into the next year, which need not be written
+        Choose("every year", "only once");
+        Assert.Equal(["1401", "1402"], Years().Select(y => y.Text));
+        Assert.Equal("""{"from":{"day":1,"month":9,"year":1401},"until":{"day":26,"month":6}}""", Span());
+        Year(1, "1404");
+        Assert.Equal("""{"from":{"day":1,"month":9,"year":1401},"until":{"day":26,"month":6,"year":1404}}""", Span());
+        Assert.Contains("1028 days, 1 September 1401 to 25 June 1404, the last one included.", Said(), StringComparison.Ordinal);
+        // more than a year is no number of days
+        Assert.Equal(["until"], Line().OfType<ComboBox>().First(c => c.SelectedItem as string == "until").ItemsSource!.Cast<string>());
+        var shots = new GuideShots();
+        shots.Save(window, "4d-dates-years");
+
+        // another day, first or last, and another first year: as many years as before
+        Click(1, 20);
+        Click(0, 5);
+        Assert.Equal("""{"from":{"day":5,"month":9,"year":1401},"until":{"day":20,"month":6,"year":1404}}""", Span());
+        Year(0, "1410");
+        Assert.Equal("""{"from":{"day":5,"month":9,"year":1410},"until":{"day":20,"month":6,"year":1413}}""", Span());
+        Year(1, "1600");
+        Assert.Contains("to 19 June 1600", Said(), StringComparison.Ordinal);
+        // a last year before the first is not taken; the first such day is said without its year
+        Year(1, "1409");
+        Assert.Equal("1600", Years()[1].Text);
+        Year(1, "1411");
+        Assert.Equal("""{"from":{"day":5,"month":9,"year":1410},"until":{"day":20,"month":6}}""", Span());
+        Assert.Contains("288 days, 5 September to 19 June, the last one included.", Said(), StringComparison.Ordinal);
+        Year(1, "1412");
+        // the last such day there is cannot be later than 1600
+        Year(0, "1600");
+        Assert.Equal("""{"from":{"day":5,"month":9,"year":1600},"until":{"day":20,"month":6}}""", Span());
+        Assert.Equal("1600", Assert.Single(Years()).Text);
+        Year(0, "1401");
+        Year(1, "1404");
+        Choose("only once", "every year");
+        Assert.Equal("""{"from":{"day":5,"month":9},"until":{"day":20,"month":6}}""", Span());
+
+        // the days of a saint or around Easter, in both years
+        project.EditStory(_ => new StoryEdit(JsonNode.Parse($$"""
+            { "cityStates": { "{{Id}}": { "title": "A siege", "in": ["city:12"],
+                "dates": [ { "from": { "easter": 0, "year": 1401 }, "until": { "feast": "another-mod:a-saint", "year": 1404 } } ] } } }
+            """)!.AsObject(), null, "Days"));
+        shell.Records.ShowCityStates();
+        GuideShots.Settle();
+        Assert.Equal(["1401", "1404"], Years().Select(y => y.Text));
+        Year(0, "1402");
+        Assert.Equal("""{"from":{"easter":0,"year":1402},"until":{"feast":"another-mod:a-saint","year":1405}}""", Span());
+        project.Save();
+        Assert.Empty(ModFolder.From(ModFolders.Read(project.Folder)).Problems);
     });
 
     [Theory]
@@ -237,8 +330,8 @@ public sealed class CityDatesTests
         Assert.Equal("""[{"from":{"day":1,"month":5},"days":54}]""", Dates());
         Choose("for", "until");
         Assert.Equal("""[{"from":{"day":1,"month":5},"until":{"day":24,"month":6}}]""", Dates());
-        Choose("every year", "only in the year");
-        Assert.Contains("\"year\":1401", Dates(), StringComparison.Ordinal);
+        Choose("every year", "only once");
+        Assert.Equal("""[{"from":{"day":1,"month":5,"year":1401},"until":{"day":24,"month":6}}]""", Dates());
 
         // a second time of the year, by a saint's day and by Easter
         Press(GuideShots.ButtonOf(window, "+ More days…"));

@@ -24,7 +24,7 @@ namespace Darklands.Simulation.Mods;
 public sealed partial class CardExpression
 {
     /// <summary>The longest expression text.</summary>
-    public const int MaxLength = 200;
+    public const int MaxLength = 400;
 
     /// <summary>The most parts (numbers, names, operators, calls) an expression may have.</summary>
     public const int MaxNodes = 64;

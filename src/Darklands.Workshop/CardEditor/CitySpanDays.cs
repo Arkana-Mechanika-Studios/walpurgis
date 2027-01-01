@@ -31,6 +31,24 @@ internal static class CitySpanDays
     }
 
     /// <summary>
+    /// The year a span that comes once is over in when its last day names none: the first such day after the first one. Null when a day of it
+    /// is not known here, and for a number of days.
+    /// </summary>
+    public static int? FirstEnd(JsonObject span, int year, SaintsYear saints) =>
+        UntilADay(span, year, saints) is { } whole ? EndYear((whole with { UntilYear = null }).In(year, saints.Game.World).End) : null;
+
+    /// <summary>
+    /// The year written beside the last day when it says more than the first alone: a later one than <see cref="FirstEnd"/>. Null: it says
+    /// nothing more, or there is none.
+    /// </summary>
+    public static int? LaterEnd(JsonObject span, SaintsYear saints) =>
+        StoryWays.CitySpanYear(span) is { } year && CardPhrases.Int((span["until"] as JsonObject)?["year"]) is { } written && written > (FirstEnd(span, year, saints) ?? year)
+            ? written : null;
+
+    // (the days of a year are counted from 1, so the last day of one is a whole multiple of 365)
+    private static int EndYear(int hour) => (hour / GameDate.HoursPerDay - 1) / GameDate.DaysPerYear;
+
+    /// <summary>
     /// What is wrong with a span that has both its years, in the check's words (<see cref="CityStateSpan.WrongYears"/>), or null.
     /// </summary>
     public static string? Wrong(JsonObject span, SaintsYear saints) =>

@@ -357,10 +357,14 @@ public sealed class ModSkillTests
     }
 
     [Fact]
-    public void AnExpressionHasAtMost200CharactersAnd64Parts()
+    public void AnExpressionHasAtMost400CharactersAnd64Parts()
     {
-        Assert.Null(CardExpression.Parse(new string(' ', 195) + "1 + 1 + 1", false, out var tooLong));
-        Assert.Contains("at most 200 characters", tooLong);
+        Assert.Equal(3, CardExpression.Parse("1 + 1 + 1".PadLeft(400), false, out _)!.Number(null!));
+        Assert.Null(CardExpression.Parse("1 + 1 + 1".PadLeft(401), false, out var tooLong));
+        Assert.Contains("at most 400 characters", tooLong);
+        // a mistake beyond the old limit of 200 is told with its column
+        Assert.Null(CardExpression.Parse("1 + 1 + hogwash".PadLeft(400), false, out var wrong));
+        Assert.Contains("394", wrong);
         Assert.Null(CardExpression.Parse(string.Join(" + ", Enumerable.Repeat("1", 40)), false, out var tooMany));
         Assert.Contains("at most 64 parts", tooMany);
     }

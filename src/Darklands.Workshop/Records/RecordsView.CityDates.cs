@@ -82,7 +82,9 @@ internal sealed partial class RecordsView
     // "From [the day ▾] [1 May ▾] [until ▾] [the day ▾] [24 September ▾], [every year ▾] ✕" and what it comes to
     private StackPanel SpanLine(PhraseNames names, SaintsYear saints, string id, JsonObject span, int index, Action<Func<JsonObject, StoryEdit>> edit)
     {
-        void Day(string key, JsonObject day) => edit(s => StoryWays.SetCitySpanDay(s, id, index, key, day));
+        // (the year it is over in, where it lasts longer than until the first such day)
+        var later = CitySpanDays.LaterEnd(span, saints);
+        void Day(string key, JsonObject day) => edit(s => StoryWays.SetCitySpanDay(s, id, index, key, day, later));
         var (from, until, year) = (span["from"] as JsonObject ?? [], span["until"] as JsonObject, StoryWays.CitySpanYear(span));
         // the days as the game reckons them, in its first year when they come every year
         var (first, lasts) = CitySpanDays.In(span, year ?? 1400, saints);
@@ -90,12 +92,12 @@ internal sealed partial class RecordsView
         parts.AddRange(DayParts(names, saints, from, until, first, day => Day("from", day)));
         // until a day, or for so many days: the one gone over to says the same days as far as it can
         // the day it is over, of whatever year that is
-        int? over = first is { } day1 && lasts is > 0 and <= CityStateSpan.MaxDays and var length ? (day1 + length - 1) % GameDate.DaysPerYear + 1 : null;
+        int? over = first is { } day1 && lasts is > 0 and var length ? (day1 + length - 1) % GameDate.DaysPerYear + 1 : null;
         var kinds = new List<(string, string)> { ("until", "until"), ("days", "for") };
-        if (over is null)
+        if (over is null || lasts > CityStateSpan.MaxDays)
         {
-            // the same days cannot be said the other way while one of them is not known: nothing is offered that would write an invented
-            // number
+            // the same days cannot be said the other way while one of them is not known, nor can more than a year: nothing is offered that
+            // would write an invented number
             kinds.RemoveAll(k => k.Item1 == (until is null ? "until" : "days"));
         }
         parts.Add(FormChoice(kinds, until is null ? "days" : "until", kind =>
@@ -118,11 +120,23 @@ internal sealed partial class RecordsView
         {
             parts.AddRange(DayParts(names, saints, until, from, over, day => Day("until", day)));
         }
-        parts.Add(FormChoice([("0", "every year"), ("1", "only in the year")], year is null ? "0" : "1",
+        // "every year", "only once, in [1401]" or "only once, from [1401] to [1404]"
+        parts.Add(FormChoice([("0", "every year"), ("1", "only once")], year is null ? "0" : "1",
             once => edit(s => StoryWays.SetCitySpanYear(s, id, index, once == "0" ? null : 1401)), "Whether these days come back every year. The game begins in 1400."));
         if (year is { } only)
         {
-            parts.Add(FormNumber(only, (1400, 1600), n => edit(s => StoryWays.SetCitySpanYear(s, id, index, n))));
+            var least = CitySpanDays.FirstEnd(span, only, saints);
+            // what is wrong is shown as it is written. (days of the last year that go over New Year end in one that cannot be written)
+            var ends = CitySpanDays.Wrong(span, saints) is not null ? CardPhrases.Int(until?["year"]) : least is > LastYear ? null : later ?? least;
+            parts.Add(FormWords(ends is null ? "in" : "from"));
+            // the number of years stays
+            parts.Add(FormNumber(only, (FirstYear, LastYear), n => edit(s => StoryWays.SetCitySpanYear(s, id, index, n,
+                later + n - only is <= LastYear and var moved ? moved : null))));
+            if (ends is { } last)
+            {
+                parts.Add(FormWords("to"));
+                parts.Add(FormNumber(last, (least ?? only, LastYear), n => edit(s => StoryWays.SetCitySpanYear(s, id, index, only, n == least ? null : n))));
+            }
         }
         parts.Add(TakeOut("Takes these days out. Ctrl+Z brings them back.", () => edit(s => StoryWays.RemoveCitySpan(s, id, index))));
         return new StackPanel
@@ -131,6 +145,9 @@ internal sealed partial class RecordsView
             Children = { FormLine([.. parts]), Words(SpanInWords(span, first, lasts, year, CitySpanDays.Wrong(span, saints)), 12.5, WorkshopTheme.Helper) },
         };
     }
+
+    // the years a span of days may be given
+    private const int FirstYear = 1400, LastYear = 1600;
 
     // what the days come to: the last one, since the day "until" is no longer part of them
     private static string SpanInWords(JsonObject span, int? first, int? known, int? year, string? wrong)
@@ -149,10 +166,13 @@ internal sealed partial class RecordsView
         {
             return "Which days these are is not known here: the saint is neither the game's nor one of this mod's.";
         }
-        string OfDay(int day) => EventWords.Day((day - 1) % GameDate.DaysPerYear + 1);
+        // (longer than a year, the years are said too: the days alone would be read as the few between them)
+        var overAYear = lasts > GameDate.DaysPerYear;
+        string OfDay(int day) => EventWords.Day((day - 1) % GameDate.DaysPerYear + 1)
+            + (overAYear && year is { } begins ? $" {Num(begins + (day - 1) / GameDate.DaysPerYear)}" : "");
         var days = lasts == 1 ? $"One day alone, {OfDay(start)}" : $"{Num(lasts)} days, {OfDay(start)} to {OfDay(start + lasts - 1)}";
         // the days around Easter differ from year to year
-        return StoryWays.DayKind(span["from"] as JsonObject) == "easter" || StoryWays.DayKind(span["until"] as JsonObject) == "easter"
+        return !overAYear && (StoryWays.DayKind(span["from"] as JsonObject) == "easter" || StoryWays.DayKind(span["until"] as JsonObject) == "easter")
             ? $"The days move with Easter. In {Num(year ?? 1400)}: {char.ToLowerInvariant(days[0])}{days[1..]}, the last one included."
             : days + (lasts == 1 ? "." : ", the last one included.");
     }

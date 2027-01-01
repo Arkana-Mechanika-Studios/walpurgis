@@ -1,5 +1,4 @@
 using System.Runtime.CompilerServices;
-using Darklands.Core.Time;
 
 namespace Darklands.Core;
 
@@ -64,7 +63,7 @@ public sealed class ModState
     /// <summary>
     /// Where a card ended a city state that lasts by the calendar (docs/MODS.md "City states"), by the state's name and the place (a place of the
     /// game's own map by its number, a mod's new place by its id): the absolute hour (<see cref="ModStates.HourNumber"/>) it did. The spans of days
-    /// begun by then are over there, a later one is not.
+    /// begun by then are over there, a later one is not. It is kept for good: a span may last many years, and there is one hour for a place.
     /// </summary>
     public Dictionary<string, Dictionary<string, int>> EndedStates { get; } = new(StringComparer.Ordinal);
 
@@ -75,9 +74,6 @@ public sealed class ModState
     /// </summary>
     // Not in the original: the 1.3 mods' second map.
     public Dictionary<ValueAhead, (int Value, int? Until)> Ahead { get; } = [];
-
-    // a span of days is a year long at most, a little more when it hangs on Easter
-    private const int EndKeptHours = 2 * GameDate.DaysPerYear * GameDate.HoursPerDay;
 
     /// <summary>
     /// Whether it holds nothing (every value at its default, no quest started, no encounter or map event met, no event on a date known, no dungeon entered,
@@ -126,8 +122,8 @@ public sealed class ModState
     }
 
     /// <summary>
-    /// Drops the values whose time ran out at <paramref name="hour"/> and the ends of city states so long ago that no span of days they ended can still last, and marks as expired the
-    /// quests whose deadline passed (before a save writes them: the companion file then says "expired", as the quest already reads).
+    /// Drops the values whose time ran out at <paramref name="hour"/>, and marks as expired the quests whose deadline passed (before a save
+    /// writes them: the companion file then says "expired", as the quest already reads).
     /// </summary>
     public void DropExpired(int hour)
     {
@@ -144,17 +140,6 @@ public sealed class ModState
         foreach (var ahead in Ahead.Where(a => hour >= a.Value.Until).Select(a => a.Key).ToList())
         {
             Ahead.Remove(ahead);
-        }
-        foreach (var (state, places) in EndedStates)
-        {
-            foreach (var place in places.Where(p => hour >= p.Value + EndKeptHours).Select(p => p.Key).ToList())
-            {
-                places.Remove(place);
-            }
-            if (places.Count == 0)
-            {
-                EndedStates.Remove(state);
-            }
         }
     }
 }

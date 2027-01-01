@@ -226,6 +226,34 @@ public sealed class StoryVoyageTests
         Assert.Equal((null, Inland), (loaded.Data.Map, loaded.CurrentLocation));
     }
 
+    /// <summary>
+    /// A town first come to years after its siege began, and years before it ends, is besieged, also in a game loaded there.
+    /// </summary>
+    [Fact]
+    public void ATownIsStillBesiegedForThoseWhoFirstComeYearsLater()
+    {
+        if (Files is null)
+        {
+            return;
+        }
+        const string Siege = """
+            "cityStates": { "besieged": { "title": "besieged", "conditions": ["siege"], "arrival": 367, "in": ["northland:hill"],
+              "dates": [ { "from": { "day": 1, "month": 9, "year": 1401 }, "until": { "day": 26, "month": 6, "year": 1406 } } ] } },
+            """;
+
+        var mods = Played(Folder("""{ "sail": "northland", "to": "hill" }""", Siege, """, "otherwise": 12"""));
+        foreach (var (year, besieged) in new[] { (1400, false), (1403, true), (1407, false) })
+        {
+            var s = AtHome(Quay);
+            s.Date = s.Date with { Year = (short)year };
+            Assert.Equal(besieged, Run(s, mods) == 367);
+            Assert.Equal((MadeUpMap.FullName, MadeUpMap.Hill), (s.Data.Map?.FullName, s.CurrentLocation));
+            var loaded = SavedAndLoaded(s, mods);
+            loaded.CityStates = Context(loaded, mods.Data, mods.Set).CityStatesHere!();
+            Assert.Equal(besieged, loaded.CityStates!.At(MadeUpMap.Hill).Any());
+        }
+    }
+
     /// <summary>The card shown in the land arrived in, a named town, and what is done before the voyage.</summary>
     [Fact]
     public void TheNextCardIsShownInTheOtherLand()

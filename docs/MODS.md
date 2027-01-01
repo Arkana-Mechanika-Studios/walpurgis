@@ -1089,7 +1089,7 @@ and the world through the game's own rules, and changes nothing: it draws no ran
 
 * Whole numbers, `+ - * /` and `%` (the remainder), brackets, the comparisons `< <= > >= == !=`, and `and`, `or`,
   `not`. Division drops the fraction (`7 / 2` is 3); a division by 0 gives 0.
-* At most 200 characters and 64 parts. Every name and every value is checked when the mod loads, with the column of a
+* At most 400 characters and 64 parts. Every name and every value is checked when the mod loads, with the column of a
   mistake.
 
 | names | gives |
@@ -1603,15 +1603,17 @@ or `{ "state": "besieged", "at": "city:12" }`.
 
 `dates` is a list of spans of days (1 to 16), and `in` the places, as `at` names them (not `"here"`). A day is written as for [events](#events-on-a-date): `{ "day": 1, "month": 5 }`,
 `{ "feast": "saint:22" }` or `{ "easter": -2 }`. The state is on from the first hour of the day `from`; **the day `until` is the day it is over, no longer part of it**. In place of `until`, `"days": 3`
-says how long it lasts. It comes back every year, also over New Year (from 24 December until 7 January); a `year` in `from` (and in `until`) makes it come once:
+says how long it lasts. It comes back every year, also over New Year (from 24 December until 7 January); a `year` in `from` (and in `until`) makes it come once.
+With a `year` in both it may last as many years as they say, from 1400 to 1600 at most:
 
 ```json
 { "from": { "day": 1, "month": 12, "year": 1410 }, "until": { "day": 1, "month": 3, "year": 1411 } }
+{ "from": { "day": 1, "month": 9, "year": 1401 }, "until": { "day": 26, "month": 6, "year": 1404 } }
 { "from": { "easter": -2 }, "days": 4 }
 ```
 
-A span is a year at most. Conditions (`state.summerFair`) and cards know such a state as any other: `cityState` begins it on other days too, and `endCityState` ends it for this span of
-days at the places named; it comes back with the next span that begins, also when two of them overlap.
+A span without a `year` in `until` ends on the first such day after it began, so within a year, and `days` is 365 at most. Conditions (`state.summerFair`) and cards
+know such a state as any other: `cityState` begins it on other days too, and `endCityState` ends it for this span of days at the places named, however many years are left of it; it comes back with the next span that begins, also when two of them overlap.
 
 Easter moves between March and April. A span from 1 April until Easter would last nearly a year whenever Easter falls in March, as in 1402: the mod check names such years. Count both
 days from Easter, or use `days`.

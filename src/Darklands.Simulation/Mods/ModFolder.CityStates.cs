@@ -260,7 +260,7 @@ public sealed partial class ModFolder
                 return Fail<CityStateSpan>($"{where} has a \"from\", the first day, and an \"until\", the day it is over, or \"days\", how many it lasts: {DatesExample}");
             }
             var from = one.GetProperty("from");
-            if (DayOfTheYear(from, ["year"], $"{where}: \"from\"", with) is not { } first || !TheYear(from, $"{where}: \"from\"", "the state is on", out var year))
+            if (DayOfTheYear(from, ["year"], $"{where}: \"from\"", with) is not { } first || !TheYear(from, $"{where}: \"from\"", "the state begins", out var year))
             {
                 return null;
             }

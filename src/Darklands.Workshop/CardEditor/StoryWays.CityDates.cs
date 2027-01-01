@@ -68,7 +68,9 @@ internal static partial class StoryWays
     /// The first day of a span (<paramref name="key"/> is <c>from</c>) or the day it is over (<c>until</c>, which takes the place of a number
     /// of days). The span keeps its year.
     /// </summary>
-    public static StoryEdit SetCitySpanDay(JsonObject story, string id, int index, string key, JsonObject day) => EditCitySpan(story, id, index, span =>
+    /// <param name="lastYear">The year it is over in, when that is later than the first such day after its first
+    /// (<see cref="CitySpanDays.LaterEnd"/>).</param>
+    public static StoryEdit SetCitySpanDay(JsonObject story, string id, int index, string key, JsonObject day, int? lastYear = null) => EditCitySpan(story, id, index, span =>
     {
         var year = CitySpanYear(span);
         span[key] = day.DeepClone();
@@ -76,7 +78,7 @@ internal static partial class StoryWays
         {
             span.Remove("days");
         }
-        SetYear(span, year);
+        SetYears(span, year, lastYear);
     });
 
     /// <summary>How many days a span lasts, in place of the day it is over.</summary>
@@ -86,13 +88,14 @@ internal static partial class StoryWays
         span["days"] = days;
     });
 
-    /// <summary>The one year a span comes in, or null: every year.</summary>
-    public static StoryEdit SetCitySpanYear(JsonObject story, string id, int index, int? year) => EditCitySpan(story, id, index, span =>
+    /// <summary>The one year a span begins in, or null: it comes every year.</summary>
+    /// <param name="lastYear">The year it is over in, as for <see cref="SetCitySpanDay"/>.</param>
+    public static StoryEdit SetCitySpanYear(JsonObject story, string id, int index, int? year, int? lastYear = null) => EditCitySpan(story, id, index, span =>
     {
         // from a day until the same day of the next year: said of every year, it would begin and end on one day
         var (from, until) = (span["from"] as JsonObject, span["until"] as JsonObject);
         var first = CitySpanYear(span);
-        SetYear(span, year);
+        SetYears(span, year, lastYear);
         if (year is null && first is { } once && until is not null && JsonNode.DeepEquals(from, until))
         {
             span.Remove("until");
@@ -104,11 +107,15 @@ internal static partial class StoryWays
     /// <summary>The one year a span comes in, or null.</summary>
     public static int? CitySpanYear(JsonObject span) => CardPhrases.Int((span["from"] as JsonObject)?["year"]);
 
-    // the year stands with the first day alone: the game then takes the first such day after it for the end, which is what is meant, also
-    // over New Year; a year written beside the last day would have to be moved along at every change
-    private static void SetYear(JsonObject span, int? year)
+    // the year stands with the first day alone when it can: the game then takes the first such day after it for the end, which is what is
+    // meant, also over New Year; a year written beside the last day would have to be moved along at every change
+    private static void SetYears(JsonObject span, int? year, int? lastYear)
     {
-        (span["until"] as JsonObject)?.Remove("year");
+        if (span["until"] is JsonObject until)
+        {
+            var last = year is null ? null : lastYear;
+            Put(until, "year", last, last is null);
+        }
         if (span["from"] is JsonObject from)
         {
             Put(from, "year", year, year is null);

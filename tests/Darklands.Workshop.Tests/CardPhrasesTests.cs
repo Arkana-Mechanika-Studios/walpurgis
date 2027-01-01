@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Darklands.Simulation.Mods;
 using Darklands.Workshop.CardEditor;
 using Darklands.Workshop.RecordsPage;
 
@@ -88,6 +89,21 @@ public sealed class CardPhrasesTests
             Assert.Null(written.Refused);
             Assert.True(JsonNode.DeepEquals(condition, written.Value), $"{text} became {written.Value?.ToJsonString()}");
         }
+    }
+
+    /// <summary>A condition may be as long as the game reads it; one that is longer is refused with the game's own number.</summary>
+    [Fact]
+    public void AConditionMayBeAsLongAsTheGameReadsIt()
+    {
+        PhraseChange Towns(int letters)
+        {
+            // places of another mod's map, whose names alone are long; the last one fills up the length
+            string At(string town) => $"at(another-mod:the-far-isles:{town})";
+            var three = string.Join(" or ", At("long-wharf-by-the-sea"), At("upper-mill-on-the-hill"), At("the-old-salt-market"), "fame > 10", "");
+            return CardPhrases.WriteCondition(CardPhrases.Clauses(JsonValue.Create(three + At(new string('a', letters - three.Length - At("").Length)))));
+        }
+        Assert.Equal(CardExpression.MaxLength, ((string?)Towns(CardExpression.MaxLength).Value)!.Length);
+        Assert.Contains($"({CardExpression.MaxLength} characters as a formula)", Towns(CardExpression.MaxLength + 1).Refused, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Darklands.Core.Characters;
+using Darklands.Simulation.Mods;
 using Darklands.Workshop.RecordsPage;
 using Attribute = Darklands.Core.Characters.Attribute;
 
@@ -1106,8 +1107,8 @@ internal static class CardPhrases
             parts.Add(real.Count == 1 && Str(clause["kind"]) == "expression" ? Str(clause["text"])! : part);
         }
         var text = string.Join(" and ", parts);
-        return text.Length > 200
-            ? PhraseChange.No("The condition is too long for the game (200 characters as a formula): ask a part of it on a page before.")
+        return text.Length > CardExpression.MaxLength
+            ? PhraseChange.No($"The condition is too long for the game ({N(CardExpression.MaxLength)} characters as a formula): ask a part of it on a page before.")
             : new PhraseChange(JsonValue.Create(text), null);
     }
 

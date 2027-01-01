@@ -53,7 +53,7 @@ the game is included.
     shops, menus with lines left out and other words or pictures, and a card on arriving; all is as before when it ends;
   - let **somebody join the party for a time**, with a name, a figure and abilities of the mod's choice, and ask whether he or she is still there;
   - give the party **a saint's help** without a prayer, a game saint's or one of its own making;
-  - have a city's state come **by the calendar**, from one day to another, every year or once;
+  - have a city's state come **by the calendar**, from one day to another, every year, or once and then for several years if wanted;
   - put a city under **its other lord**, as after a rising, or under one the mod names;
   - bring **a second map**: a land of its own with cities, villages, castles and a coast, to which the party sails from a harbour of the game, or where a
     new game begins. The game's quests and its main story can run there too, each land with a story of its own; the mod's cards name both lands,

@@ -109,7 +109,7 @@ public sealed class ModCityDateTests
 
     /// <summary>
     /// Only the table of the saints tells on which day a feast is: when both years are given with one, the check of the whole mod says that
-    /// the state ends before it begins or lasts longer than a year. Without a feast the reader itself refuses it.
+    /// the state ends before it begins. Without a feast the reader itself refuses it. Many years are as good as one.
     /// </summary>
     [Fact]
     public void BothYearsWithAFeastAreLookedAtWithTheTableOfTheSaints()
@@ -130,7 +130,8 @@ public sealed class ModCityDateTests
         }
         Assert.EndsWith("ends before it begins", Assert.Single(Said(Feast(1410), Day(-1, 1410))), StringComparison.Ordinal);
         Assert.EndsWith("ends before it begins", Assert.Single(Said(Day(1, 1410), Feast(1410))), StringComparison.Ordinal);
-        Assert.Contains("is longer than a year", Assert.Single(Said(Feast(1410), Day(1, 1411))), StringComparison.Ordinal);
+        Assert.Empty(Said(Feast(1410), Day(1, 1411)));
+        Assert.Empty(Said(Feast(1409), Feast(1600)));
         Assert.Empty(Said(Feast(1410), Day(1, 1410)));
         Assert.Empty(Said(Feast(1410), Day(0, 1411)));
         Assert.Contains("ends before it begins", Assert.Single(Dated($$"""{ "from": {{Day(1, 1410)}}, "until": {{Day(0, 1410)}} }""").Problems), StringComparison.Ordinal);
@@ -194,11 +195,160 @@ public sealed class ModCityDateTests
         End(state);
         Assert.False(On(state, 3, 1403, 5, 7, 1) || On(state, 3, 1403, 5, 15, 0));
         Assert.True(On(state, 3, 1404, 5, 1, 0));
-        // long after, it is no longer remembered
-        ModStates.Of(state, "m").DropExpired(ModStates.HourNumber(new GameDate(0, 1, 0, 1405)));
-        Assert.NotEmpty(ModStates.Of(state, "m").EndedStates);
-        ModStates.Of(state, "m").DropExpired(ModStates.HourNumber(new GameDate(0, 1, 7, 1405)));
-        Assert.Empty(ModStates.Of(state, "m").EndedStates);
+    }
+
+    // ---- spans of many years ----
+
+    private const string Long = """{ "from": { "day": 1, "month": 9, "year": 1401 }, "until": { "day": 26, "month": 6, "year": 1404 } }""";
+
+    private static void Do(CardAction action, GameState state) => action.Apply(new CardContext(state, CardHarness.World!, new ScriptedScreen(0)));
+
+    // saved, as the game does it, and loaded in a program started anew with the same mod
+    private static GameState SavedAndLoaded(GameState state, ModFolder mod)
+    {
+        var folder = new SaveFolder(TempCopies.Create("darklands-city-years-"))
+        {
+            Mods = new SaveMods { Active = [new ModMark("m", "m", "1.0")], SavedCardOf = _ => null, HasCard = _ => true },
+        };
+        var back = folder.Load(folder.Save(state, "years", true, true), CardHarness.World!).State;
+        back.CityStates = ModCityStates.Of(back, mod.CityStates, CardHarness.World!.CreateLocations(), []);
+        return back;
+    }
+
+    /// <summary>
+    /// With a year at both ends a state is on from the first hour to the last, through every year between, also at a place first come to
+    /// years after it began and in a game loaded in the middle; it does not come back afterwards.
+    /// </summary>
+    [Fact]
+    public void ASpanWithBothYearsLastsAsManyAsTheySay()
+    {
+        if (!CardHarness.Available)
+        {
+            return;
+        }
+        var mod = Dated(Long);
+        var state = Game(mod);
+        Assert.False(On(state, 3, 1401, 8, 31, 23));
+        Assert.True(On(state, 3, 1401, 9, 1, 0));
+        foreach (var (year, month, day) in new[] { (1401, 12, 31), (1402, 1, 1), (1402, 7, 15), (1402, 12, 31), (1403, 1, 1), (1403, 8, 20), (1404, 1, 1) })
+        {
+            Assert.True(On(state, 3, year, month, day, 12), $"{day}.{month}.{year}");
+        }
+        // (the other place, not asked about before)
+        Assert.True(On(state, 12, 1403, 2, 28, 23));
+        state = SavedAndLoaded(state, mod);
+        Assert.True(state.CityStates!.At(3).Any() && On(state, 12, 1403, 11, 3, 5));
+        Assert.True(On(state, 3, 1404, 6, 25, 23));
+        Assert.False(On(state, 3, 1404, 6, 26, 0) || On(state, 3, 1404, 9, 1, 0) || On(state, 3, 1405, 1, 1, 0) || On(state, 3, 1400, 12, 1, 0));
+
+        // the longest: to the last year that can be written
+        var ages = Game(Dated(Long.Replace("1401", "1409", StringComparison.Ordinal).Replace("1404", "1600", StringComparison.Ordinal)));
+        Assert.True(On(ages, 3, 1409, 9, 1, 0) && On(ages, 3, 1500, 1, 1, 0) && On(ages, 3, 1600, 6, 25, 23));
+        Assert.False(On(ages, 3, 1409, 8, 31, 23) || On(ages, 3, 1600, 6, 26, 0));
+    }
+
+    /// <summary>
+    /// The last day may be a saint's or hang on Easter: it is that of the last year. There is no 29 February in the game's calendar.
+    /// </summary>
+    [Fact]
+    public void TheLastDayIsThatOfTheLastYear()
+    {
+        if (!CardHarness.Available)
+        {
+            return;
+        }
+        string Until(string day) => $$"""{ "from": { "day": 1, "month": 2, "year": 1401 }, "until": { {{day}}, "year": 1404 } }""";
+
+        void EndsOn(string day, int dayOfYear)
+        {
+            var state = Game(Dated(Until(day)));
+            var over = new GameDate(0, 1, 0, 1404).AddHours((dayOfYear - 1) * 24);
+            var before = over.AddHours(-1);
+            Assert.True(On(state, 3, 1403, 12, 31, 23) && On(state, 3, before.Year, before.Month + 1, before.Day, before.Hour));
+            Assert.False(On(state, 3, over.Year, over.Month + 1, over.Day, over.Hour));
+        }
+        EndsOn("\"feast\": \"saint:22\"", CardHarness.World!.Saint(22).FeastDay);
+        EndsOn("\"easter\": -2", EventDay.AroundEaster.EasterOf(1404) - 2);
+        Assert.Contains(Dated(Until("\"day\": 29, \"month\": 2")).Problems, p => p.Contains("\"until\": \"month\" is 1 (January)", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// A card that ends the state ends it for all the years left, there and nowhere else, however often the game is saved and loaded
+    /// meanwhile.
+    /// </summary>
+    [Fact]
+    public void ACardEndsItForAllItsYears()
+    {
+        if (!CardHarness.Available)
+        {
+            return;
+        }
+        var ages = Long.Replace("1404", "1414", StringComparison.Ordinal);
+        var mod = Dated(ages + ", " + Long.Replace("1401", "1420", StringComparison.Ordinal).Replace("1404", "1423", StringComparison.Ordinal));
+        var state = Game(mod);
+        Assert.True(On(state, 3, 1401, 10, 5, 12));
+        Do(new CardAction.EndCityState("m", "a", [CardPlace.Here]) { Dates = mod.CityStates[0].Dates }, state);
+        foreach (var year in new[] { 1402, 1403, 1404, 1409, 1414 })
+        {
+            Assert.False(On(state, 3, year, 1, 1, 0) || On(state, 3, year, 5, 1, 0), $"{year}");
+            Assert.True(On(state, 12, year, 5, 1, 0), $"{year}");
+            state = SavedAndLoaded(state, mod);
+        }
+        // the next span is another
+        Assert.True(On(state, 3, 1420, 9, 1, 0) && On(state, 3, 1422, 3, 1, 0));
+    }
+
+    /// <summary>A card may begin it during the years: for its own time where it was ended, and no longer or shorter where it is on.</summary>
+    [Fact]
+    public void ACardBeginsItDuringItsYears()
+    {
+        if (!CardHarness.Available)
+        {
+            return;
+        }
+        var mod = Dated(Long);
+        var dates = mod.CityStates[0].Dates!;
+        var state = Game(mod);
+        var begin = new CardAction.StartCityState("m", "a", [CardPlace.Here], 48);
+        // on already: when the card's two days are over the years go on
+        Assert.True(On(state, 3, 1402, 3, 1, 0));
+        Do(begin, state);
+        Assert.True(On(state, 3, 1402, 3, 3, 1) && On(state, 3, 1403, 3, 3, 1));
+        // ended, then begun again for two days
+        Do(new CardAction.EndCityState("m", "a", [CardPlace.Here]) { Dates = dates }, state);
+        Assert.False(On(state, 3, 1403, 3, 3, 2));
+        Assert.True(On(state, 3, 1403, 4, 1, 0) is false);
+        Do(begin, state);
+        Assert.True(On(state, 3, 1403, 4, 2, 23));
+        Assert.False(On(state, 3, 1403, 4, 3, 0) || On(state, 3, 1404, 1, 1, 0));
+        // one that a card began and ends in the years is over at once, both ways
+        On(state, 12, 1403, 5, 1, 0);
+        Do(new CardAction.StartCityState("m", "a", [new CardPlace(12)], null), state);
+        Do(new CardAction.EndCityState("m", "a", [new CardPlace(12)]) { Dates = dates }, state);
+        Assert.False(On(state, 12, 1403, 5, 1, 0) || On(state, 12, 1404, 1, 1, 0));
+    }
+
+    /// <summary>
+    /// The author is told of another state in any of the years, one that comes every year or once, and of none outside them.
+    /// </summary>
+    [Theory]
+    [InlineData("""{ "from": { "day": 1, "month": 7 }, "days": 3 }""", true)]
+    [InlineData("""{ "from": { "easter": 0 }, "days": 1 }""", true)]
+    [InlineData("""{ "from": { "day": 1, "month": 7, "year": 1403 }, "days": 3 }""", true)]
+    [InlineData("""{ "from": { "day": 25, "month": 6, "year": 1404 }, "until": { "day": 1, "month": 1, "year": 1420 } }""", true)]
+    [InlineData("""{ "from": { "day": 26, "month": 6, "year": 1404 }, "until": { "day": 1, "month": 1, "year": 1420 } }""", false)]
+    [InlineData("""{ "from": { "day": 1, "month": 7, "year": 1404 }, "days": 3 }""", false)]
+    public void TheAuthorIsWarnedOfAnotherStateInAnyOfTheYears(string other, bool meets)
+    {
+        foreach (var (a, b) in new[] { (Long, other), (other, Long) })
+        {
+            var mod = ModFolder.Parse("x", "m", $$"""
+                { "cards": [], "cityStates": { "a": { "dates": [ {{a}} ], "in": ["city:3"] }, "b": { "dates": [ {{b}} ], "in": ["city:3"] } } }
+                """);
+
+            Assert.Empty(mod.Problems);
+            Assert.Equal(meets, mod.Warnings.Any(w => w.Contains("is on at the same time and place as \"a\"", StringComparison.Ordinal)));
+        }
     }
 
     /// <summary>Easter moves: a span until Easter that is some days long in most years goes round to the next Easter in others, and the author is told in which.</summary>
@@ -243,7 +393,9 @@ public sealed class ModCityDateTests
     [InlineData("""{ "dates": [ { "from": { "day": 1, "month": 5 }, "until": { "day": 1, "month": 5 } } ], "in": ["city:3"] }""", "begins and ends on the same day")]
     [InlineData("""{ "dates": [ { "from": { "day": 1, "month": 5 }, "until": { "day": 1, "month": 6, "year": 1410 } } ], "in": ["city:3"] }""", "\"until\" has a \"year\" and \"from\" has none")]
     [InlineData("""{ "dates": [ { "from": { "day": 1, "month": 5, "year": 1410 }, "until": { "day": 1, "month": 4, "year": 1410 } } ], "in": ["city:3"] }""", "ends before it begins")]
-    [InlineData("""{ "dates": [ { "from": { "day": 1, "month": 5, "year": 1410 }, "until": { "day": 1, "month": 7, "year": 1411 } } ], "in": ["city:3"] }""", "is longer than a year")]
+    [InlineData("""{ "dates": [ { "from": { "day": 1, "month": 5, "year": 1410 }, "until": { "day": 1, "month": 7, "year": 1409 } } ], "in": ["city:3"] }""", "ends before it begins")]
+    [InlineData("""{ "dates": [ { "from": { "day": 1, "month": 5, "year": 1410 }, "until": { "day": 1, "month": 7, "year": 1601 } } ], "in": ["city:3"] }""", "from 1400 to 1600")]
+    [InlineData("""{ "dates": [ { "from": { "day": 1, "month": 5, "year": 1399 }, "until": { "day": 1, "month": 7, "year": 1401 } } ], "in": ["city:3"] }""", "the one year the state begins in")]
     [InlineData("""{ "dates": [ { "from": { "day": 1, "month": 5 }, "days": 366 } ], "in": ["city:3"] }""", "from 1 to 365")]
     [InlineData("""{ "dates": [ { "from": { "day": 31, "month": 4 }, "days": 3 } ], "in": ["city:3"] }""", "\"from\": \"month\" is 1 (January)")]
     [InlineData("""{ "dates": [ { "from": { "day": 1, "month": 5, "hour": 3 }, "days": 3 } ], "in": ["city:3"] }""", "with a \"year\" if it comes only once")]

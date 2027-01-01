@@ -6,7 +6,8 @@ namespace Darklands.Simulation.Mods;
 
 /// <summary>
 /// A span of days a city state lasts (docs/MODS.md "City states", <c>dates</c>): from the first hour of <paramref name="From"/> to the last before
-/// <paramref name="Until"/>, or for <paramref name="Days"/> days. Without a year it comes back every year, also over New Year.
+/// <paramref name="Until"/>, or for <paramref name="Days"/> days. Without a year it comes back every year, also over New Year. With a year at
+/// both ends it lasts as many years as they say.
 /// </summary>
 /// <param name="From">Its first day.</param>
 /// <param name="FromYear">The one year it begins in, or null: every year.</param>
@@ -15,7 +16,7 @@ namespace Darklands.Simulation.Mods;
 /// <param name="Days">How many days it lasts, or null.</param>
 public sealed record CityStateSpan(EventDay From, int? FromYear, EventDay? Until, int? UntilYear, int? Days)
 {
-    /// <summary>The most days a span may have: a year of the game.</summary>
+    /// <summary>The most <see cref="Days"/> a span may be given: a year of the game.</summary>
     public const int MaxDays = GameDate.DaysPerYear;
 
     /// <summary>Its first hour and the hour it is over (<see cref="ModStates.HourNumber"/>), for the span that begins in <paramref name="year"/>.</summary>
@@ -63,7 +64,7 @@ public sealed record CityStateSpan(EventDay From, int? FromYear, EventDay? Until
     }
 
     /// <summary>
-    /// What is wrong with a span that has both its years: it ends before it begins, or lasts longer than a year. Null: nothing is.
+    /// What is wrong with a span that has both its years: it ends before it begins. Null: nothing is.
     /// </summary>
     /// <param name="data">The game's records; null: one with a saint's feast is judged by its years alone.</param>
     public string? WrongYears(IGameData? data)
@@ -72,9 +73,7 @@ public sealed record CityStateSpan(EventDay From, int? FromYear, EventDay? Until
         {
             return null;
         }
-        var days = ByAFeast && data is null ? (int?)null : In(first, data) is var (start, end) ? (end - start) / GameDate.HoursPerDay : null;
-        return last < first || days <= 0 ? "ends before it begins"
-            : last > first + 1 || days > MaxDays ? "is longer than a year; write it as two spans, one after the other" : null;
+        return last < first || !(ByAFeast && data is null) && In(first, data) is var (start, end) && end <= start ? "ends before it begins" : null;
     }
 
     /// <summary>Whether it needs the game's table of the saints to know its days.</summary>
@@ -135,7 +134,7 @@ public sealed class CityStateDates(string mod, string state)
 
     /// <summary>
     /// What is wrong with the years of the spans that hang on a saint's feast, each a warning for the author: the reader cannot know, as it
-    /// has no table of the saints. The mod is played, and the state is never on, or longer than was meant.
+    /// has no table of the saints. The mod is played, and the state is never on.
     /// </summary>
     public static IEnumerable<string> WrongYears(ModFolder mod, IGameData data)
     {
